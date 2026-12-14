@@ -1,0 +1,70 @@
+import { z } from 'zod';
+
+/**
+ * Runtime configuration, read once from the environment and validated.
+ * The app refuses to start with an incomplete or unsafe configuration.
+ * Nothing here is hardcoded: the public domain comes only from APP_BASE_URL.
+ */
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    APP_BASE_URL: z
+      .url({ protocol: /^https?$/, error: 'APP_BASE_URL deve essere un URL http(s) completo' })
+      .transform((value) => value.replace(/\/+$/, '')),
+    HOST: z.string().default('127.0.0.1'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    TRUST_PROXY: z.enum(['none', 'loopback', 'cloudflare']).default('none'),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    DATABASE_URL: z.string().min(1).optional(),
+    STATIC_DIR: z.string().default('dist/client'),
+  })
+  .superRefine((env, ctx) => {
+    const url = new URL(env.APP_BASE_URL);
+    if (env.NODE_ENV === 'production' && url.protocol !== 'https:') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_BASE_URL'],
+        message: 'In produzione APP_BASE_URL deve usare https://',
+      });
+    }
+    if (url.pathname !== '/' || url.search || url.hash) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_BASE_URL'],
+        message: 'APP_BASE_URL deve essere solo origine (es. https://spuntino.example), senza percorso',
+      });
+    }
+  });
+
+export type AppConfig = Readonly<
+  z.infer<typeof envSchema> & {
+    /** Origin derived from APP_BASE_URL, used for Origin checks and absolute links. */
+    origin: string;
+    isProduction: boolean;
+  }
+>;
+
+export class ConfigError extends Error {
+  constructor(public readonly issues: string[]) {
+    super(`Configurazione non valida:\n- ${issues.join('\n- ')}`);
+    this.name = 'ConfigError';
+  }
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || 'env'}: ${i.message}`));
+  }
+  const data = parsed.data;
+  return Object.freeze({
+    ...data,
+    origin: new URL(data.APP_BASE_URL).origin,
+    isProduction: data.NODE_ENV === 'production',
+  });
+}
+
+/** Builds an absolute URL on the configured public domain. Use it for every absolute link. */
+export function absoluteUrl(config: Pick<AppConfig, 'origin'>, path: string): string {
+  return new URL(path.startsWith('/') ? path : `/${path}`, `${config.origin}/`).toString();
+}

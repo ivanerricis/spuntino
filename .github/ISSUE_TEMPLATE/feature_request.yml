@@ -1,0 +1,12 @@
+name: Proposta / Feature request
+description: Un'idea per migliorare Spuntino.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Quale problema risolve? }
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes: { label: Proposta }
+    validations: { required: true }

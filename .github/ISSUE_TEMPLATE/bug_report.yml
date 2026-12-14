@@ -1,0 +1,27 @@
+name: Segnalazione bug / Bug report
+description: Qualcosa non funziona come previsto.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 'Non inserire password, codici 2FA, token o dati personali. Per vulnerabilità di sicurezza usa SECURITY.md, non le issue.'
+  - type: input
+    id: version
+    attributes: { label: Versione di Spuntino, placeholder: 'es. 0.1.0 (pagina Info)' }
+    validations: { required: true }
+  - type: dropdown
+    id: exposure
+    attributes:
+      label: Modalità di installazione
+      options: [Cloudflare Tunnel, Caddy/Nginx senza Cloudflare, Solo rete locale, Sviluppo locale]
+  - type: textarea
+    id: steps
+    attributes: { label: Passi per riprodurre }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Cosa ti aspettavi e cosa è successo }
+    validations: { required: true }
+  - type: input
+    id: requestid
+    attributes: { label: Request id (se mostrato nel messaggio d'errore) }

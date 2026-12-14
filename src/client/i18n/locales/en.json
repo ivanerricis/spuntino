@@ -1,0 +1,26 @@
+{
+  "app": {
+    "name": "Spuntino",
+    "tagline": "Your places, tasted and still to taste."
+  },
+  "home": {
+    "title": "Welcome to Spuntino",
+    "intro": "Here you will find the places to visit and the ones you have already ticked off. The app is under construction: this is the Phase 1 foundation.",
+    "version": "Version {{version}}",
+    "versionError": "Could not read the server version.",
+    "toastDemo": "Try a notification",
+    "toastDemoMessage": "Notifications work and don't move the page."
+  },
+  "language": {
+    "label": "Language",
+    "it": "Italiano",
+    "en": "English"
+  },
+  "status": {
+    "region": "Application status"
+  },
+  "errors": {
+    "notFound": "Page not found",
+    "backHome": "Back to start"
+  }
+}

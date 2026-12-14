@@ -1,0 +1,125 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { requestId } from 'hono/request-id';
+import { secureHeaders } from 'hono/secure-headers';
+import type { Logger } from 'pino';
+import { REQUEST_ID_HEADER, VERSION_HEADER } from '@shared/constants';
+import type { ApiError, HealthInfo, VersionInfo } from '@shared/api-types';
+import type { AppConfig } from './config';
+import { APP_VERSION } from './version';
+
+export interface AppDeps {
+  config: AppConfig;
+  logger: Logger;
+  /** Readiness probes (database, migrations…). Each returns true when healthy. Filled from Phase 2 on. */
+  readinessChecks?: Record<string, () => Promise<boolean>>;
+}
+
+type Env = { Variables: { requestId: string } };
+
+function apiError(code: string, message: string, requestId?: string): ApiError {
+  return { error: { code, message, ...(requestId ? { requestId } : {}) } };
+}
+
+export function createApp({ config, logger, readinessChecks = {} }: AppDeps) {
+  const app = new Hono<Env>();
+
+  app.use(requestId({ headerName: REQUEST_ID_HEADER }));
+
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        // Radix and Sonner set inline styles at runtime; scripts stay strictly 'self'.
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        manifestSrc: ["'self'"],
+        workerSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+      },
+      strictTransportSecurity: config.isProduction ? 'max-age=63072000; includeSubDomains' : false,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      xFrameOptions: 'DENY',
+      permissionsPolicy: { camera: [], microphone: [], geolocation: ['self'] },
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+
+  // Access log without query strings, bodies or headers (they may carry secrets).
+  app.use(async (c, next) => {
+    const start = performance.now();
+    await next();
+    const durationMs = Math.round(performance.now() - start);
+    const level = c.res.status >= 500 ? 'error' : 'info';
+    logger[level](
+      { reqId: c.get('requestId'), method: c.req.method, path: c.req.path, status: c.res.status, durationMs },
+      'request',
+    );
+  });
+
+  app.get('/healthz', (c) => c.json<HealthInfo>({ status: 'ok' }));
+
+  app.get('/readyz', async (c) => {
+    const checks: NonNullable<HealthInfo['checks']> = {};
+    let healthy = true;
+    for (const [name, check] of Object.entries(readinessChecks)) {
+      try {
+        checks[name] = (await check()) ? 'ok' : 'error';
+      } catch {
+        checks[name] = 'error';
+      }
+      if (checks[name] !== 'ok') healthy = false;
+    }
+    return c.json<HealthInfo>({ status: healthy ? 'ok' : 'error', checks }, healthy ? 200 : 503);
+  });
+
+  const api = new Hono<Env>();
+  api.use(async (c, next) => {
+    await next();
+    c.header(VERSION_HEADER, APP_VERSION);
+    c.header('Cache-Control', 'no-store');
+  });
+  api.get('/version', (c) => c.json<VersionInfo>({ name: 'spuntino', version: APP_VERSION }));
+  // Catch-all inside /api so unknown API paths never fall through to the SPA fallback.
+  api.all('*', (c) => c.json(apiError('not_found', 'Risorsa non trovata', c.get('requestId')), 404));
+  app.route('/api', api);
+
+  // Built client (production / e2e). In development Vite serves the client and proxies /api here.
+  const staticRoot = path.resolve(config.STATIC_DIR);
+  app.use(
+    '/assets/*',
+    serveStatic({
+      root: path.relative(process.cwd(), staticRoot),
+      onFound: (_path, c) => {
+        c.header('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    }),
+  );
+  app.use('*', serveStatic({ root: path.relative(process.cwd(), staticRoot) }));
+
+  // SPA fallback: every other GET returns index.html, never cached so new releases are picked up.
+  app.get('*', async (c) => {
+    try {
+      const html = await readFile(path.join(staticRoot, 'index.html'), 'utf8');
+      c.header('Cache-Control', 'no-cache');
+      return c.html(html);
+    } catch {
+      return c.text('Client non compilato: eseguire "pnpm build" oppure usare "pnpm dev".', 404);
+    }
+  });
+
+  app.onError((err, c) => {
+    logger.error({ reqId: c.get('requestId'), err }, 'unhandled error');
+    return c.json(apiError('internal_error', 'Errore interno. Riprova più tardi.', c.get('requestId')), 500);
+  });
+
+  return app;
+}

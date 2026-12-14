@@ -1,0 +1,185 @@
+/* Spuntino — design tokens (bozza Fase 1). Compatibili con shadcn/ui + Tailwind v4 (@theme inline). */
+/* I colori principali sono calcolati in OKLCH: chiaro = contrasto >= 4.6:1 con testo bianco; scuro = >= 4.6:1 con testo Cioccolato e >= 3:1 sul fondo scuro. */
+:root {
+  --radius: 1rem;
+  /* brand */
+  --brand-arancio: oklch(0.642 0.191 38.9); /* #E8571F: logo e illustrazioni, NON per testo su bianco */
+  --brand-cioccolato: oklch(0.237 0.028 41.4); /* #2A1A14 */
+  --brand-crema: oklch(0.974 0.016 58.6); /* #FFF4EC */
+  /* superfici (tema chiaro) */
+  --background: oklch(0.985 0.008 60);
+  --foreground: var(--brand-cioccolato);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--brand-cioccolato);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--brand-cioccolato);
+  --secondary: oklch(0.955 0.02 60);
+  --secondary-foreground: var(--brand-cioccolato);
+  --muted: oklch(0.955 0.015 60);
+  --muted-foreground: oklch(0.48 0.03 45); /* >= 4.5:1 su background */
+  --border: oklch(0.9 0.02 60);
+  --input: oklch(0.86 0.025 60);
+  --destructive: oklch(0.55 0.21 27);
+  --success: oklch(0.52 0.14 150);
+  --warning: oklch(0.56 0.12 75);
+  /* colore principale: sovrascritto da [data-accent] */
+  --primary: oklch(0.579 0.164 45);
+  --primary-foreground: oklch(1 0 0);
+  --ring: var(--primary);
+  --accent: color-mix(in oklch, var(--primary) 14%, var(--background));
+  --accent-foreground: var(--brand-cioccolato);
+  /* tipografia */
+  --font-sans: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --font-heading: 'Fredoka Variable', 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  /* densità */
+  --control-h: 2.75rem; /* 44px: target touch minimo */
+  --gap: 1rem;
+  --pad-card: 1.25rem;
+  /* movimento */
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* messaggi: spazio riservato sotto ogni campo */
+  --field-msg-h: 1.25rem;
+}
+.dark {
+  --background: oklch(0.2 0.015 47.9);
+  --foreground: var(--brand-crema);
+  --card: oklch(0.245 0.018 47);
+  --card-foreground: var(--brand-crema);
+  --popover: oklch(0.245 0.018 47);
+  --popover-foreground: var(--brand-crema);
+  --secondary: oklch(0.29 0.02 47);
+  --secondary-foreground: var(--brand-crema);
+  --muted: oklch(0.29 0.02 47);
+  --muted-foreground: oklch(0.78 0.025 60);
+  --border: oklch(0.34 0.02 47);
+  --input: oklch(0.38 0.022 47);
+  --destructive: oklch(0.68 0.19 27);
+  --success: oklch(0.7 0.15 150);
+  --warning: oklch(0.78 0.13 75);
+  --primary: oklch(0.639 0.182 45);
+  --primary-foreground: var(--brand-cioccolato);
+  --accent: color-mix(in oklch, var(--primary) 18%, var(--background));
+  --accent-foreground: var(--brand-crema);
+}
+/* tavolozza dei colori principali selezionabili */
+[data-accent='arancio'] {
+  --primary: oklch(0.579 0.164 45);
+} /* #C55104 4.6:1 su bianco */
+.dark[data-accent='arancio'] {
+  --primary: oklch(0.639 0.182 45);
+} /* #E15E02 4.61:1 con testo Cioccolato */
+[data-accent='pomodoro'] {
+  --primary: oklch(0.586 0.2 27);
+} /* #D93733 4.61:1 su bianco */
+.dark[data-accent='pomodoro'] {
+  --primary: oklch(0.645 0.2 27);
+} /* #EF4D45 4.61:1 con testo Cioccolato */
+[data-accent='lampone'] {
+  --primary: oklch(0.589 0.2 358);
+} /* #D2367C 4.6:1 su bianco */
+.dark[data-accent='lampone'] {
+  --primary: oklch(0.647 0.2 358);
+} /* #E74B8E 4.6:1 con testo Cioccolato */
+[data-accent='melanzana'] {
+  --primary: oklch(0.582 0.17 310);
+} /* #9958C5 4.61:1 su bianco */
+.dark[data-accent='melanzana'] {
+  --primary: oklch(0.64 0.17 310);
+} /* #AC6AD8 4.61:1 con testo Cioccolato */
+[data-accent='mirtillo'] {
+  --primary: oklch(0.569 0.18 262);
+} /* #3770DF 4.61:1 su bianco */
+.dark[data-accent='mirtillo'] {
+  --primary: oklch(0.627 0.18 262);
+} /* #4882F3 4.61:1 con testo Cioccolato */
+[data-accent='menta'] {
+  --primary: oklch(0.55 0.098 180);
+} /* #098474 4.61:1 su bianco */
+.dark[data-accent='menta'] {
+  --primary: oklch(0.607 0.11 180);
+} /* #019785 4.6:1 con testo Cioccolato */
+[data-accent='basilico'] {
+  --primary: oklch(0.546 0.15 150);
+} /* #01873D 4.61:1 su bianco */
+.dark[data-accent='basilico'] {
+  --primary: oklch(0.604 0.16 150);
+} /* #169B49 4.61:1 con testo Cioccolato */
+[data-accent='pistacchio'] {
+  --primary: oklch(0.552 0.144 128);
+} /* #598101 4.61:1 su bianco */
+.dark[data-accent='pistacchio'] {
+  --primary: oklch(0.61 0.15 128);
+} /* #69931A 4.6:1 con testo Cioccolato */
+[data-accent='zafferano'] {
+  --primary: oklch(0.567 0.118 75);
+} /* #9E6B06 4.61:1 su bianco */
+.dark[data-accent='zafferano'] {
+  --primary: oklch(0.627 0.132 75);
+} /* #B67B01 4.62:1 con testo Cioccolato */
+[data-accent='cacao'] {
+  --primary: oklch(0.568 0.07 50);
+} /* #996B51 4.61:1 su bianco */
+.dark[data-accent='cacao'] {
+  --primary: oklch(0.627 0.07 50);
+} /* #AB7C62 4.62:1 con testo Cioccolato */
+/* dimensione del testo: tutta la UI è in rem */
+html[data-text='sm'] {
+  font-size: 87.5%;
+}
+html[data-text='md'] {
+  font-size: 100%;
+}
+html[data-text='lg'] {
+  font-size: 112.5%;
+}
+html[data-text='xl'] {
+  font-size: 125%;
+}
+/* densità compatta: meno spazio, ma target touch di 44px restano su schermi touch */
+[data-density='compact'] {
+  --control-h: 2.25rem;
+  --gap: 0.625rem;
+  --pad-card: 0.875rem;
+}
+@media (pointer: coarse) {
+  [data-density='compact'] {
+    --control-h: 2.75rem;
+  }
+}
+/* alto contrasto */
+[data-contrast='high'] {
+  --muted-foreground: var(--foreground);
+  --border: oklch(0.45 0.03 45);
+  --input: oklch(0.4 0.03 45);
+}
+.dark[data-contrast='high'] {
+  --border: oklch(0.75 0.03 60);
+  --input: oklch(0.8 0.03 60);
+}
+[data-contrast='high'] :focus-visible {
+  outline-width: 3px;
+}
+/* font ad alta leggibilità */
+[data-font='hyperlegible'] {
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
+/* riduci animazioni: forzato dall'utente o dal sistema */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+  }
+}
+[data-motion='reduce'] {
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+}
+[data-motion='reduce'] *,
+[data-motion='reduce'] *::before,
+[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

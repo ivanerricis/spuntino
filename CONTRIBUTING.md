@@ -1,0 +1,25 @@
+# Contribuire a Spuntino
+
+Grazie per l'interesse! Prima di aprire una pull request:
+
+1. Apri una issue per discutere modifiche non banali.
+2. Crea un branch dal `main` e mantieni le modifiche piccole e mirate.
+3. Prima di proporre la PR, verifica che passino tutti i controlli:
+   `pnpm lint && pnpm typecheck && pnpm check:domain && pnpm test && pnpm build && pnpm test:e2e`
+4. Aggiorna `CHANGELOG.md` nella sezione **Non rilasciato**.
+
+## Regole del progetto
+- **TypeScript rigoroso**, input validati con Zod lato server.
+- **UI:**
+  - componenti shadcn/ui quando possibile;
+  - esiti delle operazioni con i toast Sonner;
+  - icone solo **Phosphor**: Lucide è vietato e bloccato dal lint;
+  - nessun messaggio d'errore deve spostare il layout;
+  - ogni testo va in `src/client/i18n/locales/it.json` **e** `en.json`.
+- **Nessun dominio scritto a mano:** solo percorsi relativi lato client e `APP_BASE_URL` lato server.
+- **Nessun segreto** nel codice, nei test o nei log.
+- **Dipendenze nuove:** vanno discusse prima nella issue.
+- **Migrazioni del database:** solo in avanti. Le note di migrazione vanno nel CHANGELOG.
+
+## Commit e versioni
+Versionamento semantico (`MAJOR.MINOR.PATCH`). Ogni release ha un tag `vX.Y.Z` e il workflow di release genera artefatto e note dal CHANGELOG.
