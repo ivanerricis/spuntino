@@ -3,6 +3,15 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento: [SemVer](https://semver.org/lang/it/).
 
 ## [Non rilasciato]
+### Aggiunto
+- **Schema del database** PostgreSQL con Drizzle: 15 tabelle, vincoli `CHECK` sulle regole dei luoghi, indici per utente, ricerca trigram (`pg_trgm`) e cestino dei luoghi di 30 giorni. Dettagli in `docs/schema-db.md`.
+- **Migrazioni:** si applicano in avanti all'avvio dell'app o con `spuntino db migrate`. Un lock impedisce due migrazioni in parallelo.
+- **Dati iniziali:** categoria "Cibo" con 15 sottocategorie.
+- **Avvio e controlli:** `/readyz` controlla il database. In produzione `DATABASE_URL` è obbligatoria.
+- **Sviluppo e test:** PostgreSQL di sviluppo in Docker (`pnpm db:up`) e test di integrazione su un PostgreSQL reale, sia in locale sia in CI.
+
+### Note di migrazione
+- Serve PostgreSQL 13 o successivo (consigliato 17). La migrazione `0000` crea l'estensione `pg_trgm`, inclusa nei pacchetti PostgreSQL di Debian.
 
 ## [0.1.0] - Fase 1
 ### Aggiunto

@@ -19,6 +19,9 @@ const envSchema = z
     STATIC_DIR: z.string().default('dist/client'),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
+      ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'In produzione DATABASE_URL è obbligatoria' });
+    }
     const url = new URL(env.APP_BASE_URL);
     if (env.NODE_ENV === 'production' && url.protocol !== 'https:') {
       ctx.addIssue({

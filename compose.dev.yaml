@@ -1,0 +1,19 @@
+# Local development only: PostgreSQL 17 like Debian 13. Production runs PostgreSQL directly in the LXC, no Docker.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: spuntino
+      POSTGRES_PASSWORD: spuntino-dev-only
+      POSTGRES_DB: spuntino
+    command: ['postgres', '-c', 'shared_buffers=64MB', '-c', 'max_connections=20', '-c', 'work_mem=4MB']
+    ports: ['127.0.0.1:5434:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/dev-db-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U spuntino -d spuntino']
+      interval: 2s
+      retries: 30
+volumes:
+  pgdata:

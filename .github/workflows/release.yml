@@ -30,7 +30,7 @@ jobs:
         run: |
           NAME="spuntino-${GITHUB_REF_NAME}-linux-x64"
           mkdir -p "out/${NAME}"
-          cp -r dist package.json pnpm-lock.yaml LICENSE README.md CHANGELOG.md .env.example "out/${NAME}/"
+          cp -r dist drizzle package.json pnpm-lock.yaml LICENSE README.md CHANGELOG.md .env.example "out/${NAME}/"
           cd "out/${NAME}" && pnpm install --prod --frozen-lockfile --ignore-scripts=false && cd ..
           tar -czf "${NAME}.tar.gz" "${NAME}"
           sha256sum "${NAME}.tar.gz" > SHA256SUMS

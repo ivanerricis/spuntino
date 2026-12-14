@@ -4,7 +4,7 @@ import pino, { type Logger } from 'pino';
  * Paths that must never reach the logs. Covers credentials, 2FA codes, session tokens and SMB secrets.
  * Wildcards reach one level only: the real rule is NEVER log request bodies or whole user objects,
  * log explicit fields instead. Generic names such as `code` are not redacted on purpose, so error codes
- * (ENOENT, Postgres 23505…) stay visible. Tested in logger.test.ts: add a test when adding a path.
+ * (ENOENT, Postgres 23505...) stay visible. Tested in logger.test.ts: add a test when adding a path.
  */
 export const REDACT_PATHS = [
   'password',

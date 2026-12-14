@@ -10,6 +10,9 @@ const ALLOW = [
   /^https?:\/\/[a-z0-9.-]+\.(test|example)(\/|$|:)/i, // reserved test domains in tests
   /^https:\/\/ui\.shadcn\.com\/schema\.json$/,
   /^https:\/\/(www\.)?openstreetmap\.org\/copyright/,
+  // Default third-party map services (admin can change them from the UI); not the app's own domain.
+  /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/,
+  /^https:\/\/nominatim\.openstreetmap\.org$/,
 ];
 const URL_RE = /https?:\/\/[^\s'"`)<>]+/g;
 const files = [];

@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
-      # Used by integration tests from Phase 2 on; idle until then.
+      # Real PostgreSQL 17 for the integration tests (same major as Debian 13).
       postgres:
         image: postgres:17-alpine
         env:
@@ -29,7 +29,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U spuntino" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://spuntino:spuntino-ci-only@localhost:5432/spuntino_test
+      TEST_DATABASE_URL: postgres://spuntino:spuntino-ci-only@localhost:5432/spuntino_test
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4

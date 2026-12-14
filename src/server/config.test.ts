@@ -23,7 +23,15 @@ describe('loadConfig', () => {
 
   it('requires https in production', () => {
     expect(() => loadConfig({ APP_BASE_URL: 'http://x.test', NODE_ENV: 'production' })).toThrow(/https/);
-    expect(loadConfig({ APP_BASE_URL: 'https://x.test', NODE_ENV: 'production' }).isProduction).toBe(true);
+    expect(
+      loadConfig({ APP_BASE_URL: 'https://x.test', NODE_ENV: 'production', DATABASE_URL: 'postgres:///x' })
+        .isProduction,
+    ).toBe(true);
+  });
+
+  it('requires DATABASE_URL in production only', () => {
+    expect(() => loadConfig({ APP_BASE_URL: 'https://x.test', NODE_ENV: 'production' })).toThrow(/DATABASE_URL/);
+    expect(loadConfig({ APP_BASE_URL: 'https://x.test' }).DATABASE_URL).toBeUndefined();
   });
 
   it('strips the trailing slash', () => {

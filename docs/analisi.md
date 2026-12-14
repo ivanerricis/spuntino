@@ -938,3 +938,10 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
   - alcune direttive di hardening systemd (`ProtectKernel*`, `PrivateDevices`, `SystemCallFilter`) possono fallire dentro l'LXC: l'unit avrà una variante per LXC, documentata;
   - gli aggiornamenti dell'OS si fanno nel CT; i backup del CT con vzdump di Proxmox restano consigliati come livello in più.
 - **Niente Docker in produzione:** Node e Postgres sono installati direttamente nel CT, per stare leggeri.
+
+### 22.7 Schema del database (14/12/2026)
+- **Schema approvato:** 15 tabelle, descritte in [schema-db.md](schema-db.md).
+- **Ricerca "contiene":** indice trigram con `pg_trgm` su nome, città e recensione.
+- **Cancellazione di un luogo:** **cestino per 30 giorni**, poi cancellazione definitiva con le foto.
+- **Database di sviluppo:** PostgreSQL 17 in Docker (`compose.dev.yaml`, porta 5434), **solo in sviluppo**.
+

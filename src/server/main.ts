@@ -1,10 +1,12 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { ConfigError, loadConfig } from './config';
+import { createDatabase } from './db/client';
+import { runMigrations } from './db/migrate';
 import { createLogger } from './logger';
 import { APP_VERSION } from './version';
 
-function start() {
+async function start() {
   let config;
   try {
     config = loadConfig();
@@ -17,7 +19,25 @@ function start() {
   }
 
   const logger = createLogger(config.LOG_LEVEL);
-  const app = createApp({ config, logger });
+
+  let database: ReturnType<typeof createDatabase> | undefined;
+  if (config.DATABASE_URL) {
+    try {
+      await runMigrations(config.DATABASE_URL);
+    } catch (err) {
+      logger.fatal({ err }, 'migrazioni del database non riuscite');
+      process.exit(1);
+    }
+    database = createDatabase(config.DATABASE_URL);
+  } else {
+    logger.warn('DATABASE_URL non impostata: avvio senza database (solo sviluppo)');
+  }
+
+  const app = createApp({
+    config,
+    logger,
+    readinessChecks: database ? { database: database.ping } : {},
+  });
 
   const server = serve({ fetch: app.fetch, hostname: config.HOST, port: config.PORT }, (info) => {
     logger.info(
@@ -28,11 +48,13 @@ function start() {
 
   const shutdown = (signal: string) => {
     logger.info({ signal }, 'arresto in corso');
-    server.close(() => process.exit(0));
+    server.close(() => {
+      void (database?.close() ?? Promise.resolve()).finally(() => process.exit(0));
+    });
     setTimeout(() => process.exit(1), 10_000).unref();
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-start();
+void start();
