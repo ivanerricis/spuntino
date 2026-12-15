@@ -1,6 +1,8 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@shared/constants';
+import adminEn from './locales/admin.en.json';
+import adminIt from './locales/admin.it.json';
 import en from './locales/en.json';
 import it from './locales/it.json';
 import placesEn from './locales/places.en.json';
@@ -21,10 +23,11 @@ function merge(...trees: Tree[]): Tree {
   return out;
 }
 
-// shell.*.json: navigation, pages and appearance; places.*.json: places, categories, photos, map, trash, profile.
+// shell.*.json: navigation, pages and appearance; places.*.json: places, categories, photos, map, trash, profile;
+// admin.*.json: administration area and the user's own account (export, deletion).
 export const resources = {
-  it: { translation: merge(it, shellIt, placesIt) },
-  en: { translation: merge(en, shellEn, placesEn) },
+  it: { translation: merge(it, shellIt, placesIt, adminIt) },
+  en: { translation: merge(en, shellEn, placesEn, adminEn) },
 } as const;
 
 const STORAGE_KEY = 'spuntino:locale';

@@ -1,5 +1,9 @@
 import {
   CaretRight,
+  ChartBar,
+  MapTrifold,
+  Notebook,
+  Users,
   Info,
   PaintBrush,
   ShieldCheck,
@@ -22,6 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { LanguageToggle } from '@/components/language-toggle';
 import { apiFetch } from '@/lib/api';
 import { authApi, signedOut, useMe } from '@/lib/auth';
+import { ADMIN_PATH } from '@/routes/admin/shared';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -55,15 +60,47 @@ export function SettingsPage() {
             hint={t('pages.settings.categoriesHint')}
           />
           <SettingsLink to="/cestino" icon={Trash} title={t('trash.title')} hint={t('pages.settings.trashHint')} />
-          {me.data?.role === 'admin' ? (
-            <SettingsLink
-              to="/impostazioni/categorie-comuni"
-              icon={SquaresFour}
-              title={t('pages.settings.commonCategories')}
-              hint={t('pages.settings.commonCategoriesHint')}
-            />
-          ) : null}
         </Card>
+
+        {me.data?.role === 'admin' ? (
+          <section aria-labelledby="admin-group" className="space-y-2">
+            <h2 id="admin-group" className="px-1 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+              {t('admin.group')}
+            </h2>
+            <Card className="gap-0 divide-y p-0">
+              <SettingsLink
+                to={ADMIN_PATH}
+                icon={ChartBar}
+                title={t('admin.nav.summary')}
+                hint={t('admin.nav.summaryHint')}
+              />
+              <SettingsLink
+                to={`${ADMIN_PATH}/utenti`}
+                icon={Users}
+                title={t('admin.nav.users')}
+                hint={t('admin.nav.usersHint')}
+              />
+              <SettingsLink
+                to={`${ADMIN_PATH}/registro`}
+                icon={Notebook}
+                title={t('admin.nav.audit')}
+                hint={t('admin.nav.auditHint')}
+              />
+              <SettingsLink
+                to={`${ADMIN_PATH}/mappe`}
+                icon={MapTrifold}
+                title={t('admin.nav.maps')}
+                hint={t('admin.nav.mapsHint')}
+              />
+              <SettingsLink
+                to="/impostazioni/categorie-comuni"
+                icon={SquaresFour}
+                title={t('pages.settings.commonCategories')}
+                hint={t('pages.settings.commonCategoriesHint')}
+              />
+            </Card>
+          </section>
+        ) : null}
 
         <Card className="gap-3 px-5 py-4">
           <h2 id="lang-label" className="flex items-center gap-2 font-semibold">

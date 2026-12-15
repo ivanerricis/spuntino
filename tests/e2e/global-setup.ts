@@ -2,18 +2,37 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { request } from '@playwright/test';
 import { eq } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
+import { base32Encode } from '../../src/server/auth/base32';
 import { hashPassword } from '../../src/server/auth/password';
+import { encrypt, keyFromBase64 } from '../../src/server/auth/secret-box';
+import { totpCode } from '../../src/server/auth/totp';
 import { createDatabase } from '../../src/server/db/client';
 import { uuidv7 } from '../../src/server/db/ids';
-import { users } from '../../src/server/db/schema';
-import { E2E_BASE_URL, E2E_PASSWORD, E2E_USER, STORAGE_STATE, e2eDatabaseUrl } from './e2e-env';
+import { authThrottle, sessions, totpCredentials, users } from '../../src/server/db/schema';
+import {
+  ADMIN_STORAGE_STATE,
+  E2E_ADMIN,
+  E2E_ADMIN_PASSWORD,
+  E2E_BASE_URL,
+  E2E_PASSWORD,
+  E2E_SECRET_KEY,
+  E2E_USER,
+  STORAGE_STATE,
+  e2eDatabaseUrl,
+} from './e2e-env';
 
-/** Fresh e2e database state: one ordinary user (no 2FA, no pending steps), signed in once for all tests. */
+/**
+ * Fresh e2e database state, signed in once for all tests: one ordinary user (no 2FA, no pending steps)
+ * and one admin with 2FA whose session is already re-authenticated (the admin specs do not type codes).
+ */
 export default async function globalSetup() {
   // The web server already created and migrated the database (prepare-db.mjs + startup migrations).
   const url = e2eDatabaseUrl();
   const { db, close } = createDatabase(url, { max: 1 });
   try {
+    // Failed attempts of earlier runs (all from 127.0.0.1) must not lock this run out.
+    await db.delete(authThrottle);
     await db.delete(users).where(eq(users.username, E2E_USER)); // sessions and prefs go with it (cascade)
     await db.insert(users).values({
       id: uuidv7(),
@@ -23,14 +42,43 @@ export default async function globalSetup() {
       mustChangePassword: false,
       mustSetup2fa: false,
     });
+    await db.delete(users).where(eq(users.username, E2E_ADMIN));
+    const adminId = uuidv7();
+    await db.insert(users).values({
+      id: adminId,
+      username: E2E_ADMIN,
+      passwordHash: await hashPassword(E2E_ADMIN_PASSWORD),
+      role: 'admin',
+      mustChangePassword: false,
+      mustSetup2fa: false,
+    });
+    const secret = randomBytes(20);
+    await db.insert(totpCredentials).values({
+      userId: adminId,
+      secretEnc: encrypt(keyFromBase64(E2E_SECRET_KEY), base32Encode(secret)),
+      confirmedAt: new Date(),
+    });
+    await signIn(E2E_USER, E2E_PASSWORD, STORAGE_STATE);
+    await signIn(E2E_ADMIN, E2E_ADMIN_PASSWORD, ADMIN_STORAGE_STATE, secret);
+    // Sensitive admin actions need a recent re-authentication: grant it for the whole run.
+    await db
+      .update(sessions)
+      .set({ elevatedUntil: new Date(Date.now() + 60 * 60_000) })
+      .where(eq(sessions.userId, adminId));
   } finally {
     await close();
   }
+}
 
+async function signIn(username: string, password: string, statePath: string, totpSecret?: Buffer) {
   const ctx = await request.newContext({ baseURL: E2E_BASE_URL, extraHTTPHeaders: { Origin: E2E_BASE_URL } });
-  const res = await ctx.post('/api/auth/login', { data: { username: E2E_USER, password: E2E_PASSWORD } });
+  const res = await ctx.post('/api/auth/login', { data: { username, password } });
   if (!res.ok()) throw new Error(`e2e login failed: ${res.status()} ${await res.text()}`);
-  mkdirSync(dirname(STORAGE_STATE), { recursive: true });
-  await ctx.storageState({ path: STORAGE_STATE });
+  if (totpSecret) {
+    const code = await ctx.post('/api/auth/2fa', { data: { code: totpCode(totpSecret, new Date()) } });
+    if (!code.ok()) throw new Error(`e2e 2FA failed: ${code.status()} ${await code.text()}`);
+  }
+  mkdirSync(dirname(statePath), { recursive: true });
+  await ctx.storageState({ path: statePath });
   await ctx.dispose();
 }

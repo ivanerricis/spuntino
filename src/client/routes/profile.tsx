@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { profileRequest, type ProfileDto } from '@shared/profile';
+import { AccountSection } from '@/components/account-section';
 import { Avatar } from '@/components/avatar';
 import { AvatarPicker } from '@/components/avatar-picker';
 import { FormField, issuesToFields } from '@/components/form-field';
@@ -87,6 +88,7 @@ export function ProfilePage() {
               </div>
             </Card>
             <Stats profile={profile.data} />
+            <AccountSection username={profile.data.username} />
           </div>
           <ProfileForm profile={profile.data} />
         </div>

@@ -5,6 +5,11 @@ import { AppShell } from '@/components/app-shell';
 import { AuthGate } from '@/components/auth/auth-gate';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { AdminAuditPage } from '@/routes/admin/audit';
+import { AdminMapsPage } from '@/routes/admin/maps';
+import { AdminSummaryPage } from '@/routes/admin/summary';
+import { AdminUserPage } from '@/routes/admin/user-detail';
+import { AdminUsersPage } from '@/routes/admin/users';
 import { AppearancePage } from '@/routes/appearance';
 import { NotFoundPage } from '@/routes/not-found';
 import { CommonCategoriesPage, MyCategoriesPage } from '@/routes/categories';
@@ -55,6 +60,11 @@ export function App() {
                 <Route path="impostazioni/sicurezza/:section?" element={<SecurityPage />} />
                 <Route path="impostazioni/categorie" element={<MyCategoriesPage />} />
                 <Route path="impostazioni/categorie-comuni" element={<CommonCategoriesPage />} />
+                <Route path="impostazioni/amministrazione" element={<AdminSummaryPage />} />
+                <Route path="impostazioni/amministrazione/utenti" element={<AdminUsersPage />} />
+                <Route path="impostazioni/amministrazione/utenti/:id" element={<AdminUserPage />} />
+                <Route path="impostazioni/amministrazione/registro" element={<AdminAuditPage />} />
+                <Route path="impostazioni/amministrazione/mappe" element={<AdminMapsPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </AppShell>

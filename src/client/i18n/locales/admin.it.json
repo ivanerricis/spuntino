@@ -1,0 +1,215 @@
+{
+  "apiErrors": {
+    "user_exists": "Esiste già un utente con questo nome.",
+    "last_admin": "Serve almeno un altro amministratore attivo.",
+    "self_action": "Non puoi farlo sul tuo account da qui."
+  },
+  "admin": {
+    "group": "Amministrazione",
+    "back": "Amministrazione",
+    "backSettings": "Impostazioni",
+    "adminOnly": "Questa sezione è riservata agli amministratori.",
+    "loadError": "Non è stato possibile caricare i dati.",
+    "nav": {
+      "summary": "Riepilogo",
+      "summaryHint": "Utenti, luoghi, foto e accessi",
+      "users": "Utenti",
+      "usersHint": "Crea account, ruoli, password e 2FA",
+      "audit": "Registro attività",
+      "auditHint": "Chi ha fatto cosa, ultimi 90 giorni",
+      "maps": "Mappe",
+      "mapsHint": "Server delle mappe e ricerca indirizzi"
+    },
+    "summary": {
+      "title": "Riepilogo",
+      "intro": "Lo stato dell'istanza in breve.",
+      "activeUsers": "Utenti attivi",
+      "usersDetail": "{{admins}} admin · {{disabled}} disattivati · {{pending}} in cancellazione",
+      "without2fa": "Senza 2FA",
+      "without2faDetail": "Utenti attivi senza verifica in due passaggi",
+      "places": "Luoghi",
+      "placesDetail": "{{visited}} visitati · {{trashed}} nel cestino",
+      "photos": "Foto",
+      "photosDetail": "{{size}} occupati da foto e immagini",
+      "failedLogins": "Accessi falliti",
+      "failedLoginsDetail": "Ultime 24 ore",
+      "auditEntries": "Voci nel registro",
+      "auditEntriesDetail": "Conservate 90 giorni"
+    },
+    "users": {
+      "title": "Utenti",
+      "intro": "Gli account si creano solo da qui: nessuna registrazione pubblica.",
+      "new": "Nuovo utente",
+      "search": "Cerca utenti",
+      "searchPlaceholder": "Nome utente o nome visualizzato",
+      "filterAll": "Tutti",
+      "empty": "Nessun utente trovato.",
+      "you": "tu",
+      "role": {
+        "user": "Utente",
+        "admin": "Amministratore"
+      },
+      "status": {
+        "active": "Attivo",
+        "disabled": "Disattivato",
+        "pending_deletion": "In cancellazione"
+      },
+      "noTwoFactor": "Senza 2FA",
+      "tempPassword": "Password temporanea",
+      "lastLogin": "Ultimo accesso: {{when}}",
+      "neverLogged": "Mai entrato",
+      "placesCount_one": "{{count}} luogo",
+      "placesCount_other": "{{count}} luoghi",
+      "purgeOn": "Cancellato definitivamente il {{date}}",
+      "createTitle": "Nuovo utente",
+      "createText": "Riceverà una password temporanea da cambiare al primo accesso.",
+      "username": "Nome utente",
+      "usernameHint": "3-32 caratteri: lettere minuscole, numeri, punto, trattino.",
+      "roleLabel": "Ruolo",
+      "adminRoleHint": "Gli amministratori devono attivare la 2FA al primo accesso.",
+      "create": "Crea utente",
+      "created": "Utente creato",
+      "passwordTitle": "Password temporanea di {{username}}",
+      "passwordText": "Comunicala all'utente in modo sicuro. Non verrà mostrata di nuovo.",
+      "copy": "Copia",
+      "copied": "Password copiata",
+      "copyFailed": "Copia non riuscita: selezionala e copiala a mano.",
+      "passwordDone": "Fatto, l'ho salvata",
+      "detailTitle": "Account",
+      "actions": "Azioni",
+      "makeAdmin": "Rendi amministratore",
+      "makeUser": "Rendi utente",
+      "roleChanged": "Ruolo aggiornato",
+      "disable": "Disattiva",
+      "enable": "Riattiva",
+      "disabled": "Account disattivato",
+      "enabled": "Account riattivato",
+      "resetPassword": "Reimposta password",
+      "resetPasswordTitle": "Reimpostare la password di {{username}}?",
+      "resetPasswordText": "La password attuale smette di funzionare e tutti i dispositivi vengono disconnessi.",
+      "reset2fa": "Reimposta 2FA",
+      "reset2faTitle": "Reimpostare la 2FA di {{username}}?",
+      "reset2faText": "Codici e app di autenticazione vengono rimossi e tutti i dispositivi disconnessi.",
+      "reason": "Motivo",
+      "reasonHint": "Finisce nel registro attività (es. \"telefono perso\").",
+      "reset2faDone": "2FA reimpostata",
+      "delete": "Elimina account",
+      "deleteTitle": "Eliminare l'account di {{username}}?",
+      "deleteText": "L'account viene disattivato subito e cancellato con tutti i suoi dati dopo 30 giorni. Fino ad allora puoi annullare.",
+      "deleted": "Account in cancellazione",
+      "cancelDeletion": "Annulla cancellazione",
+      "deletionCancelled": "Cancellazione annullata",
+      "selfNote": "Questo è il tuo account: ruolo, password e 2FA si gestiscono da Impostazioni → Sicurezza.",
+      "viewPlaces": "Vedi i luoghi",
+      "placesTitle": "Luoghi di {{username}}",
+      "placesIntro": "Sola lettura. Ogni consultazione viene registrata nel registro attività.",
+      "noPlaces": "Nessun luogo salvato.",
+      "photos_one": "{{count}} foto",
+      "photos_other": "{{count}} foto",
+      "filterStatus": "Stato"
+    },
+    "audit": {
+      "title": "Registro attività",
+      "intro": "Accessi e operazioni sensibili degli ultimi 90 giorni.",
+      "filterUser": "Utente",
+      "filterUserPlaceholder": "Nome utente",
+      "filterAction": "Tipo",
+      "filterResult": "Esito",
+      "any": "Tutti",
+      "groups": {
+        "auth": "Accessi e sicurezza",
+        "user": "Gestione utenti",
+        "category": "Categorie",
+        "maps": "Mappe",
+        "places": "Consultazioni"
+      },
+      "result": {
+        "ok": "Riuscito",
+        "denied": "Negato",
+        "error": "Errore"
+      },
+      "system": "Sistema",
+      "empty": "Nessuna attività con questi filtri.",
+      "more": "Carica altre",
+      "on": "su {{target}}",
+      "ip": "Rete {{ip}}",
+      "actions": {
+        "auth": {
+          "login": "Accesso",
+          "login_locked": "Accesso bloccato",
+          "2fa_enabled": "2FA attivata",
+          "2fa_disabled": "2FA disattivata",
+          "2fa_failed": "Codice 2FA errato",
+          "recovery_code_used": "Codice di recupero usato",
+          "recovery_codes_regenerated": "Nuovi codici di recupero",
+          "password_changed": "Password cambiata",
+          "password_reset": "Password reimpostata",
+          "reauth": "Conferma identità",
+          "sessions_revoked": "Dispositivi disconnessi"
+        },
+        "user": {
+          "create": "Utente creato",
+          "role_changed": "Ruolo cambiato",
+          "disabled": "Account disattivato",
+          "enabled": "Account riattivato",
+          "2fa_reset": "2FA reimpostata",
+          "deletion_requested": "Cancellazione richiesta",
+          "deletion_cancelled": "Cancellazione annullata",
+          "purged": "Account cancellato",
+          "data_exported": "Dati esportati"
+        },
+        "places": {
+          "admin_view": "Luoghi consultati da un admin"
+        },
+        "maps": {
+          "configured": "Mappe configurate"
+        },
+        "category": {
+          "created": "Categoria creata",
+          "updated": "Categoria modificata",
+          "archived": "Categoria archiviata",
+          "deleted": "Categoria eliminata",
+          "places_moved": "Luoghi spostati",
+          "reordered": "Categorie riordinate"
+        },
+        "profile": {
+          "updated": "Profilo aggiornato"
+        }
+      }
+    },
+    "maps": {
+      "title": "Mappe",
+      "intro": "Da dove arrivano le mappe e la ricerca degli indirizzi. Il browser carica le immagini della mappa direttamente da questo server.",
+      "tileUrl": "Indirizzo delle tessere",
+      "tileUrlHint": "https, con {z}, {x} e {y}. Può contenere {s} per i sottodomini.",
+      "attribution": "Attribuzione",
+      "attributionHint": "Mostrata sulla mappa: rispetta la licenza del fornitore.",
+      "geocoderUrl": "Servizio di ricerca indirizzi",
+      "geocoderUrlHint": "Compatibile Nominatim. Le ricerche passano dal server di Spuntino.",
+      "geocoding": "Ricerca indirizzi attiva",
+      "geocodingHint": "Spenta: niente ricerca e niente compilazione automatica dal punto sulla mappa.",
+      "saved": "Impostazioni delle mappe salvate",
+      "reset": "Ripristina OpenStreetMap"
+    },
+    "errors": {
+      "username_taken": "Nome già usato.",
+      "https_required": "Serve un indirizzo https valido.",
+      "tile_placeholders": "Mancano {z}, {x} o {y}.",
+      "confirm_username": "Non corrisponde al tuo nome utente.",
+      "reason_short": "Scrivi almeno 5 caratteri."
+    }
+  },
+  "account": {
+    "title": "Il tuo account",
+    "export": "Esporta i miei dati",
+    "exportHint": "Un file JSON con profilo, luoghi, recensioni e categorie.",
+    "exported": "Esportazione scaricata",
+    "delete": "Elimina il mio account",
+    "deleteHint": "Disattivato subito, cancellato dopo 30 giorni.",
+    "deleteTitle": "Eliminare il tuo account?",
+    "deleteText": "Esci subito da tutti i dispositivi. Dopo 30 giorni l'account viene cancellato con luoghi, foto e recensioni. Per annullare prima, chiedi a un amministratore.",
+    "exportFirst": "Prima puoi esportare i tuoi dati.",
+    "confirmLabel": "Scrivi {{username}} per confermare",
+    "confirm": "Elimina account"
+  }
+}

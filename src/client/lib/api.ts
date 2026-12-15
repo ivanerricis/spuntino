@@ -18,6 +18,25 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** The API error envelope of a failed response as an ApiRequestError. */
+export async function errorFrom(res: Response): Promise<ApiRequestError> {
+  let body: Partial<ApiError> = {};
+  try {
+    body = (await res.json()) as ApiError;
+  } catch {
+    /* not JSON */
+  }
+  const retryHeader = Number(res.headers.get('Retry-After'));
+  return new ApiRequestError(
+    res.status,
+    body.error?.code ?? 'http_error',
+    body.error?.message ?? res.statusText,
+    body.error?.requestId ?? res.headers.get(REQUEST_ID_HEADER) ?? undefined,
+    body.error?.fields ?? {},
+    body.error?.retryAfter ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
+  );
+}
+
 /** Same-origin JSON fetch. Relative URLs only: the client never knows or hardcodes the domain. */
 export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
@@ -29,23 +48,7 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
       ...init.headers,
     },
   });
-  if (!res.ok) {
-    let body: Partial<ApiError> = {};
-    try {
-      body = (await res.json()) as ApiError;
-    } catch {
-      /* not JSON */
-    }
-    const retryHeader = Number(res.headers.get('Retry-After'));
-    throw new ApiRequestError(
-      res.status,
-      body.error?.code ?? 'http_error',
-      body.error?.message ?? res.statusText,
-      body.error?.requestId ?? res.headers.get(REQUEST_ID_HEADER) ?? undefined,
-      body.error?.fields ?? {},
-      body.error?.retryAfter ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
-    );
-  }
+  if (!res.ok) throw await errorFrom(res);
   // 204 No Content (logout, revoke…): nothing to parse.
   if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
   return (await res.json()) as T;

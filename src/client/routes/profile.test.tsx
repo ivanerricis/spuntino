@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../i18n';
-import { PROFILE, bodyOf, calls, json, mockApi, openAt } from '../test/harness';
+import { PROFILE, apiError, bodyOf, calls, json, mockApi, openAt } from '../test/harness';
 
 beforeAll(() => {
   initI18n('it');
@@ -66,5 +66,65 @@ describe('Profile', () => {
     await userEvent.upload(input, new File(['x'], 'doc.pdf', { type: 'application/pdf' }), { applyAccept: false });
     expect(await screen.findByText('Formato non supportato: usa una foto JPEG, PNG o WebP.')).toBeInTheDocument();
     expect(calls(fetchMock, 'POST', '/api/profile/avatar/photo')).toHaveLength(0);
+  });
+});
+
+describe('Your account', () => {
+  it('exports my data as a file download', async () => {
+    const createObjectURL = vi.fn(() => 'blob:export');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    mockApi({
+      'GET /api/profile/export': () =>
+        new Response('{"format":"spuntino-export"}', {
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Disposition': 'attachment; filename="spuntino-mario.json"',
+          },
+        }),
+    });
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Esporta i miei dati' }));
+    expect(await screen.findByText('Esportazione scaricata')).toBeInTheDocument();
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it('shows the error when the export fails', async () => {
+    mockApi({ 'GET /api/profile/export': () => apiError(429, 'rate_limited') });
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Esporta i miei dati' }));
+    expect(await screen.findByText(/Riprova/)).toBeInTheDocument();
+  });
+
+  it('deletes my account only with my username typed, then signs me out', async () => {
+    let deleted = false;
+    const fetchMock = mockApi({
+      'POST /api/profile/delete-account': () => {
+        deleted = true;
+        return json({ purgeAfter: new Date().toISOString() });
+      },
+    });
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Elimina il mio account' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminare il tuo account?' });
+    const confirm = within(dialog).getByRole('button', { name: 'Elimina account' });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Scrivi mario per confermare' }), 'Mario');
+    await userEvent.click(confirm);
+    await waitFor(() => expect(deleted).toBe(true));
+    expect(bodyOf(calls(fetchMock, 'POST', '/api/profile/delete-account')[0]![1])).toEqual({ username: 'mario' });
+    expect(await screen.findByRole('heading', { name: 'Bentornato!' })).toBeInTheDocument();
+  });
+
+  it('cancel closes the dialog without deleting', async () => {
+    const fetchMock = mockApi({});
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Elimina il mio account' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminare il tuo account?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls(fetchMock, 'POST', '/api/profile/delete-account')).toHaveLength(0);
   });
 });

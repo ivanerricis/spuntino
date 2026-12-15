@@ -19,5 +19,8 @@ export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 export const E2E_USER = 'e2e.user';
 export const E2E_PASSWORD = 'pizza margherita sul lungomare';
 export const STORAGE_STATE = 'tests/e2e/.auth/user.json';
+export const E2E_ADMIN = 'e2e.admin';
+export const E2E_ADMIN_PASSWORD = 'gelato al pistacchio in piazza';
+export const ADMIN_STORAGE_STATE = 'tests/e2e/.auth/admin.json';
 /** One key per run is enough: the e2e server and its data are throwaway. */
 export const E2E_SECRET_KEY = (process.env.E2E_SECRET_KEY ??= randomBytes(32).toString('base64'));

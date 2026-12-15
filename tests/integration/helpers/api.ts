@@ -7,7 +7,7 @@ import type { CategoryDto } from '@shared/categories';
 import type { PlaceDto } from '@shared/places';
 import { categories } from '../../../src/server/db/schema';
 import type { FetchLike } from '../../../src/server/auth/hibp';
-import { createUser, enableTotp, makeTestApp, type Agent, type TestApp } from './auth';
+import { codeFor, createUser, enableTotp, makeTestApp, type Agent, type TestApp } from './auth';
 import { setupAuthDatabase } from './db';
 
 export interface ApiFixture {
@@ -51,9 +51,18 @@ export async function loginAdmin(t: TestApp) {
   const u = await createUser(t.db, { role: 'admin' });
   const agent = t.agent();
   await agent.login(u.username);
-  await enableTotp(agent);
+  const { secret } = await enableTotp(agent);
   if ((await agent.get('/api/auth/me')).body.step !== 'done') throw new Error('admin not fully logged in');
-  return { ...u, agent };
+  return { ...u, agent, secret };
+}
+
+/** Re-authenticates (password, plus the TOTP code when a secret is given): sensitive actions are allowed for 10 minutes. */
+export async function elevate(agent: Agent, password: string, secret?: string) {
+  // A TOTP code is accepted once: move to a fresh 30-second step.
+  agent.clock.advance(31_000);
+  const body = secret ? { password, code: codeFor(secret, agent.clock.now()) } : { password };
+  const res = await agent.post('/api/auth/reauth', body);
+  if (res.status !== 200) throw new Error(`reauth failed: ${JSON.stringify(res.body)}`);
 }
 
 /** Id of a seeded common subcategory ("pizzeria", "gelateria", ...). */

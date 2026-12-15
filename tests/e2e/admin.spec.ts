@@ -1,0 +1,159 @@
+import { randomBytes } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { ADMIN_STORAGE_STATE, E2E_BASE_URL } from './e2e-env';
+
+const uniqueName = (prefix: string) => `${prefix}${randomBytes(4).toString('hex')}`;
+const NEW_PASSWORD = 'una pizza fritta al volo';
+
+async function seriousViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  return results.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+}
+
+test.describe('administration (admin)', () => {
+  test.use({ storageState: ADMIN_STORAGE_STATE });
+
+  test('settings show the Amministrazione group and the overview numbers', async ({ page }) => {
+    await page.goto('/impostazioni');
+    const group = page.getByRole('region', { name: 'Amministrazione' });
+    await expect(group.getByRole('link', { name: /^Utenti/ })).toBeVisible();
+    await expect(group.getByRole('link', { name: /Categorie comuni/ })).toBeVisible();
+    await group.getByRole('link', { name: /Riepilogo/ }).click();
+    await expect(page.getByRole('heading', { name: 'Riepilogo', level: 1 })).toBeVisible();
+    await expect(page.getByText('Utenti attivi', { exact: true })).toBeVisible();
+    await expect(page.getByText('Accessi falliti', { exact: true })).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test('creates a user, shows the password once, then disables, resets and deletes it', async ({ page }) => {
+    const username = uniqueName('e2e.nuovo');
+    await page.goto('/impostazioni/amministrazione/utenti');
+    await page.getByRole('button', { name: 'Nuovo utente' }).click();
+    const create = page.getByRole('dialog', { name: 'Nuovo utente' });
+    await create.getByRole('textbox', { name: 'Nome utente' }).fill(username);
+    await create.getByRole('button', { name: 'Crea utente' }).click();
+
+    const shown = page.getByRole('dialog', { name: `Password temporanea di ${username}` });
+    await expect(shown.getByTestId('temporary-password')).toHaveText(/^[a-z0-9]{5}(-[a-z0-9]{5}){3}$/);
+    await expect(shown.getByRole('button', { name: 'Copia' })).toBeVisible();
+    // A tap outside must not lose the password.
+    await page.mouse.click(5, 5);
+    await expect(shown).toBeVisible();
+    await shown.getByRole('button', { name: "Fatto, l'ho salvata" }).click();
+    await expect(shown).toBeHidden();
+
+    await page.getByRole('searchbox', { name: 'Cerca utenti' }).fill(username);
+    await page.getByRole('link', { name: new RegExp(username) }).click();
+    await expect(page.getByRole('heading', { name: username, level: 1 })).toBeVisible();
+    await expect(page.getByText('Password temporanea', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Disattiva' }).click();
+    await expect(page.getByText('Disattivato', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Riattiva' }).click();
+    await expect(page.getByText('Disattivato', { exact: true })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Reimposta password' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reimposta password' }).click();
+    const again = page.getByRole('dialog', { name: `Password temporanea di ${username}` });
+    await expect(again.getByTestId('temporary-password')).toBeVisible();
+    await again.getByRole('button', { name: "Fatto, l'ho salvata" }).click();
+
+    await page.getByRole('button', { name: 'Elimina account' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Elimina account' }).click();
+    await expect(page.getByText('In cancellazione', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Cancellato definitivamente il/)).toBeVisible();
+    await page.getByRole('button', { name: 'Annulla cancellazione' }).click();
+    await expect(page.getByText('In cancellazione', { exact: true })).toBeHidden();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test('the activity log lists what happened and filters by type', async ({ page }) => {
+    await page.goto('/impostazioni/amministrazione/registro');
+    await expect(page.getByRole('heading', { name: 'Registro attività', level: 1 })).toBeVisible();
+    await expect(page.getByRole('listitem').first()).toBeVisible();
+    await page.getByRole('combobox', { name: 'Tipo' }).click();
+    await page.getByRole('option', { name: 'Accessi e sicurezza' }).click();
+    await expect(page).toHaveURL(/tipo=auth/);
+    await expect(page.getByRole('listitem').filter({ hasText: 'Accesso' }).first()).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test('map settings load and save', async ({ page }, info) => {
+    // Shared instance setting: saved once per run.
+    test.skip(info.project.name !== 'desktop-chromium', 'runs once');
+    await page.goto('/impostazioni/amministrazione/mappe');
+    const tiles = page.getByRole('textbox', { name: 'Indirizzo delle tessere' });
+    await expect(tiles).toHaveValue(/\{z\}\/\{x\}\/\{y\}/);
+    await tiles.fill('http://non-sicuro.invalid/{z}/{x}/{y}.png');
+    await page.getByRole('button', { name: 'Salva' }).click();
+    await expect(page.getByText('Serve un indirizzo https valido.')).toBeVisible();
+    await page.getByRole('button', { name: 'Ripristina OpenStreetMap' }).click();
+    await page.getByRole('button', { name: 'Salva' }).click();
+    await expect(page.getByText('Impostazioni delle mappe salvate')).toBeVisible();
+  });
+});
+
+test.describe('administration (plain user)', () => {
+  test('no Amministrazione group and no admin pages', async ({ page }) => {
+    await page.goto('/impostazioni');
+    await expect(page.getByRole('heading', { name: 'Impostazioni', level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Amministrazione' })).toHaveCount(0);
+    await page.goto('/impostazioni/amministrazione/utenti');
+    await expect(page.getByText('Questa sezione è riservata agli amministratori.')).toBeVisible();
+    expect((await page.request.get('/api/admin/users')).status()).toBe(403);
+  });
+
+  test('exports my data as a JSON file', async ({ page }) => {
+    await page.goto('/profilo');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Esporta i miei dati' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^spuntino-e2e\.user-\d{4}-\d{2}-\d{2}\.json$/);
+  });
+});
+
+test.describe('deleting my own account', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('needs my password and my username typed, then signs me out', async ({ browser, page }) => {
+    // A throwaway account made by the admin through the API.
+    const admin = await browser.newContext({ storageState: ADMIN_STORAGE_STATE });
+    const username = uniqueName('e2e.via');
+    const created = await admin.request.post('/api/admin/users', {
+      data: { username, role: 'user' },
+      headers: { Origin: E2E_BASE_URL },
+    });
+    expect(created.status()).toBe(201);
+    const { temporaryPassword } = (await created.json()) as { temporaryPassword: string };
+    await admin.close();
+
+    const headers = { Origin: E2E_BASE_URL };
+    expect(
+      (await page.request.post('/api/auth/login', { data: { username, password: temporaryPassword }, headers })).ok(),
+    ).toBe(true);
+    const changed = await page.request.post('/api/auth/password', {
+      data: { currentPassword: temporaryPassword, newPassword: NEW_PASSWORD },
+      headers,
+    });
+    expect(changed.ok()).toBe(true);
+
+    await page.goto('/profilo');
+    await page.getByRole('button', { name: 'Elimina il mio account' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Eliminare il tuo account?' });
+    const confirm = dialog.getByRole('button', { name: 'Elimina account' });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole('textbox', { name: `Scrivi ${username} per confermare` }).fill(username);
+    await confirm.click();
+
+    const reauth = page.getByRole('dialog', { name: /Conferma/ });
+    await reauth.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
+    await reauth.getByRole('button', { name: 'Conferma' }).click();
+    await expect(page.getByRole('heading', { name: 'Bentornato!' })).toBeVisible();
+    // Signed out for good (the refused login itself is covered by the integration tests:
+    // a failed login here would count against the shared per-IP limit).
+    expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+  });
+});

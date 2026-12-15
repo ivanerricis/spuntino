@@ -1,3 +1,4 @@
+import { createAdminRoutes } from './admin/routes';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -127,6 +128,7 @@ export function createApp({
     api.route('/categories', categoryRoutes.user);
     api.route('/admin/categories', categoryRoutes.admin);
     api.route('/profile', createProfileRoutes(deps));
+    api.route('/admin', createAdminRoutes(deps));
     api.route('/', createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike) }));
   }
   api.get('/version', (c) => c.json<VersionInfo>({ name: 'spuntino', version: APP_VERSION }));

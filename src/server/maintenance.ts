@@ -1,13 +1,13 @@
 import path from 'node:path';
-import { lt } from 'drizzle-orm';
+import { and, eq, isNotNull, lt } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import { TRASH_DAYS } from '@shared/places';
-import { purgeAuditOlderThan } from './audit/audit';
+import { audit, purgeAuditOlderThan } from './audit/audit';
 import { purgeExpiredSessions } from './auth/sessions';
 import { purgeThrottle } from './auth/throttle';
 import type { Database } from './db/client';
-import { places } from './db/schema';
-import { removePlaceFiles } from './media/storage';
+import { categories, places, users } from './db/schema';
+import { removePlaceFiles, removeUserFiles } from './media/storage';
 
 /** Audit entries are kept 90 days (docs/analisi.md §22). */
 export const AUDIT_RETENTION_DAYS = 90;
@@ -20,6 +20,7 @@ export interface MaintenanceResult {
   throttle: number;
   audit: number;
   places: number;
+  users: number;
 }
 
 /** Same default as config.uploadsDir, for callers that do not pass it. */
@@ -38,6 +39,32 @@ export async function purgeTrashedPlaces(db: Database, uploadsDir: string, now: 
   return removed.length;
 }
 
+/**
+ * Permanently deletes accounts whose 30-day deletion window has passed, with everything they own:
+ * places (and photo files), personal categories, avatar and rating image. Returns how many.
+ */
+export async function purgeDeletedUsers(db: Database, uploadsDir: string, now: Date = new Date()): Promise<number> {
+  const due = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.status, 'pending_deletion'), lt(users.purgeAfter, now)));
+  for (const { id } of due) {
+    const placeIds = await db.transaction(async (tx) => {
+      // places → categories (RESTRICT) and child → parent categories are removed explicitly, in order.
+      const removed = await tx.delete(places).where(eq(places.userId, id)).returning({ id: places.id });
+      await tx.delete(categories).where(and(eq(categories.ownerId, id), isNotNull(categories.parentId)));
+      await tx.delete(categories).where(eq(categories.ownerId, id));
+      // Sessions, 2FA, preferences, achievements cascade with the user row.
+      await tx.delete(users).where(and(eq(users.id, id), eq(users.status, 'pending_deletion')));
+      return removed.map((p) => p.id);
+    });
+    await Promise.all(placeIds.map((p) => removePlaceFiles(uploadsDir, p)));
+    await removeUserFiles(uploadsDir, id);
+    await audit(db, { actorId: null, action: 'user.purged', targetType: 'user', targetId: id, at: now });
+  }
+  return due.length;
+}
+
 /** Removes expired sessions, stale throttle rows, old audit entries and expired trash. Idempotent. */
 export async function runMaintenance(
   db: Database,
@@ -46,9 +73,10 @@ export async function runMaintenance(
 ): Promise<MaintenanceResult> {
   const sessions = await purgeExpiredSessions(db, now);
   const throttle = await purgeThrottle(db, now);
-  const audit = await purgeAuditOlderThan(db, AUDIT_RETENTION_DAYS, now);
+  const auditRemoved = await purgeAuditOlderThan(db, AUDIT_RETENTION_DAYS, now);
   const trashed = await purgeTrashedPlaces(db, uploadsDir, now);
-  return { sessions, throttle, audit, places: trashed };
+  const purgedUsers = await purgeDeletedUsers(db, uploadsDir, now);
+  return { sessions, throttle, audit: auditRemoved, places: trashed, users: purgedUsers };
 }
 
 /**

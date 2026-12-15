@@ -1,10 +1,14 @@
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { deleteAccountRequest } from '@shared/admin';
 import { avatarRequest, profileRequest, type ProfileDto } from '@shared/profile';
+import { scheduleAccountDeletion } from '../admin/routes';
 import { audit } from '../audit/audit';
-import { requireAuth, requireCan } from '../authz/middleware';
-import { requestInfo, type AuthDeps } from '../auth/context';
-import { categories, places, users } from '../db/schema';
+import { assertElevated, requireAuth, requireCan } from '../authz/middleware';
+import { clearSessionCookie, requestInfo, type AuthDeps } from '../auth/context';
+import { can } from '../authz/can';
+import { categories, placePhotos, places, userAchievements, userPreferences, users } from '../db/schema';
+import { APP_VERSION } from '../version';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
@@ -187,6 +191,142 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
     const data = file ? await readImage(file) : null;
     if (!data) throw new ApiException(404, 'not_found');
     return c.body(new Uint8Array(data), 200, { ...IMAGE_HEADERS, 'Content-Length': String(data.length) });
+  });
+
+  /** GET /api/profile/export: everything the user has, as one JSON file (photos listed, files not included). */
+  r.get('/export', async (c) => {
+    const auth = c.get('auth')!;
+    if (!can({ id: auth.user.id, role: auth.user.role }, 'self.data.export'))
+      throw new ApiException(403, 'auth.forbidden');
+    const userId = uid(c);
+    const [u] = await db.select().from(users).where(eq(users.id, userId));
+    if (!u) throw new ApiException(404, 'not_found');
+    const [prefs] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId));
+    const own = await db.select().from(categories).where(eq(categories.ownerId, userId));
+    const all = await db.select().from(places).where(eq(places.userId, userId)).orderBy(places.createdAt);
+    const photos = all.length
+      ? await db
+          .select()
+          .from(placePhotos)
+          .where(
+            inArray(
+              placePhotos.placeId,
+              all.map((p) => p.id),
+            ),
+          )
+          .orderBy(placePhotos.sortOrder)
+      : [];
+    const used = [...new Set(all.map((p) => p.categoryId))];
+    const cats = used.length ? await db.select().from(categories).where(inArray(categories.id, used)) : [];
+    const catName = new Map(cats.map((k) => [k.id, k.nameKey ?? k.name]));
+    const achievements = await db.select().from(userAchievements).where(eq(userAchievements.userId, userId));
+    const iso = (d: Date | null) => d?.toISOString() ?? null;
+    const data = {
+      format: 'spuntino-export',
+      version: 1,
+      exportedAt: now().toISOString(),
+      app: { name: 'spuntino', version: APP_VERSION },
+      account: {
+        username: u.username,
+        role: u.role,
+        createdAt: iso(u.createdAt),
+        displayName: u.displayName,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        homeCity: u.homeCity,
+        avatar: u.avatarKind,
+      },
+      preferences: prefs
+        ? {
+            theme: prefs.theme,
+            accent: prefs.accent,
+            accentCustom: prefs.accentCustom,
+            textSize: prefs.textSize,
+            density: prefs.density,
+            reducedMotion: prefs.reducedMotion,
+            highContrast: prefs.highContrast,
+            font: prefs.font,
+            locale: prefs.locale,
+          }
+        : null,
+      personalCategories: own.map((k) => ({
+        id: k.id,
+        name: k.name,
+        icon: k.icon,
+        parentId: k.parentId,
+        archived: k.archivedAt !== null,
+      })),
+      places: all.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: catName.get(p.categoryId) ?? null,
+        categoryId: p.categoryId,
+        status: p.status,
+        rating: p.rating,
+        review: p.review,
+        visitedOn: p.visitedOn,
+        address: p.address,
+        city: p.city,
+        mapUrl: p.mapUrl,
+        coords: p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : null,
+        inTrash: p.deletedAt !== null,
+        createdAt: iso(p.createdAt),
+        updatedAt: iso(p.updatedAt),
+        photos: photos
+          .filter((ph) => ph.placeId === p.id)
+          .map((ph) => ({ width: ph.width, height: ph.height, bytes: ph.sizeBytes })),
+      })),
+      achievements: achievements.map((a) => ({ code: a.code, unlockedAt: iso(a.unlockedAt) })),
+    };
+    await audit(db, {
+      actorId: userId,
+      action: 'user.data_exported',
+      targetType: 'user',
+      targetId: userId,
+      ipPrefix: requestInfo(c, config).prefix,
+      metadata: { places: all.length },
+      at: now(),
+    });
+    const day = now().toISOString().slice(0, 10);
+    return c.body(JSON.stringify(data, null, 2), 200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="spuntino-${u.username}-${day}.json"`,
+    });
+  });
+
+  /**
+   * POST /api/profile/delete-account: disables the account now and deletes it after 30 days
+   * (an admin can cancel meanwhile). Needs re-authentication and the username typed as confirmation.
+   */
+  r.post('/delete-account', async (c) => {
+    const auth = c.get('auth')!;
+    if (!can({ id: auth.user.id, role: auth.user.role }, 'self.account.delete'))
+      throw new ApiException(403, 'auth.forbidden');
+    assertElevated(auth, now());
+    const body = await parseBody(c, deleteAccountRequest);
+    if (body.username !== auth.user.username) {
+      throw new ApiException(400, 'validation', { fields: { username: 'admin.errors.confirm_username' } });
+    }
+    if (auth.user.role === 'admin') {
+      const [others] = await db
+        .select({ n: count() })
+        .from(users)
+        .where(and(eq(users.role, 'admin'), eq(users.status, 'active'), ne(users.id, auth.user.id)));
+      if (!others?.n) throw new ApiException(409, 'last_admin');
+    }
+    const t = now();
+    const purgeAfter = await scheduleAccountDeletion(db, auth.user.id, t);
+    await audit(db, {
+      actorId: auth.user.id,
+      action: 'user.deletion_requested',
+      targetType: 'user',
+      targetId: auth.user.id,
+      ipPrefix: requestInfo(c, config).prefix,
+      metadata: { via: 'self', purgeAfter: purgeAfter.toISOString() },
+      at: t,
+    });
+    clearSessionCookie(c, config);
+    return c.json({ purgeAfter: purgeAfter.toISOString() });
   });
 
   return r;

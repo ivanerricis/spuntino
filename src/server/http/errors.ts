@@ -31,7 +31,10 @@ export type HttpErrorCode =
   | 'category_in_use'
   | 'photos_limit'
   | 'geocoder_unavailable'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'user_exists'
+  | 'last_admin'
+  | 'self_action';
 
 const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   'auth.invalid_credentials': 'Credenziali non valide.',
@@ -57,6 +60,9 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   photos_limit: 'Hai raggiunto il numero massimo di foto per questo luogo.',
   geocoder_unavailable: 'Ricerca indirizzi non disponibile al momento.',
   rate_limited: 'Troppe richieste. Riprova tra poco.',
+  user_exists: 'Esiste già un utente con questo nome.',
+  last_admin: 'Serve almeno un amministratore attivo.',
+  self_action: 'Non puoi farlo sul tuo account da qui.',
 };
 
 /** Thrown from handlers and middleware; app.onError turns it into the JSON error envelope. */

@@ -29,6 +29,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Forma del voto:** in Aspetto si sceglie come disegnare il voto (stelle, cuori, pizze, forchette, fiammelle) oppure si carica un'immagine propria, ridotta a 128 px in WebP con la trasparenza conservata.
 - **Impostazioni:** ingranaggio nell'intestazione sul telefono; Sicurezza con menu 2FA, Password e Dispositivi.
 - **Moduli:** asterisco solo sui campi obbligatori; gli errori non spostano mai il layout. Controlli alti 44 px, cursore a mano su tutti gli elementi cliccabili, skeleton durante i caricamenti, toast chiudibili anche con uno swipe.
+- **Amministrazione:** in Impostazioni, solo per gli admin. Riepilogo con i numeri principali; gestione degli utenti (creazione con password temporanea mostrata una volta, ruolo, disattivazione, reimpostazione di password e 2FA con motivo, cancellazione dopo 30 giorni annullabile); luoghi di un utente in sola lettura e registrati; registro attività di 90 giorni con filtri; configurazione delle mappe. Ogni modifica chiede di riconfermare l'identità e finisce nel registro.
+- **Il tuo account:** nel Profilo, esportazione dei propri dati in JSON ed eliminazione del proprio account (disattivato subito, cancellato dopo 30 giorni).
+- **Manutenzione:** cancella definitivamente gli account scaduti con i loro dati e file.
 - **Sviluppo e test:** PostgreSQL di sviluppo in Docker (`pnpm db:up`) e test di integrazione su un PostgreSQL reale, sia in locale sia in CI. Gli e2e usano un database proprio e un utente creato a ogni esecuzione.
 
 ### Note di migrazione

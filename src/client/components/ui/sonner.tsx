@@ -16,6 +16,8 @@ const Toaster = (props: ToasterProps) => {
       className="toaster group"
       closeButton
       swipeDirections={['left', 'right', 'bottom']}
+      // Sonner's close button is 20 px: 24 px meets the WCAG 2.2 minimum target size.
+      toastOptions={{ classNames: { closeButton: '!size-6' } }}
       icons={{
         success: <CheckCircle weight="fill" className="size-5 text-success" aria-hidden />,
         info: <Info weight="fill" className="size-5 text-primary" aria-hidden />,

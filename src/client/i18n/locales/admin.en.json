@@ -1,0 +1,215 @@
+{
+  "apiErrors": {
+    "user_exists": "A user with this name already exists.",
+    "last_admin": "At least one other active administrator is needed.",
+    "self_action": "You can't do this to your own account from here."
+  },
+  "admin": {
+    "group": "Administration",
+    "back": "Administration",
+    "backSettings": "Settings",
+    "adminOnly": "This section is for administrators only.",
+    "loadError": "The data could not be loaded.",
+    "nav": {
+      "summary": "Overview",
+      "summaryHint": "Users, places, photos and sign-ins",
+      "users": "Users",
+      "usersHint": "Create accounts, roles, passwords and 2FA",
+      "audit": "Activity log",
+      "auditHint": "Who did what, last 90 days",
+      "maps": "Maps",
+      "mapsHint": "Map server and address search"
+    },
+    "summary": {
+      "title": "Overview",
+      "intro": "The state of this instance at a glance.",
+      "activeUsers": "Active users",
+      "usersDetail": "{{admins}} admins · {{disabled}} disabled · {{pending}} being deleted",
+      "without2fa": "Without 2FA",
+      "without2faDetail": "Active users without two-step verification",
+      "places": "Places",
+      "placesDetail": "{{visited}} visited · {{trashed}} in the trash",
+      "photos": "Photos",
+      "photosDetail": "{{size}} used by photos and images",
+      "failedLogins": "Failed sign-ins",
+      "failedLoginsDetail": "Last 24 hours",
+      "auditEntries": "Log entries",
+      "auditEntriesDetail": "Kept for 90 days"
+    },
+    "users": {
+      "title": "Users",
+      "intro": "Accounts are created only here: there is no public sign-up.",
+      "new": "New user",
+      "search": "Search users",
+      "searchPlaceholder": "Username or display name",
+      "filterAll": "All",
+      "empty": "No users found.",
+      "you": "you",
+      "role": {
+        "user": "User",
+        "admin": "Administrator"
+      },
+      "status": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "pending_deletion": "Being deleted"
+      },
+      "noTwoFactor": "No 2FA",
+      "tempPassword": "Temporary password",
+      "lastLogin": "Last sign-in: {{when}}",
+      "neverLogged": "Never signed in",
+      "placesCount_one": "{{count}} place",
+      "placesCount_other": "{{count}} places",
+      "purgeOn": "Permanently deleted on {{date}}",
+      "createTitle": "New user",
+      "createText": "They get a temporary password to change at first sign-in.",
+      "username": "Username",
+      "usernameHint": "3-32 characters: lowercase letters, digits, dot, dash.",
+      "roleLabel": "Role",
+      "adminRoleHint": "Administrators must turn on 2FA at first sign-in.",
+      "create": "Create user",
+      "created": "User created",
+      "passwordTitle": "Temporary password for {{username}}",
+      "passwordText": "Give it to the user safely. It won't be shown again.",
+      "copy": "Copy",
+      "copied": "Password copied",
+      "copyFailed": "Copy failed: select it and copy it by hand.",
+      "passwordDone": "Done, I saved it",
+      "detailTitle": "Account",
+      "actions": "Actions",
+      "makeAdmin": "Make administrator",
+      "makeUser": "Make regular user",
+      "roleChanged": "Role updated",
+      "disable": "Disable",
+      "enable": "Enable",
+      "disabled": "Account disabled",
+      "enabled": "Account enabled",
+      "resetPassword": "Reset password",
+      "resetPasswordTitle": "Reset the password of {{username}}?",
+      "resetPasswordText": "The current password stops working and every device is signed out.",
+      "reset2fa": "Reset 2FA",
+      "reset2faTitle": "Reset 2FA for {{username}}?",
+      "reset2faText": "Codes and the authenticator app are removed and every device is signed out.",
+      "reason": "Reason",
+      "reasonHint": "Goes into the activity log (e.g. \"lost phone\").",
+      "reset2faDone": "2FA reset",
+      "delete": "Delete account",
+      "deleteTitle": "Delete the account of {{username}}?",
+      "deleteText": "The account is disabled now and deleted with all its data after 30 days. You can cancel until then.",
+      "deleted": "Account scheduled for deletion",
+      "cancelDeletion": "Cancel deletion",
+      "deletionCancelled": "Deletion cancelled",
+      "selfNote": "This is your account: role, password and 2FA are managed in Settings → Security.",
+      "viewPlaces": "View places",
+      "placesTitle": "Places of {{username}}",
+      "placesIntro": "Read only. Every view is recorded in the activity log.",
+      "noPlaces": "No saved places.",
+      "photos_one": "{{count}} photo",
+      "photos_other": "{{count}} photos",
+      "filterStatus": "Status"
+    },
+    "audit": {
+      "title": "Activity log",
+      "intro": "Sign-ins and sensitive operations of the last 90 days.",
+      "filterUser": "User",
+      "filterUserPlaceholder": "Username",
+      "filterAction": "Type",
+      "filterResult": "Result",
+      "any": "All",
+      "groups": {
+        "auth": "Sign-in and security",
+        "user": "User management",
+        "category": "Categories",
+        "maps": "Maps",
+        "places": "Views"
+      },
+      "result": {
+        "ok": "Succeeded",
+        "denied": "Denied",
+        "error": "Error"
+      },
+      "system": "System",
+      "empty": "No activity with these filters.",
+      "more": "Load more",
+      "on": "on {{target}}",
+      "ip": "Network {{ip}}",
+      "actions": {
+        "auth": {
+          "login": "Sign-in",
+          "login_locked": "Sign-in locked",
+          "2fa_enabled": "2FA turned on",
+          "2fa_disabled": "2FA turned off",
+          "2fa_failed": "Wrong 2FA code",
+          "recovery_code_used": "Recovery code used",
+          "recovery_codes_regenerated": "New recovery codes",
+          "password_changed": "Password changed",
+          "password_reset": "Password reset",
+          "reauth": "Identity confirmed",
+          "sessions_revoked": "Devices signed out"
+        },
+        "user": {
+          "create": "User created",
+          "role_changed": "Role changed",
+          "disabled": "Account disabled",
+          "enabled": "Account enabled",
+          "2fa_reset": "2FA reset",
+          "deletion_requested": "Deletion requested",
+          "deletion_cancelled": "Deletion cancelled",
+          "purged": "Account deleted",
+          "data_exported": "Data exported"
+        },
+        "places": {
+          "admin_view": "Places viewed by an admin"
+        },
+        "maps": {
+          "configured": "Maps configured"
+        },
+        "category": {
+          "created": "Category created",
+          "updated": "Category edited",
+          "archived": "Category archived",
+          "deleted": "Category deleted",
+          "places_moved": "Places moved",
+          "reordered": "Categories reordered"
+        },
+        "profile": {
+          "updated": "Profile updated"
+        }
+      }
+    },
+    "maps": {
+      "title": "Maps",
+      "intro": "Where maps and address search come from. The browser loads map images straight from this server.",
+      "tileUrl": "Tile address",
+      "tileUrlHint": "https, with {z}, {x} and {y}. May contain {s} for subdomains.",
+      "attribution": "Attribution",
+      "attributionHint": "Shown on the map: follow the provider's licence.",
+      "geocoderUrl": "Address search service",
+      "geocoderUrlHint": "Nominatim compatible. Searches go through the Spuntino server.",
+      "geocoding": "Address search on",
+      "geocodingHint": "Off: no search and no auto-fill from the map point.",
+      "saved": "Map settings saved",
+      "reset": "Restore OpenStreetMap"
+    },
+    "errors": {
+      "username_taken": "Name already taken.",
+      "https_required": "A valid https address is needed.",
+      "tile_placeholders": "{z}, {x} or {y} is missing.",
+      "confirm_username": "It doesn't match your username.",
+      "reason_short": "Write at least 5 characters."
+    }
+  },
+  "account": {
+    "title": "Your account",
+    "export": "Export my data",
+    "exportHint": "A JSON file with profile, places, reviews and categories.",
+    "exported": "Export downloaded",
+    "delete": "Delete my account",
+    "deleteHint": "Disabled now, deleted after 30 days.",
+    "deleteTitle": "Delete your account?",
+    "deleteText": "You're signed out on every device now. After 30 days the account is deleted with places, photos and reviews. To cancel before then, ask an administrator.",
+    "exportFirst": "You can export your data first.",
+    "confirmLabel": "Type {{username}} to confirm",
+    "confirm": "Delete account"
+  }
+}

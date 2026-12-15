@@ -66,6 +66,7 @@ const ADMIN_ONLY: ReadonlySet<Action> = new Set([
 /** Actions that need a fresh re-authentication (the lock icon in the matrix). */
 const NEEDS_ELEVATION: ReadonlySet<Action> = new Set<Action>([
   'self.2fa.disable',
+  'self.account.delete',
   'user.create',
   'user.disable',
   'user.change_role',
