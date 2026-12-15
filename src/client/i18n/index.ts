@@ -3,13 +3,28 @@ import { initReactI18next } from 'react-i18next';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@shared/constants';
 import en from './locales/en.json';
 import it from './locales/it.json';
+import placesEn from './locales/places.en.json';
+import placesIt from './locales/places.it.json';
 import shellEn from './locales/shell.en.json';
 import shellIt from './locales/shell.it.json';
 
-// shell.*.json: navigation, pages and appearance strings (top-level keys disjoint from the main files).
+type Tree = { [key: string]: string | Tree };
+/** Deep merge: places.*.json adds keys inside namespaces other files also use (e.g. pages.settings). */
+function merge(...trees: Tree[]): Tree {
+  const out: Tree = {};
+  for (const tree of trees) {
+    for (const [k, v] of Object.entries(tree)) {
+      const prev = out[k];
+      out[k] = typeof v === 'object' && typeof prev === 'object' ? merge(prev, v) : v;
+    }
+  }
+  return out;
+}
+
+// shell.*.json: navigation, pages and appearance; places.*.json: places, categories, photos, map, trash, profile.
 export const resources = {
-  it: { translation: { ...it, ...shellIt } },
-  en: { translation: { ...en, ...shellEn } },
+  it: { translation: merge(it, shellIt, placesIt) },
+  en: { translation: merge(en, shellEn, placesEn) },
 } as const;
 
 const STORAGE_KEY = 'spuntino:locale';

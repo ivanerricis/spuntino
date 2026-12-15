@@ -42,7 +42,9 @@ async function start() {
   });
 
   // Expired sessions, stale throttle rows and old audit entries: removed automatically.
-  const stopMaintenance = database ? startMaintenance(database.db, logger) : () => {};
+  const stopMaintenance = database
+    ? startMaintenance(database.db, logger, { uploadsDir: config.uploadsDir })
+    : () => {};
 
   const server = serve({ fetch: app.fetch, hostname: config.HOST, port: config.PORT }, (info) => {
     logger.info(

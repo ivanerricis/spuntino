@@ -67,6 +67,7 @@ export const accent = pgEnum('accent', [
   'cacao',
   'custom',
 ]);
+export const avatarKind = pgEnum('avatar_kind', ['initials', 'illustration', 'photo']);
 export const backupDestKind = pgEnum('backup_dest_kind', ['local', 'smb']);
 export const backupTrigger = pgEnum('backup_trigger', ['manual', 'scheduled', 'pre_restore', 'pre_update']);
 export const runStatus = pgEnum('run_status', ['running', 'success', 'failed']);
@@ -93,6 +94,17 @@ export const users = pgTable(
     /** Deletion requested (by the user or an admin): account disabled now, purged at purge_after unless cancelled. */
     deletionRequestedAt: tz('deletion_requested_at'),
     purgeAfter: tz('purge_after'),
+    // Optional profile (docs/analisi.md §22.9): visible only to the user and to admins.
+    displayName: varchar('display_name', { length: 40 }),
+    firstName: varchar('first_name', { length: 60 }),
+    lastName: varchar('last_name', { length: 60 }),
+    /** Pre-fills new places and centres the map. */
+    homeCity: varchar('home_city', { length: 100 }),
+    avatarKind: avatarKind('avatar_kind').notNull().default('initials'),
+    /** Illustration id (client allowlist) or photo file key under UPLOADS_DIR; null for initials. */
+    avatarKey: varchar('avatar_key', { length: 80 }),
+    /** Image the user picked to draw ratings instead of stars (Settings → Appearance), if any. */
+    ratingImageKey: varchar('rating_image_key', { length: 80 }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -100,6 +112,7 @@ export const users = pgTable(
     uniqueIndex('users_username_uq').on(t.username),
     check('users_username_format', sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check('users_deletion_consistent', sql`(${t.status} = 'pending_deletion') = (${t.purgeAfter} IS NOT NULL)`),
+    check('users_avatar_key', sql`(${t.avatarKind} = 'initials') = (${t.avatarKey} IS NULL)`),
   ],
 );
 
@@ -175,7 +188,10 @@ export const categories = pgTable(
     ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'cascade' }),
     /** Common categories carry an i18n key (names translated in the UI); personal ones a free name. */
     nameKey: varchar('name_key', { length: 80 }),
+    /** Free name: Italian (or the only name) for admin-created common categories, the user's own for personal ones. */
     name: varchar('name', { length: 60 }),
+    /** Optional English name of an admin-created common category; the UI falls back to `name`. */
+    nameEn: varchar('name_en', { length: 60 }),
     slug: varchar('slug', { length: 80 }).notNull(),
     /** Phosphor icon name, from an allowlist in the client. */
     icon: varchar('icon', { length: 40 }).notNull().default('MapPin'),

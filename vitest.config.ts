@@ -40,6 +40,8 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/client/**/*.test.{ts,tsx}'],
           setupFiles: ['./src/client/test-setup.ts'],
+          // Whole-app renders with user-event typing are slow when every project runs in parallel.
+          testTimeout: 15_000,
         },
       },
       {

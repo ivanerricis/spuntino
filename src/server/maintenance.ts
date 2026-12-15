@@ -1,8 +1,13 @@
+import path from 'node:path';
+import { lt } from 'drizzle-orm';
 import type { Logger } from 'pino';
+import { TRASH_DAYS } from '@shared/places';
 import { purgeAuditOlderThan } from './audit/audit';
 import { purgeExpiredSessions } from './auth/sessions';
 import { purgeThrottle } from './auth/throttle';
 import type { Database } from './db/client';
+import { places } from './db/schema';
+import { removePlaceFiles } from './media/storage';
 
 /** Audit entries are kept 90 days (docs/analisi.md §22). */
 export const AUDIT_RETENTION_DAYS = 90;
@@ -14,14 +19,36 @@ export interface MaintenanceResult {
   sessions: number;
   throttle: number;
   audit: number;
+  places: number;
 }
 
-/** Removes expired sessions, stale throttle rows and old audit entries. Idempotent. */
-export async function runMaintenance(db: Database, now: Date = new Date()): Promise<MaintenanceResult> {
+/** Same default as config.uploadsDir, for callers that do not pass it. */
+function defaultUploadsDir(): string {
+  return path.resolve(
+    process.env.UPLOADS_DIR ?? (process.env.NODE_ENV === 'production' ? '/var/lib/spuntino/uploads' : 'data/uploads'),
+  );
+}
+
+/** Permanently deletes places trashed more than 30 days ago, with their photo files. Returns how many. */
+export async function purgeTrashedPlaces(db: Database, uploadsDir: string, now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - TRASH_DAYS * 86_400_000);
+  const removed = await db.delete(places).where(lt(places.deletedAt, cutoff)).returning({ id: places.id });
+  // Files go only after the rows are gone (photo rows cascade).
+  await Promise.all(removed.map((p) => removePlaceFiles(uploadsDir, p.id)));
+  return removed.length;
+}
+
+/** Removes expired sessions, stale throttle rows, old audit entries and expired trash. Idempotent. */
+export async function runMaintenance(
+  db: Database,
+  now: Date = new Date(),
+  uploadsDir: string = defaultUploadsDir(),
+): Promise<MaintenanceResult> {
   const sessions = await purgeExpiredSessions(db, now);
   const throttle = await purgeThrottle(db, now);
   const audit = await purgeAuditOlderThan(db, AUDIT_RETENTION_DAYS, now);
-  return { sessions, throttle, audit };
+  const trashed = await purgeTrashedPlaces(db, uploadsDir, now);
+  return { sessions, throttle, audit, places: trashed };
 }
 
 /**
@@ -36,6 +63,8 @@ export function startMaintenance(
     firstDelayMs?: number;
     intervalMs?: number;
     now?: () => Date;
+    /** Where photos live; defaults to UPLOADS_DIR / the config default. */
+    uploadsDir?: string;
     /** Injected in tests. */
     run?: typeof runMaintenance;
   } = {},
@@ -44,6 +73,7 @@ export function startMaintenance(
     firstDelayMs = MAINTENANCE_FIRST_DELAY_MS,
     intervalMs = MAINTENANCE_INTERVAL_MS,
     now = () => new Date(),
+    uploadsDir = defaultUploadsDir(),
     run = runMaintenance,
   } = opts;
   let running = false;
@@ -51,7 +81,7 @@ export function startMaintenance(
     if (running) return;
     running = true;
     try {
-      const removed = await run(db, now());
+      const removed = await run(db, now(), uploadsDir);
       logger.info({ removed }, 'manutenzione completata');
     } catch (err) {
       logger.error({ err }, 'manutenzione non riuscita');

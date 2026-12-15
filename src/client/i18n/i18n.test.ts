@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import it_ from './locales/it.json';
+import placesEn from './locales/places.en.json';
+import placesIt from './locales/places.it.json';
 import shellEn from './locales/shell.en.json';
 import shellIt from './locales/shell.it.json';
 import { detectLocale, resources } from './index';
@@ -15,6 +17,33 @@ describe('i18n', () => {
   it('Italian and English have exactly the same keys', () => {
     expect(keys(en).sort()).toEqual(keys(it_).sort());
     expect(keys(shellEn).sort()).toEqual(keys(shellIt).sort());
+    expect(keys(placesEn).sort()).toEqual(keys(placesIt).sort());
+  });
+
+  it('every key written literally in the code exists in both languages', () => {
+    // Catches a toast or label showing a raw key such as "places.form.created".
+    const sources = import.meta.glob<string>(['/src/client/**/*.{ts,tsx}', '/src/shared/**/*.ts', '!**/*.test.*'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    const NS =
+      /^(places|categories|photos|trash|map|profile|welcome|common|apiErrors|pages|nav|appearance|language|status|app)\.[a-zA-Z0-9_.]+$/;
+    const used = new Set<string>();
+    for (const source of Object.values(sources)) {
+      for (const m of source.matchAll(/['"`]([a-zA-Z]+(?:\.[a-zA-Z0-9_]+)+)['"`]/g)) {
+        if (NS.test(m[1]!) && !/\.(tsx?|json|svg|png|css|js)$/.test(m[1]!)) used.add(m[1]!);
+      }
+    }
+    expect(used.size).toBeGreaterThan(100);
+    for (const lang of ['it', 'en'] as const) {
+      const all = new Set(keys(resources[lang].translation));
+      const has = (k: string) => all.has(k) || all.has(`${k}_one`) || [...all].some((x) => x.startsWith(`${k}.`));
+      expect(
+        [...used].filter((k) => !has(k)),
+        lang,
+      ).toEqual([]);
+    }
   });
 
   it('shell files never overwrite top-level keys of the main files', () => {

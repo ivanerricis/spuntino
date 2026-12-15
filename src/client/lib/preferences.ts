@@ -21,6 +21,9 @@ export const ACCENTS = [
 export type PaletteAccent = (typeof ACCENTS)[number];
 export type ThemePref = 'system' | 'light' | 'dark';
 export type TextSize = 'sm' | 'md' | 'lg' | 'xl';
+/** Shape drawn for ratings; "custom" is the user's uploaded image. */
+export const RATING_SHAPES = ['star', 'heart', 'pizza', 'fork', 'fire'] as const;
+export type RatingShape = (typeof RATING_SHAPES)[number] | 'custom';
 
 export interface Preferences {
   theme: ThemePref;
@@ -35,6 +38,9 @@ export interface Preferences {
   contrast: 'normal' | 'high';
   motion: 'system' | 'reduce';
   font: 'default' | 'hyperlegible';
+  rating: RatingShape;
+  /** Key of the uploaded rating image, only when rating = 'custom' (it changes with every upload). */
+  ratingImage?: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -45,6 +51,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   contrast: 'normal',
   motion: 'system',
   font: 'default',
+  rating: 'star',
 };
 
 export const STORAGE_KEY = 'spuntino:prefs';
@@ -65,6 +72,8 @@ const validators: { [K in keyof Preferences]-?: (v: unknown) => boolean } = {
   contrast: oneOf(['normal', 'high']),
   motion: oneOf(['system', 'reduce']),
   font: oneOf(['default', 'hyperlegible']),
+  rating: oneOf([...RATING_SHAPES, 'custom']),
+  ratingImage: (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v),
 };
 
 /** Parses untrusted stored JSON, keeping only valid fields. */
@@ -84,6 +93,7 @@ export function parsePreferences(raw: string | null): Preferences {
   if (result.accent === 'custom' && !(result.accentCustom && result.customLight && result.customDark)) {
     result.accent = DEFAULT_PREFERENCES.accent;
   }
+  if (result.rating === 'custom' && !result.ratingImage) result.rating = DEFAULT_PREFERENCES.rating;
   return result;
 }
 
@@ -95,12 +105,34 @@ export function resolveTheme(theme: ThemePref, systemDark = systemPrefersDark())
   return theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
 }
 
+/**
+ * Switching theme or colour changes the tokens of every element at once: with colour transitions on,
+ * the browser would animate (and repaint) hundreds of elements for 150 ms, which feels like lag.
+ * Transitions are switched off for the one frame in which the new values land.
+ */
+function withoutTransitions(apply: () => void) {
+  if (typeof document === 'undefined' || !document.head) {
+    apply();
+    return;
+  }
+  const style = document.createElement('style');
+  style.textContent = '*,*::before,*::after{transition:none!important}';
+  document.head.appendChild(style);
+  apply();
+  void getComputedStyle(document.body).opacity; // commit the new values with transitions off
+  requestAnimationFrame(() => style.remove());
+}
+
 /** Applies preferences to <html> (and the color-scheme meta, so native controls follow the theme). */
 export function applyPreferences(prefs: Preferences, root: HTMLElement = document.documentElement) {
+  withoutTransitions(() => applyNow(prefs, root));
+}
+
+function applyNow(prefs: Preferences, root: HTMLElement) {
   root.classList.toggle('dark', resolveTheme(prefs.theme) === 'dark');
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (meta) meta.content = prefs.theme === 'system' ? 'light dark' : prefs.theme;
-  for (const key of ['accent', 'text', 'density', 'contrast', 'motion', 'font'] as const) {
+  for (const key of ['accent', 'text', 'density', 'contrast', 'motion', 'font', 'rating'] as const) {
     root.setAttribute(`data-${key}`, prefs[key]);
   }
   if (prefs.accent === 'custom' && prefs.customLight && prefs.customDark) {
@@ -110,7 +142,15 @@ export function applyPreferences(prefs: Preferences, root: HTMLElement = documen
     root.style.removeProperty('--accent-custom-light');
     root.style.removeProperty('--accent-custom-dark');
   }
+  if (prefs.rating === 'custom' && prefs.ratingImage) {
+    root.style.setProperty('--rating-image', `url("${ratingImageUrl(prefs.ratingImage)}")`);
+  } else {
+    root.style.removeProperty('--rating-image');
+  }
 }
+
+/** URL of the user's rating image; the key in the query busts the cache after a new upload. */
+export const ratingImageUrl = (key: string) => `/api/profile/rating-image?v=${key}`;
 
 // ─── Store ──────────────────────────────────────────────────────────────────
 let current: Preferences | null = null;

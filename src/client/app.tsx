@@ -7,7 +7,12 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AppearancePage } from '@/routes/appearance';
 import { NotFoundPage } from '@/routes/not-found';
-import { AchievementsPage, AddPlacePage, PlacesPage, ToVisitPage } from '@/routes/placeholders';
+import { CommonCategoriesPage, MyCategoriesPage } from '@/routes/categories';
+import { PlaceDetailPage } from '@/routes/place-detail';
+import { AddPlacePage, EditPlacePage } from '@/routes/place-form';
+import { PlacesPage } from '@/routes/places';
+import { AchievementsPage } from '@/routes/placeholders';
+import { TrashPage } from '@/routes/trash';
 import { ProfilePage } from '@/routes/profile';
 import { SecurityPage } from '@/routes/security';
 import { SettingsPage } from '@/routes/settings';
@@ -38,13 +43,18 @@ export function App() {
             <AppShell>
               <Routes>
                 <Route index element={<PlacesPage />} />
-                <Route path="da-visitare" element={<ToVisitPage />} />
+                <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
                 <Route path="aggiungi" element={<AddPlacePage />} />
+                <Route path="luoghi/:id" element={<PlaceDetailPage />} />
+                <Route path="luoghi/:id/modifica" element={<EditPlacePage />} />
+                <Route path="cestino" element={<TrashPage />} />
                 <Route path="traguardi" element={<AchievementsPage />} />
                 <Route path="profilo" element={<ProfilePage />} />
                 <Route path="impostazioni" element={<SettingsPage />} />
                 <Route path="impostazioni/aspetto" element={<AppearancePage />} />
-                <Route path="impostazioni/sicurezza" element={<SecurityPage />} />
+                <Route path="impostazioni/sicurezza/:section?" element={<SecurityPage />} />
+                <Route path="impostazioni/categorie" element={<MyCategoriesPage />} />
+                <Route path="impostazioni/categorie-comuni" element={<CommonCategoriesPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </AppShell>

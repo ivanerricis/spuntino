@@ -1,6 +1,8 @@
+import { GearSix } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, NavLink } from 'react-router';
+import { cn } from '@/lib/utils';
 import { MainNav } from './main-nav';
 
 function Brand() {
@@ -21,8 +23,8 @@ function Brand() {
  * - below 1024px: header, content, fixed bottom navigation (padded by the safe-area inset);
  * - from 1024px: sidebar with brand, navigation and the account area at the bottom, content on the right.
  * The language is chosen in Settings.
- * The status region always reserves its height: persistent messages ("offline", "backup failed")
- * go there, never as banners that push the page down.
+ * The status region reserves its height from 1024px; on phones it takes space only while it shows a
+ * message (offline, backup failed), so the top bar stays short. It is always present for screen readers.
  */
 export function AppShell({ children, status }: { children: ReactNode; status?: ReactNode }) {
   const { t } = useTranslation();
@@ -34,15 +36,28 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
       </aside>
 
       <div className="flex min-h-dvh flex-col">
-        <header className="flex items-center justify-between gap-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-1 sm:px-6 lg:hidden">
+        <header className="flex items-center justify-between gap-4 px-4 pt-[max(0.25rem,env(safe-area-inset-top))] sm:px-6 lg:hidden">
           <Brand />
+          {/* Settings is not in the bottom bar: on phones it lives here (on desktop, next to Profile in the sidebar). */}
+          <NavLink
+            to="/impostazioni"
+            aria-label={t('nav.settings')}
+            className={({ isActive }) =>
+              cn(
+                'grid size-11 place-items-center rounded-full outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/60',
+                isActive ? 'bg-accent text-primary' : 'text-muted-foreground',
+              )
+            }
+          >
+            {({ isActive }) => <GearSix aria-hidden weight={isActive ? 'fill' : 'duotone'} className="size-6" />}
+          </NavLink>
         </header>
         <div
           role="status"
           aria-live="polite"
           aria-label={t('status.region')}
           data-testid="status-region"
-          className="mx-4 flex h-10 items-center text-sm sm:mx-6 lg:mx-10"
+          className={cn('mx-4 flex items-center text-sm sm:mx-6 lg:mx-10', status ? 'h-10' : 'h-2 lg:h-10')}
         >
           {status}
         </div>

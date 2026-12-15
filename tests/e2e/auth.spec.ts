@@ -61,10 +61,16 @@ test.describe('sign in', () => {
 test.describe('security page', () => {
   test.use({ storageState: 'tests/e2e/.auth/user.json' });
 
-  test('lists this device and checks the new password live', async ({ page }) => {
+  test('the side menu opens each section: 2FA, password, devices', async ({ page }) => {
     await page.goto('/impostazioni/sicurezza');
-    await expect(page.getByText('Questo dispositivo')).toBeVisible();
+    await expect(page).toHaveURL(/\/impostazioni\/sicurezza\/2fa$/);
     await expect(page.getByText('Non attiva')).toBeVisible();
+
+    const menu = page.getByRole('navigation', { name: 'Sezioni della sicurezza' });
+    await menu.getByRole('link', { name: 'Dispositivi' }).click();
+    await expect(page.getByText('Questo dispositivo')).toBeVisible();
+
+    await menu.getByRole('link', { name: 'Password' }).click();
     await page.getByLabel('Nuova password', { exact: true }).fill('corta');
     await expect(page.getByText('avere almeno 12 caratteri (ora 5)')).toBeVisible();
     await page.getByLabel('Nuova password', { exact: true }).fill(`lunga abbastanza ${E2E_USER}`);

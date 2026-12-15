@@ -1,0 +1,279 @@
+import { and, asc, count, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { Hono } from 'hono';
+import {
+  placeInput,
+  placeListQuery,
+  placeStatusRequest,
+  similarPlacesQuery,
+  type CitiesResponse,
+  type PlaceDto,
+  type PlaceListResponse,
+  type SimilarPlacesResponse,
+  type TrashResponse,
+} from '@shared/places';
+import { requireCan } from '../authz/middleware';
+import { requireAuth } from '../authz/middleware';
+import type { AuthDeps } from '../auth/context';
+import { categories, places } from '../db/schema';
+import type { AppEnv } from '../http/env';
+import { ApiException } from '../http/errors';
+import { parseBody, parseQuery } from '../http/validate';
+import { removePlaceFiles } from '../media/storage';
+import { normalizeForSearch, placeSearchText } from '../text';
+import { coversOf, idParam, photosOf, placeDtoOf, purgeAtOf, summaryOf, type PlaceRow } from './dto';
+
+type Scope = 'active' | 'trashed';
+
+const INVALID_CATEGORY = () =>
+  new ApiException(400, 'validation', { fields: { categoryId: 'places.errors.category_invalid' } });
+
+/** Escapes LIKE wildcards so user input is always matched literally. */
+export const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+
+export function createPlaceRoutes(deps: AuthDeps) {
+  const { db, now, config, logger } = deps;
+  const r = new Hono<AppEnv>();
+  r.use('*', requireAuth);
+
+  const me = (c: { get(k: 'auth'): AppEnv['Variables']['auth'] }) => c.get('auth')!.user.id;
+
+  async function findPlace(userId: string, id: string, scope: Scope | 'any'): Promise<PlaceRow> {
+    const conds = [eq(places.id, id), eq(places.userId, userId)];
+    if (scope === 'active') conds.push(isNull(places.deletedAt));
+    if (scope === 'trashed') conds.push(isNotNull(places.deletedAt));
+    const [row] = await db
+      .select()
+      .from(places)
+      .where(and(...conds));
+    if (!row) throw new ApiException(404, 'not_found');
+    return row;
+  }
+
+  /**
+   * A place uses a subcategory that is common or the caller's own, and neither it nor its macro is archived.
+   * Keeping the place's current category is always allowed, even if archived since.
+   */
+  async function assertCategory(userId: string, categoryId: string, currentCategoryId?: string): Promise<void> {
+    const [sub] = await db.select().from(categories).where(eq(categories.id, categoryId));
+    if (!sub || sub.parentId === null || (sub.ownerId !== null && sub.ownerId !== userId)) throw INVALID_CATEGORY();
+    if (categoryId === currentCategoryId) return;
+    if (sub.archivedAt) throw INVALID_CATEGORY();
+    const [parent] = await db.select().from(categories).where(eq(categories.id, sub.parentId));
+    if (!parent || parent.archivedAt) throw INVALID_CATEGORY();
+  }
+
+  const fieldsOf = (body: ReturnType<typeof placeInput.parse>) => ({
+    name: body.name,
+    nameNormalized: normalizeForSearch(body.name),
+    searchText: placeSearchText({ name: body.name, city: body.city, review: body.review }),
+    categoryId: body.categoryId,
+    status: body.status,
+    rating: body.status === 'visited' ? body.rating : null,
+    visitedOn: body.status === 'visited' ? body.visitedOn : null,
+    review: body.review,
+    address: body.address,
+    city: body.city,
+    mapUrl: body.mapUrl,
+    lat: body.coords?.lat ?? null,
+    lng: body.coords?.lng ?? null,
+  });
+
+  const detail = async (row: PlaceRow): Promise<PlaceDto> => placeDtoOf(row, await photosOf(db, row.id));
+
+  // ─── List ─────────────────────────────────────────────────────────────────
+  r.get('/', async (c) => {
+    const userId = me(c);
+    const q = parseQuery(c, placeListQuery);
+    const conds: SQL[] = [eq(places.userId, userId), isNull(places.deletedAt)];
+    if (q.status) conds.push(eq(places.status, q.status));
+    if (q.minRating) conds.push(sql`${places.rating} >= ${q.minRating}`);
+    if (q.city) conds.push(sql`lower(${places.city}) = ${q.city.toLowerCase()}`);
+    if (q.q) {
+      const needle = normalizeForSearch(q.q);
+      if (needle) conds.push(sql`${places.searchText} ILIKE ${`%${escapeLike(needle)}%`} ESCAPE '\\'`);
+    }
+    if (q.categoryId) {
+      // A macro-category matches every subcategory under it (common, and the caller's personal ones).
+      conds.push(sql`${places.categoryId} IN (
+        SELECT c.id FROM ${categories} c
+        WHERE (c.id = ${q.categoryId} OR c.parent_id = ${q.categoryId})
+          AND (c.owner_id IS NULL OR c.owner_id = ${userId}))`);
+    }
+    const where = and(...conds);
+    const order = {
+      recent: [desc(places.updatedAt), asc(places.id)],
+      name: [asc(places.nameNormalized), asc(places.id)],
+      rating: [sql`${places.rating} desc nulls last`, asc(places.nameNormalized), asc(places.id)],
+      visited: [sql`${places.visitedOn} desc nulls last`, desc(places.updatedAt), asc(places.id)],
+    }[q.sort];
+
+    const rows = await db
+      .select()
+      .from(places)
+      .where(where)
+      .orderBy(...order)
+      .limit(q.limit)
+      .offset(q.offset);
+    const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(places).where(where);
+    const grouped = await db
+      .select({ status: places.status, n: count() })
+      .from(places)
+      .where(and(eq(places.userId, userId), isNull(places.deletedAt)))
+      .groupBy(places.status);
+    const counts = { toVisit: 0, visited: 0 };
+    for (const g of grouped) counts[g.status === 'visited' ? 'visited' : 'toVisit'] = g.n;
+    const covers = await coversOf(
+      db,
+      rows.map((p) => p.id),
+    );
+    return c.json<PlaceListResponse>({
+      items: rows.map((p) => summaryOf(p, covers.get(p.id) ?? null)),
+      total,
+      counts,
+    });
+  });
+
+  r.get('/cities', async (c) => {
+    const rows = await db
+      .select({ city: sql<string>`min(${places.city})` })
+      .from(places)
+      .where(and(eq(places.userId, me(c)), isNull(places.deletedAt), isNotNull(places.city)))
+      .groupBy(sql`lower(${places.city})`)
+      .orderBy(sql`lower(${places.city})`);
+    return c.json<CitiesResponse>({ cities: rows.map((x) => x.city) });
+  });
+
+  r.get('/similar', async (c) => {
+    const userId = me(c);
+    const q = parseQuery(c, similarPlacesQuery);
+    const needle = normalizeForSearch(q.name);
+    const conds: SQL[] = [
+      eq(places.userId, userId),
+      isNull(places.deletedAt),
+      sql`(${places.nameNormalized} LIKE ${`%${escapeLike(needle)}%`} ESCAPE '\\' OR similarity(${places.nameNormalized}, ${needle}) >= 0.5)`,
+    ];
+    if (q.city) conds.push(sql`(${places.city} IS NULL OR lower(${places.city}) = ${q.city.toLowerCase()})`);
+    if (q.excludeId) conds.push(sql`${places.id} <> ${q.excludeId}`);
+    const rows = await db
+      .select()
+      .from(places)
+      .where(and(...conds))
+      .orderBy(sql`similarity(${places.nameNormalized}, ${needle}) desc`, asc(places.id))
+      .limit(5);
+    return c.json<SimilarPlacesResponse>({
+      items: rows.map((p) => ({ id: p.id, name: p.name, city: p.city, status: p.status, categoryId: p.categoryId })),
+    });
+  });
+
+  // ─── Trash (registered before /:id) ───────────────────────────────────────
+  r.get('/trash', async (c) => {
+    const rows = await db
+      .select()
+      .from(places)
+      .where(and(eq(places.userId, me(c)), isNotNull(places.deletedAt)))
+      .orderBy(desc(places.deletedAt), asc(places.id));
+    const covers = await coversOf(
+      db,
+      rows.map((p) => p.id),
+    );
+    return c.json<TrashResponse>({
+      items: rows.map((p) => ({
+        ...summaryOf(p, covers.get(p.id) ?? null),
+        deletedAt: p.deletedAt!.toISOString(),
+        purgeAt: purgeAtOf(p.deletedAt!),
+      })),
+    });
+  });
+
+  r.delete('/trash', async (c) => {
+    const removed = await db
+      .delete(places)
+      .where(and(eq(places.userId, me(c)), isNotNull(places.deletedAt)))
+      .returning({ id: places.id });
+    await Promise.all(removed.map((p) => removePlaceFiles(config.uploadsDir, p.id)));
+    return c.body(null, 204);
+  });
+
+  // ─── CRUD ─────────────────────────────────────────────────────────────────
+  r.post('/', requireCan('place.create'), async (c) => {
+    const userId = me(c);
+    const body = await parseBody(c, placeInput);
+    await assertCategory(userId, body.categoryId);
+    const t = now();
+    const [row] = await db
+      .insert(places)
+      .values({ ...fieldsOf(body), userId, createdAt: t, updatedAt: t })
+      .returning();
+    return c.json<PlaceDto>(placeDtoOf(row!, []), 201);
+  });
+
+  r.get('/:id', async (c) => {
+    const row = await findPlace(me(c), idParam(c.req.param('id')), 'any');
+    return c.json<PlaceDto>(await detail(row));
+  });
+
+  r.put('/:id', async (c) => {
+    const userId = me(c);
+    const current = await findPlace(userId, idParam(c.req.param('id')), 'active');
+    const body = await parseBody(c, placeInput);
+    await assertCategory(userId, body.categoryId, current.categoryId);
+    const [row] = await db
+      .update(places)
+      .set({ ...fieldsOf(body), updatedAt: now() })
+      .where(and(eq(places.id, current.id), eq(places.userId, userId)))
+      .returning();
+    return c.json<PlaceDto>(await detail(row!));
+  });
+
+  r.patch('/:id/status', async (c) => {
+    const userId = me(c);
+    const current = await findPlace(userId, idParam(c.req.param('id')), 'active');
+    const body = await parseBody(c, placeStatusRequest);
+    const [row] = await db
+      .update(places)
+      .set({
+        status: body.status,
+        rating: body.status === 'visited' ? body.rating : null,
+        visitedOn: body.status === 'visited' ? (body.visitedOn ?? current.visitedOn) : null,
+        searchText: placeSearchText(current),
+        nameNormalized: normalizeForSearch(current.name),
+        updatedAt: now(),
+      })
+      .where(and(eq(places.id, current.id), eq(places.userId, userId)))
+      .returning();
+    return c.json<PlaceDto>(await detail(row!));
+  });
+
+  r.delete('/:id', async (c) => {
+    const userId = me(c);
+    const current = await findPlace(userId, idParam(c.req.param('id')), 'active');
+    await db
+      .update(places)
+      .set({ deletedAt: now() })
+      .where(and(eq(places.id, current.id), eq(places.userId, userId)));
+    return c.body(null, 204);
+  });
+
+  r.post('/:id/restore', async (c) => {
+    const userId = me(c);
+    const current = await findPlace(userId, idParam(c.req.param('id')), 'trashed');
+    const [row] = await db
+      .update(places)
+      .set({ deletedAt: null, updatedAt: now() })
+      .where(and(eq(places.id, current.id), eq(places.userId, userId)))
+      .returning();
+    return c.json<PlaceDto>(await detail(row!));
+  });
+
+  r.delete('/:id/permanent', async (c) => {
+    const userId = me(c);
+    const current = await findPlace(userId, idParam(c.req.param('id')), 'trashed');
+    await db.delete(places).where(and(eq(places.id, current.id), eq(places.userId, userId)));
+    await removePlaceFiles(config.uploadsDir, current.id).catch((err: unknown) =>
+      logger.warn({ err }, 'file del luogo non rimossi'),
+    );
+    return c.body(null, 204);
+  });
+
+  return r;
+}

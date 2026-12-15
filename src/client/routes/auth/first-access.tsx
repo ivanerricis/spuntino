@@ -56,7 +56,7 @@ export function SetupTwoFactorStep() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   return (
-    <AuthLayout title={t('auth.ui.setupTitle')} intro={t('auth.ui.setupIntroRequired')}>
+    <AuthLayout wide title={t('auth.ui.setupTitle')} intro={t('auth.ui.setupIntroRequired')}>
       <TwoFactorSetup onDone={() => void qc.invalidateQueries({ queryKey: ME_KEY })} />
     </AuthLayout>
   );

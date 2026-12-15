@@ -1,13 +1,28 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageToggle } from '@/components/language-toggle';
+import { cn } from '@/lib/utils';
 
-/** Centred, single-column screen for sign-in steps: the form sits high, so the keyboard never hides the button. */
-export function AuthLayout({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
+/**
+ * Single-column screen for sign-in steps. On phones the form sits high, so the keyboard never hides the button;
+ * from 768px (no on-screen keyboard to dodge) it is centred in the viewport, slightly above the middle.
+ */
+export function AuthLayout({
+  title,
+  intro,
+  wide = false,
+  children,
+}: {
+  title: string;
+  intro?: ReactNode;
+  /** Two-column content from 768px (2FA setup: QR beside the steps). */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="min-h-dvh bg-background px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6">
+    <div className="min-h-dvh bg-background px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:grid md:place-items-center md:py-10">
+      <div className={cn('mx-auto flex w-full max-w-md flex-col gap-6 md:-mt-[6vh]', wide && 'md:max-w-3xl')}>
         <header className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-2">
             <img src="/brand/spuntino-symbol.svg" alt="" width={36} height={36} className="size-9" />

@@ -1,0 +1,499 @@
+import { Bookmarks, ForkKnife, FunnelSimple, MagnifyingGlass, Plus, Trash, X } from '@phosphor-icons/react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router';
+import { PLACE_SORTS, type PlaceListQuery, type PlaceSort, type PlaceStatus } from '@shared/places';
+import { EmptyState } from '@/components/empty-state';
+import { CategoryIcon } from '@/components/places/category-icon';
+import { PlaceCard } from '@/components/places/place-card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { LoadingBlock } from '@/components/loading-skeletons';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useCategoryTree } from '@/lib/categories';
+import { listParams, placesApi, PLACES_KEY } from '@/lib/places';
+import { useQuery } from '@tanstack/react-query';
+import { useDebounced } from '@/lib/use-debounced';
+
+const PAGE = 30;
+const ALL = 'all';
+
+/**
+ * "Luoghi" (every place) and "Da visitare" (only places still to visit) share this page.
+ * Filters live in the URL, so a filtered list can be bookmarked and the back button restores it.
+ */
+export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
+  const { t } = useTranslation();
+  const uid = useId();
+  const [params, setParams] = useSearchParams();
+  const { tree, nameOf } = useCategoryTree();
+
+  const statusParam = params.get('stato');
+  const status: PlaceStatus | undefined =
+    mode === 'to_visit'
+      ? 'to_visit'
+      : statusParam === 'to_visit' || statusParam === 'visited'
+        ? statusParam
+        : undefined;
+  const sortParam = params.get('ordine');
+  const sort: PlaceSort = (PLACE_SORTS as readonly string[]).includes(sortParam ?? '')
+    ? (sortParam as PlaceSort)
+    : 'recent';
+  const categoryId = params.get('categoria') ?? undefined;
+  const city = params.get('citta') ?? undefined;
+  const minRatingParam = Number(params.get('voto'));
+  const minRating = minRatingParam >= 1 && minRatingParam <= 5 ? minRatingParam : undefined;
+
+  const [search, setSearch] = useState(params.get('q') ?? '');
+  const q = useDebounced(search.trim(), 250);
+  useEffect(() => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (q) next.set('q', q);
+        else next.delete('q');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [q, setParams]);
+
+  const query: PlaceListQuery = {
+    q: q || undefined,
+    status,
+    categoryId,
+    city,
+    minRating: status === 'to_visit' ? undefined : minRating,
+    sort,
+  };
+  const list = useInfiniteQuery({
+    queryKey: [...PLACES_KEY, 'list', listParams(query)],
+    queryFn: ({ pageParam }) => placesApi.list({ ...query, offset: pageParam, limit: PAGE }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
+  });
+
+  const setParam = (key: string, value: string | undefined) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+
+  const first = list.data?.pages[0];
+  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const total = first?.total ?? 0;
+  const counts = first?.counts;
+  const ownTotal = counts ? (mode === 'to_visit' ? counts.toVisit : counts.toVisit + counts.visited) : 0;
+  const filtered = Boolean(q || categoryId || city || minRating || (mode === 'all' && status));
+  const activeFilters = [categoryId, city, minRating].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const title = mode === 'to_visit' ? t('pages.toVisit.title') : t('pages.places.title');
+
+  return (
+    <>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="font-heading text-3xl font-semibold text-balance">{title}</h1>
+          <p className="h-6 text-muted-foreground" aria-live="polite">
+            {first
+              ? filtered
+                ? t('places.list.results', { count: total })
+                : t('places.list.count', { count: ownTotal })
+              : ''}
+          </p>
+        </div>
+        <div className="flex gap-1">
+          <Button asChild variant="ghost" size="icon" className="size-11">
+            <Link to="/cestino" aria-label={t('trash.title')}>
+              <Trash aria-hidden weight="duotone" className="size-6" />
+            </Link>
+          </Button>
+          <Button asChild className="hidden h-11 lg:inline-flex">
+            <Link to="/aggiungi">
+              <Plus aria-hidden weight="bold" className="size-5" />
+              {t('nav.add')}
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <search className="mb-4 space-y-3">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Label htmlFor={`${uid}-q`} className="sr-only">
+              {t('places.list.search')}
+            </Label>
+            <MagnifyingGlass
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id={`${uid}-q`}
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              placeholder={t('places.list.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-11 pl-10 text-base"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="relative h-11 shrink-0"
+            onClick={() => setFiltersOpen(true)}
+            aria-label={
+              activeFilters ? t('places.filters.openActive', { count: activeFilters }) : t('places.filters.open')
+            }
+          >
+            <FunnelSimple aria-hidden weight="duotone" className="size-5" />
+            <span className="hidden sm:inline">{t('places.filters.title')}</span>
+            {activeFilters ? (
+              <span
+                aria-hidden
+                className="grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground"
+              >
+                {activeFilters}
+              </span>
+            ) : null}
+          </Button>
+        </div>
+
+        {mode === 'all' ? (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={status ?? ALL}
+            onValueChange={(v) => v && setParam('stato', v === ALL ? undefined : v)}
+            aria-label={t('places.filters.status')}
+          >
+            <ToggleGroupItem value={ALL} className="h-10">
+              {t('places.filters.all')}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="to_visit" className="h-10">
+              {t('places.status.to_visit')}
+              {counts ? <span className="text-muted-foreground">{counts.toVisit}</span> : null}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="visited" className="h-10">
+              {t('places.status.visited')}
+              {counts ? <span className="text-muted-foreground">{counts.visited}</span> : null}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        ) : null}
+
+        {activeFilters ? (
+          <ul className="flex flex-wrap gap-2" aria-label={t('places.filters.active')}>
+            {categoryId ? (
+              <FilterChip
+                label={nameOf(tree.byId.get(categoryId))}
+                onRemove={() => setParam('categoria', undefined)}
+                removeLabel={t('places.filters.remove', { name: nameOf(tree.byId.get(categoryId)) })}
+              />
+            ) : null}
+            {city ? (
+              <FilterChip
+                label={city}
+                onRemove={() => setParam('citta', undefined)}
+                removeLabel={t('places.filters.remove', { name: city })}
+              />
+            ) : null}
+            {minRating ? (
+              <FilterChip
+                label={t('places.filters.minRatingValue', { count: minRating })}
+                onRemove={() => setParam('voto', undefined)}
+                removeLabel={t('places.filters.remove', {
+                  name: t('places.filters.minRatingValue', { count: minRating }),
+                })}
+              />
+            ) : null}
+          </ul>
+        ) : null}
+      </search>
+
+      {list.isPending ? (
+        <LoadingBlock>
+          <ul className="space-y-3">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} className="flex h-[5.5rem] items-center gap-3 rounded-2xl border bg-card px-4">
+                <Skeleton className="size-12 shrink-0 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className={i % 2 ? 'h-4 w-1/2' : 'h-4 w-2/3'} />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+                <Skeleton className="size-11 shrink-0 rounded-full" />
+              </li>
+            ))}
+          </ul>
+        </LoadingBlock>
+      ) : list.isError ? (
+        <div className="space-y-3 rounded-2xl border border-dashed p-6 text-center">
+          <p>{t('places.list.error')}</p>
+          <Button variant="secondary" onClick={() => void list.refetch()}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : items.length === 0 ? (
+        filtered ? (
+          <EmptyState icon={MagnifyingGlass} title={t('places.list.noResultsTitle')}>
+            {t('places.list.noResultsText')}
+          </EmptyState>
+        ) : (
+          <div className="space-y-4">
+            <EmptyState
+              icon={mode === 'to_visit' ? Bookmarks : ForkKnife}
+              title={mode === 'to_visit' ? t('pages.toVisit.emptyTitle') : t('pages.places.emptyTitle')}
+            >
+              {mode === 'to_visit' ? t('pages.toVisit.emptyText') : t('pages.places.emptyText')}
+            </EmptyState>
+            <div className="text-center">
+              <Button asChild className="h-11">
+                <Link to="/aggiungi">
+                  <Plus aria-hidden weight="bold" className="size-5" />
+                  {t('places.list.addFirst')}
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )
+      ) : (
+        <>
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label={title}>
+            {items.map((place) => {
+              const category = tree.byId.get(place.categoryId);
+              return <PlaceCard key={place.id} place={place} category={category} categoryName={nameOf(category)} />;
+            })}
+          </ul>
+          {list.hasNextPage ? (
+            <div className="mt-4 text-center">
+              <Button
+                variant="secondary"
+                className="h-11"
+                onClick={() => void list.fetchNextPage()}
+                disabled={list.isFetchingNextPage}
+              >
+                {t('places.list.more')}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      <FiltersSheet
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        showRating={status !== 'to_visit'}
+        values={{ categoryId, city, minRating, sort }}
+        onApply={(v) => {
+          setParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              const set = (k: string, val: string | undefined) => (val ? next.set(k, val) : next.delete(k));
+              set('categoria', v.categoryId);
+              set('citta', v.city);
+              set('voto', v.minRating ? String(v.minRating) : undefined);
+              set('ordine', v.sort === 'recent' ? undefined : v.sort);
+              return next;
+            },
+            { replace: true },
+          );
+          setFiltersOpen(false);
+        }}
+      />
+    </>
+  );
+}
+
+function FilterChip({ label, onRemove, removeLabel }: { label: string; onRemove: () => void; removeLabel: string }) {
+  return (
+    <li className="flex h-9 items-center gap-1 rounded-full bg-accent pr-1 pl-3 text-sm font-medium">
+      {label}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={removeLabel}
+        className="grid size-8 place-items-center rounded-full outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/60"
+      >
+        <X aria-hidden weight="bold" className="size-4" />
+      </button>
+    </li>
+  );
+}
+
+interface FilterValues {
+  categoryId: string | undefined;
+  city: string | undefined;
+  minRating: number | undefined;
+  sort: PlaceSort;
+}
+
+const NONE = '__none';
+
+function FiltersSheet({
+  open,
+  onOpenChange,
+  values,
+  onApply,
+  showRating,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  values: FilterValues;
+  onApply: (values: FilterValues) => void;
+  showRating: boolean;
+}) {
+  const { t } = useTranslation();
+  const uid = useId();
+  const { tree, nameOf } = useCategoryTree();
+  const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, enabled: open });
+  const [draft, setDraft] = useState(values);
+  // Reset the draft each time the sheet opens (state adjusted during render, no effect).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setDraft(values);
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl sm:mx-auto sm:max-w-lg">
+        <SheetHeader>
+          <SheetTitle>{t('places.filters.title')}</SheetTitle>
+          <SheetDescription>{t('places.filters.description')}</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-5 px-4">
+          <div className="space-y-2">
+            <Label htmlFor={`${uid}-cat`} className="text-base">
+              {t('places.fields.category')}
+            </Label>
+            <Select
+              value={draft.categoryId ?? NONE}
+              onValueChange={(v) => setDraft((d) => ({ ...d, categoryId: v === NONE ? undefined : v }))}
+            >
+              <SelectTrigger id={`${uid}-cat`} className="h-11 w-full text-base">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>{t('places.filters.anyCategory')}</SelectItem>
+                {tree.macros.map((macro) => (
+                  <SelectGroup key={macro.id}>
+                    <SelectLabel>{nameOf(macro)}</SelectLabel>
+                    <SelectItem value={macro.id}>
+                      <CategoryIcon name={macro.icon} className="size-4" />
+                      {t('places.filters.allOf', { name: nameOf(macro) })}
+                    </SelectItem>
+                    {tree.childrenOf(macro.id).map((sub) => (
+                      <SelectItem key={sub.id} value={sub.id}>
+                        <CategoryIcon name={sub.icon} className="size-4" />
+                        {nameOf(sub)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor={`${uid}-city`} className="text-base">
+              {t('places.fields.city')}
+            </Label>
+            <Select
+              value={draft.city ?? NONE}
+              onValueChange={(v) => setDraft((d) => ({ ...d, city: v === NONE ? undefined : v }))}
+            >
+              <SelectTrigger id={`${uid}-city`} className="h-11 w-full text-base">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>{t('places.filters.anyCity')}</SelectItem>
+                {(cities.data?.cities ?? []).map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {showRating ? (
+            <div className="space-y-2">
+              <span id={`${uid}-rating`} className="block text-base font-medium">
+                {t('places.filters.minRating')}
+              </span>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                aria-labelledby={`${uid}-rating`}
+                value={draft.minRating ? String(draft.minRating) : NONE}
+                onValueChange={(v) => v && setDraft((d) => ({ ...d, minRating: v === NONE ? undefined : Number(v) }))}
+              >
+                <ToggleGroupItem value={NONE} className="h-11">
+                  {t('places.filters.anyRating')}
+                </ToggleGroupItem>
+                {[3, 4, 5].map((n) => (
+                  <ToggleGroupItem key={n} value={String(n)} className="h-11">
+                    {t('places.filters.minRatingShort', { count: n })}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <Label htmlFor={`${uid}-sort`} className="text-base">
+              {t('places.filters.sort')}
+            </Label>
+            <Select value={draft.sort} onValueChange={(v) => setDraft((d) => ({ ...d, sort: v as PlaceSort }))}>
+              <SelectTrigger id={`${uid}-sort`} className="h-11 w-full text-base">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PLACE_SORTS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {t(`places.sort.${s}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <SheetFooter className="flex-row gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 flex-1"
+            onClick={() => setDraft({ categoryId: undefined, city: undefined, minRating: undefined, sort: 'recent' })}
+          >
+            {t('places.filters.reset')}
+          </Button>
+          <Button type="button" className="h-11 flex-1" onClick={() => onApply(draft)}>
+            {t('places.filters.apply')}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}

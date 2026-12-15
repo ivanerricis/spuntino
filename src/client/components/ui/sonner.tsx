@@ -6,6 +6,7 @@ import { useResolvedTheme } from '@/lib/preferences';
 /**
  * Sonner toaster themed with Spuntino tokens and Phosphor icons.
  * Toasts are fixed overlays: they never push page content (no layout shift).
+ * Dismiss: the close button, or a swipe (touch or mouse drag) sideways or down.
  */
 const Toaster = (props: ToasterProps) => {
   const theme = useResolvedTheme();
@@ -14,6 +15,7 @@ const Toaster = (props: ToasterProps) => {
       theme={theme}
       className="toaster group"
       closeButton
+      swipeDirections={['left', 'right', 'bottom']}
       icons={{
         success: <CheckCircle weight="fill" className="size-5 text-success" aria-hidden />,
         info: <Info weight="fill" className="size-5 text-primary" aria-hidden />,

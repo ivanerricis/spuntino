@@ -9,10 +9,14 @@ const ALLOW = [
   /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/,
   /^https?:\/\/[a-z0-9.-]+\.(test|example)(\/|$|:)/i, // reserved test domains in tests
   /^https:\/\/ui\.shadcn\.com\/schema\.json$/,
+  // XML namespace of inline SVG (data: URIs in CSS): an identifier, never fetched.
+  /^http:\/\/www\.w3\.org\/2000\/svg$/,
   /^https:\/\/(www\.)?openstreetmap\.org\/copyright/,
   // Default third-party map services (admin can change them from the UI); not the app's own domain.
   /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/,
   /^https:\/\/nominatim\.openstreetmap\.org$/,
+  // Public "Open in Google Maps" link (no key, no SDK: docs/analisi.md §14, option 1).
+  /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/,
   // Have I Been Pwned k-anonymity range API (only 5 hex chars of the SHA-1 are sent).
   /^https:\/\/api\.pwnedpasswords\.com\/range\//,
 ];

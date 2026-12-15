@@ -1,6 +1,6 @@
 import { Bookmarks, GearSix, MapPin, Plus, Trophy, UserCircle, type Icon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
@@ -17,10 +17,12 @@ interface NavItem {
   sideBottom?: boolean;
   /** In the sidebar, an icon-only button (name from aria-label + tooltip). */
   iconOnly?: boolean;
+  /** Other paths that belong to this section (place detail, trash…): the item stays highlighted there. */
+  alsoActive?: string[];
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', labelKey: 'nav.places', icon: MapPin, end: true },
+  { to: '/', labelKey: 'nav.places', icon: MapPin, end: true, alsoActive: ['/luoghi/', '/cestino'] },
   { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
   { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true },
   { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
@@ -62,13 +64,16 @@ function IconItem({ item }: { item: NavItem }) {
 function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) {
   const { t } = useTranslation();
   const { to, labelKey, icon: IconCmp, primary, end } = item;
+  const { pathname } = useLocation();
+  const inSection = item.alsoActive?.some((p) => pathname.startsWith(p)) ?? false;
   return (
     <li>
       <NavLink
         to={to}
         end={end ?? false}
-        className={({ isActive }) =>
-          cn(
+        className={({ isActive: exact }) => {
+          const isActive = exact || inSection;
+          return cn(
             'group flex rounded-xl font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
             variant === 'bottom'
               ? 'min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs'
@@ -76,26 +81,29 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
             isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             variant === 'side' && isActive && 'bg-accent',
             variant === 'side' && !isActive && 'hover:bg-accent/60',
-          )
-        }
+          );
+        }}
       >
-        {({ isActive }) => (
-          <>
-            <span
-              className={cn(
-                'grid place-items-center rounded-full transition-colors',
-                variant === 'bottom' ? 'h-8 w-14' : 'size-8',
-                primary
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : variant === 'bottom' && isActive && 'bg-accent text-primary',
-                variant === 'side' && isActive && !primary && 'text-primary',
-              )}
-            >
-              <IconCmp aria-hidden weight={isActive || primary ? 'fill' : 'regular'} className="size-6" />
-            </span>
-            <span className="truncate">{t(labelKey)}</span>
-          </>
-        )}
+        {({ isActive: exact }) => {
+          const isActive = exact || inSection;
+          return (
+            <>
+              <span
+                className={cn(
+                  'grid place-items-center rounded-full transition-colors',
+                  variant === 'bottom' ? 'h-8 w-14' : 'size-8',
+                  primary
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : variant === 'bottom' && isActive && 'bg-accent text-primary',
+                  variant === 'side' && isActive && !primary && 'text-primary',
+                )}
+              >
+                <IconCmp aria-hidden weight={isActive || primary ? 'fill' : 'regular'} className="size-6" />
+              </span>
+              <span className="truncate">{t(labelKey)}</span>
+            </>
+          );
+        }}
       </NavLink>
     </li>
   );

@@ -1,19 +1,20 @@
 import {
   ArrowCounterClockwise,
-  CaretLeft,
+  ArrowLeft,
   Check,
   Desktop,
   Eyedropper,
   Moon,
-  Star,
   Sun,
   type Icon,
 } from '@phosphor-icons/react';
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
+import { StarRating } from '@/components/places/star-rating';
+import { RatingShapePicker } from '@/components/rating-shape-picker';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -158,6 +159,18 @@ function CustomAccent({ prefs }: { prefs: Preferences }) {
   const resolved = useResolvedTheme();
   const selected = prefs.accent === 'custom';
   const shown = selected ? (resolved === 'dark' ? prefs.customDark : prefs.customLight) : undefined;
+  // Dragging in the native picker fires dozens of events a second: apply at most one per frame.
+  const pending = useRef<string | null>(null);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const pick = (hex: string) => {
+    pending.current = hex;
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      if (pending.current) setPreferences({ accentCustom: pending.current });
+    });
+  };
   return (
     <label
       title={t('appearance.accent.custom')}
@@ -176,7 +189,7 @@ function CustomAccent({ prefs }: { prefs: Preferences }) {
         aria-checked={selected}
         aria-label={t('appearance.accent.customPick')}
         value={prefs.accentCustom ?? '#c55104'}
-        onChange={(e) => setPreferences({ accentCustom: e.target.value })}
+        onChange={(e) => pick(e.target.value)}
         className="absolute inset-0 size-full cursor-pointer opacity-0"
       />
       {selected ? (
@@ -210,11 +223,7 @@ function Preview() {
             </span>
           </div>
           <p className="text-sm text-muted-foreground">{t('appearance.preview.meta')}</p>
-          <p aria-hidden className="flex gap-0.5 text-primary">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Star key={i} weight={i < 4 ? 'fill' : 'regular'} className="size-4" />
-            ))}
-          </p>
+          <StarRating value={4} size={1} />
           <p className="text-pretty">{t('appearance.preview.review')}</p>
         </div>
       </div>
@@ -245,15 +254,15 @@ export function AppearancePage() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
+      <Button asChild variant="ghost" className="mb-2 -ml-3 text-muted-foreground hover:text-foreground">
         <Link to="/impostazioni">
-          <CaretLeft aria-hidden className="size-4" />
+          <ArrowLeft aria-hidden className="size-5" />
           {t('appearance.back')}
         </Link>
       </Button>
       <PageHeader title={t('appearance.title')}>{t('appearance.intro')}</PageHeader>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_18rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <div className="space-y-4">
           <Section title={t('appearance.theme.label')}>
             <Choice
@@ -266,6 +275,10 @@ export function AppearancePage() {
 
           <Section title={t('appearance.accent.label')} hint={t('appearance.accent.hint')}>
             <AccentPicker prefs={prefs} />
+          </Section>
+
+          <Section title={t('appearance.rating.label')} hint={t('appearance.rating.intro')}>
+            <RatingShapePicker prefs={prefs} />
           </Section>
 
           <Section title={t('appearance.text.label')}>

@@ -14,7 +14,14 @@ export type AuditAction =
   | 'auth.password_reset'
   | 'auth.reauth'
   | 'auth.sessions_revoked'
-  | 'user.create';
+  | 'user.create'
+  | 'category.created'
+  | 'category.updated'
+  | 'category.archived'
+  | 'category.deleted'
+  | 'category.places_moved'
+  | 'category.reordered'
+  | 'profile.updated';
 
 export interface AuditEntry {
   actorId: string | null;

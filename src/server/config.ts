@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 
 /**
@@ -29,6 +30,8 @@ const envSchema = z
     /** Check new passwords against Have I Been Pwned (k-anonymity: only 5 chars of the SHA-1 leave the server). */
     HIBP_ENABLED: z.stringbool().default(true),
     STATIC_DIR: z.string().default('dist/client'),
+    /** Place photos and profile pictures (WebP, metadata stripped). Included in backups. */
+    UPLOADS_DIR: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
@@ -63,6 +66,8 @@ export type AppConfig = Readonly<
     /** Origin derived from APP_BASE_URL, used for Origin checks and absolute links. */
     origin: string;
     isProduction: boolean;
+    /** Absolute path of UPLOADS_DIR (default /var/lib/spuntino/uploads in production, data/uploads otherwise). */
+    uploadsDir: string;
   }
 >;
 
@@ -83,6 +88,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...data,
     origin: new URL(data.APP_BASE_URL).origin,
     isProduction: data.NODE_ENV === 'production',
+    uploadsDir: path.resolve(
+      data.UPLOADS_DIR ?? (data.NODE_ENV === 'production' ? '/var/lib/spuntino/uploads' : 'data/uploads'),
+    ),
   });
 }
 

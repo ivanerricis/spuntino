@@ -23,6 +23,8 @@
   --success: oklch(0.52 0.14 150);
   --warning: oklch(0.56 0.12 75);
   /* colore principale: sovrascritto da [data-accent] */
+  /* Rating stars: ≥ 3:1 on the card background (non-text contrast). */
+  --star: oklch(0.62 0.15 70);
   --primary: oklch(0.579 0.164 45);
   --primary-foreground: oklch(1 0 0);
   --ring: var(--primary);
@@ -58,6 +60,7 @@
   --destructive: oklch(0.68 0.19 27);
   --success: oklch(0.7 0.15 150);
   --warning: oklch(0.78 0.13 75);
+  --star: oklch(0.83 0.15 85);
   --primary: oklch(0.639 0.182 45);
   --primary-foreground: var(--brand-cioccolato);
   --accent: color-mix(in oklch, var(--primary) 18%, var(--background));

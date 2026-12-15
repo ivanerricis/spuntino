@@ -1,0 +1,70 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import i18n, { initI18n } from '../i18n';
+import { PROFILE, bodyOf, calls, json, mockApi, openAt } from '../test/harness';
+
+beforeAll(() => {
+  initI18n('it');
+});
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  window.history.pushState({}, '', '/');
+  await i18n.changeLanguage('it');
+});
+
+describe('Profile', () => {
+  it('shows the numbers and saves the details', async () => {
+    const fetchMock = mockApi({
+      'PUT /api/profile': (init) => json({ ...PROFILE, ...(bodyOf(init) as object) }),
+    });
+    openAt('/profilo');
+    expect(await screen.findByText('luoghi salvati')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /2\s*da visitare/ })).toHaveAttribute('href', '/da-visitare');
+    expect(screen.getByLabelText(/Città di casa/)).toHaveValue('Napoli');
+
+    await userEvent.type(screen.getByLabelText(/Nome da mostrare/), 'Mario R.');
+    await userEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Profilo salvato')).toBeInTheDocument();
+    expect(bodyOf(calls(fetchMock, 'PUT', '/api/profile')[0]![1])).toMatchObject({ displayName: 'Mario R.' });
+  });
+
+  it('a name that is too long is flagged before sending', async () => {
+    const fetchMock = mockApi({});
+    openAt('/profilo');
+    const field = await screen.findByLabelText(/Nome da mostrare/);
+    field.removeAttribute('maxlength');
+    await userEvent.type(field, 'x'.repeat(41));
+    await userEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Il testo è troppo lungo.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'PUT', '/api/profile')).toHaveLength(0);
+  });
+
+  it('picks an illustration as avatar', async () => {
+    const fetchMock = mockApi({
+      'PUT /api/profile/avatar': () =>
+        json({ ...PROFILE, avatar: { kind: 'illustration', illustration: 'gelato', photoUrl: null } }),
+    });
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambia immagine del profilo' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Gelato' }));
+    await waitFor(() => expect(calls(fetchMock, 'PUT', '/api/profile/avatar')).toHaveLength(1));
+    expect(bodyOf(calls(fetchMock, 'PUT', '/api/profile/avatar')[0]![1])).toEqual({
+      kind: 'illustration',
+      key: 'gelato',
+    });
+    expect(await screen.findByText('Immagine del profilo aggiornata')).toBeInTheDocument();
+  });
+
+  it('refuses a file that is not an image before uploading', async () => {
+    const fetchMock = mockApi({});
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambia immagine del profilo' }));
+    const dialog = await screen.findByRole('dialog');
+    const input = dialog.querySelector('input[type=file]') as HTMLInputElement;
+    await userEvent.upload(input, new File(['x'], 'doc.pdf', { type: 'application/pdf' }), { applyAccept: false });
+    expect(await screen.findByText('Formato non supportato: usa una foto JPEG, PNG o WebP.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'POST', '/api/profile/avatar/photo')).toHaveLength(0);
+  });
+});

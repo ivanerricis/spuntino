@@ -11,11 +11,18 @@ import type { FetchLike } from './auth/hibp';
 import type { AuthDeps } from './auth/context';
 import { sessionMiddleware, stepGuard } from './auth/middleware';
 import { createAuthRoutes } from './auth/routes';
+import { createCategoryRoutes } from './categories/routes';
+import { createPhotoRoutes } from './media/routes';
+import { uploadAware } from './media/upload';
+import { createCspProvider } from './maps/csp';
+import { createMapRoutes } from './maps/routes';
+import { createPlaceRoutes } from './places/routes';
+import { createProfileRoutes } from './profile/routes';
 import { keyFromBase64 } from './auth/secret-box';
 import type { AppConfig } from './config';
 import type { Database } from './db/client';
 import type { AppEnv } from './http/env';
-import { ApiException, apiError, exceptionResponse } from './http/errors';
+import { ApiException, apiError, dbErrorCode, exceptionResponse } from './http/errors';
 import { apiBodyLimit, jsonOnly, originCheck } from './http/origin';
 import { APP_VERSION } from './version';
 
@@ -30,30 +37,26 @@ export interface AppDeps {
   now?: () => Date;
   /** HTTP client for the HIBP check, injectable for tests; defaults to global fetch when HIBP_ENABLED. */
   hibpFetch?: FetchLike | null;
+  /** HTTP client for the geocoder, injectable for tests (never hits the network there); defaults to global fetch. */
+  geocodeFetch?: FetchLike;
 }
 
-export function createApp({ config, logger, readinessChecks = {}, db, now = () => new Date(), hibpFetch }: AppDeps) {
+export function createApp({
+  config,
+  logger,
+  readinessChecks = {},
+  db,
+  now = () => new Date(),
+  hibpFetch,
+  geocodeFetch,
+}: AppDeps) {
   const app = new Hono<AppEnv>();
 
   app.use(requestId({ headerName: REQUEST_ID_HEADER }));
 
   app.use(
     secureHeaders({
-      contentSecurityPolicy: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        // Radix and Sonner set inline styles at runtime; scripts stay strictly 'self'.
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:', 'blob:'],
-        fontSrc: ["'self'"],
-        connectSrc: ["'self'"],
-        manifestSrc: ["'self'"],
-        workerSrc: ["'self'"],
-        objectSrc: ["'none'"],
-        baseUri: ["'self'"],
-        formAction: ["'self'"],
-        frameAncestors: ["'none'"],
-      },
+      // No contentSecurityPolicy here: the middleware below sets it (img-src depends on the map tile server).
       strictTransportSecurity: config.isProduction ? 'max-age=63072000; includeSubDomains' : false,
       referrerPolicy: 'strict-origin-when-cross-origin',
       xFrameOptions: 'DENY',
@@ -61,6 +64,12 @@ export function createApp({ config, logger, readinessChecks = {}, db, now = () =
       crossOriginEmbedderPolicy: false,
     }),
   );
+
+  const buildCsp = createCspProvider({ db });
+  app.use(async (c, next) => {
+    await next();
+    c.header('Content-Security-Policy', await buildCsp());
+  });
 
   // Access log without query strings, bodies or headers (they may carry secrets).
   app.use(async (c, next) => {
@@ -94,11 +103,12 @@ export function createApp({ config, logger, readinessChecks = {}, db, now = () =
   api.use(async (c, next) => {
     await next();
     c.header(VERSION_HEADER, APP_VERSION);
-    c.header('Cache-Control', 'no-store');
+    // Handlers that serve immutable files (photos) set their own Cache-Control.
+    if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
   api.use(originCheck(config.origin));
-  api.use(jsonOnly);
-  api.use(apiBodyLimit);
+  // JSON everywhere, except the two upload routes: multipart only, with their own size limit.
+  api.use(uploadAware(jsonOnly, apiBodyLimit));
   if (db && config.APP_SECRET_KEY) {
     const deps: AuthDeps = {
       db,
@@ -111,6 +121,13 @@ export function createApp({ config, logger, readinessChecks = {}, db, now = () =
     api.use(sessionMiddleware(deps));
     api.use(stepGuard);
     api.route('/auth', createAuthRoutes(deps));
+    api.route('/places', createPlaceRoutes(deps));
+    api.route('/', createPhotoRoutes(deps));
+    const categoryRoutes = createCategoryRoutes(deps);
+    api.route('/categories', categoryRoutes.user);
+    api.route('/admin/categories', categoryRoutes.admin);
+    api.route('/profile', createProfileRoutes(deps));
+    api.route('/', createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike) }));
   }
   api.get('/version', (c) => c.json<VersionInfo>({ name: 'spuntino', version: APP_VERSION }));
   // Catch-all inside /api so unknown API paths never fall through to the SPA fallback.
@@ -143,6 +160,10 @@ export function createApp({ config, logger, readinessChecks = {}, db, now = () =
 
   app.onError((err, c) => {
     if (err instanceof ApiException) return exceptionResponse(c, err);
+    // A CHECK constraint that slipped past the zod schemas is a client error, never a 500.
+    if (dbErrorCode(err) === '23514') {
+      return exceptionResponse(c, new ApiException(400, 'validation', { fields: { body: 'auth.errors.invalid' } }));
+    }
     logger.error({ reqId: c.get('requestId'), err }, 'unhandled error');
     return c.json(apiError('internal_error', 'Errore interno. Riprova più tardi.', c.get('requestId')), 500);
   });

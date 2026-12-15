@@ -22,7 +22,16 @@ export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 
 /** Technical codes of the HTTP layer (not user-facing screens). */
 export type HttpErrorCode =
-  'validation' | 'csrf' | 'unsupported_media_type' | 'payload_too_large' | 'not_found' | 'internal_error';
+  | 'validation'
+  | 'csrf'
+  | 'unsupported_media_type'
+  | 'payload_too_large'
+  | 'not_found'
+  | 'internal_error'
+  | 'category_in_use'
+  | 'photos_limit'
+  | 'geocoder_unavailable'
+  | 'rate_limited';
 
 const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   'auth.invalid_credentials': 'Credenziali non valide.',
@@ -44,6 +53,10 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   payload_too_large: 'Richiesta troppo grande.',
   not_found: 'Risorsa non trovata',
   internal_error: 'Errore interno. Riprova più tardi.',
+  category_in_use: 'La categoria è in uso e non può essere eliminata.',
+  photos_limit: 'Hai raggiunto il numero massimo di foto per questo luogo.',
+  geocoder_unavailable: 'Ricerca indirizzi non disponibile al momento.',
+  rate_limited: 'Troppe richieste. Riprova tra poco.',
 };
 
 /** Thrown from handlers and middleware; app.onError turns it into the JSON error envelope. */
@@ -71,4 +84,15 @@ export function exceptionResponse(c: Context, err: ApiException): Response {
   if (err.extra.retryAfter !== undefined) c.header('Retry-After', String(err.extra.retryAfter));
   const requestId = c.get('requestId') as string | undefined;
   return c.json(apiError(err.code, MESSAGES[err.code], requestId, err.extra), err.status);
+}
+
+/** SQLSTATE of a PostgreSQL error, also when drizzle wraps it (DrizzleQueryError.cause). */
+export function dbErrorCode(err: unknown): string | undefined {
+  let e: unknown = err;
+  for (let depth = 0; e && typeof e === 'object' && depth < 3; depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return undefined;
 }

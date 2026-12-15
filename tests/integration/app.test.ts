@@ -65,6 +65,8 @@ describe('HTTP app', () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
+    // Without a database the default (OpenStreetMap) tile origin is allowed for map images.
+    expect(csp).toContain("img-src 'self' data: blob: https://tile.openstreetmap.org");
     expect(dev.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(dev.headers.get('Strict-Transport-Security')).toBeNull();
     const prod = await makeApp({

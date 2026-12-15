@@ -82,7 +82,7 @@ export function OtpField({ id, label, hint, error, disabled, autoFocus, onComple
         )}
       />
       {/* Reserved line: an error never pushes the layout down. */}
-      <p id={errorId} role="alert" className="min-h-5 text-sm text-destructive">
+      <p id={errorId} role="alert" className="h-5 truncate text-sm text-destructive">
         {error ?? ''}
       </p>
     </div>

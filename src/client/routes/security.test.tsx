@@ -26,6 +26,8 @@ const ME: Me = {
   elevatedUntil: null,
   locale: 'it',
   step: 'done',
+  displayName: null,
+  avatar: { kind: 'initials', illustration: null, photoUrl: null },
 };
 const now = new Date().toISOString();
 const SESSIONS: SessionInfo[] = [
@@ -57,20 +59,31 @@ function mockApi(routes: Record<string, Handler>) {
   return fetchMock;
 }
 
-function openSecurity(routes: Record<string, Handler> = {}) {
+function openSecurity(routes: Record<string, Handler> = {}, section = '2fa') {
   const fetchMock = mockApi({
     'GET /api/auth/me': () => json(ME),
     'GET /api/auth/sessions': () => json({ sessions: SESSIONS }),
     ...routes,
   });
-  window.history.pushState({}, '', '/impostazioni/sicurezza');
+  window.history.pushState({}, '', `/impostazioni/sicurezza/${section}`);
   render(<App />);
   return fetchMock;
 }
 
 describe('Security page', () => {
+  it('opens on 2FA and switches section from the side menu', async () => {
+    openSecurity({}, '');
+    expect(await screen.findByRole('link', { name: '2FA' })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(screen.getByRole('link', { name: 'Dispositivi' }));
+    expect(await screen.findByText('Questo dispositivo')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password attuale')).not.toBeInTheDocument();
+  });
+
   it('lists the devices, marks this one and closes another', async () => {
-    const fetchMock = openSecurity({ 'DELETE /api/auth/sessions/s2': () => new Response(null, { status: 204 }) });
+    const fetchMock = openSecurity(
+      { 'DELETE /api/auth/sessions/s2': () => new Response(null, { status: 204 }) },
+      'dispositivi',
+    );
     expect(await screen.findByText('Questo dispositivo')).toBeInTheDocument();
     expect(screen.getByText('Chrome · Windows')).toBeInTheDocument();
     expect(screen.getByText('Firefox · Android')).toBeInTheDocument();
@@ -126,7 +139,7 @@ describe('Security page', () => {
   });
 
   it('checks the new password live and blocks a password that breaks the rules', async () => {
-    const fetchMock = openSecurity();
+    const fetchMock = openSecurity({}, 'password');
     await userEvent.type(await screen.findByLabelText('Password attuale'), 'vecchia password');
     const input = screen.getByLabelText('Nuova password');
     await userEvent.type(input, 'mario');
@@ -134,31 +147,32 @@ describe('Security page', () => {
     const usernameRule = screen.getByText('non contenere il tuo nome utente').closest('li')!;
     expect(usernameRule).toHaveTextContent('non ancora');
     await userEvent.click(screen.getByRole('button', { name: 'Salva la password' }));
-    expect(await screen.findByText('La password non rispetta ancora tutti i requisiti.')).toBeInTheDocument();
+    expect(await screen.findByText('Non rispetta ancora tutti i requisiti.')).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => u === '/api/auth/password')).toBe(false);
   });
 
   it('shows the server verdict next to the field (e.g. found in a data breach)', async () => {
-    openSecurity({
-      'POST /api/auth/password': () =>
-        json(
-          {
-            error: {
-              code: 'validation',
-              message: 'x',
-              requestId: 'r',
-              fields: { newPassword: 'auth.errors.password_pwned' },
+    openSecurity(
+      {
+        'POST /api/auth/password': () =>
+          json(
+            {
+              error: {
+                code: 'validation',
+                message: 'x',
+                requestId: 'r',
+                fields: { newPassword: 'auth.errors.password_pwned' },
+              },
             },
-          },
-          400,
-        ),
-    });
+            400,
+          ),
+      },
+      'password',
+    );
     await userEvent.type(await screen.findByLabelText('Password attuale'), 'vecchia password');
     await userEvent.type(screen.getByLabelText('Nuova password'), 'una frase nuova e lunga');
     await userEvent.click(screen.getByRole('button', { name: 'Salva la password' }));
-    expect(
-      await screen.findByText("Questa password è comparsa in violazioni di dati: scegline un'altra."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Già comparsa in violazioni di dati: cambiala.')).toBeInTheDocument();
   });
 
   it('offers 2FA when it is off, and admins cannot turn it off', async () => {

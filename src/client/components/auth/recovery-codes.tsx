@@ -1,5 +1,5 @@
-import { DownloadSimple } from '@phosphor-icons/react';
-import { useId, useState } from 'react';
+import { Check, DownloadSimple } from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -20,6 +20,9 @@ export function RecoveryCodes({
   const [saved, setSaved] = useState(false);
   const switchId = useId();
   const text = codes.join('\n');
+  const [downloaded, setDownloaded] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const download = () => {
     const blob = new Blob([`${t('auth.ui.codesFileHeader')}\n\n${text}\n`], { type: 'text/plain;charset=utf-8' });
@@ -29,6 +32,10 @@ export function RecoveryCodes({
     a.download = 'spuntino-codici-recupero.txt';
     a.click();
     URL.revokeObjectURL(url);
+    // Same feedback as the copy button: the icon changes for a moment, the words go to screen readers only.
+    clearTimeout(timer.current);
+    setDownloaded(true);
+    timer.current = setTimeout(() => setDownloaded(false), 2500);
   };
 
   return (
@@ -47,9 +54,16 @@ export function RecoveryCodes({
       <div className="flex flex-wrap gap-3">
         <CopyButton text={text} label={t('auth.ui.copyCodes')} />
         <Button type="button" variant="outline" className="h-11" onClick={download}>
-          <DownloadSimple aria-hidden className="size-5" />
+          {downloaded ? (
+            <Check aria-hidden weight="bold" className="size-5 text-primary" />
+          ) : (
+            <DownloadSimple aria-hidden className="size-5" />
+          )}
           {t('auth.ui.downloadCodes')}
         </Button>
+        <span aria-live="polite" className="sr-only">
+          {downloaded ? t('auth.ui.downloaded') : ''}
+        </span>
       </div>
       <div className="flex items-center justify-between gap-4 rounded-2xl border p-4">
         <Label htmlFor={switchId} className="text-base leading-snug font-normal">

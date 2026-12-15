@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Desktop,
+  Devices,
   DeviceMobile,
   Key,
   Password,
@@ -12,7 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Me, SessionInfo } from '@shared/auth';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChangePasswordForm } from '@/components/auth/change-password-form';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
@@ -21,9 +22,10 @@ import { TwoFactorSetup } from '@/components/auth/two-factor-setup';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { RowsSkeleton } from '@/components/loading-skeletons';
 import { ME_KEY, SESSIONS_KEY, authApi, errorText, useMe } from '@/lib/auth';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
+import { cn } from '@/lib/utils';
 
 function Section({ icon: IconCmp, title, children }: { icon: typeof Key; title: string; children: ReactNode }) {
   return (
@@ -37,10 +39,25 @@ function Section({ icon: IconCmp, title, children }: { icon: typeof Key; title: 
   );
 }
 
+const SECURITY_SECTIONS = [
+  { slug: '2fa', labelKey: 'auth.ui.menu2fa', icon: ShieldCheck },
+  { slug: 'password', labelKey: 'auth.ui.menuPassword', icon: Password },
+  { slug: 'dispositivi', labelKey: 'auth.ui.menuDevices', icon: Devices },
+] as const;
+type SecuritySlug = (typeof SECURITY_SECTIONS)[number]['slug'];
+
+/**
+ * Security, one section at a time: a small side menu (a row of tabs on phones) with
+ * 2FA, Password and Devices. Each section has its own URL (/impostazioni/sicurezza/<section>).
+ */
 export function SecurityPage() {
   const { t } = useTranslation();
+  const { section } = useParams();
   const me = useMe().data;
   if (!me) return null;
+  const current = SECURITY_SECTIONS.find((s) => s.slug === section);
+  if (!current) return <Navigate to="/impostazioni/sicurezza/2fa" replace />;
+  const slug: SecuritySlug = current.slug;
   return (
     <>
       <Link
@@ -51,14 +68,49 @@ export function SecurityPage() {
         {t('pages.settings.title')}
       </Link>
       <PageHeader title={t('auth.ui.securityTitle')}>{t('auth.ui.securityIntro')}</PageHeader>
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <div className="space-y-4">
-          <TwoFactorSection me={me} />
-          <Section icon={Password} title={t('auth.ui.changePasswordTitle')}>
-            <ChangePasswordForm />
-          </Section>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[13rem_minmax(0,1fr)] md:items-start md:gap-6">
+        <nav aria-label={t('auth.ui.securityMenu')} className="md:sticky md:top-6">
+          <ul className="flex gap-1 overflow-x-auto rounded-2xl bg-muted p-1 md:flex-col md:bg-transparent md:p-0">
+            {SECURITY_SECTIONS.map(({ slug: s, labelKey, icon: IconCmp }) => (
+              <li key={s} className="flex-1 md:flex-none">
+                <NavLink
+                  to={`/impostazioni/sicurezza/${s}`}
+                  replace
+                  className={({ isActive }) =>
+                    cn(
+                      'flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/60 md:justify-start',
+                      isActive
+                        ? 'bg-card text-foreground shadow-sm md:bg-accent md:shadow-none'
+                        : 'text-muted-foreground hover:text-foreground md:hover:bg-accent/60',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <IconCmp
+                        aria-hidden
+                        weight={isActive ? 'fill' : 'duotone'}
+                        className={cn('size-5 max-md:hidden', isActive && 'text-primary')}
+                      />
+                      {t(labelKey)}
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="min-w-0">
+          {slug === '2fa' ? <TwoFactorSection me={me} /> : null}
+          {slug === 'password' ? (
+            <Section icon={Password} title={t('auth.ui.changePasswordTitle')}>
+              <div className="max-w-md">
+                <ChangePasswordForm />
+              </div>
+            </Section>
+          ) : null}
+          {slug === 'dispositivi' ? <SessionsSection /> : null}
         </div>
-        <SessionsSection />
       </div>
     </>
   );
@@ -230,10 +282,7 @@ function SessionsSection() {
     <Section icon={Desktop} title={t('auth.ui.sessionsTitle')}>
       <p className="text-pretty text-muted-foreground">{t('auth.ui.sessionsIntro')}</p>
       {sessions.isPending ? (
-        <div className="space-y-3">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
+        <RowsSkeleton rows={2} />
       ) : sessions.isError ? (
         <p role="alert" className="text-destructive">
           {errorText(t, sessions.error)}

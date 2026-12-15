@@ -3,6 +3,7 @@
  * Only `zod` here: no server or browser code. Error messages are i18n keys (auth.errors.*).
  */
 import { z } from 'zod';
+import type { AvatarDto } from './profile';
 
 export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 128;
@@ -88,6 +89,9 @@ export interface Me {
   /** Saved interface language; null = never chosen (first access asks for it). */
   locale: AccountLocale | null;
   step: AuthStep;
+  /** Optional profile name, shown instead of the username when set. */
+  displayName: string | null;
+  avatar: AvatarDto;
 }
 
 /** POST /api/auth/login, POST /api/auth/2fa, POST /api/auth/password → the session state. */

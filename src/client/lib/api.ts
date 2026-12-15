@@ -25,7 +25,7 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
     ...init,
     headers: {
       Accept: 'application/json',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
       ...init.headers,
     },
   });
@@ -51,7 +51,18 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
   return (await res.json()) as T;
 }
 
-/** POST/PUT/DELETE helper with a JSON body. */
-export function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: `/api/${string}`, body?: unknown): Promise<T> {
+/** POST/PUT/PATCH/DELETE helper with a JSON body. */
+export function apiSend<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: `/api/${string}`,
+  body?: unknown,
+): Promise<T> {
   return apiFetch<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+}
+
+/** Multipart upload of one image (field "file"); the browser sets the multipart boundary. */
+export function apiUpload<T>(path: `/api/${string}`, file: Blob): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiFetch<T>(path, { method: 'POST', body: form });
 }

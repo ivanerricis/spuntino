@@ -44,7 +44,7 @@ export interface TestApp {
 
 export function makeTestApp(
   db: Database,
-  opts: { env?: Record<string, string>; hibpFetch?: FetchLike | null } = {},
+  opts: { env?: Record<string, string>; hibpFetch?: FetchLike | null; geocodeFetch?: FetchLike } = {},
 ): TestApp {
   const staticDir = mkdtempSync(path.join(tmpdir(), 'spuntino-static-'));
   writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><title>t</title>');
@@ -70,6 +70,7 @@ export function makeTestApp(
     db,
     now: clock.now,
     hibpFetch: opts.hibpFetch ?? null,
+    ...(opts.geocodeFetch ? { geocodeFetch: opts.geocodeFetch } : {}),
   });
   const agent = (o: { ip?: string } = {}) => new Agent(app, config.origin, clock, o.ip);
   return { app, db, clock, config, logLines, agent };
@@ -100,6 +101,15 @@ export interface Reply<T = Body> {
   body: T;
   headers: Headers;
   setCookies: string[];
+}
+
+/** Reply of Agent.raw / Agent.upload. */
+export interface RawReply {
+  status: number;
+  bytes: Buffer;
+  headers: Headers;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  json: () => Body & Record<string, any>;
 }
 
 /** A browser-like client: keeps the cookie, sends Origin and JSON, has its own fake IP. */
@@ -146,7 +156,47 @@ export class Agent {
     return { status: res.status, body: (text ? JSON.parse(text) : null) as T, headers: res.headers, setCookies };
   }
 
+  /** Any body (multipart FormData, bytes…) with the browser-like headers; the response body comes back as bytes. */
+  async raw(
+    method: string,
+    url: string,
+    body?: string | FormData,
+    headers: Record<string, string> = {},
+  ): Promise<RawReply> {
+    const h: Record<string, string> = { Origin: this.origin, ...headers };
+    for (const [k, v] of Object.entries(h)) if (v === '') delete h[k];
+    if (this.cookie) h.Cookie = this.cookie;
+    const res = await this.app.request(
+      url,
+      { method, headers: h, ...(body !== undefined ? { body } : {}) },
+      { incoming: { socket: { remoteAddress: this.ip } } },
+    );
+    const bytes = Buffer.from(await res.arrayBuffer());
+    return {
+      status: res.status,
+      bytes,
+      headers: res.headers,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      json: () => JSON.parse(bytes.toString('utf8')) as Body & Record<string, any>,
+    };
+  }
+
+  /** multipart/form-data upload of one file in the "file" field. */
+  upload(
+    url: string,
+    data: Uint8Array,
+    opts: { filename?: string; type?: string; headers?: Record<string, string> } = {},
+  ): Promise<RawReply> {
+    const form = new FormData();
+    form.append(
+      'file',
+      new File([new Uint8Array(data)], opts.filename ?? 'photo.jpg', { type: opts.type ?? 'image/jpeg' }),
+    );
+    return this.raw('POST', url, form, opts.headers);
+  }
+
   post = <T = Body>(url: string, body?: unknown) => this.send<T>('POST', url, body);
+  patch = <T = Body>(url: string, body?: unknown) => this.send<T>('PATCH', url, body);
   get = <T = Body>(url: string) => this.send<T>('GET', url);
   del = <T = Body>(url: string) => this.send<T>('DELETE', url);
   put = <T = Body>(url: string, body?: unknown) => this.send<T>('PUT', url, body);

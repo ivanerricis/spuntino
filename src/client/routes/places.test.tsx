@@ -1,0 +1,278 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { PlaceDto } from '@shared/places';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import i18n, { initI18n } from '../i18n';
+import { PLACE, apiError, bodyOf, calls, json, mockApi, noContent, openAt, summary } from '../test/harness';
+
+beforeAll(() => {
+  initI18n('it');
+});
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  window.history.pushState({}, '', '/');
+  await i18n.changeLanguage('it');
+});
+
+const VISITED: PlaceDto = {
+  ...PLACE,
+  id: 'p2',
+  name: 'Gelateria Fantasia',
+  categoryId: '0193a000-0000-7000-8000-000000000003',
+  status: 'visited',
+  rating: 4,
+  visitedOn: '2026-11-02',
+  review: 'Pistacchio top',
+};
+const list = (items: PlaceDto[], counts = { toVisit: 1, visited: 1 }) =>
+  json({ items: items.map(summary), total: items.length, counts });
+
+describe('Places list', () => {
+  it('shows the places with category, city and rating, and searches as you type', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places': (_, url) => (url.searchParams.get('q') === 'gelat' ? list([VISITED]) : list([PLACE, VISITED])),
+    });
+    openAt('/');
+    const card = (await screen.findByText('Da Michele')).closest('li')!;
+    expect(within(card).getByText(/Pizzeria · Napoli/)).toBeInTheDocument();
+    expect(screen.getByText('2 luoghi')).toBeInTheDocument();
+    expect(screen.getByRole('meter', { name: /voto/i })).toHaveAttribute('aria-valuetext', '4 stelle su 5');
+
+    await userEvent.type(screen.getByRole('searchbox'), 'gelat');
+    await waitFor(() => expect(screen.queryByText('Da Michele')).not.toBeInTheDocument());
+    expect(await screen.findByText('Gelateria Fantasia')).toBeInTheDocument();
+    expect(window.location.search).toContain('q=gelat');
+    expect(calls(fetchMock, 'GET', '/api/places').some(([u]) => u.includes('q=gelat'))).toBe(true);
+  });
+
+  it('ticks a place off from the list: rating required, then PATCH status', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places': () => list([PLACE]),
+      'PATCH /api/places/p1/status': () => json({ ...PLACE, status: 'visited', rating: 5 }),
+    });
+    openAt('/');
+    await userEvent.click(await screen.findByRole('button', { name: 'Segna Da Michele come visitato' }));
+    const dialog = await screen.findByRole('dialog', { name: "Com'è andata?" });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
+    expect(await within(dialog).findByText('Dai un voto da 1 a 5 stelle.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'PATCH', '/api/places/p1/status')).toHaveLength(0);
+
+    fireEvent.change(within(dialog).getByRole('slider'), { target: { value: '5' } });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
+    expect(await screen.findByText('Da Michele spuntato!')).toBeInTheDocument();
+    const [, init] = calls(fetchMock, 'PATCH', '/api/places/p1/status')[0]!;
+    expect(bodyOf(init)).toMatchObject({ status: 'visited', rating: 5 });
+  });
+
+  it('the To visit page asks only for places to visit and shows an empty state', async () => {
+    const fetchMock = mockApi({ 'GET /api/places': () => list([], { toVisit: 0, visited: 0 }) });
+    openAt('/da-visitare');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Da visitare' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(calls(fetchMock, 'GET', '/api/places').some(([u]) => u.includes('status=to_visit'))).toBe(true),
+    );
+  });
+
+  it('a failed load offers a retry', async () => {
+    let fail = true;
+    mockApi({ 'GET /api/places': () => (fail ? apiError(500, 'internal') : list([PLACE])) });
+    openAt('/');
+    const retry = await screen.findByRole('button', { name: 'Riprova' }, { timeout: 4000 });
+    fail = false;
+    await userEvent.click(retry);
+    expect(await screen.findByText('Da Michele')).toBeInTheDocument();
+  });
+});
+
+describe('Add and edit a place', () => {
+  it('validates, then creates the place and opens it', async () => {
+    const fetchMock = mockApi({
+      'POST /api/places': () => json({ ...PLACE, id: 'p9', name: 'Sorbillo' }, 201),
+      'GET /api/places/p9': () => json({ ...PLACE, id: 'p9', name: 'Sorbillo' }),
+    });
+    openAt('/aggiungi');
+    const name = await screen.findByRole('textbox', { name: 'Nome' });
+    expect(screen.getByLabelText(/Città/)).toHaveValue('Napoli'); // home city from the profile
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    expect(await screen.findByText('Scrivi il nome del luogo.')).toBeInTheDocument();
+    expect(screen.getByText('Scegli una categoria.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'POST', '/api/places')).toHaveLength(0);
+
+    await userEvent.type(name, 'Sorbillo');
+    await userEvent.click(screen.getByRole('combobox', { name: /Categoria/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Pizzeria/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
+    const [, init] = calls(fetchMock, 'POST', '/api/places')[0]!;
+    expect(bodyOf(init)).toMatchObject({
+      name: 'Sorbillo',
+      categoryId: '0193a000-0000-7000-8000-000000000002',
+      status: 'to_visit',
+      city: 'Napoli',
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sorbillo' })).toBeInTheDocument();
+  });
+
+  it('shows server field errors next to the field', async () => {
+    mockApi({
+      'POST /api/places': () => apiError(400, 'validation', { mapUrl: 'places.errors.map_url_invalid' }),
+    });
+    openAt('/aggiungi');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome' }), 'X');
+    await userEvent.click(screen.getByRole('combobox', { name: /Categoria/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Pizzeria/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    expect(await screen.findByText('Inserisci un link web completo.')).toBeInTheDocument();
+  });
+
+  it('edits an existing place with PUT', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places/p1': () => json(PLACE),
+      'PUT /api/places/p1': (init) => json({ ...PLACE, ...(bodyOf(init) as object) }),
+    });
+    openAt('/luoghi/p1/modifica');
+    const name = await screen.findByRole('textbox', { name: 'Nome' });
+    expect(name).toHaveValue('Da Michele');
+    await userEvent.clear(name);
+    await userEvent.type(name, "L'antica pizzeria");
+    await userEvent.click(screen.getByRole('button', { name: /^Salva$/ }));
+    await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p1'));
+    const [, init] = calls(fetchMock, 'PUT', '/api/places/p1')[0]!;
+    expect(bodyOf(init)).toMatchObject({ name: "L'antica pizzeria" });
+  });
+});
+
+describe('Place detail', () => {
+  it('shows the details, moves to the trash and can undo', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places/p2': () => json(VISITED),
+      'DELETE /api/places/p2': () => noContent(),
+      'POST /api/places/p2/restore': () => json(VISITED),
+      'GET /api/places': () => list([]),
+    });
+    openAt('/luoghi/p2');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gelateria Fantasia' })).toBeInTheDocument();
+    expect(screen.getByText('Pistacchio top')).toBeInTheDocument();
+    expect(screen.getByText(/Visitato il 2 novembre 2026/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Apri in Google Maps/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('google.com/maps'),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
+    expect(await screen.findByText('Gelateria Fantasia spostato nel cestino')).toBeInTheDocument();
+    expect(calls(fetchMock, 'DELETE', '/api/places/p2')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/places/p2/restore')).toHaveLength(1));
+  });
+
+  it('moving a visited place back to To visit asks first', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places/p2': () => json(VISITED),
+      'PATCH /api/places/p2/status': () => json({ ...VISITED, status: 'to_visit', rating: null }),
+    });
+    openAt('/luoghi/p2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rimetti tra i da visitare' }));
+    const confirm = await screen.findByRole('alertdialog');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Rimetti tra i da visitare' }));
+    await waitFor(() => expect(calls(fetchMock, 'PATCH', '/api/places/p2/status')).toHaveLength(1));
+    expect(bodyOf(calls(fetchMock, 'PATCH', '/api/places/p2/status')[0]![1])).toEqual({ status: 'to_visit' });
+  });
+
+  it('an unknown place shows a way back', async () => {
+    mockApi({});
+    openAt('/luoghi/nope');
+    expect(await screen.findByText('Questo luogo non esiste o è stato eliminato.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Torna ai luoghi' })).toHaveAttribute('href', '/');
+  });
+});
+
+describe('Trash', () => {
+  const trashed = { ...summary(VISITED), deletedAt: '2026-12-01T10:00:00.000Z', purgeAt: '2026-12-31T10:00:00.000Z' };
+
+  it('restores a place and empties the trash after confirming', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places/trash': () => json({ items: [trashed] }),
+      'POST /api/places/p2/restore': () => json(VISITED),
+      'DELETE /api/places/trash': () => noContent(),
+    });
+    openAt('/cestino');
+    expect(await screen.findByText('Gelateria Fantasia')).toBeInTheDocument();
+    expect(screen.getByText(/Eliminazione automatica il 31 dic 2026/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ripristina' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/places/p2/restore')).toHaveLength(1));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Svuota il cestino' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Svuotare il cestino?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Elimina per sempre' }));
+    await waitFor(() => expect(calls(fetchMock, 'DELETE', '/api/places/trash')).toHaveLength(1));
+  });
+
+  it('deletes one place forever after confirming', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places/trash': () => json({ items: [trashed] }),
+      'DELETE /api/places/p2/permanent': () => noContent(),
+    });
+    openAt('/cestino');
+    await userEvent.click(await screen.findByRole('button', { name: 'Elimina per sempre Gelateria Fantasia' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Eliminare per sempre?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Elimina per sempre' }));
+    await waitFor(() => expect(calls(fetchMock, 'DELETE', '/api/places/p2/permanent')).toHaveLength(1));
+  });
+});
+
+describe('Find the place on OpenStreetMap', () => {
+  it('fills name, address, city, position and category from a search result', async () => {
+    mockApi({
+      'GET /api/geocode': () =>
+        json({
+          results: [
+            {
+              label: 'Pizzeria Sorbillo, Via dei Tribunali 32, Napoli',
+              name: 'Pizzeria Sorbillo',
+              kind: 'amenity:restaurant',
+              cuisine: 'pizza',
+              lat: 40.85,
+              lng: 14.25,
+              address: 'Via dei Tribunali 32',
+              city: 'Napoli',
+            },
+          ],
+        }),
+    });
+    openAt('/aggiungi');
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Cerca il locale' }), 'Sorbillo Napoli{Enter}');
+    await userEvent.click(await screen.findByRole('button', { name: /Pizzeria Sorbillo/ }));
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Pizzeria Sorbillo');
+    expect(screen.getByLabelText('Indirizzo')).toHaveValue('Via dei Tribunali 32');
+    expect(screen.getByLabelText('Città')).toHaveValue('Napoli');
+    expect(screen.getByRole('combobox', { name: /Categoria/ })).toHaveTextContent('Pizzeria');
+    expect(await screen.findByText('Compilato con i dati di Pizzeria Sorbillo')).toBeInTheDocument();
+  });
+
+  it('keeps a name typed by the user', async () => {
+    mockApi({
+      'GET /api/geocode': () =>
+        json({
+          results: [
+            {
+              label: 'X',
+              name: 'Bar Centrale',
+              kind: 'amenity:cafe',
+              cuisine: null,
+              lat: 1,
+              lng: 2,
+              address: null,
+              city: null,
+            },
+          ],
+        }),
+    });
+    openAt('/aggiungi');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome' }), 'Il mio bar');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Cerca il locale' }), 'bar centrale{Enter}');
+    await userEvent.click(await screen.findByRole('button', { name: /Bar Centrale/ }));
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Il mio bar');
+  });
+});

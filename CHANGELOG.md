@@ -19,12 +19,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Migrazioni:** si applicano in avanti all'avvio dell'app o con `spuntino db migrate`. Un lock impedisce due migrazioni in parallelo.
 - **Dati iniziali:** categoria "Cibo" con 15 sottocategorie.
 - **Avvio e controlli:** `/readyz` controlla il database. In produzione `DATABASE_URL` è obbligatoria.
+- **Luoghi:** aggiunta, modifica, dettaglio ed elenco con ricerca, filtri (stato, categoria, voto, città) e ordinamenti. Stato "da visitare" / "visitato" con la spunta rapida dall'elenco (il voto 1-5 è obbligatorio per spuntare), recensione o note, data della visita, avviso dei luoghi con nome simile.
+- **Foto:** fino a 5 per luogo, ridimensionate in WebP con i dati EXIF e GPS rimossi (`sharp`), riordinabili. Cartella configurabile con `UPLOADS_DIR`.
+- **Cestino:** i luoghi eliminati restano 30 giorni, con annulla subito dopo l'eliminazione, ripristino ed eliminazione definitiva.
+- **Categorie:** "Cibo" e sottocategorie comuni gestite dall'admin (nome in italiano e in inglese, icona, ordine, archiviazione, spostamento dei luoghi), più sottocategorie personali di ogni utente.
+- **Mappa:** mappa con Leaflet e OpenStreetMap, posizione attuale, ricerca degli indirizzi tramite il server (Nominatim, con limiti e cache). "Cerca il locale" e "Scegli sulla mappa" compilano nome, indirizzo, città, posizione e categoria. Link "Apri in Google Maps" senza chiavi.
+- **Condividi:** testo con nome, categoria, voto, indirizzo e link alla mappa, tramite la condivisione del telefono o copiandolo. Il luogo resta privato.
+- **Profilo:** avatar (12 illustrazioni a tema cibo, foto o iniziali), nome visualizzato, nome, cognome, città di casa e numeri dei propri luoghi. Passo facoltativo di benvenuto al primo accesso, con "Salta per ora".
+- **Forma del voto:** in Aspetto si sceglie come disegnare il voto (stelle, cuori, pizze, forchette, fiammelle) oppure si carica un'immagine propria, ridotta a 128 px in WebP con la trasparenza conservata.
+- **Impostazioni:** ingranaggio nell'intestazione sul telefono; Sicurezza con menu 2FA, Password e Dispositivi.
+- **Moduli:** asterisco solo sui campi obbligatori; gli errori non spostano mai il layout. Controlli alti 44 px, cursore a mano su tutti gli elementi cliccabili, skeleton durante i caricamenti, toast chiudibili anche con uno swipe.
 - **Sviluppo e test:** PostgreSQL di sviluppo in Docker (`pnpm db:up`) e test di integrazione su un PostgreSQL reale, sia in locale sia in CI. Gli e2e usano un database proprio e un utente creato a ogni esecuzione.
 
 ### Note di migrazione
 - Serve PostgreSQL 13 o successivo (consigliato 17). La migrazione `0000` crea l'estensione `pg_trgm`, inclusa nei pacchetti PostgreSQL di Debian.
 - Nuova variabile obbligatoria con un database: `APP_SECRET_KEY` (32 byte casuali in base64, per esempio `openssl rand -base64 32`). Non va mai cambiata senza riconfigurare la verifica in due passaggi: cifra i segreti TOTP salvati.
 - Nessuna credenziale predefinita: il primo admin si crea con `spuntino admin create <utente>`.
+- La migrazione `0003` aggiunge le colonne del profilo e il nome inglese delle categorie create dall'admin; la `0004` la colonna dell'immagine del voto.
+- Le foto si salvano in `UPLOADS_DIR` (predefinita `/var/lib/spuntino/uploads` in produzione): la cartella va inclusa nei backup.
+- Nuove dipendenze: `leaflet` (mappa) e `sharp` (elaborazione delle foto).
 
 ## [0.1.0] - Fase 1
 ### Aggiunto

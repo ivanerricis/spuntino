@@ -8,6 +8,7 @@ import { useMe } from '@/lib/auth';
 import { ChangePasswordStep, SetupTwoFactorStep } from '@/routes/auth/first-access';
 import { LoginPage } from '@/routes/auth/login';
 import { TwoFactorPage } from '@/routes/auth/two-factor';
+import { WelcomeStep } from '@/routes/auth/welcome';
 
 /**
  * Shows the app only to a fully signed-in user; otherwise the screen of the current step.
@@ -19,6 +20,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string>();
   const navigate = useNavigate();
   const reminded = useRef(false);
+  // First access seen in this visit (new password / 2FA setup): when it ends, offer the welcome step once.
+  const [welcome, setWelcome] = useState<'no' | 'pending' | 'done'>('no');
+  const step = me.data?.step;
+  if (welcome === 'no' && (step === 'change_password' || step === 'setup_2fa')) setWelcome('pending');
 
   // The account language applies on every device (also when the session was already open).
   const locale = me.data?.locale;
@@ -66,6 +71,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     case 'setup_2fa':
       return <SetupTwoFactorStep />;
     default:
+      if (welcome === 'pending') return <WelcomeStep onDone={() => setWelcome('done')} />;
       return children;
   }
 }

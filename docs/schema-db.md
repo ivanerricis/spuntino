@@ -19,7 +19,7 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 ### Account e accesso
 | Tabella | Contenuto | Note |
 |---|---|---|
-| `users` | Nome utente, hash della password, ruolo (`user`/`admin`), stato (`active`/`disabled`/`pending_deletion`), cambio password obbligatorio, configurazione 2FA obbligatoria, ultimo promemoria 2FA, richiesta di cancellazione e data di cancellazione definitiva | Nome utente minuscolo, 3-32 caratteri `a-z 0-9 . _ -`. Nessuna email |
+| `users` | Nome utente, hash della password, ruolo (`user`/`admin`), stato (`active`/`disabled`/`pending_deletion`), cambio password obbligatorio, configurazione 2FA obbligatoria, ultimo promemoria 2FA, richiesta di cancellazione e data di cancellazione definitiva | Nome utente minuscolo, 3-32 caratteri `a-z 0-9 . _ -`. Nessuna email. Dalla migrazione `0003`: nome visualizzato, nome, cognome, città di casa (tutti facoltativi) e avatar (`avatar_kind` iniziali, illustrazione o foto, con `avatar_key` presente solo se non sono le iniziali, garantito da un `CHECK`). Dalla migrazione `0004`: `rating_image_key`, l'immagine scelta per disegnare i voti |
 | `sessions` | Hash del token, scadenze per inattività e assoluta, 2FA completata, riautenticazione valida fino a, user agent abbreviato, IP troncato | Cancellare un utente cancella le sue sessioni |
 | `totp_credentials` | Segreto TOTP cifrato, data di conferma, ultimo passo usato | L'ultimo passo usato impedisce di riusare lo stesso codice |
 | `recovery_codes` | 10 codici salvati come hash, data d'uso | |
@@ -28,7 +28,7 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 ### Categorie e luoghi
 | Tabella | Contenuto | Note |
 |---|---|---|
-| `categories` | Macro-categorie e sottocategorie, su 2 livelli | Senza proprietario = comune, gestita dall'admin, con nome tradotto in it/en. Con proprietario = sottocategoria personale. Non si cancella se è usata da un luogo: si archivia |
+| `categories` | Macro-categorie e sottocategorie, su 2 livelli | Senza proprietario = comune, gestita dall'admin, con nome tradotto in it/en (le categorie iniziali tramite chiave i18n, quelle create dall'admin con `name_en`, dalla migrazione `0003`). Con proprietario = sottocategoria personale. Non si cancella se è usata da un luogo: si archivia |
 | `places` | Utente, sottocategoria, nome, stato, voto, recensione (massimo 5.000 caratteri), data della visita, indirizzo, città, link mappa, coordinate, testo di ricerca, data di spostamento nel cestino | **Vincoli:** voto 1-5 obbligatorio se "visitato" e vietato se "da visitare"; data della visita solo se visitato; coordinate valide e sempre in coppia |
 | `place_photos` | Foto WebP: nome del file, dimensioni, ordine | Massimo 5 per luogo. Cancellare il luogo cancella le foto |
 

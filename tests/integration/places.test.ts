@@ -1,0 +1,448 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CategoryDto } from '@shared/categories';
+import type { CitiesResponse, PlaceDto, PlaceListResponse, SimilarPlacesResponse, TrashResponse } from '@shared/places';
+import { categories, places } from '../../src/server/db/schema';
+import { purgeTrashedPlaces } from '../../src/server/maintenance';
+import { DAY } from './helpers/auth';
+import {
+  createPlace,
+  listCategories,
+  loginAdmin,
+  loginUser,
+  placeBody,
+  seededMacro,
+  seededSub,
+  setupApi,
+  type ApiFixture,
+} from './helpers/api';
+import { testDatabaseUrl } from './helpers/db';
+
+describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
+  let fx: ApiFixture;
+  let pizzeria: string;
+  let gelateria: string;
+  let macro: string;
+  beforeAll(async () => {
+    fx = await setupApi();
+    pizzeria = await seededSub(fx.t, 'pizzeria');
+    gelateria = await seededSub(fx.t, 'gelateria');
+    macro = await seededMacro(fx.t);
+  }, 60_000);
+  afterAll(async () => fx?.close());
+
+  const names = (r: PlaceListResponse) => r.items.map((i) => i.name);
+
+  describe('CRUD', () => {
+    it('requires a session', async () => {
+      const a = fx.t.agent();
+      for (const [m, u] of [
+        ['GET', '/api/places'],
+        ['POST', '/api/places'],
+        ['GET', '/api/places/trash'],
+        ['GET', '/api/places/cities'],
+        ['GET', '/api/places/similar?name=ab'],
+      ] as const) {
+        expect((await a.send(m, u, m === 'POST' ? {} : undefined)).status, `${m} ${u}`).toBe(401);
+      }
+    });
+
+    it('creates, reads, updates and deletes a place', async () => {
+      const { agent } = await loginUser(fx.t);
+      const created = await agent.post<PlaceDto>('/api/places', {
+        name: '  Da   Gigi ',
+        categoryId: pizzeria,
+        status: 'visited',
+        rating: 4,
+        visitedOn: '2024-05-01',
+        review: 'Ottima\n\nmargherita',
+        address: 'Via Roma 1',
+        city: 'Padova',
+        mapUrl: 'https://maps.example/x',
+        coords: { lat: 45.4, lng: 11.87 },
+      });
+      expect(created.status).toBe(201);
+      expect(created.body).toMatchObject({
+        name: 'Da Gigi',
+        status: 'visited',
+        rating: 4,
+        visitedOn: '2024-05-01',
+        review: 'Ottima\n\nmargherita',
+        city: 'Padova',
+        coords: { lat: 45.4, lng: 11.87 },
+        photos: [],
+        deletedAt: null,
+      });
+      const id = created.body.id;
+      const got = await agent.get<PlaceDto>(`/api/places/${id}`);
+      expect(got.body).toEqual(created.body);
+
+      const put = await agent.put<PlaceDto>(`/api/places/${id}`, {
+        name: 'Da Gigi 2',
+        categoryId: gelateria,
+        status: 'to_visit',
+      });
+      expect(put.status).toBe(200);
+      expect(put.body).toMatchObject({
+        name: 'Da Gigi 2',
+        categoryId: gelateria,
+        status: 'to_visit',
+        rating: null,
+        visitedOn: null,
+        review: null,
+        city: null,
+        coords: null,
+      });
+
+      expect((await agent.del(`/api/places/${id}`)).status).toBe(204);
+      expect((await agent.put(`/api/places/${id}`, placeBody(pizzeria))).status).toBe(404);
+      const trashed = await agent.get<PlaceDto>(`/api/places/${id}`);
+      expect(trashed.status).toBe(200);
+      expect(trashed.body.deletedAt).toEqual(expect.any(String));
+      expect((await agent.del(`/api/places/${id}`)).status).toBe(404);
+    });
+
+    it('recomputes name_normalized and search_text on every write', async () => {
+      const { agent } = await loginUser(fx.t);
+      const p = await createPlace(agent, pizzeria, { name: 'Caffè Pedrocchi', city: 'Padova', review: 'Crème brûlée' });
+      const read = async () => (await fx.t.db.select().from(places).where(eq(places.id, p.id)))[0]!;
+      expect(await read()).toMatchObject({
+        nameNormalized: 'caffe pedrocchi',
+        searchText: 'caffe pedrocchi padova creme brulee',
+      });
+      await agent.put(`/api/places/${p.id}`, placeBody(pizzeria, { name: 'Ôsteria Già', city: 'Vicenza' }));
+      expect(await read()).toMatchObject({ nameNormalized: 'osteria gia', searchText: 'osteria gia vicenza' });
+      await agent.patch(`/api/places/${p.id}/status`, { status: 'visited', rating: 3 });
+      expect((await read()).searchText).toBe('osteria gia vicenza');
+    });
+
+    it.each([
+      ['rating on to_visit', { status: 'to_visit', rating: 3 }, 'body'],
+      ['visited without rating', { status: 'visited' }, 'rating'],
+      ['rating out of range', { status: 'visited', rating: 6 }, 'rating'],
+      ['visitedOn on to_visit', { status: 'to_visit', visitedOn: '2024-01-01' }, 'body'],
+      ['future visitedOn', { status: 'visited', rating: 3, visitedOn: '2999-01-01' }, 'visitedOn'],
+      ['bad date', { status: 'visited', rating: 3, visitedOn: '2024-13-45' }, 'visitedOn'],
+      ['javascript: mapUrl', { mapUrl: 'javascript:alert(1)' }, 'mapUrl'],
+      ['data: mapUrl', { mapUrl: 'data:text/html,x' }, 'mapUrl'],
+      ['lat without lng', { coords: { lat: 1 } }, 'coords.lng'],
+      ['lat out of range', { coords: { lat: 91, lng: 0 } }, 'coords.lat'],
+      ['review too long', { review: 'x'.repeat(5001) }, 'review'],
+      ['empty name', { name: '   ' }, 'name'],
+      ['long name', { name: 'x'.repeat(121) }, 'name'],
+      ['unknown field', { surprise: 1 }, 'body'],
+    ])('rejects %s', async (_label, over, field) => {
+      const { agent } = await loginUser(fx.t);
+      const res = await agent.post('/api/places', placeBody(pizzeria, over));
+      expect(res.status).toBe(400);
+      expect(res.body.error?.code).toBe('validation');
+      expect(Object.keys(res.body.error?.fields ?? {}), JSON.stringify(res.body.error)).toContain(field);
+    });
+
+    it('accepts a review of exactly 5000 characters and an https mapUrl', async () => {
+      const { agent } = await loginUser(fx.t);
+      const p = await createPlace(agent, pizzeria, { review: 'x'.repeat(5000), mapUrl: 'http://maps.example/a?b=1' });
+      expect(p.review).toHaveLength(5000);
+    });
+
+    it('rejects a non-JSON body and unknown ids politely', async () => {
+      const { agent } = await loginUser(fx.t);
+      expect((await agent.send('POST', '/api/places', undefined, { raw: '{oops' })).status).toBe(400);
+      expect((await agent.get('/api/places/not-a-uuid')).status).toBe(404);
+    });
+  });
+
+  describe('category rules', () => {
+    it('refuses a macro, unknown, other users personal and archived categories', async () => {
+      const a = await loginUser(fx.t);
+      const b = await loginUser(fx.t);
+      const mine = (
+        await a.agent.post<CategoryDto>('/api/categories/personal', { parentId: macro, name: 'Mia', icon: 'Star' })
+      ).body;
+      const theirs = (
+        await b.agent.post<CategoryDto>('/api/categories/personal', { parentId: macro, name: 'Sua', icon: 'Star' })
+      ).body;
+      const bad = async (categoryId: string) => {
+        const res = await a.agent.post('/api/places', placeBody(categoryId));
+        expect([res.status, res.body.error?.fields?.categoryId], categoryId).toEqual([
+          400,
+          'places.errors.category_invalid',
+        ]);
+      };
+      await bad(macro);
+      await bad(theirs.id);
+      await bad('019a0000-0000-7000-8000-000000000000');
+      expect((await a.agent.post('/api/places', placeBody(mine.id))).status).toBe(201);
+
+      // archived personal category: refused for new places, kept on unchanged PUT, refused when switching to it
+      const keeper = await createPlace(a.agent, mine.id);
+      const other = await createPlace(a.agent, pizzeria);
+      await a.agent.patch(`/api/categories/personal/${mine.id}`, { archived: true });
+      await bad(mine.id);
+      const keep = await a.agent.put(`/api/places/${keeper.id}`, placeBody(mine.id, { name: 'Resta' }));
+      expect(keep.status).toBe(200);
+      expect((await a.agent.put(`/api/places/${other.id}`, placeBody(mine.id))).status).toBe(400);
+    });
+
+    it('refuses subcategories whose macro is archived (and keeps existing places)', async () => {
+      const admin = await loginAdmin(fx.t);
+      const user = await loginUser(fx.t);
+      const m = (
+        await admin.agent.post<CategoryDto>('/api/admin/categories', {
+          parentId: null,
+          name: 'Macro test',
+          icon: 'Star',
+        })
+      ).body;
+      const s = (
+        await admin.agent.post<CategoryDto>('/api/admin/categories', { parentId: m.id, name: 'Sub test', icon: 'Star' })
+      ).body;
+      const p = await createPlace(user.agent, s.id);
+      await admin.agent.patch(`/api/admin/categories/${m.id}`, { archived: true });
+      expect((await user.agent.post('/api/places', placeBody(s.id))).status).toBe(400);
+      expect((await user.agent.put(`/api/places/${p.id}`, placeBody(s.id, { name: 'Ancora' }))).status).toBe(200);
+    });
+  });
+
+  describe('list, search, sorts, filters, counts', () => {
+    let agent: Awaited<ReturnType<typeof loginUser>>['agent'];
+    let ids: Record<string, string>;
+    beforeAll(async () => {
+      ({ agent } = await loginUser(fx.t));
+      const mk = async (name: string, over: Record<string, unknown>) =>
+        (await createPlace(agent, pizzeria, { name, ...over })).id;
+      ids = {
+        caffe: await mk('Caffè Centrale', { city: 'Padova', review: 'sconto 50% oggi' }),
+        zeta: await mk('Zeta', {
+          status: 'visited',
+          rating: 5,
+          visitedOn: '2024-03-01',
+          city: 'Verona',
+          categoryId: gelateria,
+        }),
+        alfa: await mk('Alfa', { status: 'visited', rating: 2, visitedOn: '2024-06-01', city: 'padova' }),
+        beta: await mk('Beta', { status: 'visited', rating: 5, visitedOn: '2024-06-01' }),
+        under: await mk('Cento_per_cento', {}),
+        slash: await mk('Back\\slash', {}),
+      };
+    });
+
+    it('lists everything with counts of the whole active list', async () => {
+      const r = (await agent.get<PlaceListResponse>('/api/places')).body;
+      expect(r.total).toBe(6);
+      expect(r.counts).toEqual({ toVisit: 3, visited: 3 });
+      expect(r.items[0]).toMatchObject({ hasCoords: false, cover: null });
+      const filtered = (await agent.get<PlaceListResponse>('/api/places?status=visited')).body;
+      expect(filtered.total).toBe(3);
+      expect(filtered.counts).toEqual({ toVisit: 3, visited: 3 });
+    });
+
+    it('searches ignoring accents and case', async () => {
+      expect(names((await agent.get<PlaceListResponse>('/api/places?q=caffe')).body)).toEqual(['Caffè Centrale']);
+      expect(names((await agent.get<PlaceListResponse>('/api/places?q=CAFFÈ')).body)).toEqual(['Caffè Centrale']);
+      expect(names((await agent.get<PlaceListResponse>('/api/places?q=sconto')).body)).toEqual(['Caffè Centrale']);
+    });
+
+    it('treats % _ and backslash literally', async () => {
+      expect((await agent.get<PlaceListResponse>('/api/places?q=%25')).body.total).toBe(1);
+      expect(names((await agent.get<PlaceListResponse>('/api/places?q=%25')).body)).toEqual(['Caffè Centrale']);
+      expect(names((await agent.get<PlaceListResponse>('/api/places?q=o_p')).body)).toEqual(['Cento_per_cento']);
+      expect((await agent.get<PlaceListResponse>('/api/places?q=_')).body.total).toBe(1);
+      expect(names((await agent.get<PlaceListResponse>(`/api/places?q=${encodeURIComponent('k\\s')}`)).body)).toEqual([
+        'Back\\slash',
+      ]);
+    });
+
+    it('sorts by name, rating, visited and recent, with id as the last tiebreaker', async () => {
+      const get = async (sort: string) => names((await agent.get<PlaceListResponse>(`/api/places?sort=${sort}`)).body);
+      expect(await get('name')).toEqual(['Alfa', 'Back\\slash', 'Beta', 'Caffè Centrale', 'Cento_per_cento', 'Zeta']);
+      const rating = await get('rating');
+      expect(rating.slice(0, 3)).toEqual(['Beta', 'Zeta', 'Alfa']);
+      expect(rating.slice(3)).toEqual(['Back\\slash', 'Caffè Centrale', 'Cento_per_cento']); // nulls last, then name
+      const visited = await get('visited');
+      expect(visited.slice(0, 3)).toEqual(['Alfa', 'Beta', 'Zeta']); // 2024-06-01 (tie: by updated desc then id), 2024-03-01
+      const recentList = (await agent.get<PlaceListResponse>('/api/places?sort=recent')).body.items;
+      const updated = recentList.map((i) => i.updatedAt);
+      expect([...updated].sort().reverse()).toEqual(updated);
+      expect((await agent.get('/api/places?sort=bogus')).status).toBe(400);
+    });
+
+    it('filters by status, minRating, city (case-insensitive), category and macro', async () => {
+      const get = async (qs: string) => names((await agent.get<PlaceListResponse>(`/api/places?${qs}&sort=name`)).body);
+      expect(await get('status=to_visit')).toEqual(['Back\\slash', 'Caffè Centrale', 'Cento_per_cento']);
+      expect(await get('minRating=5')).toEqual(['Beta', 'Zeta']);
+      expect(await get('minRating=3')).toEqual(['Beta', 'Zeta']);
+      expect(await get('city=PADOVA')).toEqual(['Alfa', 'Caffè Centrale']);
+      expect(await get(`categoryId=${gelateria}`)).toEqual(['Zeta']);
+      expect(await get(`categoryId=${macro}`)).toHaveLength(6);
+      expect(await get(`categoryId=${macro}&status=visited&minRating=5&city=verona`)).toEqual(['Zeta']);
+      expect(await get('categoryId=019a0000-0000-7000-8000-000000000000')).toEqual([]);
+    });
+
+    it('macro filter includes the callers personal subcategories, not other users', async () => {
+      const a = await loginUser(fx.t);
+      const b = await loginUser(fx.t);
+      const mine = (
+        await a.agent.post<CategoryDto>('/api/categories/personal', { parentId: macro, name: 'Mio', icon: 'Star' })
+      ).body;
+      await createPlace(a.agent, mine.id, { name: 'Personale' });
+      await createPlace(b.agent, pizzeria, { name: 'Altrui' });
+      expect(names((await a.agent.get<PlaceListResponse>(`/api/places?categoryId=${macro}`)).body)).toEqual([
+        'Personale',
+      ]);
+      expect(names((await a.agent.get<PlaceListResponse>(`/api/places?categoryId=${mine.id}`)).body)).toEqual([
+        'Personale',
+      ]);
+    });
+
+    it('paginates and validates the query string', async () => {
+      const page1 = (await agent.get<PlaceListResponse>('/api/places?sort=name&limit=2&offset=0')).body;
+      const page2 = (await agent.get<PlaceListResponse>('/api/places?sort=name&limit=2&offset=2')).body;
+      expect(page1.total).toBe(6);
+      expect([...names(page1), ...names(page2)]).toEqual(['Alfa', 'Back\\slash', 'Beta', 'Caffè Centrale']);
+      for (const qs of [
+        'limit=0',
+        'limit=101',
+        'offset=-1',
+        'unknown=1',
+        'status=nope',
+        'categoryId=x',
+        'minRating=9',
+      ]) {
+        const res = await agent.get(`/api/places?${qs}`);
+        expect([res.status, res.body.error?.code], qs).toEqual([400, 'validation']);
+      }
+    });
+
+    it('lists distinct cities and finds similar places', async () => {
+      const cities = (await agent.get<CitiesResponse>('/api/places/cities')).body.cities;
+      expect(cities.map((c) => c.toLowerCase())).toEqual(['padova', 'verona']);
+      const sim = (await agent.get<SimilarPlacesResponse>('/api/places/similar?name=Caffe%20Centrale')).body.items;
+      expect(sim.map((s) => s.id)).toEqual([ids.caffe]);
+      const city = (await agent.get<SimilarPlacesResponse>('/api/places/similar?name=Caffe&city=Verona')).body.items;
+      expect(city).toEqual([]);
+      const excluded = await agent.get<SimilarPlacesResponse>(
+        `/api/places/similar?name=Caffe%20Centrale&excludeId=${ids.caffe}`,
+      );
+      expect(excluded.body.items).toEqual([]);
+      expect((await agent.get('/api/places/similar?name=a')).status).toBe(400);
+    });
+  });
+
+  describe('status quick update', () => {
+    it('to visited sets rating and date, keeping an existing date when none is sent; back to to_visit clears them', async () => {
+      const { agent } = await loginUser(fx.t);
+      const p = await createPlace(agent, pizzeria);
+      const v = await agent.patch<PlaceDto>(`/api/places/${p.id}/status`, {
+        status: 'visited',
+        rating: 4,
+        visitedOn: '2024-02-02',
+      });
+      expect(v.body).toMatchObject({ status: 'visited', rating: 4, visitedOn: '2024-02-02' });
+      const again = await agent.patch<PlaceDto>(`/api/places/${p.id}/status`, { status: 'visited', rating: 5 });
+      expect(again.body).toMatchObject({ rating: 5, visitedOn: '2024-02-02' });
+      const undone = await agent.patch<PlaceDto>(`/api/places/${p.id}/status`, { status: 'to_visit' });
+      expect(undone.body).toMatchObject({ status: 'to_visit', rating: null, visitedOn: null });
+      expect((await agent.patch(`/api/places/${p.id}/status`, { status: 'visited' })).status).toBe(400);
+      expect((await agent.patch(`/api/places/${p.id}/status`, { status: 'to_visit', rating: 3 })).status).toBe(400);
+    });
+  });
+
+  describe('trash', () => {
+    it('delete, list, restore, permanent delete and empty', async () => {
+      const { agent } = await loginUser(fx.t);
+      const a = await createPlace(agent, pizzeria, { name: 'A' });
+      const b = await createPlace(agent, pizzeria, { name: 'B' });
+      const c = await createPlace(agent, pizzeria, { name: 'C' });
+      await agent.del(`/api/places/${a.id}`);
+      fx.t.clock.advance(1000);
+      await agent.del(`/api/places/${b.id}`);
+      const list = (await agent.get<PlaceListResponse>('/api/places')).body;
+      expect(list.items.map((i) => i.id)).toEqual([c.id]);
+      expect(list.counts.toVisit).toBe(1);
+      const trash = (await agent.get<TrashResponse>('/api/places/trash')).body.items;
+      expect(trash.map((i) => i.id)).toEqual([b.id, a.id]); // newest first
+      expect(Date.parse(trash[0]!.purgeAt) - Date.parse(trash[0]!.deletedAt)).toBe(30 * DAY);
+      expect((await agent.get<CitiesResponse>('/api/places/cities')).status).toBe(200);
+
+      expect((await agent.post(`/api/places/${c.id}/restore`)).status).toBe(404); // not in trash
+      expect((await agent.del(`/api/places/${c.id}/permanent`)).status).toBe(404); // must be trashed first
+      const restored = await agent.post<PlaceDto>(`/api/places/${a.id}/restore`);
+      expect(restored.status).toBe(200);
+      expect(restored.body.deletedAt).toBeNull();
+      expect((await agent.get<PlaceListResponse>('/api/places')).body.total).toBe(2);
+
+      expect((await agent.del(`/api/places/${b.id}/permanent`)).status).toBe(204);
+      expect((await agent.get(`/api/places/${b.id}`)).status).toBe(404);
+      await agent.del(`/api/places/${a.id}`);
+      expect((await agent.del('/api/places/trash')).status).toBe(204);
+      expect((await agent.get<TrashResponse>('/api/places/trash')).body.items).toEqual([]);
+      expect((await agent.get<PlaceListResponse>('/api/places')).body.items.map((i) => i.id)).toEqual([c.id]);
+    });
+
+    it('the 30-day purge removes old trash and its files, never newer or active places', async () => {
+      const { agent } = await loginUser(fx.t);
+      const old = await createPlace(agent, pizzeria);
+      const recent = await createPlace(agent, pizzeria);
+      const active = await createPlace(agent, pizzeria);
+      await agent.del(`/api/places/${old.id}`);
+      await agent.del(`/api/places/${recent.id}`);
+      const t0 = fx.t.clock.now();
+      await fx.t.db
+        .update(places)
+        .set({ deletedAt: new Date(+t0 - 31 * DAY) })
+        .where(eq(places.id, old.id));
+      await fx.t.db
+        .update(places)
+        .set({ deletedAt: new Date(+t0 - 29 * DAY) })
+        .where(eq(places.id, recent.id));
+      const removed = await purgeTrashedPlaces(fx.t.db, fx.uploadsDir, t0);
+      expect(removed).toBeGreaterThanOrEqual(1);
+      expect((await agent.get(`/api/places/${old.id}`)).status).toBe(404);
+      expect((await agent.get(`/api/places/${recent.id}`)).status).toBe(200);
+      expect((await agent.get(`/api/places/${active.id}`)).status).toBe(200);
+    });
+  });
+
+  describe('IDOR: another users data is indistinguishable from a missing id', () => {
+    it('answers 404 on every id route', async () => {
+      const owner = await loginUser(fx.t);
+      const intruder = await loginUser(fx.t);
+      const admin = await loginAdmin(fx.t);
+      const p = await createPlace(owner.agent, pizzeria);
+      const trashed = await createPlace(owner.agent, pizzeria);
+      await owner.agent.del(`/api/places/${trashed.id}`);
+      const missing = '019a0000-0000-7000-8000-000000000000';
+      for (const who of [intruder.agent, admin.agent]) {
+        const calls: [string, string, unknown?][] = [
+          ['GET', `/api/places/${p.id}`],
+          ['PUT', `/api/places/${p.id}`, placeBody(pizzeria)],
+          ['PATCH', `/api/places/${p.id}/status`, { status: 'to_visit' }],
+          ['DELETE', `/api/places/${p.id}`],
+          ['POST', `/api/places/${trashed.id}/restore`],
+          ['DELETE', `/api/places/${trashed.id}/permanent`],
+          ['GET', `/api/places/${trashed.id}`],
+        ];
+        for (const [method, url, body] of calls) {
+          const real = await who.send(method, url, body);
+          const fake = await who.send(method, url.replace(/[0-9a-f-]{36}/, missing), body);
+          expect([real.status, real.body.error?.code], `${method} ${url}`).toEqual([404, 'not_found']);
+          expect(real.body.error?.message).toBe(fake.body.error?.message);
+        }
+        const similar = await who.get<SimilarPlacesResponse>(`/api/places/similar?name=${encodeURIComponent(p.name)}`);
+        expect(similar.body.items).toEqual([]);
+        expect((await who.get<TrashResponse>('/api/places/trash')).body.items.map((i) => i.id)).not.toContain(
+          trashed.id,
+        );
+      }
+      // the owner's data is untouched
+      expect((await owner.agent.get<PlaceDto>(`/api/places/${p.id}`)).body.deletedAt).toBeNull();
+      expect((await owner.agent.get<TrashResponse>('/api/places/trash')).body.items).toHaveLength(1);
+      // empty trash only touches the caller's own
+      await intruder.agent.del('/api/places/trash');
+      expect((await owner.agent.get<TrashResponse>('/api/places/trash')).body.items).toHaveLength(1);
+      expect((await listCategories(owner.agent)).length).toBeGreaterThan(0);
+      void categories;
+    });
+  });
+});

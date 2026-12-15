@@ -86,7 +86,7 @@ export function ReauthDialog({ open, onConfirmed, onCancel }: ReauthDialogProps)
               }}
             />
           ) : null}
-          <p role="alert" className="min-h-5 text-sm text-destructive">
+          <p role="alert" className="line-clamp-2 h-10 text-sm text-destructive">
             {error ?? ''}
           </p>
           <DialogFooter>

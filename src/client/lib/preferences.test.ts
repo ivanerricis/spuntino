@@ -66,4 +66,16 @@ describe('applyPreferences / setPreferences', () => {
     expect(root.style.getPropertyValue('--accent-custom-light')).toBe('');
     expect(getPreferences()).toEqual(DEFAULT_PREFERENCES);
   });
+
+  it('keeps the rating shape, and falls back to stars when the custom image is missing', () => {
+    expect(parsePreferences(JSON.stringify({ rating: 'pizza' })).rating).toBe('pizza');
+    expect(parsePreferences(JSON.stringify({ rating: 'banana' })).rating).toBe('star');
+    expect(parsePreferences(JSON.stringify({ rating: 'custom' })).rating).toBe('star');
+    expect(parsePreferences(JSON.stringify({ rating: 'custom', ratingImage: '../etc' })).rating).toBe('star');
+    const key = 'a'.repeat(32);
+    expect(parsePreferences(JSON.stringify({ rating: 'custom', ratingImage: key }))).toMatchObject({
+      rating: 'custom',
+      ratingImage: key,
+    });
+  });
 });

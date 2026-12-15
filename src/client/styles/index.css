@@ -30,6 +30,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-star: var(--star);
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -65,6 +66,20 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* Every clickable control shows the pointer cursor (Tailwind v4 resets buttons to the default cursor). */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']),
+  summary,
+  select:not(:disabled),
+  label:has(> input[type='radio'], > input[type='checkbox'], > input[type='file']),
+  input:is([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']):not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* Reserved row under each form field: errors never shift the layout. */
@@ -72,4 +87,179 @@
   min-height: var(--field-msg-h);
   font-size: 0.875rem;
   line-height: var(--field-msg-h);
+}
+
+/*
+ * Star rating (modern-web-guidance "rating"): a native range input to rate, a <meter> to show.
+ * Stars are a repeated mask over a hard-stop gradient; values are set inline from React
+ * (no reliance on typed attr(), which Safari lacks).
+ */
+.rating {
+  --star-size: 2rem;
+  --max: 5;
+  --control-value: 0;
+  --color-star-filled: var(--star);
+  --color-star-empty: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+  --icon-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 296 296'%3E%3Cpath d='M234.29 114.85l-45 38.83L203 211.75a16.4 16.4 0 0 1-24.5 17.82L128 198.49l-50.53 31.08A16.4 16.4 0 0 1 53 211.75l13.76-58.07-45-38.83A16.46 16.46 0 0 1 31.08 86l59-4.76 22.76-55.08a16.36 16.36 0 0 1 30.27 0l22.75 55.08 59 4.76a16.46 16.46 0 0 1 9.37 28.86Z'/%3E%3C/svg%3E");
+  --_display-value: var(--control-value);
+  --_stars-bg: linear-gradient(
+    to right,
+    var(--color-star-filled) calc(var(--_display-value) * var(--star-size)),
+    var(--color-star-empty) 0
+  );
+  --_stars-mask: var(--icon-rating, var(--icon-star)) 0 0 / var(--star-size) var(--star-size) repeat-x;
+  inline-size: calc(var(--star-size) * var(--max));
+  block-size: var(--star-size);
+
+  @media (forced-colors: active) {
+    --color-star-filled: CanvasText;
+    --color-star-empty: color-mix(in srgb, CanvasText 40%, Canvas);
+    forced-color-adjust: none;
+  }
+}
+
+/*
+ * Rating shape (Settings → Appearance), from html[data-rating]. Built-in shapes swap the mask;
+ * "custom" uses the user's image: masked by its own alpha, the empty part under a grey veil.
+ */
+:root {
+  &[data-rating='heart'] {
+    --icon-rating: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 296 296'%3E%3Cpath d='M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z'/%3E%3C/svg%3E");
+  }
+  &[data-rating='pizza'] {
+    --icon-rating: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 296 296'%3E%3Cpath d='M239.54,63a15.91,15.91,0,0,0-7.25-9.9,201.49,201.49,0,0,0-208.58,0,16,16,0,0,0-5.37,22l96,157.27a16,16,0,0,0,27.36,0l96-157.27A15.82,15.82,0,0,0,239.54,63Zm-55.1,68.53a40,40,0,0,0-41.38,67.77L128,224,96.5,172.43a40,40,0,1,0-41.35-67.76L48.8,94.26a152,152,0,0,1,158.39,0Z'/%3E%3C/svg%3E");
+  }
+  &[data-rating='fork'] {
+    --icon-rating: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 296 296'%3E%3Cpath d='M216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40Zm-96.11-1.31a8,8,0,1,0-15.78,2.63L111.89,88H88V40a8,8,0,0,0-16,0V88H48.11l7.78-46.68a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z'/%3E%3C/svg%3E");
+  }
+  &[data-rating='fire'] {
+    --icon-rating: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 296 296'%3E%3Cpath d='M143.38,17.85a8,8,0,0,0-12.63,3.41l-22,60.41L84.59,58.26a8,8,0,0,0-11.93.89C51,87.53,40,116.08,40,144a88,88,0,0,0,176,0C216,84.55,165.21,36,143.38,17.85Zm40.51,135.49a57.6,57.6,0,0,1-46.56,46.55A7.65,7.65,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68Z'/%3E%3C/svg%3E");
+  }
+  &[data-rating='custom'] .rating {
+    --_stars-mask: var(--rating-image) 0 0 / var(--star-size) var(--star-size) repeat-x;
+    --_stars-bg:
+      linear-gradient(
+        to right,
+        transparent calc(var(--_display-value) * var(--star-size)),
+        color-mix(in oklch, var(--muted) 82%, transparent) 0
+      ),
+      var(--rating-image) 0 0 / var(--star-size) var(--star-size) repeat-x;
+  }
+}
+
+meter.rating {
+  appearance: none;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: var(--_stars-bg);
+  mask: var(--_stars-mask);
+
+  &::-moz-meter-bar {
+    appearance: none;
+    border: 0;
+    background: none;
+  }
+  &::-webkit-meter-bar,
+  &::-webkit-meter-optimum-value,
+  &::-webkit-meter-suboptimum-value,
+  &::-webkit-meter-even-less-good-value {
+    appearance: none;
+    border: 0;
+    background: none;
+  }
+  &::-webkit-meter-bar {
+    block-size: 100%;
+    inline-size: 100%;
+  }
+}
+
+/* min = 1, step = 1: five stars, a star-wide invisible thumb, so a tap selects the star under it. */
+input[type='range'].rating {
+  --star-size: clamp(2.5rem, 12vw, 3rem);
+  --_preview: clamp(1, round(nearest, calc(0.5 + var(--pointer-x) * var(--max)), 1), var(--max));
+  --_display-value: var(--_preview, var(--control-value));
+  appearance: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 4px;
+  }
+  &::-webkit-slider-runnable-track {
+    block-size: 100%;
+    background: var(--_stars-bg);
+    mask: var(--_stars-mask);
+  }
+  &::-moz-range-track {
+    block-size: 100%;
+    background: var(--_stars-bg);
+    mask: var(--_stars-mask);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    inline-size: var(--star-size);
+    block-size: var(--star-size);
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  &::-moz-range-thumb {
+    inline-size: var(--star-size);
+    block-size: var(--star-size);
+    border: 0;
+    background: transparent;
+  }
+}
+
+/* The "spunta": a small pop when a place is marked as visited (off with reduced motion). */
+@keyframes spunta-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.spunta-pop {
+  animation: spunta-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spunta-pop {
+    animation: none;
+  }
+}
+[data-motion='reduce'] .spunta-pop {
+  animation: none;
+}
+
+/* Leaflet pin (components/places/place-map.tsx): a CSS drop in the main colour, no image requests. */
+.map-pin {
+  background: none;
+  border: 0;
+}
+.map-pin__dot {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 50% 50% 50% 0;
+  background: var(--primary);
+  border: 3px solid var(--background);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  transform: rotate(-45deg);
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+  border-radius: 1rem;
+  z-index: 0;
 }

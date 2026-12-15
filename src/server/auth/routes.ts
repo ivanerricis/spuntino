@@ -35,6 +35,7 @@ import { createSession, deleteOtherSessions, deleteSession, hashToken, loadSessi
 import { firstLock, keys, recordFailure, resetKey } from './throttle';
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp';
 import type { AuthState } from './types';
+import { avatarDto } from '../profile/avatar';
 
 const twoFactorCode = z.strictObject({ code: totpCodeSchema });
 const twoFactorRecovery = z.strictObject({ recoveryCode: recoveryCodeSchema });
@@ -75,6 +76,10 @@ export function createAuthRoutes(deps: AuthDeps) {
       .from(userPreferences)
       .where(eq(userPreferences.userId, user.id));
     const locale = prefs?.locale === 'it' || prefs?.locale === 'en' ? prefs.locale : null;
+    const [profile] = await db
+      .select({ displayName: users.displayName, avatarKind: users.avatarKind, avatarKey: users.avatarKey })
+      .from(users)
+      .where(eq(users.id, user.id));
     return {
       id: user.id,
       username: user.username,
@@ -84,6 +89,8 @@ export function createAuthRoutes(deps: AuthDeps) {
       elevatedUntil: until && until > t ? until.toISOString() : null,
       locale,
       step: state.step,
+      displayName: profile?.displayName ?? null,
+      avatar: avatarDto(profile?.avatarKind ?? 'initials', profile?.avatarKey ?? null),
     };
   }
 

@@ -17,6 +17,8 @@ const ME: Me = {
   elevatedUntil: null,
   locale: 'it',
   step: 'done',
+  displayName: null,
+  avatar: { kind: 'initials', illustration: null, photoUrl: null },
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -50,7 +52,7 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'I tuoi luoghi' })).toBeInTheDocument();
     const status = screen.getByTestId('status-region');
     expect(status).toHaveAttribute('role', 'status');
-    expect(status).toHaveClass('h-10');
+    expect(status).toHaveClass('lg:h-10');
   });
 
   it('switches language from Settings', async () => {

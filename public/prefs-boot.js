@@ -21,6 +21,7 @@
     contrast: /^(normal|high)$/,
     motion: /^(system|reduce)$/,
     font: /^(default|hyperlegible)$/,
+    rating: /^(star|heart|pizza|fork|fire|custom)$/,
   };
   for (var key in allowed) {
     if (prefs[key] && allowed[key].test(prefs[key])) root.setAttribute('data-' + key, prefs[key]);
@@ -32,6 +33,14 @@
       root.style.setProperty('--accent-custom-dark', prefs.customDark);
     } else {
       root.setAttribute('data-accent', 'arancio');
+    }
+  }
+  if (prefs.rating === 'custom') {
+    // The user's own image, served by the API; the key changes with every upload (cache busting).
+    if (/^[0-9a-f]{32}$/.test(prefs.ratingImage)) {
+      root.style.setProperty('--rating-image', 'url("/api/profile/rating-image?v=' + prefs.ratingImage + '")');
+    } else {
+      root.removeAttribute('data-rating');
     }
   }
   if (!root.hasAttribute('data-text')) root.setAttribute('data-text', 'md');

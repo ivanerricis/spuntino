@@ -54,6 +54,38 @@ test.describe('shell & appearance', () => {
     expect(overflow).toBe(false);
   });
 
+  test('the rating shape can be changed, or replaced by an image of your own', async ({ page }, info) => {
+    await page.goto('/impostazioni/aspetto');
+    const html = page.locator('html');
+    const shapes = page.getByRole('radiogroup', { name: 'Forma del voto' });
+    for (const [name, value] of [
+      ['Pizze', 'pizza'],
+      ['Cuori', 'heart'],
+      ['Forchette', 'fork'],
+      ['Fiammelle', 'fire'],
+    ] as const) {
+      await shapes.getByRole('radio', { name }).click();
+      await expect(html).toHaveAttribute('data-rating', value);
+    }
+    await page.reload();
+    await expect(html).toHaveAttribute('data-rating', 'fire');
+
+    // Desktop only: one account, and the image is stored on the server.
+    if (info.project.name !== 'desktop-chromium') return;
+    await page.getByLabel(/Carica un'immagine|Cambia immagine/).setInputFiles('tests/e2e/fixtures/rating-icon.png');
+    await expect(page.getByText('Immagine del voto salvata.')).toBeVisible();
+    await expect(html).toHaveAttribute('data-rating', 'custom');
+    const image = await page.evaluate(() => document.documentElement.style.getPropertyValue('--rating-image'));
+    expect(image).toMatch(/^url\("\/api\/profile\/rating-image\?v=[0-9a-f]{32}"\)$/);
+    const res = await page.request.get(image.slice(5, -2));
+    expect(res.headers()['content-type']).toBe('image/webp');
+    await page.screenshot({ path: info.outputPath('rating-custom.png'), fullPage: true });
+
+    await page.getByRole('button', { name: 'Rimuovi immagine' }).click();
+    await expect(html).toHaveAttribute('data-rating', 'star');
+    await shapes.getByRole('radio', { name: 'Stelle' }).click();
+  });
+
   test('a custom colour is corrected to a readable shade', async ({ page }) => {
     await page.goto('/impostazioni/aspetto');
     await page.getByLabel('Scegli un colore personalizzato').fill('#ffff00');

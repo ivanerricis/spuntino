@@ -1,0 +1,114 @@
+/**
+ * Profile and map contracts shared by client and server. Only `zod` here.
+ * Profile fields are optional and visible only to the user and to admins (docs/analisi.md §22.9).
+ * Error messages are i18n keys (profile.errors.*, map.errors.*).
+ */
+import { z } from 'zod';
+
+/** Food illustrations drawn by the client (src/client/components/avatar). The server only checks the list. */
+export const AVATAR_ILLUSTRATIONS = [
+  'pizza',
+  'gelato',
+  'caffe',
+  'torta',
+  'biscotto',
+  'pane',
+  'formaggio',
+  'avocado',
+  'hamburger',
+  'pesce',
+  'peperoncino',
+  'arancia',
+] as const;
+export type AvatarIllustration = (typeof AVATAR_ILLUSTRATIONS)[number];
+export const AVATAR_KINDS = ['initials', 'illustration', 'photo'] as const;
+export type AvatarKind = (typeof AVATAR_KINDS)[number];
+
+function optionalText(max: number) {
+  return z
+    .string()
+    .transform((v) => v.normalize('NFC').replace(/\s+/g, ' ').trim())
+    .pipe(z.string().max(max, 'profile.errors.too_long'))
+    .transform((v) => (v === '' ? null : v))
+    .nullable();
+}
+
+// ─── Requests ───────────────────────────────────────────────────────────────
+/** PUT /api/profile: every field optional; empty string or null clears it. Missing keys keep the value. */
+export const profileRequest = z.strictObject({
+  displayName: optionalText(40).optional(),
+  firstName: optionalText(60).optional(),
+  lastName: optionalText(60).optional(),
+  homeCity: optionalText(100).optional(),
+});
+/** PUT /api/profile/avatar: initials or an illustration (photos go through POST /api/profile/avatar/photo). */
+export const avatarRequest = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('initials') }),
+  z.strictObject({ kind: z.literal('illustration'), key: z.enum(AVATAR_ILLUSTRATIONS, 'profile.errors.invalid') }),
+]);
+/** GET /api/geocode?q=: address search through the server (Nominatim policy: 1 request/s, real User-Agent). */
+export const geocodeQuery = z.strictObject({ q: z.string().trim().min(3).max(200) });
+/** GET /api/geocode/reverse: the point tapped on the map. */
+export const reverseGeocodeQuery = z.strictObject({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+});
+
+export type ProfileRequest = z.input<typeof profileRequest>;
+export type AvatarRequest = z.input<typeof avatarRequest>;
+export type GeocodeQuery = z.input<typeof geocodeQuery>;
+export type ReverseGeocodeQuery = z.input<typeof reverseGeocodeQuery>;
+
+// ─── Responses ──────────────────────────────────────────────────────────────
+export interface AvatarDto {
+  kind: AvatarKind;
+  /** Illustration id when kind = 'illustration'. */
+  illustration: AvatarIllustration | null;
+  /** GET /api/profile/avatar/photo?v=<key> when kind = 'photo' (the key changes on every upload). */
+  photoUrl: string | null;
+}
+
+/** GET /api/profile, PUT /api/profile, PUT /api/profile/avatar, POST/DELETE /api/profile/avatar/photo */
+export interface ProfileDto {
+  username: string;
+  role: 'user' | 'admin';
+  displayName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  homeCity: string | null;
+  avatar: AvatarDto;
+  /** Key of the image used for ratings (Settings → Appearance), null if none was uploaded. */
+  ratingImage: string | null;
+  createdAt: string;
+  stats: { places: number; toVisit: number; visited: number; personalCategories: number };
+}
+
+/** GET /api/map/config: what the client needs to draw maps. */
+export interface MapConfig {
+  /** Leaflet tile URL template ({z}/{x}/{y}); its origin is allowed in the CSP img-src. */
+  tileUrl: string;
+  attribution: string;
+  geocodingEnabled: boolean;
+}
+
+/** GET /api/geocode and /api/geocode/reverse */
+export interface GeocodeResult {
+  label: string;
+  /** Name of the place when the result is a venue (e.g. "Pizzeria Sorbillo"), null for plain addresses. */
+  name: string | null;
+  /** OpenStreetMap kind as "class:type" (e.g. "amenity:restaurant", "shop:bakery"), to guess the category. */
+  kind: string | null;
+  /** OpenStreetMap cuisine tag, when known (e.g. "pizza", "ice_cream"). */
+  cuisine: string | null;
+  lat: number;
+  lng: number;
+  city: string | null;
+  address: string | null;
+}
+export interface GeocodeResponse {
+  results: GeocodeResult[];
+}
+/** GET /api/geocode/reverse: the address at a point, null when the geocoder knows nothing there. */
+export interface ReverseGeocodeResponse {
+  result: GeocodeResult | null;
+}

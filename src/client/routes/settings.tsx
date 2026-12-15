@@ -1,4 +1,15 @@
-import { CaretRight, Info, PaintBrush, ShieldCheck, SignOut, Translate, type Icon } from '@phosphor-icons/react';
+import {
+  CaretRight,
+  Info,
+  PaintBrush,
+  ShieldCheck,
+  SignOut,
+  SquaresFour,
+  Tag,
+  Translate,
+  Trash,
+  type Icon,
+} from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,11 +21,12 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LanguageToggle } from '@/components/language-toggle';
 import { apiFetch } from '@/lib/api';
-import { authApi, signedOut } from '@/lib/auth';
+import { authApi, signedOut, useMe } from '@/lib/auth';
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const version = useQuery({ queryKey: ['version'], queryFn: () => apiFetch<VersionInfo>('/api/version') });
+  const me = useMe();
 
   return (
     <>
@@ -33,6 +45,24 @@ export function SettingsPage() {
             title={t('pages.settings.security')}
             hint={t('pages.settings.securityHint')}
           />
+        </Card>
+
+        <Card className="gap-0 divide-y p-0">
+          <SettingsLink
+            to="/impostazioni/categorie"
+            icon={Tag}
+            title={t('pages.settings.categories')}
+            hint={t('pages.settings.categoriesHint')}
+          />
+          <SettingsLink to="/cestino" icon={Trash} title={t('trash.title')} hint={t('pages.settings.trashHint')} />
+          {me.data?.role === 'admin' ? (
+            <SettingsLink
+              to="/impostazioni/categorie-comuni"
+              icon={SquaresFour}
+              title={t('pages.settings.commonCategories')}
+              hint={t('pages.settings.commonCategoriesHint')}
+            />
+          ) : null}
         </Card>
 
         <Card className="gap-3 px-5 py-4">

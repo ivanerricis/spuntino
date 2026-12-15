@@ -1,0 +1,36 @@
+import { useQuery } from '@tanstack/react-query';
+import type {
+  AvatarRequest,
+  GeocodeResponse,
+  ReverseGeocodeResponse,
+  MapConfig,
+  ProfileDto,
+  ProfileRequest,
+} from '@shared/profile';
+import { apiFetch, apiSend, apiUpload } from './api';
+
+export const PROFILE_KEY = ['profile'] as const;
+
+export const profileApi = {
+  get: () => apiFetch<ProfileDto>('/api/profile'),
+  update: (body: ProfileRequest) => apiSend<ProfileDto>('PUT', '/api/profile', body),
+  setAvatar: (body: AvatarRequest) => apiSend<ProfileDto>('PUT', '/api/profile/avatar', body),
+  uploadPhoto: (file: Blob) => apiUpload<ProfileDto>('/api/profile/avatar/photo', file),
+  removePhoto: () => apiSend<ProfileDto>('DELETE', '/api/profile/avatar/photo'),
+  uploadRatingImage: (file: Blob) => apiUpload<ProfileDto>('/api/profile/rating-image', file),
+  removeRatingImage: () => apiSend<ProfileDto>('DELETE', '/api/profile/rating-image'),
+};
+
+export function useProfile() {
+  return useQuery({ queryKey: PROFILE_KEY, queryFn: profileApi.get });
+}
+
+export const mapApi = {
+  config: () => apiFetch<MapConfig>('/api/map/config'),
+  geocode: (q: string) => apiFetch<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(q)}`),
+  reverse: (lat: number, lng: number) => apiFetch<ReverseGeocodeResponse>(`/api/geocode/reverse?lat=${lat}&lng=${lng}`),
+};
+
+export function useMapConfig() {
+  return useQuery({ queryKey: ['map-config'], queryFn: mapApi.config, staleTime: 10 * 60_000 });
+}

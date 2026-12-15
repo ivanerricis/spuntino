@@ -73,6 +73,9 @@ I token sono in [`tokens.css`](tokens.css); l'anteprima della tavolozza è in [`
 ## 4b. Controlli
 - **Opzioni sì/no:** sempre un **interruttore** (`Switch` di shadcn), mai una casella di spunta. L'etichetta è cliccabile e descrive lo stato acceso.
 - **Scelte tra pochi valori** (tema, dimensione del testo, densità): gruppo di pulsanti a scelta singola (`ToggleGroup`), sempre con etichetta testuale. Tutte le opzioni hanno la stessa larghezza, quella della più lunga (colonne uguali della griglia, nel componente base).
+- **Altezza:** pulsanti, campi, select e toggle sono alti 44 px (`h-11`) di default, così stanno allineati sulla stessa riga e rispettano l'area minima di tocco.
+- **Campi obbligatori:** asterisco accanto all'etichetta (nascosto ai lettori di schermo, che ricevono `aria-required`) e la riga "I campi con * sono obbligatori." in cima al modulo. I campi facoltativi non hanno nessuna etichetta aggiuntiva.
+- **Griglie:** sempre con una colonna di base che può restringersi (`grid-cols-1`, o `minmax(0,1fr)` nelle colonne personalizzate). Una colonna implicita si allarga quanto il testo più lungo e fa scorrere la pagina di lato, anche con `truncate`.
 
 ## 5. Preferenze, applicate come attributi su `<html>`
 | Attributo | Valori |
@@ -84,13 +87,14 @@ I token sono in [`tokens.css`](tokens.css); l'anteprima della tavolozza è in [`
 | `data-contrast` | `high`: bordi e testi secondari più scuri, focus ring da 3 px |
 | `data-motion` | `reduce`; in automatico segue anche `prefers-reduced-motion` |
 | `data-font` | `hyperlegible` |
+| `data-rating` | Forma del voto: `star`, `heart`, `pizza`, `fork`, `fire` (cambia la maschera SVG di `.rating`), oppure `custom` con l'immagine dell'utente in `--rating-image` (maschera e sfondo, la parte vuota sotto un velo grigio) |
 
 Un piccolo script esterno, `public/prefs-boot.js`, caricato in modo sincrono nell'`<head>`, applica questi attributi **prima del primo render**, leggendoli da `localStorage`. Essendo un file esterno, la CSP resta `script-src 'self'` senza hash. Così non c'è il lampo del tema sbagliato all'avvio. I valori ufficiali stanno nel DB (`user_preferences`).
 
 ## 6. Feedback senza layout shift
 | Caso | Soluzione |
 |---|---|
-| Errore di validazione | Sotto ogni campo c'è sempre una riga riservata (`min-height: var(--field-msg-h)`), con `aria-describedby` e `aria-invalid`. Dopo un submit fallito il focus va al primo errore |
+| Errore di validazione | Sotto ogni campo c'è sempre una riga riservata di **altezza fissa** (`h-5`, testo troncato), con `aria-describedby` e `aria-invalid`: l'errore non sposta mai gli altri campi. I messaggi sono brevi per stare su una riga. Gli errori generali del modulo hanno due righe riservate (`h-10`, `line-clamp-2`). Avvisi non bloccanti, come "Hai già: …", usano la stessa riga quando non c'è errore. Dopo un submit fallito il focus va al primo errore |
 | Esito di un'operazione | Sonner, in posizione `top-center` su mobile e `bottom-right` su desktop, in overlay `fixed`. Successo e info sono `role="status"`, gli errori `role="alert"`. L'errore resta finché non viene chiuso e mostra il request id |
 | Errore persistente (offline, backup fallito, promemoria 2FA) | **Regione di stato** ad altezza fissa sotto l'header, sempre presente. Cambia solo il contenuto |
 | Caricamento | `Skeleton` con le stesse misure del contenuto finale. Immagini con `aspect-ratio` fisso |
@@ -114,5 +118,6 @@ Da `ui-ux-pro-max`, adattata:
 - CLS = 0 durante errori e toast;
 - `prefers-reduced-motion` e `data-motion` rispettati;
 - nessuna emoji usata come icona: solo Phosphor;
-- `cursor-pointer` e stati hover, active e disabled coerenti;
+- cursore a manina su ogni controllo cliccabile (regola globale in `src/client/styles/index.css`, non serve aggiungere `cursor-pointer` a mano) e stati hover, active e disabled coerenti;
+- feedback di copia e download sul pulsante stesso (l'icona diventa una spunta per 2,5 s): niente testo visibile accanto, solo una regione `aria-live` per i lettori di schermo;
 - verifica con le skill `accessibility` e `webapp-testing` a fine fase.

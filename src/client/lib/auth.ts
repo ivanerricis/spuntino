@@ -88,8 +88,9 @@ export function errorText(t: TFunction, err: unknown): string {
       const minutes = err.retryAfter ? Math.max(1, Math.ceil(err.retryAfter / 60)) : undefined;
       return minutes ? t('auth.ui.retryIn', { count: minutes }) : t('auth.errors.too_many_attempts');
     }
-    const key = err.code.startsWith('auth.') ? `auth.errors.${err.code.slice(5)}` : null;
-    if (key) return t(key, { defaultValue: t('auth.ui.genericError') });
+    // auth.* codes live under auth.errors, the others (places, photos, categories…) under apiErrors.
+    const key = err.code.startsWith('auth.') ? `auth.errors.${err.code.slice(5)}` : `apiErrors.${err.code}`;
+    return t(key, { defaultValue: t('auth.ui.genericError') });
   }
   return t('auth.ui.genericError');
 }
