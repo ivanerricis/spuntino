@@ -124,6 +124,19 @@
 .dark[data-accent='cacao'] {
   --primary: oklch(0.627 0.07 50);
 } /* #AB7C62 4.62:1 con testo Cioccolato */
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+/* colore libero: tonalità calcolate in src/client/lib/color.ts, impostate inline su <html> */
+[data-accent='custom'] {
+  --primary: var(--accent-custom-light, oklch(0.579 0.164 45));
+}
+.dark[data-accent='custom'] {
+  --primary: var(--accent-custom-dark, oklch(0.639 0.182 45));
+}
 /* dimensione del testo: tutta la UI è in rem */
 html[data-text='sm'] {
   font-size: 87.5%;
@@ -177,9 +190,11 @@ html[data-text='xl'] {
   --dur-fast: 0ms;
   --dur-base: 0ms;
 }
+/* Scelta esplicita dell'utente: niente animazioni né movimenti (gli elementi restano nello stato finale).
+   Restano le transizioni di colore, che non sono movimento. */
 [data-motion='reduce'] *,
 [data-motion='reduce'] *::before,
 [data-motion='reduce'] *::after {
-  animation-duration: 0.01ms !important;
-  transition-duration: 0.01ms !important;
+  animation: none !important;
+  transition-property: color, background-color, border-color, outline-color, opacity !important;
 }

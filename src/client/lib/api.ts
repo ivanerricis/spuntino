@@ -8,6 +8,10 @@ export class ApiRequestError extends Error {
     public readonly code: string,
     message: string,
     public readonly requestId?: string,
+    /** Field → i18n key (validation and password-policy errors). */
+    public readonly fields: Record<string, string> = {},
+    /** Seconds to wait (429). */
+    public readonly retryAfter?: number,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -32,12 +36,22 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
     } catch {
       /* not JSON */
     }
+    const retryHeader = Number(res.headers.get('Retry-After'));
     throw new ApiRequestError(
       res.status,
       body.error?.code ?? 'http_error',
       body.error?.message ?? res.statusText,
       body.error?.requestId ?? res.headers.get(REQUEST_ID_HEADER) ?? undefined,
+      body.error?.fields ?? {},
+      body.error?.retryAfter ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
     );
   }
+  // 204 No Content (logout, revoke…): nothing to parse.
+  if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
   return (await res.json()) as T;
+}
+
+/** POST/PUT/DELETE helper with a JSON body. */
+export function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: `/api/${string}`, body?: unknown): Promise<T> {
+  return apiFetch<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }

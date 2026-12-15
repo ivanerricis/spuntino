@@ -6,8 +6,17 @@ import { requestId } from 'hono/request-id';
 import { secureHeaders } from 'hono/secure-headers';
 import type { Logger } from 'pino';
 import { REQUEST_ID_HEADER, VERSION_HEADER } from '@shared/constants';
-import type { ApiError, HealthInfo, VersionInfo } from '@shared/api-types';
+import type { HealthInfo, VersionInfo } from '@shared/api-types';
+import type { FetchLike } from './auth/hibp';
+import type { AuthDeps } from './auth/context';
+import { sessionMiddleware, stepGuard } from './auth/middleware';
+import { createAuthRoutes } from './auth/routes';
+import { keyFromBase64 } from './auth/secret-box';
 import type { AppConfig } from './config';
+import type { Database } from './db/client';
+import type { AppEnv } from './http/env';
+import { ApiException, apiError, exceptionResponse } from './http/errors';
+import { apiBodyLimit, jsonOnly, originCheck } from './http/origin';
 import { APP_VERSION } from './version';
 
 export interface AppDeps {
@@ -15,16 +24,16 @@ export interface AppDeps {
   logger: Logger;
   /** Readiness probes (database, migrations…). Each returns true when healthy. Filled from Phase 2 on. */
   readinessChecks?: Record<string, () => Promise<boolean>>;
+  /** Without a database the API serves only the public routes (development without DATABASE_URL). */
+  db?: Database;
+  /** Clock, injectable for tests. */
+  now?: () => Date;
+  /** HTTP client for the HIBP check, injectable for tests; defaults to global fetch when HIBP_ENABLED. */
+  hibpFetch?: FetchLike | null;
 }
 
-type Env = { Variables: { requestId: string } };
-
-function apiError(code: string, message: string, requestId?: string): ApiError {
-  return { error: { code, message, ...(requestId ? { requestId } : {}) } };
-}
-
-export function createApp({ config, logger, readinessChecks = {} }: AppDeps) {
-  const app = new Hono<Env>();
+export function createApp({ config, logger, readinessChecks = {}, db, now = () => new Date(), hibpFetch }: AppDeps) {
+  const app = new Hono<AppEnv>();
 
   app.use(requestId({ headerName: REQUEST_ID_HEADER }));
 
@@ -81,12 +90,28 @@ export function createApp({ config, logger, readinessChecks = {} }: AppDeps) {
     return c.json<HealthInfo>({ status: healthy ? 'ok' : 'error', checks }, healthy ? 200 : 503);
   });
 
-  const api = new Hono<Env>();
+  const api = new Hono<AppEnv>();
   api.use(async (c, next) => {
     await next();
     c.header(VERSION_HEADER, APP_VERSION);
     c.header('Cache-Control', 'no-store');
   });
+  api.use(originCheck(config.origin));
+  api.use(jsonOnly);
+  api.use(apiBodyLimit);
+  if (db && config.APP_SECRET_KEY) {
+    const deps: AuthDeps = {
+      db,
+      config,
+      logger,
+      now,
+      hibpFetch: hibpFetch !== undefined ? hibpFetch : config.HIBP_ENABLED ? fetch : null,
+      secretKey: keyFromBase64(config.APP_SECRET_KEY),
+    };
+    api.use(sessionMiddleware(deps));
+    api.use(stepGuard);
+    api.route('/auth', createAuthRoutes(deps));
+  }
   api.get('/version', (c) => c.json<VersionInfo>({ name: 'spuntino', version: APP_VERSION }));
   // Catch-all inside /api so unknown API paths never fall through to the SPA fallback.
   api.all('*', (c) => c.json(apiError('not_found', 'Risorsa non trovata', c.get('requestId')), 404));
@@ -117,6 +142,7 @@ export function createApp({ config, logger, readinessChecks = {} }: AppDeps) {
   });
 
   app.onError((err, c) => {
+    if (err instanceof ApiException) return exceptionResponse(c, err);
     logger.error({ reqId: c.get('requestId'), err }, 'unhandled error');
     return c.json(apiError('internal_error', 'Errore interno. Riprova più tardi.', c.get('requestId')), 500);
   });

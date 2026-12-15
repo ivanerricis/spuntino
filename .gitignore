@@ -8,3 +8,7 @@ test-results/
 !.env.example
 *.log
 .DS_Store
+
+# Local Claude preview config (machine-specific paths)
+.claude/
+tests/e2e/.auth/

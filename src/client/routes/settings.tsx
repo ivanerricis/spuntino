@@ -1,0 +1,108 @@
+import { CaretRight, Info, PaintBrush, ShieldCheck, SignOut, Translate, type Icon } from '@phosphor-icons/react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import type { VersionInfo } from '@shared/api-types';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { LanguageToggle } from '@/components/language-toggle';
+import { apiFetch } from '@/lib/api';
+import { authApi, signedOut } from '@/lib/auth';
+
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const version = useQuery({ queryKey: ['version'], queryFn: () => apiFetch<VersionInfo>('/api/version') });
+
+  return (
+    <>
+      <PageHeader title={t('pages.settings.title')} />
+      <div className="space-y-4">
+        <Card className="gap-0 divide-y p-0">
+          <SettingsLink
+            to="/impostazioni/aspetto"
+            icon={PaintBrush}
+            title={t('pages.settings.appearance')}
+            hint={t('pages.settings.appearanceHint')}
+          />
+          <SettingsLink
+            to="/impostazioni/sicurezza"
+            icon={ShieldCheck}
+            title={t('pages.settings.security')}
+            hint={t('pages.settings.securityHint')}
+          />
+        </Card>
+
+        <Card className="gap-3 px-5 py-4">
+          <h2 id="lang-label" className="flex items-center gap-2 font-semibold">
+            <Translate aria-hidden weight="duotone" className="size-5 text-primary" />
+            {t('pages.settings.language')}
+          </h2>
+          <LanguageToggle labelledBy="lang-label" />
+        </Card>
+
+        <Card className="gap-1 px-5 py-4">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Info aria-hidden weight="duotone" className="size-5 text-primary" />
+            {t('pages.settings.about')}
+          </h2>
+          {/* Fixed-height row: loading, success and error states take the same space. */}
+          <p className="flex h-6 items-center text-sm text-muted-foreground" data-testid="version">
+            {version.isPending ? (
+              <Skeleton className="h-4 w-28" />
+            ) : version.isError ? (
+              t('pages.settings.versionError')
+            ) : (
+              t('pages.settings.version', { version: version.data.version })
+            )}
+          </p>
+        </Card>
+
+        <LogoutButton />
+      </div>
+    </>
+  );
+}
+
+function SettingsLink({ to, icon: IconCmp, title, hint }: { to: string; icon: Icon; title: string; hint: string }) {
+  return (
+    <Link
+      to={to}
+      className="flex min-h-16 items-center gap-4 px-5 py-3 outline-none first:rounded-t-[inherit] last:rounded-b-[inherit] hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">
+        <IconCmp aria-hidden weight="duotone" className="size-6" />
+      </span>
+      <span className="flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-sm text-muted-foreground">{hint}</span>
+      </span>
+      <CaretRight aria-hidden className="size-5 text-muted-foreground" />
+    </Link>
+  );
+}
+
+function LogoutButton() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [pending, setPending] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      className="h-11 w-full sm:w-auto"
+      disabled={pending}
+      onClick={() => {
+        setPending(true);
+        void authApi
+          .logout()
+          .catch(() => undefined) // signed out locally either way
+          .finally(() => signedOut(qc));
+      }}
+    >
+      <SignOut aria-hidden className="size-5" />
+      {t('auth.ui.logout')}
+    </Button>
+  );
+}

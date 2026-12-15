@@ -1,0 +1,111 @@
+{
+  "nav": {
+    "label": "Main navigation",
+    "places": "Places",
+    "toVisit": "To visit",
+    "add": "Add",
+    "achievements": "Achievements",
+    "profile": "Profile",
+    "settings": "Settings"
+  },
+  "pages": {
+    "places": {
+      "title": "Your places",
+      "emptyTitle": "No places yet",
+      "emptyText": "When you add your first place to try, you'll find it here."
+    },
+    "toVisit": {
+      "title": "To visit",
+      "emptyTitle": "Your wishlist is empty",
+      "emptyText": "Save the places you want to try here, then tick them off once you've been."
+    },
+    "add": {
+      "title": "Add a place",
+      "emptyTitle": "Coming soon",
+      "emptyText": "The form to add a place is on its way."
+    },
+    "achievements": {
+      "title": "Achievements",
+      "emptyTitle": "No achievements yet",
+      "emptyText": "Tick off your first places to unlock badges and stats."
+    },
+    "profile": {
+      "title": "Profile",
+      "settings": "Settings",
+      "emptyTitle": "Your profile",
+      "emptyText": "Here you'll add your name and home city and pick an avatar or a photo. Coming with sign-in to your account."
+    },
+    "settings": {
+      "title": "Settings",
+      "appearance": "Appearance",
+      "appearanceHint": "Theme, colour, text size and accessibility",
+      "language": "Language",
+      "about": "About",
+      "version": "Version {{version}}",
+      "versionError": "Could not read the server version.",
+      "security": "Security",
+      "securityHint": "Password, two-step verification, devices"
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "intro": "Changes apply right away and are kept on this device.",
+    "back": "Settings",
+    "theme": {
+      "label": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "accent": {
+      "label": "Main colour",
+      "hint": "Every colour is tuned to stay readable, your custom one included.",
+      "custom": "Custom",
+      "customPick": "Pick a custom colour",
+      "names": {
+        "arancio": "Orange",
+        "pomodoro": "Tomato",
+        "lampone": "Raspberry",
+        "melanzana": "Aubergine",
+        "mirtillo": "Blueberry",
+        "menta": "Mint",
+        "basilico": "Basil",
+        "pistacchio": "Pistachio",
+        "zafferano": "Saffron",
+        "cacao": "Cocoa"
+      }
+    },
+    "text": {
+      "label": "Text size",
+      "sm": "Small",
+      "md": "Normal",
+      "lg": "Large",
+      "xl": "Extra large"
+    },
+    "density": {
+      "label": "Density",
+      "comfortable": "Comfortable",
+      "compact": "Compact",
+      "hint": "On touch screens buttons stay large enough to tap."
+    },
+    "access": {
+      "label": "Accessibility",
+      "contrast": "High contrast",
+      "contrastHint": "Stronger borders and secondary text",
+      "motion": "Reduce motion",
+      "motionHint": "No movement or animated transitions",
+      "font": "High-legibility font",
+      "fontHint": "Atkinson Hyperlegible, designed to tell every letter apart"
+    },
+    "preview": {
+      "label": "Preview",
+      "place": "Pizzeria da Gino",
+      "meta": "Pizzeria · Naples",
+      "status": "Visited",
+      "review": "Puffy crust and sweet tomato: we'll be back for sure.",
+      "action": "Open"
+    },
+    "reset": "Restore defaults",
+    "resetDone": "Appearance restored."
+  }
+}

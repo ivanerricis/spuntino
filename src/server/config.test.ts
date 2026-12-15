@@ -24,9 +24,21 @@ describe('loadConfig', () => {
   it('requires https in production', () => {
     expect(() => loadConfig({ APP_BASE_URL: 'http://x.test', NODE_ENV: 'production' })).toThrow(/https/);
     expect(
-      loadConfig({ APP_BASE_URL: 'https://x.test', NODE_ENV: 'production', DATABASE_URL: 'postgres:///x' })
-        .isProduction,
+      loadConfig({
+        APP_BASE_URL: 'https://x.test',
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgres:///x',
+        APP_SECRET_KEY: 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=',
+      }).isProduction,
     ).toBe(true);
+  });
+
+  it('requires a 32-byte APP_SECRET_KEY when a database is configured', () => {
+    const db = { APP_BASE_URL: 'https://x.test', DATABASE_URL: 'postgres:///x' };
+    expect(() => loadConfig(db)).toThrow(/APP_SECRET_KEY/);
+    expect(() => loadConfig({ ...db, APP_SECRET_KEY: Buffer.alloc(16).toString('base64') })).toThrow(/32 byte/);
+    expect(loadConfig({ ...db, APP_SECRET_KEY: Buffer.alloc(32).toString('base64') }).HIBP_ENABLED).toBe(true);
+    expect(loadConfig({ APP_BASE_URL: 'https://x.test', HIBP_ENABLED: 'false' }).HIBP_ENABLED).toBe(false);
   });
 
   it('requires DATABASE_URL in production only', () => {

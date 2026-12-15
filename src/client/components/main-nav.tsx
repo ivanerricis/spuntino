@@ -1,0 +1,137 @@
+import { Bookmarks, GearSix, MapPin, Plus, Trophy, UserCircle, type Icon } from '@phosphor-icons/react';
+import { useTranslation } from 'react-i18next';
+import { NavLink } from 'react-router';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+
+interface NavItem {
+  to: string;
+  labelKey: string;
+  icon: Icon;
+  /** The central "add" action, emphasised in the bottom bar. */
+  primary?: boolean;
+  end?: boolean;
+  /** Shown only in the sidebar: the bottom bar keeps at most 5 items. */
+  sideOnly?: boolean;
+  /** In the sidebar, pinned to the bottom (account area) instead of the main list. */
+  sideBottom?: boolean;
+  /** In the sidebar, an icon-only button (name from aria-label + tooltip). */
+  iconOnly?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { to: '/', labelKey: 'nav.places', icon: MapPin, end: true },
+  { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
+  { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true },
+  { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
+  { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true },
+  { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideOnly: true, sideBottom: true, iconOnly: true },
+];
+
+function IconItem({ item }: { item: NavItem }) {
+  const { t } = useTranslation();
+  const { to, labelKey, icon: IconCmp } = item;
+  const label = t(labelKey);
+  return (
+    <li>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <NavLink
+            to={to}
+            aria-label={label}
+            className={({ isActive }) =>
+              cn(
+                'grid size-11 place-items-center rounded-xl transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
+                isActive ? 'bg-accent text-primary' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+              )
+            }
+          >
+            {({ isActive }) => <IconCmp aria-hidden weight={isActive ? 'fill' : 'regular'} className="size-6" />}
+          </NavLink>
+        </TooltipTrigger>
+        <TooltipContent side="top">{label}</TooltipContent>
+      </Tooltip>
+    </li>
+  );
+}
+
+/**
+ * One navigation list, two presentations: a fixed bottom bar below 1024px, a sidebar from 1024px.
+ * NavLink sets aria-current="page"; the active item also changes icon weight and gets a pill, not colour alone.
+ */
+function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) {
+  const { t } = useTranslation();
+  const { to, labelKey, icon: IconCmp, primary, end } = item;
+  return (
+    <li>
+      <NavLink
+        to={to}
+        end={end ?? false}
+        className={({ isActive }) =>
+          cn(
+            'group flex rounded-xl font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
+            variant === 'bottom'
+              ? 'min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs'
+              : 'min-h-11 items-center gap-3 px-3 text-base',
+            isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+            variant === 'side' && isActive && 'bg-accent',
+            variant === 'side' && !isActive && 'hover:bg-accent/60',
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <span
+              className={cn(
+                'grid place-items-center rounded-full transition-colors',
+                variant === 'bottom' ? 'h-8 w-14' : 'size-8',
+                primary
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : variant === 'bottom' && isActive && 'bg-accent text-primary',
+                variant === 'side' && isActive && !primary && 'text-primary',
+              )}
+            >
+              <IconCmp aria-hidden weight={isActive || primary ? 'fill' : 'regular'} className="size-6" />
+            </span>
+            <span className="truncate">{t(labelKey)}</span>
+          </>
+        )}
+      </NavLink>
+    </li>
+  );
+}
+
+/**
+ * One navigation, two presentations: a fixed bottom bar below 1024px (5 items), a sidebar from 1024px
+ * with the account area (Settings, Profile) pinned to the bottom. NavLink sets aria-current="page";
+ * the active item also changes icon weight and gets a pill, so colour is never the only signal.
+ */
+export function MainNav({ variant }: { variant: 'bottom' | 'side' }) {
+  const { t } = useTranslation();
+  if (variant === 'bottom') {
+    return (
+      <nav aria-label={t('nav.label')}>
+        <ul className="grid grid-cols-5">
+          {NAV_ITEMS.filter((i) => !i.sideOnly).map((item) => (
+            <Item key={item.to} item={item} variant="bottom" />
+          ))}
+        </ul>
+      </nav>
+    );
+  }
+  return (
+    <nav aria-label={t('nav.label')} className="flex flex-1 flex-col">
+      <ul className="flex flex-col gap-1">
+        {NAV_ITEMS.filter((i) => !i.sideBottom).map((item) => (
+          <Item key={item.to} item={item} variant="side" />
+        ))}
+      </ul>
+      {/* Account row: Profile, and next to it the Settings gear. */}
+      <ul className="mt-auto flex items-center gap-1 border-t pt-3 [&>li:first-child]:flex-1">
+        {NAV_ITEMS.filter((i) => i.sideBottom).map((item) =>
+          item.iconOnly ? <IconItem key={item.to} item={item} /> : <Item key={item.to} item={item} variant="side" />,
+        )}
+      </ul>
+    </nav>
+  );
+}

@@ -16,5 +16,9 @@ export interface ApiError {
     code: string;
     message: string;
     requestId?: string;
+    /** Per-field validation errors (field path → message key), shown under the inputs. */
+    fields?: Record<string, string>;
+    /** Seconds to wait, for 429 responses (also in the Retry-After header). */
+    retryAfter?: number;
   };
 }

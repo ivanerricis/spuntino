@@ -1,0 +1,71 @@
+import { SpinnerGap } from '@phosphor-icons/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { useMe } from '@/lib/auth';
+import { ChangePasswordStep, SetupTwoFactorStep } from '@/routes/auth/first-access';
+import { LoginPage } from '@/routes/auth/login';
+import { TwoFactorPage } from '@/routes/auth/two-factor';
+
+/**
+ * Shows the app only to a fully signed-in user; otherwise the screen of the current step.
+ * The URL stays as it is, so after signing in the user lands where they wanted to go.
+ */
+export function AuthGate({ children }: { children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const me = useMe();
+  const [notice, setNotice] = useState<string>();
+  const navigate = useNavigate();
+  const reminded = useRef(false);
+
+  // The account language applies on every device (also when the session was already open).
+  const locale = me.data?.locale;
+  useEffect(() => {
+    if (locale && locale !== i18n.resolvedLanguage) void i18n.changeLanguage(locale);
+  }, [locale, i18n]);
+
+  // The server hands out the 2FA reminder once (then not for 7 days): show it from that response.
+  const remind = me.data?.show2faReminder === true;
+  useEffect(() => {
+    if (!remind || reminded.current) return;
+    reminded.current = true;
+    toast(t('auth.ui.reminderTitle'), {
+      description: t('auth.ui.reminderText'),
+      duration: 12_000,
+      action: { label: t('auth.ui.enable2fa'), onClick: () => void navigate('/impostazioni/sicurezza') },
+    });
+  }, [remind, t, navigate]);
+
+  if (me.isPending) {
+    return (
+      <div className="grid min-h-dvh place-items-center" role="status" aria-label={t('auth.ui.loading')}>
+        <SpinnerGap aria-hidden className="size-8 animate-spin text-primary motion-reduce:animate-none" />
+      </div>
+    );
+  }
+  if (me.isError) {
+    return (
+      <div className="grid min-h-dvh place-items-center px-4">
+        <div className="max-w-sm space-y-4 text-center">
+          <p role="alert">{t('auth.ui.serverDown')}</p>
+          <Button className="h-11" onClick={() => void me.refetch()}>
+            {t('auth.ui.retry')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  if (!me.data) return <LoginPage notice={notice} />;
+  switch (me.data.step) {
+    case 'totp':
+      return <TwoFactorPage onExpired={setNotice} />;
+    case 'change_password':
+      return <ChangePasswordStep me={me.data} />;
+    case 'setup_2fa':
+      return <SetupTwoFactorStep />;
+    default:
+      return children;
+  }
+}

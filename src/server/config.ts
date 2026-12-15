@@ -16,11 +16,30 @@ const envSchema = z
     TRUST_PROXY: z.enum(['none', 'loopback', 'cloudflare']).default('none'),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     DATABASE_URL: z.string().min(1).optional(),
+    /**
+     * 32 random bytes, base64. Encrypts TOTP secrets and SMB passwords at rest (AES-256-GCM).
+     * Generate with: openssl rand -base64 32
+     */
+    APP_SECRET_KEY: z
+      .string()
+      .optional()
+      .refine((v) => v === undefined || Buffer.from(v, 'base64').length === 32, {
+        message: 'APP_SECRET_KEY deve essere di 32 byte in base64 (openssl rand -base64 32)',
+      }),
+    /** Check new passwords against Have I Been Pwned (k-anonymity: only 5 chars of the SHA-1 leave the server). */
+    HIBP_ENABLED: z.stringbool().default(true),
     STATIC_DIR: z.string().default('dist/client'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
       ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'In produzione DATABASE_URL è obbligatoria' });
+    }
+    if (env.DATABASE_URL && !env.APP_SECRET_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_SECRET_KEY'],
+        message: 'Con un database serve APP_SECRET_KEY (openssl rand -base64 32)',
+      });
     }
     const url = new URL(env.APP_BASE_URL);
     if (env.NODE_ENV === 'production' && url.protocol !== 'https:') {

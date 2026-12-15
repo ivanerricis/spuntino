@@ -70,6 +70,10 @@ I token sono in [`tokens.css`](tokens.css); l'anteprima della tavolozza è in [`
   - Mobile: barra di navigazione in basso, con al massimo 5 voci: Luoghi, Da visitare, + Aggiungi, Traguardi, Profilo.
   - Da 1024: barra laterale.
 
+## 4b. Controlli
+- **Opzioni sì/no:** sempre un **interruttore** (`Switch` di shadcn), mai una casella di spunta. L'etichetta è cliccabile e descrive lo stato acceso.
+- **Scelte tra pochi valori** (tema, dimensione del testo, densità): gruppo di pulsanti a scelta singola (`ToggleGroup`), sempre con etichetta testuale. Tutte le opzioni hanno la stessa larghezza, quella della più lunga (colonne uguali della griglia, nel componente base).
+
 ## 5. Preferenze, applicate come attributi su `<html>`
 | Attributo | Valori |
 |---|---|

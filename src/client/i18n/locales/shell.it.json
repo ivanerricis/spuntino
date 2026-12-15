@@ -1,0 +1,111 @@
+{
+  "nav": {
+    "label": "Navigazione principale",
+    "places": "Luoghi",
+    "toVisit": "Da visitare",
+    "add": "Aggiungi",
+    "achievements": "Traguardi",
+    "profile": "Profilo",
+    "settings": "Impostazioni"
+  },
+  "pages": {
+    "places": {
+      "title": "I tuoi luoghi",
+      "emptyTitle": "Ancora nessun luogo",
+      "emptyText": "Quando aggiungerai il primo posto da assaggiare, lo troverai qui."
+    },
+    "toVisit": {
+      "title": "Da visitare",
+      "emptyTitle": "La lista dei desideri è vuota",
+      "emptyText": "Segna qui i posti che vuoi provare: li spunterai quando ci sarai stato."
+    },
+    "add": {
+      "title": "Aggiungi un luogo",
+      "emptyTitle": "In arrivo",
+      "emptyText": "Il modulo per aggiungere un luogo è in preparazione."
+    },
+    "achievements": {
+      "title": "Traguardi",
+      "emptyTitle": "Nessun traguardo, per ora",
+      "emptyText": "Spunta i primi luoghi per sbloccare badge e statistiche."
+    },
+    "profile": {
+      "title": "Profilo",
+      "settings": "Impostazioni",
+      "emptyTitle": "Il tuo profilo",
+      "emptyText": "Qui potrai aggiungere nome, città di casa e scegliere un avatar o una foto. Arriva insieme all'accesso con il tuo account."
+    },
+    "settings": {
+      "title": "Impostazioni",
+      "appearance": "Aspetto",
+      "appearanceHint": "Tema, colore, dimensione del testo e accessibilità",
+      "language": "Lingua",
+      "about": "Informazioni",
+      "version": "Versione {{version}}",
+      "versionError": "Impossibile leggere la versione del server.",
+      "security": "Sicurezza",
+      "securityHint": "Password, verifica in due passaggi, dispositivi"
+    }
+  },
+  "appearance": {
+    "title": "Aspetto",
+    "intro": "Le modifiche si applicano subito e restano su questo dispositivo.",
+    "back": "Impostazioni",
+    "theme": {
+      "label": "Tema",
+      "system": "Sistema",
+      "light": "Chiaro",
+      "dark": "Scuro"
+    },
+    "accent": {
+      "label": "Colore principale",
+      "hint": "Tutti i colori sono scelti per restare leggibili, anche quello personalizzato.",
+      "custom": "Personalizzato",
+      "customPick": "Scegli un colore personalizzato",
+      "names": {
+        "arancio": "Arancio",
+        "pomodoro": "Pomodoro",
+        "lampone": "Lampone",
+        "melanzana": "Melanzana",
+        "mirtillo": "Mirtillo",
+        "menta": "Menta",
+        "basilico": "Basilico",
+        "pistacchio": "Pistacchio",
+        "zafferano": "Zafferano",
+        "cacao": "Cacao"
+      }
+    },
+    "text": {
+      "label": "Dimensione del testo",
+      "sm": "Piccolo",
+      "md": "Normale",
+      "lg": "Grande",
+      "xl": "Molto grande"
+    },
+    "density": {
+      "label": "Densità",
+      "comfortable": "Comoda",
+      "compact": "Compatta",
+      "hint": "Sugli schermi touch i pulsanti restano comunque grandi abbastanza da toccare."
+    },
+    "access": {
+      "label": "Accessibilità",
+      "contrast": "Alto contrasto",
+      "contrastHint": "Bordi e testi secondari più marcati",
+      "motion": "Riduci animazioni",
+      "motionHint": "Niente movimenti né transizioni animate",
+      "font": "Font ad alta leggibilità",
+      "fontHint": "Atkinson Hyperlegible, pensato per distinguere bene ogni lettera"
+    },
+    "preview": {
+      "label": "Anteprima",
+      "place": "Pizzeria da Gino",
+      "meta": "Pizzeria · Napoli",
+      "status": "Visitato",
+      "review": "Cornicione altissimo e pomodoro dolce: si torna di sicuro.",
+      "action": "Apri"
+    },
+    "reset": "Ripristina predefinite",
+    "resetDone": "Aspetto ripristinato."
+  }
+}

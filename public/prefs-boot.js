@@ -1,5 +1,6 @@
 // Applies saved appearance preferences before first paint (no flash of the wrong theme).
 // External file instead of an inline script, so the CSP can stay script-src 'self'.
+// Mirrors applyPreferences() in src/client/lib/preferences.ts: keep the two in sync.
 (function () {
   var root = document.documentElement;
   var prefs = {};
@@ -8,9 +9,11 @@
   } catch (e) {
     prefs = {};
   }
-  var theme = prefs.theme || 'system';
+  var theme = /^(light|dark)$/.test(prefs.theme) ? prefs.theme : 'system';
   var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   root.classList.toggle('dark', dark);
+  var meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) meta.content = theme === 'system' ? 'light dark' : theme;
   var allowed = {
     accent: /^(arancio|pomodoro|lampone|melanzana|mirtillo|menta|basilico|pistacchio|zafferano|cacao|custom)$/,
     text: /^(sm|md|lg|xl)$/,
@@ -21,6 +24,15 @@
   };
   for (var key in allowed) {
     if (prefs[key] && allowed[key].test(prefs[key])) root.setAttribute('data-' + key, prefs[key]);
+  }
+  var hex = /^#[0-9a-fA-F]{6}$/;
+  if (prefs.accent === 'custom') {
+    if (hex.test(prefs.customLight) && hex.test(prefs.customDark)) {
+      root.style.setProperty('--accent-custom-light', prefs.customLight);
+      root.style.setProperty('--accent-custom-dark', prefs.customDark);
+    } else {
+      root.setAttribute('data-accent', 'arancio');
+    }
   }
   if (!root.hasAttribute('data-text')) root.setAttribute('data-text', 'md');
 })();

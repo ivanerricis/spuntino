@@ -1,0 +1,101 @@
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type {
+  AccountLocale,
+  AuthStateResponse,
+  ChangePasswordRequest,
+  LoginRequest,
+  Me,
+  RecoveryCodesResponse,
+  ReauthRequest,
+  SessionsResponse,
+  TotpSetupResponse,
+  TwoFactorRequest,
+} from '@shared/auth';
+import type { TFunction } from 'i18next';
+import { ApiRequestError, apiFetch, apiSend } from './api';
+
+export const ME_KEY = ['auth', 'me'] as const;
+export const SESSIONS_KEY = ['auth', 'sessions'] as const;
+
+/** GET /me: null when signed out (401 is a state, not an error). */
+export async function fetchMe(): Promise<Me | null> {
+  try {
+    return await apiFetch<Me>('/api/auth/me');
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.status === 401) return null;
+    throw err;
+  }
+}
+
+export function useMe() {
+  return useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000, retry: 1 });
+}
+
+export const authApi = {
+  login: (body: LoginRequest) => apiSend<AuthStateResponse>('POST', '/api/auth/login', body),
+  twoFactor: (body: TwoFactorRequest) => apiSend<AuthStateResponse>('POST', '/api/auth/2fa', body),
+  changePassword: (body: ChangePasswordRequest) => apiSend<AuthStateResponse>('POST', '/api/auth/password', body),
+  setLocale: (locale: AccountLocale) => apiSend<void>('PUT', '/api/auth/locale', { locale }),
+  setup2fa: () => apiSend<TotpSetupResponse>('POST', '/api/auth/2fa/setup'),
+  confirm2fa: (code: string) => apiSend<RecoveryCodesResponse>('POST', '/api/auth/2fa/confirm', { code }),
+  disable2fa: () => apiSend<void>('POST', '/api/auth/2fa/disable'),
+  regenerateCodes: () => apiSend<RecoveryCodesResponse>('POST', '/api/auth/2fa/recovery-codes'),
+  reauth: (body: ReauthRequest) => apiSend<Me>('POST', '/api/auth/reauth', body),
+  logout: () => apiSend<void>('POST', '/api/auth/logout'),
+  logoutOthers: () => apiSend<void>('POST', '/api/auth/logout-others'),
+  sessions: () => apiFetch<SessionsResponse>('/api/auth/sessions'),
+  revokeSession: (id: string) => apiSend<void>('DELETE', `/api/auth/sessions/${encodeURIComponent(id)}`),
+};
+
+/** Puts a fresh auth state into the cache, so the gate moves to the next step without a refetch. */
+export function applyAuthState(qc: QueryClient, res: AuthStateResponse) {
+  if (res.me) qc.setQueryData(ME_KEY, res.me);
+  else void qc.invalidateQueries({ queryKey: ME_KEY });
+}
+
+/** After logout or an expired session: drop EVERY cached query, so no data survives for the next user. */
+export function signedOut(qc: QueryClient) {
+  // Not qc.clear(): that would also detach the gate from the "me" query and leave the app on screen.
+  qc.setQueryData(ME_KEY, null);
+  qc.removeQueries({ predicate: (q) => !(q.queryKey[0] === ME_KEY[0] && q.queryKey[1] === ME_KEY[1]) });
+  qc.getMutationCache().clear();
+}
+
+/** Reacts to auth errors from any call: expired session → login, wrong step → re-read /me. */
+export function handleAuthError(qc: QueryClient, err: unknown): boolean {
+  if (!(err instanceof ApiRequestError)) return false;
+  if (err.status === 401 && err.code !== 'auth.invalid_code' && err.code !== 'auth.invalid_credentials') {
+    signedOut(qc);
+    return true;
+  }
+  if (err.code === 'auth.step_required') {
+    void qc.invalidateQueries({ queryKey: ME_KEY });
+    return true;
+  }
+  return false;
+}
+
+export function useAuthErrorHandler() {
+  const qc = useQueryClient();
+  return (err: unknown) => handleAuthError(qc, err);
+}
+
+/** i18n key of an API error code: auth.invalid_code → auth.errors.invalid_code. */
+export function errorText(t: TFunction, err: unknown): string {
+  if (err instanceof TypeError) return t('auth.ui.networkError'); // fetch could not reach the server
+  if (err instanceof ApiRequestError) {
+    if (err.status === 429) {
+      const minutes = err.retryAfter ? Math.max(1, Math.ceil(err.retryAfter / 60)) : undefined;
+      return minutes ? t('auth.ui.retryIn', { count: minutes }) : t('auth.errors.too_many_attempts');
+    }
+    const key = err.code.startsWith('auth.') ? `auth.errors.${err.code.slice(5)}` : null;
+    if (key) return t(key, { defaultValue: t('auth.ui.genericError') });
+  }
+  return t('auth.ui.genericError');
+}
+
+/** Field error from a validation response, translated (keys are auth.errors.*). */
+export function fieldError(t: TFunction, err: unknown, field: string): string | undefined {
+  if (err instanceof ApiRequestError && err.fields[field]) return t(err.fields[field]);
+  return undefined;
+}

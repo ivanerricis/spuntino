@@ -4,6 +4,7 @@ import { ConfigError, loadConfig } from './config';
 import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
 import { createLogger } from './logger';
+import { startMaintenance } from './maintenance';
 import { APP_VERSION } from './version';
 
 async function start() {
@@ -36,8 +37,12 @@ async function start() {
   const app = createApp({
     config,
     logger,
+    ...(database ? { db: database.db } : {}),
     readinessChecks: database ? { database: database.ping } : {},
   });
+
+  // Expired sessions, stale throttle rows and old audit entries: removed automatically.
+  const stopMaintenance = database ? startMaintenance(database.db, logger) : () => {};
 
   const server = serve({ fetch: app.fetch, hostname: config.HOST, port: config.PORT }, (info) => {
     logger.info(
@@ -48,6 +53,7 @@ async function start() {
 
   const shutdown = (signal: string) => {
     logger.info({ signal }, 'arresto in corso');
+    stopMaintenance();
     server.close(() => {
       void (database?.close() ?? Promise.resolve()).finally(() => process.exit(0));
     });

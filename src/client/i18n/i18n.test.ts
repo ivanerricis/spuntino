@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import it_ from './locales/it.json';
-import { detectLocale } from './index';
+import shellEn from './locales/shell.en.json';
+import shellIt from './locales/shell.it.json';
+import { detectLocale, resources } from './index';
 
 function keys(obj: object, prefix = ''): string[] {
   return Object.entries(obj).flatMap(([k, v]) =>
@@ -12,6 +14,12 @@ function keys(obj: object, prefix = ''): string[] {
 describe('i18n', () => {
   it('Italian and English have exactly the same keys', () => {
     expect(keys(en).sort()).toEqual(keys(it_).sort());
+    expect(keys(shellEn).sort()).toEqual(keys(shellIt).sort());
+  });
+
+  it('shell files never overwrite top-level keys of the main files', () => {
+    for (const k of Object.keys(shellIt)) expect(Object.keys(it_)).not.toContain(k);
+    expect(Object.keys(resources.it.translation)).toEqual(expect.arrayContaining(Object.keys(shellIt)));
   });
 
   it('detects the locale from storage, then browser, then falls back to Italian', () => {

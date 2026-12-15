@@ -43,10 +43,18 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
+    /* Focused elements are scrolled clear of the fixed bottom navigation (WCAG 2.4.11). */
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-bottom: 0;
+    }
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
     min-height: 100dvh;
+    overflow-wrap: break-word;
   }
   h1,
   h2,

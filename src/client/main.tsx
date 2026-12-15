@@ -2,9 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { initI18n } from './i18n';
+import { watchPreferences } from './lib/preferences';
 import './styles/index.css';
 
 initI18n();
+watchPreferences();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root mancante in index.html');

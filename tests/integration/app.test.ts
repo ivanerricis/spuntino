@@ -67,7 +67,11 @@ describe('HTTP app', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(dev.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(dev.headers.get('Strict-Transport-Security')).toBeNull();
-    const prod = await makeApp({ NODE_ENV: 'production', DATABASE_URL: 'postgres:///x' }).request('/healthz');
+    const prod = await makeApp({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres:///x',
+      APP_SECRET_KEY: 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=',
+    }).request('/healthz');
     expect(prod.headers.get('Strict-Transport-Security')).toContain('max-age=');
   });
 });

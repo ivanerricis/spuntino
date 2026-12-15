@@ -13,6 +13,8 @@ const ALLOW = [
   // Default third-party map services (admin can change them from the UI); not the app's own domain.
   /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/,
   /^https:\/\/nominatim\.openstreetmap\.org$/,
+  // Have I Been Pwned k-anonymity range API (only 5 hex chars of the SHA-1 are sent).
+  /^https:\/\/api\.pwnedpasswords\.com\/range\//,
 ];
 const URL_RE = /https?:\/\/[^\s'"`)<>]+/g;
 const files = [];

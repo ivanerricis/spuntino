@@ -1,0 +1,207 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Me, SessionInfo } from '@shared/auth';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { App } from '../app';
+import i18n, { initI18n } from '../i18n';
+
+beforeAll(() => {
+  initI18n('it');
+});
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  window.history.pushState({}, '', '/');
+  await i18n.changeLanguage('it');
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const err = (status: number, code: string) => json({ error: { code, message: 'x', requestId: 'r' } }, status);
+const ME: Me = {
+  id: 'u1',
+  username: 'mario',
+  role: 'user',
+  twoFactorEnabled: true,
+  show2faReminder: false,
+  elevatedUntil: null,
+  locale: 'it',
+  step: 'done',
+};
+const now = new Date().toISOString();
+const SESSIONS: SessionInfo[] = [
+  {
+    id: 's1',
+    current: true,
+    createdAt: now,
+    lastSeenAt: now,
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0',
+    ipPrefix: '10.0.0.0/24',
+  },
+  {
+    id: 's2',
+    current: false,
+    createdAt: now,
+    lastSeenAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+    userAgent: 'Mozilla/5.0 (Linux; Android 15) Mobile Firefox/140.0',
+    ipPrefix: null,
+  },
+];
+
+type Handler = (init?: RequestInit) => Response;
+function mockApi(routes: Record<string, Handler>) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const handler = routes[`${init?.method ?? 'GET'} ${url}`];
+    return handler ? handler(init) : err(404, 'not_found');
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function openSecurity(routes: Record<string, Handler> = {}) {
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () => json(ME),
+    'GET /api/auth/sessions': () => json({ sessions: SESSIONS }),
+    ...routes,
+  });
+  window.history.pushState({}, '', '/impostazioni/sicurezza');
+  render(<App />);
+  return fetchMock;
+}
+
+describe('Security page', () => {
+  it('lists the devices, marks this one and closes another', async () => {
+    const fetchMock = openSecurity({ 'DELETE /api/auth/sessions/s2': () => new Response(null, { status: 204 }) });
+    expect(await screen.findByText('Questo dispositivo')).toBeInTheDocument();
+    expect(screen.getByText('Chrome · Windows')).toBeInTheDocument();
+    expect(screen.getByText('Firefox · Android')).toBeInTheDocument();
+    expect(screen.getByText(/3 ore fa/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi la sessione di Firefox · Android' }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u, i]) => u === '/api/auth/sessions/s2' && i?.method === 'DELETE')).toBe(true),
+    );
+    expect(await screen.findByText('Sessione chiusa.')).toBeInTheDocument();
+  });
+
+  it('asks for the password (and code) again, then shows the new recovery codes', async () => {
+    let elevated = false;
+    const codes = Array.from({ length: 10 }, (_, i) => `ABCDE-FGH${i}J`);
+    const fetchMock = openSecurity({
+      'POST /api/auth/2fa/recovery-codes': () =>
+        elevated ? json({ recoveryCodes: codes }) : err(403, 'auth.reauth_required'),
+      'POST /api/auth/reauth': () => {
+        elevated = true;
+        return json({ ...ME, elevatedUntil: new Date(Date.now() + 600_000).toISOString() });
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Nuovi codici di recupero' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'la mia password lunga');
+    await userEvent.type(within(dialog).getByLabelText('Codice a 6 cifre'), '123456'); // submits by itself
+    expect(await screen.findByText('ABCDE-FGH0J')).toBeInTheDocument();
+    const reauth = fetchMock.mock.calls.find(([u]) => u === '/api/auth/reauth');
+    expect(JSON.parse(String(reauth![1]!.body))).toEqual({ password: 'la mia password lunga', code: '123456' });
+
+    // Copy: the feedback text is announced next to the button.
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Copia i codici' }));
+    expect(writeText).toHaveBeenCalledWith(codes.join('\n'));
+    expect(await screen.findByText('Copiato')).toBeInTheDocument();
+
+    // "Fatto" only after confirming the codes were saved.
+    const done = screen.getByRole('button', { name: 'Fatto' });
+    expect(done).toBeDisabled();
+    await userEvent.click(screen.getByRole('switch', { name: 'Ho salvato i codici in un posto sicuro' }));
+    await userEvent.click(done);
+    expect(screen.queryByText('ABCDE-FGH0J')).not.toBeInTheDocument();
+  });
+
+  it('cancelling the confirmation does nothing', async () => {
+    openSecurity({ 'POST /api/auth/2fa/disable': () => err(403, 'auth.reauth_required') });
+    await userEvent.click(await screen.findByRole('button', { name: 'Disattiva' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Attiva')).toBeInTheDocument();
+  });
+
+  it('checks the new password live and blocks a password that breaks the rules', async () => {
+    const fetchMock = openSecurity();
+    await userEvent.type(await screen.findByLabelText('Password attuale'), 'vecchia password');
+    const input = screen.getByLabelText('Nuova password');
+    await userEvent.type(input, 'mario');
+    expect(screen.getByText('avere almeno 12 caratteri (ora 5)')).toBeInTheDocument();
+    const usernameRule = screen.getByText('non contenere il tuo nome utente').closest('li')!;
+    expect(usernameRule).toHaveTextContent('non ancora');
+    await userEvent.click(screen.getByRole('button', { name: 'Salva la password' }));
+    expect(await screen.findByText('La password non rispetta ancora tutti i requisiti.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/auth/password')).toBe(false);
+  });
+
+  it('shows the server verdict next to the field (e.g. found in a data breach)', async () => {
+    openSecurity({
+      'POST /api/auth/password': () =>
+        json(
+          {
+            error: {
+              code: 'validation',
+              message: 'x',
+              requestId: 'r',
+              fields: { newPassword: 'auth.errors.password_pwned' },
+            },
+          },
+          400,
+        ),
+    });
+    await userEvent.type(await screen.findByLabelText('Password attuale'), 'vecchia password');
+    await userEvent.type(screen.getByLabelText('Nuova password'), 'una frase nuova e lunga');
+    await userEvent.click(screen.getByRole('button', { name: 'Salva la password' }));
+    expect(
+      await screen.findByText("Questa password è comparsa in violazioni di dati: scegline un'altra."),
+    ).toBeInTheDocument();
+  });
+
+  it('offers 2FA when it is off, and admins cannot turn it off', async () => {
+    mockApi({
+      'GET /api/auth/me': () => json({ ...ME, role: 'admin' }),
+      'GET /api/auth/sessions': () => json({ sessions: SESSIONS }),
+    });
+    window.history.pushState({}, '', '/impostazioni/sicurezza');
+    render(<App />);
+    expect(
+      await screen.findByText('Per gli amministratori è obbligatoria e non si può disattivare.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Disattiva' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Two-step sign-in with a recovery code', () => {
+  it('switches to the recovery form and sends the code', async () => {
+    const fetchMock = mockApi({
+      'GET /api/auth/me': () => json({ ...ME, step: 'totp' }),
+      'POST /api/auth/2fa': () => json({ step: 'done', me: ME }),
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /Usa un codice di recupero/ }));
+    await userEvent.type(screen.getByLabelText('Codice di recupero'), 'abcde-fgh2j');
+    await userEvent.click(screen.getByRole('button', { name: 'Verifica' }));
+    expect(await screen.findByRole('heading', { name: 'I tuoi luoghi' })).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([u]) => u === '/api/auth/2fa');
+    expect(JSON.parse(String(call![1]!.body))).toEqual({ recoveryCode: 'abcde-fgh2j' });
+  });
+
+  it('an expired challenge goes back to the login screen with a message', async () => {
+    let expired = false;
+    mockApi({
+      'GET /api/auth/me': () => (expired ? err(401, 'auth.unauthenticated') : json({ ...ME, step: 'totp' })),
+      'POST /api/auth/2fa': () => {
+        expired = true;
+        return err(401, 'auth.challenge_expired');
+      },
+    });
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('Codice a 6 cifre'), '000000');
+    expect(await screen.findByRole('heading', { name: 'Bentornato!' })).toBeInTheDocument();
+    expect(screen.getByText(/La verifica .* scaduta/)).toBeInTheDocument();
+  });
+});

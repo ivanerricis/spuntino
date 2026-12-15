@@ -3,8 +3,14 @@ import { initReactI18next } from 'react-i18next';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@shared/constants';
 import en from './locales/en.json';
 import it from './locales/it.json';
+import shellEn from './locales/shell.en.json';
+import shellIt from './locales/shell.it.json';
 
-export const resources = { it: { translation: it }, en: { translation: en } } as const;
+// shell.*.json: navigation, pages and appearance strings (top-level keys disjoint from the main files).
+export const resources = {
+  it: { translation: { ...it, ...shellIt } },
+  en: { translation: { ...en, ...shellEn } },
+} as const;
 
 const STORAGE_KEY = 'spuntino:locale';
 

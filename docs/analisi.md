@@ -945,3 +945,18 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Cancellazione di un luogo:** **cestino per 30 giorni**, poi cancellazione definitiva con le foto.
 - **Database di sviluppo:** PostgreSQL 17 in Docker (`compose.dev.yaml`, porta 5434), **solo in sviluppo**.
 
+
+### 22.8 Autenticazione (14/12/2026)
+- **Invio automatico del codice OTP:** appena le 6 cifre sono complete (digitate, incollate o compilate dal sistema con `autocomplete="one-time-code"`), il codice viene verificato **senza premere nulla**. Vale per il login, la conferma della 2FA e la riautenticazione. Se il codice è sbagliato, il campo si svuota e riprende il focus, con il messaggio d'errore nello spazio riservato. Il pulsante resta solo per i codici di recupero.
+- **TOTP scritto nel progetto** (RFC 6238 con `node:crypto`): `@oslojs/otp` è deprecata e non viene usata.
+- **Argon2id:** `@node-rs/argon2` con m = 19 MiB, t = 2, p = 1 (§ 22.6).
+- **Primo admin:** lo crea lo **script di installazione** (Fase 8) con `spuntino admin create <utente>`. Il comando genera una **password temporanea casuale** e la mostra una sola volta; al primo login l'admin deve cambiarla e poi configurare la 2FA. Nessuna credenziale predefinita. `spuntino admin reset-password <utente>` funziona allo stesso modo, per quando l'unico admin resta bloccato fuori.
+
+### 22.9 Profilo e impostazioni (15/12/2026)
+- **Dati facoltativi del profilo:** nome visualizzato, nome, cognome, città di casa. Li vedono solo l'utente e gli admin. La città di casa precompila i nuovi luoghi e centra la mappa.
+- **Avatar:** una serie di avatar **illustrati a tema cibo** nello stile del logo, oppure una **foto** facoltativa (ridimensionata in WebP, dati EXIF e GPS rimossi con `sharp`, come le foto dei luoghi). Senza scelta: le iniziali su fondo del colore principale.
+- **Navigazione:** nella barra laterale (desktop) due voci distinte, **Profilo** e **Impostazioni**. Sul telefono la barra in basso resta di 5 voci; le Impostazioni si aprono dall'icona a ingranaggio nella pagina Profilo.
+- **Impostazioni:** Aspetto, Lingua, Sicurezza (2FA, sessioni attive, cambio password), Informazioni (versione).
+- **Schema:** servono nuove colonne (`display_name`, `first_name`, `last_name`, `home_city`, `avatar_kind`, `avatar_key`) in una nuova migrazione, da fare insieme all'API del profilo dopo il backend dell'autenticazione.
+- **Lingua:** il selettore è nella **schermata di accesso** (sempre visibile, prima del login) e diventa il **primo passo del primo accesso** (lingua → cambio della password temporanea → configurazione della 2FA). La scelta si salva in `user_preferences.locale` e vale su tutti i dispositivi; poi si cambia da Impostazioni → Lingua. Nell'app il selettore non sta più nell'intestazione né nella barra laterale.
+- **Barra laterale (desktop):** Profilo in fondo, con Impostazioni subito sopra, separati dalle voci principali.

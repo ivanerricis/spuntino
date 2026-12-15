@@ -1,24 +1,34 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_BASE_URL, E2E_PORT, E2E_SECRET_KEY, STORAGE_STATE, e2eDatabaseUrl } from './tests/e2e/e2e-env';
 
-const PORT = 4173;
-// Reserved .test-style host is not resolvable, so e2e uses loopback; the domain still comes only from env.
-const BASE_URL = `http://127.0.0.1:${PORT}`;
-
+// Loopback, not a .test host (not resolvable); the domain still reaches the app only through APP_BASE_URL.
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: BASE_URL, trace: 'retain-on-failure', locale: 'it-IT' },
+  globalSetup: './tests/e2e/global-setup.ts',
+  use: { baseURL: E2E_BASE_URL, trace: 'retain-on-failure', locale: 'it-IT', storageState: STORAGE_STATE },
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], locale: 'it-IT' } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'], locale: 'it-IT' } },
   ],
   webServer: {
-    command: 'node dist/server/main.js',
-    url: `${BASE_URL}/healthz`,
-    reuseExistingServer: !process.env.CI,
-    env: { APP_BASE_URL: BASE_URL, PORT: String(PORT), NODE_ENV: 'test', LOG_LEVEL: 'warn', STATIC_DIR: 'dist/client' },
+    command: 'node tests/e2e/prepare-db.mjs && node dist/server/main.js',
+    url: `${E2E_BASE_URL}/healthz`,
+    // Never reuse: a server started by hand would have another database and secret key.
+    reuseExistingServer: false,
+    env: {
+      APP_BASE_URL: E2E_BASE_URL,
+      PORT: String(E2E_PORT),
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'warn',
+      STATIC_DIR: 'dist/client',
+      DATABASE_URL: e2eDatabaseUrl(),
+      TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? '',
+      APP_SECRET_KEY: E2E_SECRET_KEY,
+      HIBP_ENABLED: 'false',
+    },
   },
 });

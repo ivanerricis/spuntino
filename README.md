@@ -21,7 +21,10 @@ pnpm install
 cp .env.example .env   # poi togli il commento a DATABASE_URL e TEST_DATABASE_URL
 pnpm db:up             # PostgreSQL 17 di sviluppo in Docker, porta 5434
 pnpm dev               # server su 127.0.0.1:3000 (applica le migrazioni), client Vite su http://localhost:5173
+pnpm cli admin create <utente>   # primo admin: stampa una password temporanea, una sola volta
 ```
+
+Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea e attiva la verifica in due passaggi (obbligatoria per gli admin). Se resta chiuso fuori: `pnpm cli admin reset-password <utente>`.
 
 | Comando | Cosa fa |
 |---|---|
@@ -30,16 +33,17 @@ pnpm dev               # server su 127.0.0.1:3000 (applica le migrazioni), clien
 | `pnpm test` | Test unitari, DOM e di integrazione (Vitest) |
 | `pnpm test:coverage` | Test con copertura |
 | `pnpm build` | Build del client (`dist/client`) e del server (`dist/server`) |
-| `pnpm test:e2e` | Test end-to-end Playwright sulla build. La prima volta: `pnpm exec playwright install chromium` |
+| `pnpm test:e2e` | Test end-to-end Playwright sulla build, con un database proprio (`<nome>_e2e`, ricavato da `TEST_DATABASE_URL`, che quindi è obbligatoria) e un server sulla porta 4174. La prima volta: `pnpm exec playwright install chromium` |
 | `pnpm db:generate` | Genera una nuova migrazione dopo una modifica a `src/server/db/schema.ts` |
 | `pnpm db:migrate` | Applica le migrazioni al database di `DATABASE_URL` |
 | `pnpm db:up` / `pnpm db:down` | Avvia o ferma il PostgreSQL di sviluppo (Docker, solo sviluppo) |
 | `pnpm check:domain` | Verifica che il codice non contenga domini scritti a mano |
+| `pnpm cli sessions purge` | Rimuove subito sessioni scadute, blocchi vecchi e audit oltre 90 giorni (il server lo fa da solo ogni 6 ore) |
 
 > **Windows:** se la cartella del progetto ha un percorso molto lungo, `esbuild.exe` può non partire (errore `ENOENT`, limite MAX_PATH). Sposta il progetto in un percorso più corto, oppure imposta `ESBUILD_BINARY_PATH` verso una copia di `esbuild.exe` in una cartella breve.
 
 ## Configurazione
-Tutta la configurazione arriva da variabili d'ambiente, validate all'avvio: con valori mancanti o non sicuri l'app non parte. Il dominio pubblico è **solo** `APP_BASE_URL`, quindi per cambiare dominio non serve toccare il codice. Vedi [.env.example](.env.example).
+Tutta la configurazione arriva da variabili d'ambiente, validate all'avvio: con valori mancanti o non sicuri l'app non parte. Il dominio pubblico è **solo** `APP_BASE_URL`, quindi per cambiare dominio non serve toccare il codice. Con un database serve anche `APP_SECRET_KEY` (32 byte casuali in base64, cifra i segreti della verifica in due passaggi). Vedi [.env.example](.env.example).
 
 ## Documentazione
 - [Analisi e decisioni di progetto](docs/analisi.md)

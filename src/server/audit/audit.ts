@@ -1,0 +1,51 @@
+import { lt } from 'drizzle-orm';
+import type { Database } from '../db/client';
+import { auditLog } from '../db/schema';
+
+export type AuditAction =
+  | 'auth.login'
+  | 'auth.login_locked'
+  | 'auth.2fa_enabled'
+  | 'auth.2fa_disabled'
+  | 'auth.2fa_failed'
+  | 'auth.recovery_code_used'
+  | 'auth.recovery_codes_regenerated'
+  | 'auth.password_changed'
+  | 'auth.password_reset'
+  | 'auth.reauth'
+  | 'auth.sessions_revoked'
+  | 'user.create';
+
+export interface AuditEntry {
+  actorId: string | null;
+  action: AuditAction;
+  targetType?: string | null;
+  targetId?: string | null;
+  ipPrefix?: string | null;
+  result?: 'ok' | 'denied' | 'error';
+  /** Small and free of secrets: never passwords, codes, tokens. */
+  metadata?: Record<string, unknown> | null;
+  at?: Date;
+}
+
+/** Append-only: this is the only writer of audit_log, together with the retention job below. */
+export async function audit(db: Pick<Database, 'insert'>, entry: AuditEntry): Promise<void> {
+  await db.insert(auditLog).values({
+    actorId: entry.actorId,
+    action: entry.action,
+    targetType: entry.targetType ?? null,
+    targetId: entry.targetId ?? null,
+    ipPrefix: entry.ipPrefix ?? null,
+    result: entry.result ?? 'ok',
+    metadata: entry.metadata ?? null,
+    ...(entry.at ? { at: entry.at } : {}),
+  });
+}
+
+export async function purgeAuditOlderThan(db: Database, days = 90, now: Date = new Date()): Promise<number> {
+  const rows = await db
+    .delete(auditLog)
+    .where(lt(auditLog.at, new Date(now.getTime() - days * 86_400_000)))
+    .returning({ id: auditLog.id });
+  return rows.length;
+}
