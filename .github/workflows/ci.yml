@@ -37,6 +37,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - name: Backup tools (pg_dump 17 from the PostgreSQL repository, age, tar)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck

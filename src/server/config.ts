@@ -32,6 +32,16 @@ const envSchema = z
     STATIC_DIR: z.string().default('dist/client'),
     /** Place photos and profile pictures (WebP, metadata stripped). Included in backups. */
     UPLOADS_DIR: z.string().min(1).optional(),
+    /** Local backups (age-encrypted archives). Default /var/backups/spuntino in production, data/backups otherwise. */
+    BACKUP_DIR: z.string().min(1).optional(),
+    /**
+     * Development only: run pg_dump, pg_restore and psql inside this Docker container (e.g. spuntino-postgres-1),
+     * for machines without the PostgreSQL 17 client. Not allowed in production.
+     */
+    PG_TOOLS_DOCKER: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'PG_TOOLS_DOCKER: nome di container non valido')
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
@@ -42,6 +52,13 @@ const envSchema = z
         code: 'custom',
         path: ['APP_SECRET_KEY'],
         message: 'Con un database serve APP_SECRET_KEY (openssl rand -base64 32)',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.PG_TOOLS_DOCKER) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PG_TOOLS_DOCKER'],
+        message: 'PG_TOOLS_DOCKER è solo per lo sviluppo: in produzione si usano i pacchetti Debian',
       });
     }
     const url = new URL(env.APP_BASE_URL);
@@ -68,6 +85,8 @@ export type AppConfig = Readonly<
     isProduction: boolean;
     /** Absolute path of UPLOADS_DIR (default /var/lib/spuntino/uploads in production, data/uploads otherwise). */
     uploadsDir: string;
+    /** Absolute path of BACKUP_DIR. */
+    backupDir: string;
   }
 >;
 
@@ -90,6 +109,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     isProduction: data.NODE_ENV === 'production',
     uploadsDir: path.resolve(
       data.UPLOADS_DIR ?? (data.NODE_ENV === 'production' ? '/var/lib/spuntino/uploads' : 'data/uploads'),
+    ),
+    backupDir: path.resolve(
+      data.BACKUP_DIR ?? (data.NODE_ENV === 'production' ? '/var/backups/spuntino' : 'data/backups'),
     ),
   });
 }

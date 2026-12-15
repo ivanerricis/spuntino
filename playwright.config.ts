@@ -29,6 +29,9 @@ export default defineConfig({
       TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? '',
       APP_SECRET_KEY: E2E_SECRET_KEY,
       HIBP_ENABLED: 'false',
+      BACKUP_DIR: 'test-results/e2e-backups',
+      // Development machines without the PostgreSQL 17 client run pg_dump in the dev container (CI installs it).
+      ...(process.env.PG_TOOLS_DOCKER ? { PG_TOOLS_DOCKER: process.env.PG_TOOLS_DOCKER } : {}),
     },
   },
 });

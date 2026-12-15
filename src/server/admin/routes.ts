@@ -33,6 +33,7 @@ import type { Database } from '../db/client';
 import {
   appSettings,
   auditLog,
+  backupRuns,
   categories,
   placePhotos,
   places,
@@ -426,6 +427,12 @@ export function createAdminRoutes({ db, config, now }: AuthDeps) {
         ),
       );
     const [entries] = await db.select({ n: count() }).from(auditLog).where(isNotNull(auditLog.id));
+    const [lastRun] = await db
+      .select({ status: backupRuns.status, at: backupRuns.startedAt })
+      .from(backupRuns)
+      .where(inArray(backupRuns.status, ['success', 'failed']))
+      .orderBy(desc(backupRuns.startedAt))
+      .limit(1);
     return c.json<AdminSummary>({
       users: {
         active: n('active'),
@@ -442,6 +449,8 @@ export function createAdminRoutes({ db, config, now }: AuthDeps) {
       photos: { count: photos?.n ?? 0, bytes: await folderSize(config.uploadsDir) },
       failedLogins24h: failed?.n ?? 0,
       auditEntries: entries?.n ?? 0,
+      lastBackup:
+        lastRun && lastRun.status !== 'running' ? { status: lastRun.status, at: lastRun.at.toISOString() } : null,
     });
   });
 

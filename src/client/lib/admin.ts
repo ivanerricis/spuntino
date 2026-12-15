@@ -13,6 +13,7 @@ import type {
   TemporaryPasswordResponse,
   UpdateUserRequest,
 } from '@shared/admin';
+import type { BackupOverview, BackupSettingsRequest, RestoreStatus } from '@shared/backup';
 import { apiFetch, apiSend, errorFrom } from './api';
 
 export const ADMIN_KEY = ['admin'] as const;
@@ -23,6 +24,7 @@ export const adminKeys = {
   places: (id: string) => [...ADMIN_KEY, 'user', id, 'places'] as const,
   audit: (q: Omit<AuditQuery, 'before'>) => [...ADMIN_KEY, 'audit', q] as const,
   maps: [...ADMIN_KEY, 'maps'] as const,
+  backups: [...ADMIN_KEY, 'backups'] as const,
 };
 
 /** Query string from defined, non-empty values only. */
@@ -49,7 +51,33 @@ export const adminApi = {
   audit: (q: AuditQuery) => apiFetch<AuditPage>(`/api/admin/audit${qs({ ...q })}`),
   maps: () => apiFetch<MapSettingsDto>('/api/admin/settings/maps'),
   saveMaps: (body: MapSettingsRequest) => apiSend<MapSettingsDto>('PUT', '/api/admin/settings/maps', body),
+  backups: () => apiFetch<BackupOverview>('/api/admin/backups'),
+  saveBackupSettings: (body: BackupSettingsRequest) =>
+    apiSend<BackupOverview>('PUT', '/api/admin/backups/settings', body),
+  runBackup: () => apiSend<{ runId: string }>('POST', '/api/admin/backups/run'),
+  /** Checks the re-authentication and returns the file URL; the browser then downloads it (streamed, not in memory). */
+  prepareDownload: (id: string) =>
+    apiSend<{ url: string }>('POST', `/api/admin/backups/${encodeURIComponent(id)}/download`),
+  restore: (id: string, confirm: string) =>
+    apiSend<{ restoreId: string }>('POST', `/api/admin/backups/${encodeURIComponent(id)}/restore`, { confirm }),
+  /** Public route: the restore signs everybody out, so it is polled without a session. */
+  async restoreStatus(id: string): Promise<RestoreStatus | null> {
+    const res = await fetch(`/api/maintenance/restore/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw await errorFrom(res);
+    return (await res.json()) as RestoreStatus;
+  },
 };
+
+/** Starts a browser download of a same-origin URL without loading the file into memory. */
+export function downloadUrl(url: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
 
 /** The user's own account. */
 export const accountApi = {

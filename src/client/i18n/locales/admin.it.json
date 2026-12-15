@@ -2,7 +2,10 @@
   "apiErrors": {
     "user_exists": "Esiste già un utente con questo nome.",
     "last_admin": "Serve almeno un altro amministratore attivo.",
-    "self_action": "Non puoi farlo sul tuo account da qui."
+    "self_action": "Non puoi farlo sul tuo account da qui.",
+    "maintenance": "Manutenzione in corso. Riprova tra qualche minuto.",
+    "backup_busy": "È già in corso un backup o un ripristino.",
+    "backup_failed": "Operazione di backup non riuscita."
   },
   "admin": {
     "group": "Amministrazione",
@@ -18,7 +21,9 @@
       "audit": "Registro attività",
       "auditHint": "Chi ha fatto cosa, ultimi 90 giorni",
       "maps": "Mappe",
-      "mapsHint": "Server delle mappe e ricerca indirizzi"
+      "mapsHint": "Server delle mappe e ricerca indirizzi",
+      "backup": "Backup",
+      "backupHint": "Copie cifrate, pianificazione e ripristino"
     },
     "summary": {
       "title": "Riepilogo",
@@ -34,7 +39,9 @@
       "failedLogins": "Accessi falliti",
       "failedLoginsDetail": "Ultime 24 ore",
       "auditEntries": "Voci nel registro",
-      "auditEntriesDetail": "Conservate 90 giorni"
+      "auditEntriesDetail": "Conservate 90 giorni",
+      "backupFailed": "L'ultimo backup non è riuscito.",
+      "backupFailedLink": "Apri i backup"
     },
     "users": {
       "title": "Utenti",
@@ -121,7 +128,8 @@
         "user": "Gestione utenti",
         "category": "Categorie",
         "maps": "Mappe",
-        "places": "Consultazioni"
+        "places": "Consultazioni",
+        "backup": "Backup"
       },
       "result": {
         "ok": "Riuscito",
@@ -174,6 +182,14 @@
         },
         "profile": {
           "updated": "Profilo aggiornato"
+        },
+        "backup": {
+          "created": "Backup creato",
+          "failed": "Backup non riuscito",
+          "settings_changed": "Pianificazione dei backup cambiata",
+          "downloaded": "Backup scaricato",
+          "restored": "Backup ripristinato",
+          "restore_failed": "Ripristino non riuscito"
         }
       }
     },
@@ -196,7 +212,86 @@
       "https_required": "Serve un indirizzo https valido.",
       "tile_placeholders": "Mancano {z}, {x} o {y}.",
       "confirm_username": "Non corrisponde al tuo nome utente.",
-      "reason_short": "Scrivi almeno 5 caratteri."
+      "reason_short": "Scrivi almeno 5 caratteri.",
+      "backup_time": "Scrivi un orario valido (HH:MM).",
+      "backup_keep": "Da 1 a 365.",
+      "confirm_word": "Scrivi RIPRISTINA in maiuscolo."
+    },
+    "backup": {
+      "title": "Backup",
+      "intro": "Copie cifrate del database e delle foto, salvate sul server. Puoi scaricarle e ripristinarle.",
+      "now": "Backup adesso",
+      "runNow": "Esegui backup ora",
+      "running": "Backup in corso…",
+      "started": "Backup avviato.",
+      "done": "Backup completato.",
+      "failedToast": "Backup non riuscito: {{reason}}",
+      "destination": "Cartella sul server",
+      "free": "Spazio libero: {{size}}",
+      "keyNote": "I backup sono cifrati con una chiave ricavata da APP_SECRET_KEY. Conservala fuori dal server, ad esempio in un password manager: senza quella chiave i backup non si possono aprire.",
+      "schedule": "Backup automatici",
+      "enabled": "Backup automatici",
+      "enabledHint": "Il server crea un backup da solo, anche quando nessuno usa l’app.",
+      "frequency": "Frequenza",
+      "daily": "Ogni giorno",
+      "weekly": "Ogni settimana",
+      "weekday": "Giorno",
+      "time": "Orario",
+      "timeHint": "Ora del server ({{zone}}).",
+      "keepLast": "Backup da tenere",
+      "keepLastHint": "I più vecchi vengono eliminati da soli.",
+      "nextRun": "Prossimo backup: {{date}}",
+      "saved": "Pianificazione salvata.",
+      "history": "Cronologia",
+      "empty": "Ancora nessun backup.",
+      "size": "{{size}}",
+      "download": "Scarica",
+      "downloadLabel": "Scarica il backup del {{date}}",
+      "restore": "Ripristina",
+      "restoreLabel": "Ripristina il backup del {{date}}",
+      "removed": "File non più presente",
+      "trigger": {
+        "manual": "Manuale",
+        "scheduled": "Automatico",
+        "pre_restore": "Prima di un ripristino",
+        "pre_update": "Prima di un aggiornamento"
+      },
+      "status": {
+        "running": "In corso",
+        "success": "Riuscito",
+        "failed": "Non riuscito"
+      },
+      "restoreTitle": "Ripristinare questo backup?",
+      "restoreText": "Il database e le foto torneranno com’erano il {{date}}.",
+      "restoreLost": "Tutto quello che è stato aggiunto o cambiato dopo andrà perso.",
+      "restoreSafety": "Prima del ripristino viene creato da solo un backup dello stato attuale.",
+      "restoreSignOut": "Alla fine tutti, tu compreso, dovranno accedere di nuovo.",
+      "restoreAccounts": "Account, password e verifica in due passaggi tornano come erano al momento del backup: chi è stato creato dopo non potrà accedere.",
+      "restoreConfirmLabel": "Per confermare scrivi {{word}}",
+      "restoreConfirm": "Ripristina",
+      "restoring": "Ripristino in corso",
+      "restoringText": "Non chiudere questa pagina. L’app torna disponibile appena il ripristino è finito.",
+      "restored": "Ripristino completato. Accedi di nuovo.",
+      "restoreFailed": "Ripristino non riuscito: {{reason}}. Il database non è stato modificato.",
+      "restorePartial": "Il database è stato ripristinato, ma un passaggio successivo non è riuscito ({{reason}}). Accedi e controlla: se qualcosa non va, ripristina il backup di sicurezza creato appena prima.",
+      "restoreUnknown": "Non è possibile sapere come è finito il ripristino. Accedi di nuovo e controlla il registro attività.",
+      "errors": {
+        "busy": "è già in corso un altro backup o ripristino",
+        "tool_missing": "manca un programma sul server (pg_dump, psql, age o tar)",
+        "database": "errore del database",
+        "encrypt": "cifratura non riuscita o chiave diversa",
+        "archive": "archivio non creato",
+        "verify_failed": "la verifica del backup non è riuscita",
+        "disk_full": "spazio su disco esaurito",
+        "permission": "permessi insufficienti sulla cartella",
+        "not_found": "file non trovato",
+        "checksum": "il file è stato modificato",
+        "invalid_archive": "archivio non valido",
+        "schema_newer": "il backup viene da una versione più recente dell’app",
+        "interrupted": "interrotto (riavvio del server)",
+        "timeout": "tempo scaduto",
+        "unknown": "errore sconosciuto"
+      }
     }
   },
   "account": {

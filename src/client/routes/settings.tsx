@@ -1,4 +1,5 @@
 import {
+  Archive,
   CaretRight,
   ChartBar,
   MapTrifold,
@@ -91,6 +92,12 @@ export function SettingsPage() {
                 icon={MapTrifold}
                 title={t('admin.nav.maps')}
                 hint={t('admin.nav.mapsHint')}
+              />
+              <SettingsLink
+                to={`${ADMIN_PATH}/backup`}
+                icon={Archive}
+                title={t('admin.nav.backup')}
+                hint={t('admin.nav.backupHint')}
               />
               <SettingsLink
                 to="/impostazioni/categorie-comuni"

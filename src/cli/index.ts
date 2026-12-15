@@ -1,8 +1,13 @@
 /**
  * Spuntino command line (runs on the server as the service user).
- * Commands arriving in later phases: backup tick|run|restore, doctor.
+ * Commands arriving in later phases: doctor.
  */
+import path from 'node:path';
+import { keyFromBase64 } from '../server/auth/secret-box';
 import { UserCommandError, createAdmin, resetPassword } from '../server/auth/users';
+import { BackupService } from '../server/backup/service';
+import { BackupError } from '../server/backup/tools';
+import { ConfigError, loadConfig } from '../server/config';
 import { createDatabase } from '../server/db/client';
 import { runMigrations } from '../server/db/migrate';
 import { runMaintenance } from '../server/maintenance';
@@ -70,6 +75,9 @@ switch (command) {
       console.log(`Sessioni scadute rimosse: ${removed.sessions}.`);
     });
     break;
+  case 'backup':
+    await backupCommand(sub, arg);
+    break;
   case 'version':
   case '--version':
     console.log(APP_VERSION);
@@ -78,6 +86,95 @@ switch (command) {
     usage(command ? 64 : 0);
 }
 
+/** Backups use the full configuration (BACKUP_DIR, UPLOADS_DIR, APP_SECRET_KEY), like the server. */
+async function backupCommand(action: string | undefined, file: string | undefined): Promise<void> {
+  if (!action || !['run', 'tick', 'list', 'restore', 'identity'].includes(action)) usage(64);
+  let config;
+  try {
+    config = loadConfig();
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(err.message);
+      process.exit(78);
+    }
+    throw err;
+  }
+  if (!config.APP_SECRET_KEY) {
+    console.error('APP_SECRET_KEY non impostata');
+    process.exit(78);
+  }
+  await withDatabase(async (db) => {
+    const service = new BackupService({
+      db,
+      logger: { info() {}, warn: console.warn, error() {} },
+      databaseUrl: requireDatabaseUrl(),
+      secretKey: keyFromBase64(config.APP_SECRET_KEY!),
+      backupDir: config.backupDir,
+      uploadsDir: config.uploadsDir,
+      dockerContainer: config.PG_TOOLS_DOCKER,
+    });
+    try {
+      switch (action) {
+        case 'identity':
+          // For decrypting a downloaded backup by hand: age -d -i <file-with-this-key> backup.tar.age | tar -x
+          console.log(service.keys.identity);
+          console.error(`Chiave pubblica: ${service.keys.recipient}`);
+          console.error('Chiave segreta: non incollarla in chat o in ticket, conservala come APP_SECRET_KEY.');
+          return;
+        case 'list': {
+          const { runs } = await service.overview();
+          for (const r of runs) {
+            console.log(
+              [r.startedAt, r.trigger, r.status, r.fileName ?? '-', r.sizeBytes ?? '-', r.errorCode ?? ''].join('\t'),
+            );
+          }
+          return;
+        }
+        case 'tick': {
+          // For a systemd timer, as an alternative to the scheduler inside the server.
+          await service.markInterrupted();
+          const runId = await service.tick();
+          console.log(runId ? `Backup pianificato eseguito (${runId}).` : 'Nessun backup dovuto.');
+          return;
+        }
+        case 'run': {
+          const { done } = await service.backup({ trigger: 'manual' });
+          const outcome = await done;
+          if (outcome.status === 'success')
+            console.log(`Backup creato: ${path.join(config.backupDir, outcome.fileName!)}`);
+          else {
+            console.error(`Backup non riuscito: ${outcome.errorCode}`);
+            process.exitCode = 1;
+          }
+          return;
+        }
+        case 'restore': {
+          if (!file) usage(64);
+          console.log('Ripristino: prima viene fatto un backup di sicurezza, poi tutti dovranno accedere di nuovo.');
+          const { done } = await service.restore({ file: path.resolve(file) }, { actorId: null });
+          const status = await done;
+          if (status.status === 'success') console.log('Ripristino completato.');
+          else {
+            console.error(
+              status.committed
+                ? `Ripristino non completato: ${status.errorCode}. Il database è già stato sostituito: se qualcosa non va, ripristina il backup di sicurezza appena creato (spuntino backup list).`
+                : `Ripristino non riuscito: ${status.errorCode}. Il database non è stato modificato.`,
+            );
+            process.exitCode = 1;
+          }
+          return;
+        }
+      }
+    } catch (err) {
+      if (err instanceof BackupError && err.code === 'busy') {
+        console.error('È già in corso un backup o un ripristino.');
+        process.exitCode = 75;
+        return;
+      }
+      throw err;
+    }
+  });
+}
 function usage(code: number): never {
   console.log(
     `spuntino ${APP_VERSION}
@@ -89,7 +186,12 @@ Comandi:
   db migrate                       applica le migrazioni del database
   admin create <utente>            crea un amministratore con password temporanea (mostrata una sola volta)
   admin reset-password <utente>    nuova password temporanea, sessioni revocate
-  sessions purge                   rimuove sessioni scadute, blocchi di accesso e audit oltre 90 giorni`,
+  sessions purge                   rimuove sessioni scadute, blocchi di accesso e audit oltre 90 giorni
+  backup run                       crea subito un backup cifrato in BACKUP_DIR
+  backup tick                      esegue il backup pianificato se è dovuto (per un timer systemd)
+  backup list                      elenca i backup
+  backup restore <file>            ripristina un backup (prima ne crea uno di sicurezza)
+  backup identity                  stampa la chiave per decifrare a mano un backup scaricato`,
   );
   process.exit(code);
 }

@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { AppShell } from '@/components/app-shell';
 import { AuthGate } from '@/components/auth/auth-gate';
+import { RestoreWatcher } from '@/components/restore-watcher';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AdminAuditPage } from '@/routes/admin/audit';
+import { AdminBackupPage } from '@/routes/admin/backup';
 import { AdminMapsPage } from '@/routes/admin/maps';
 import { AdminSummaryPage } from '@/routes/admin/summary';
 import { AdminUserPage } from '@/routes/admin/user-detail';
@@ -65,11 +67,14 @@ export function App() {
                 <Route path="impostazioni/amministrazione/utenti/:id" element={<AdminUserPage />} />
                 <Route path="impostazioni/amministrazione/registro" element={<AdminAuditPage />} />
                 <Route path="impostazioni/amministrazione/mappe" element={<AdminMapsPage />} />
+                <Route path="impostazioni/amministrazione/backup" element={<AdminBackupPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </AppShell>
           </AuthGate>
         </BrowserRouter>
+        {/* Outside the gate: a restore signs everybody out while it is being followed. */}
+        <RestoreWatcher />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

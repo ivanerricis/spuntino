@@ -95,6 +95,44 @@ test.describe('administration (admin)', () => {
     await page.getByRole('button', { name: 'Salva' }).click();
     await expect(page.getByText('Impostazioni delle mappe salvate')).toBeVisible();
   });
+
+  test('backup page: accessible, fits the screen, restore needs the typed word', async ({ page }) => {
+    await page.goto('/impostazioni');
+    await page
+      .getByRole('region', { name: 'Amministrazione' })
+      .getByRole('link', { name: /^Backup/ })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Backup', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Esegui backup ora' })).toBeVisible();
+    await expect(page.getByLabel(/Orario/)).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test('runs a backup now, then opens and cancels the restore dialog', async ({ page }, info) => {
+    // One backup at a time on the shared e2e database: the second project would get "already running".
+    test.skip(info.project.name !== 'desktop-chromium', 'runs once');
+    test.setTimeout(120_000);
+    await page.goto('/impostazioni/amministrazione/backup');
+    await page.getByRole('button', { name: 'Esegui backup ora' }).click();
+    await expect(page.getByText('Backup avviato.')).toBeVisible();
+    await expect(page.getByText('Backup completato.')).toBeVisible({ timeout: 90_000 });
+    const history = page.getByRole('list', { name: 'Cronologia' });
+    const first = history.getByRole('listitem').first();
+    await expect(first.getByText('Riuscito')).toBeVisible();
+    await expect(first.getByText('Manuale')).toBeVisible();
+
+    await first.getByRole('button', { name: /Ripristina il backup/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ripristinare questo backup?' });
+    const confirm = dialog.getByRole('button', { name: 'Ripristina' });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole('textbox', { name: /Per confermare/ }).fill('ripristina');
+    await expect(confirm).toBeDisabled();
+    // Never restore here: it would replace the database the other specs are using.
+    await dialog.getByRole('button', { name: 'Annulla' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
 });
 
 test.describe('administration (plain user)', () => {

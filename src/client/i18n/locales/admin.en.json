@@ -2,7 +2,10 @@
   "apiErrors": {
     "user_exists": "A user with this name already exists.",
     "last_admin": "At least one other active administrator is needed.",
-    "self_action": "You can't do this to your own account from here."
+    "self_action": "You can't do this to your own account from here.",
+    "maintenance": "Maintenance in progress. Try again in a few minutes.",
+    "backup_busy": "A backup or restore is already running.",
+    "backup_failed": "Backup operation failed."
   },
   "admin": {
     "group": "Administration",
@@ -18,7 +21,9 @@
       "audit": "Activity log",
       "auditHint": "Who did what, last 90 days",
       "maps": "Maps",
-      "mapsHint": "Map server and address search"
+      "mapsHint": "Map server and address search",
+      "backup": "Backups",
+      "backupHint": "Encrypted copies, schedule and restore"
     },
     "summary": {
       "title": "Overview",
@@ -34,7 +39,9 @@
       "failedLogins": "Failed sign-ins",
       "failedLoginsDetail": "Last 24 hours",
       "auditEntries": "Log entries",
-      "auditEntriesDetail": "Kept for 90 days"
+      "auditEntriesDetail": "Kept for 90 days",
+      "backupFailed": "The last backup failed.",
+      "backupFailedLink": "Open backups"
     },
     "users": {
       "title": "Users",
@@ -121,7 +128,8 @@
         "user": "User management",
         "category": "Categories",
         "maps": "Maps",
-        "places": "Views"
+        "places": "Views",
+        "backup": "Backups"
       },
       "result": {
         "ok": "Succeeded",
@@ -174,6 +182,14 @@
         },
         "profile": {
           "updated": "Profile updated"
+        },
+        "backup": {
+          "created": "Backup created",
+          "failed": "Backup failed",
+          "settings_changed": "Backup schedule changed",
+          "downloaded": "Backup downloaded",
+          "restored": "Backup restored",
+          "restore_failed": "Restore failed"
         }
       }
     },
@@ -196,7 +212,86 @@
       "https_required": "A valid https address is needed.",
       "tile_placeholders": "{z}, {x} or {y} is missing.",
       "confirm_username": "It doesn't match your username.",
-      "reason_short": "Write at least 5 characters."
+      "reason_short": "Write at least 5 characters.",
+      "backup_time": "Enter a valid time (HH:MM).",
+      "backup_keep": "From 1 to 365.",
+      "confirm_word": "Type RIPRISTINA in capital letters."
+    },
+    "backup": {
+      "title": "Backups",
+      "intro": "Encrypted copies of the database and the photos, kept on the server. You can download and restore them.",
+      "now": "Back up now",
+      "runNow": "Run a backup now",
+      "running": "Backup in progress…",
+      "started": "Backup started.",
+      "done": "Backup completed.",
+      "failedToast": "Backup failed: {{reason}}",
+      "destination": "Folder on the server",
+      "free": "Free space: {{size}}",
+      "keyNote": "Backups are encrypted with a key derived from APP_SECRET_KEY. Keep it off the server, for example in a password manager: without that key the backups cannot be opened.",
+      "schedule": "Automatic backups",
+      "enabled": "Automatic backups",
+      "enabledHint": "The server makes a backup on its own, even when nobody is using the app.",
+      "frequency": "Frequency",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "weekday": "Day",
+      "time": "Time",
+      "timeHint": "Server time ({{zone}}).",
+      "keepLast": "Backups to keep",
+      "keepLastHint": "Older ones are deleted automatically.",
+      "nextRun": "Next backup: {{date}}",
+      "saved": "Schedule saved.",
+      "history": "History",
+      "empty": "No backups yet.",
+      "size": "{{size}}",
+      "download": "Download",
+      "downloadLabel": "Download the backup of {{date}}",
+      "restore": "Restore",
+      "restoreLabel": "Restore the backup of {{date}}",
+      "removed": "File no longer available",
+      "trigger": {
+        "manual": "Manual",
+        "scheduled": "Automatic",
+        "pre_restore": "Before a restore",
+        "pre_update": "Before an update"
+      },
+      "status": {
+        "running": "Running",
+        "success": "Succeeded",
+        "failed": "Failed"
+      },
+      "restoreTitle": "Restore this backup?",
+      "restoreText": "The database and the photos will go back to how they were on {{date}}.",
+      "restoreLost": "Everything added or changed since then will be lost.",
+      "restoreSafety": "A backup of the current state is made automatically first.",
+      "restoreSignOut": "At the end everyone, you included, will have to sign in again.",
+      "restoreAccounts": "Accounts, passwords and two-step verification go back to how they were when the backup was made: anyone created later will not be able to sign in.",
+      "restoreConfirmLabel": "To confirm, type {{word}}",
+      "restoreConfirm": "Restore",
+      "restoring": "Restoring",
+      "restoringText": "Do not close this page. The app is available again as soon as the restore is finished.",
+      "restored": "Restore completed. Please sign in again.",
+      "restoreFailed": "Restore failed: {{reason}}. The database was not changed.",
+      "restorePartial": "The database was restored, but a later step failed ({{reason}}). Sign in and check: if something is wrong, restore the safety backup made just before.",
+      "restoreUnknown": "The outcome of the restore is unknown. Sign in again and check the activity log.",
+      "errors": {
+        "busy": "another backup or restore is running",
+        "tool_missing": "a program is missing on the server (pg_dump, psql, age or tar)",
+        "database": "database error",
+        "encrypt": "encryption failed or a different key",
+        "archive": "archive not created",
+        "verify_failed": "the backup check failed",
+        "disk_full": "disk full",
+        "permission": "insufficient permissions on the folder",
+        "not_found": "file not found",
+        "checksum": "the file was modified",
+        "invalid_archive": "invalid archive",
+        "schema_newer": "the backup comes from a newer version of the app",
+        "interrupted": "interrupted (server restart)",
+        "timeout": "timed out",
+        "unknown": "unknown error"
+      }
     }
   },
   "account": {

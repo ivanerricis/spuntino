@@ -1,0 +1,176 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { BackupOverview } from '@shared/backup';
+import { auditLog } from '../../src/server/db/schema';
+import { backupToolsAvailable, pgToolsDocker } from './helpers/backup-tools';
+import { elevate, loginAdmin, loginUser, setupApi, type ApiFixture } from './helpers/api';
+import { authDatabaseUrl, testDatabaseUrl } from './helpers/db';
+
+const UUID = '00000000-0000-7000-8000-000000000000';
+const tools = Boolean(testDatabaseUrl) && backupToolsAvailable();
+
+/**
+ * Backup API on the shared test database. A backup only reads it (pg_dump); a restore would replace every
+ * table, so here restores are only validated and refused, never started (see backup.test.ts for the real one).
+ */
+describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
+  let fx: ApiFixture;
+  let backupDir: string;
+  beforeAll(async () => {
+    backupDir = await mkdtemp(path.join(tmpdir(), 'spuntino-backups-'));
+    fx = await setupApi({
+      env: {
+        DATABASE_URL: authDatabaseUrl(testDatabaseUrl!),
+        BACKUP_DIR: backupDir,
+        ...(pgToolsDocker ? { PG_TOOLS_DOCKER: pgToolsDocker } : {}),
+      },
+    });
+  }, 60_000);
+  afterAll(async () => {
+    await fx?.close();
+    await rm(backupDir, { recursive: true, force: true });
+  });
+
+  const lastAudit = async (action: string, actorId: string) =>
+    (await fx.t.db.select().from(auditLog).where(eq(auditLog.action, action)))
+      .filter((e) => e.actorId === actorId)
+      .sort((a, b) => +b.at - +a.at)[0];
+
+  describe('RBAC: a plain user gets 403 everywhere', () => {
+    const routes: [string, string, unknown?][] = [
+      ['GET', '/api/admin/backups'],
+      ['PUT', '/api/admin/backups/settings', {}],
+      ['POST', '/api/admin/backups/run'],
+      ['POST', `/api/admin/backups/${UUID}/download`],
+      ['GET', `/api/admin/backups/${UUID}/file`],
+      ['POST', `/api/admin/backups/${UUID}/restore`, { confirm: 'RIPRISTINA' }],
+    ];
+    it.each(routes)('%s %s', async (method, url, body) => {
+      const { agent, password } = await loginUser(fx.t);
+      await elevate(agent, password);
+      const res = await agent.send(method, url, body);
+      expect(res.status).toBe(403);
+      expect(res.body.error?.code).toBe('auth.forbidden');
+    });
+    it('anonymous gets 401', async () => {
+      expect((await fx.t.agent().get('/api/admin/backups')).status).toBe(401);
+    });
+  });
+
+  it('reading needs only the admin role, every action a fresh re-authentication', async () => {
+    const admin = await loginAdmin(fx.t);
+    const res = await admin.agent.get<BackupOverview>('/api/admin/backups');
+    expect(res.status).toBe(200);
+    expect(res.body.destination.path).toBe(backupDir);
+    expect(res.body.settings).toMatchObject({ frequency: expect.any(String), keepLast: expect.any(Number) });
+    expect(res.body.timeZone).toBeTruthy();
+    for (const [method, url, body] of [
+      [
+        'PUT',
+        '/api/admin/backups/settings',
+        { enabled: false, frequency: 'daily', timeLocal: '03:30', weekday: null, keepLast: 14 },
+      ],
+      ['POST', '/api/admin/backups/run', undefined],
+      ['POST', `/api/admin/backups/${UUID}/restore`, { confirm: 'RIPRISTINA' }],
+    ] as const) {
+      const r = await admin.agent.send(method, url, body);
+      expect(r.status).toBe(403);
+      expect(r.body.error?.code).toBe('auth.reauth_required');
+    }
+  });
+
+  it('validates and saves the schedule, with the next run and an audit entry', async () => {
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    const weekly = await admin.agent.put('/api/admin/backups/settings', {
+      enabled: true,
+      frequency: 'weekly',
+      timeLocal: '25:00',
+      weekday: null,
+      keepLast: 0,
+    });
+    expect(weekly.status).toBe(400);
+    expect(weekly.body.error?.fields).toMatchObject({
+      timeLocal: 'admin.errors.backup_time',
+      keepLast: 'admin.errors.backup_keep',
+    });
+    const ok = await admin.agent.put<BackupOverview>('/api/admin/backups/settings', {
+      enabled: true,
+      frequency: 'weekly',
+      timeLocal: '04:15',
+      weekday: 7,
+      keepLast: 10,
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.settings).toEqual({
+      enabled: true,
+      frequency: 'weekly',
+      timeLocal: '04:15',
+      weekday: 7,
+      keepLast: 10,
+    });
+    expect(new Date(ok.body.nextRunAt!).getDay()).toBe(0);
+    const entry = await lastAudit('backup.settings_changed', admin.id);
+    expect(entry?.metadata).toMatchObject({ changed: expect.arrayContaining(['frequency', 'timeLocal']) });
+    // Leave the shared row as the default: disabled, daily.
+    await admin.agent.put('/api/admin/backups/settings', {
+      enabled: false,
+      frequency: 'daily',
+      timeLocal: '03:30',
+      weekday: null,
+      keepLast: 14,
+    });
+  });
+
+  it('refuses a restore without the confirmation word, or of an unknown backup', async () => {
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    const word = await admin.agent.post(`/api/admin/backups/${UUID}/restore`, { confirm: 'ripristina' });
+    expect(word.status).toBe(400);
+    expect(word.body.error?.fields).toEqual({ confirm: 'admin.errors.confirm_word' });
+    expect((await admin.agent.post(`/api/admin/backups/${UUID}/restore`, { confirm: 'RIPRISTINA' })).status).toBe(404);
+    expect((await admin.agent.post('/api/admin/backups/nope/restore', { confirm: 'RIPRISTINA' })).status).toBe(404);
+    expect((await admin.agent.post(`/api/admin/backups/${UUID}/download`)).status).toBe(404);
+  });
+
+  it('answers 404 for an unknown restore status (public route)', async () => {
+    const res = await fx.t.agent().get(`/api/maintenance/restore/${UUID}`);
+    expect(res.status).toBe(404);
+  });
+
+  it.skipIf(!tools)(
+    'runs a backup now and downloads the encrypted file',
+    async () => {
+      const admin = await loginAdmin(fx.t);
+      await elevate(admin.agent, admin.password, admin.secret);
+      const start = await admin.agent.post<{ runId: string }>('/api/admin/backups/run');
+      expect(start.status).toBe(202);
+      const { runId } = start.body;
+
+      let run: BackupOverview['runs'][number] | undefined;
+      for (let i = 0; i < 120; i++) {
+        const res = await admin.agent.get<BackupOverview>('/api/admin/backups');
+        run = res.body.runs.find((r) => r.id === runId);
+        if (run && run.status !== 'running') break;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      expect(run).toMatchObject({ status: 'success', trigger: 'manual', available: true, errorCode: null });
+
+      const prepare = await admin.agent.post<{ url: string }>(`/api/admin/backups/${runId}/download`);
+      expect(prepare.status).toBe(200);
+      expect(prepare.body.url).toBe(`/api/admin/backups/${runId}/file`);
+      const file = await admin.agent.raw('GET', prepare.body.url);
+      expect(file.status).toBe(200);
+      expect(file.headers.get('content-disposition')).toContain(run!.fileName!);
+      const bytes = file.bytes;
+      expect(bytes.subarray(0, 21).toString()).toBe('age-encryption.org/v1');
+      expect(bytes.length).toBe(run!.sizeBytes);
+      expect(await lastAudit('backup.created', admin.id)).toMatchObject({ targetId: runId });
+      expect(await lastAudit('backup.downloaded', admin.id)).toMatchObject({ targetId: runId });
+    },
+    180_000,
+  );
+});

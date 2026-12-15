@@ -1,0 +1,283 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { focusManager } from '@tanstack/react-query';
+import type { Me } from '@shared/auth';
+import type { BackupOverview, BackupRunDto } from '@shared/backup';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { App } from '../../app';
+import { initI18n } from '../../i18n';
+import { stopRestoreWatch } from '../../lib/restore-watch';
+
+beforeAll(() => {
+  initI18n('it');
+});
+afterEach(() => {
+  stopRestoreWatch();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.history.pushState({}, '', '/');
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const err = (status: number, code: string, fields?: Record<string, string>) =>
+  json({ error: { code, message: 'x', requestId: 'r', ...(fields ? { fields } : {}) } }, status);
+
+const ADMIN: Me = {
+  id: 'a1',
+  username: 'capo',
+  role: 'admin',
+  twoFactorEnabled: true,
+  show2faReminder: false,
+  elevatedUntil: null,
+  locale: 'it',
+  step: 'done',
+  displayName: null,
+  avatar: { kind: 'initials', illustration: null, photoUrl: null },
+};
+
+const RUN_OK: BackupRunDto = {
+  id: '01900000-0000-7000-8000-0000000000b1',
+  trigger: 'scheduled',
+  status: 'success',
+  startedAt: '2026-12-14T02:30:00.000Z',
+  finishedAt: '2026-12-14T02:30:20.000Z',
+  fileName: 'spuntino-20261214-033000-scheduled.tar.age',
+  sizeBytes: 3_400_000,
+  appVersion: '0.5.0',
+  errorCode: null,
+  available: true,
+};
+const RUN_FAILED: BackupRunDto = {
+  ...RUN_OK,
+  id: '01900000-0000-7000-8000-0000000000b2',
+  trigger: 'manual',
+  status: 'failed',
+  startedAt: '2026-12-15T10:00:00.000Z',
+  fileName: null,
+  sizeBytes: null,
+  errorCode: 'disk_full',
+  available: false,
+};
+const overview = (over: Partial<BackupOverview> = {}): BackupOverview => ({
+  settings: { enabled: true, frequency: 'daily', timeLocal: '03:30', weekday: null, keepLast: 14 },
+  nextRunAt: '2026-12-16T02:30:00.000Z',
+  timeZone: 'Europe/Rome',
+  destination: { path: '/var/backups/spuntino', freeBytes: 12_000_000_000 },
+  running: false,
+  runs: [RUN_FAILED, RUN_OK],
+  ...over,
+});
+
+type Handler = (init?: RequestInit) => Response | Promise<Response>;
+function open(routes: Record<string, Handler>) {
+  let me: Me | null = ADMIN;
+  let meDown = () => false;
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key === 'GET /api/auth/me') {
+      if (meDown()) return err(503, 'maintenance');
+      return me ? json(me) : err(401, 'auth.unauthenticated');
+    }
+    const handler = routes[key];
+    return handler ? handler(init) : err(404, 'not_found');
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  window.history.pushState({}, '', '/impostazioni/amministrazione/backup');
+  render(<App />);
+  return {
+    fetchMock,
+    signOut: () => {
+      me = null;
+    },
+    meDuringMaintenance: (down: () => boolean) => {
+      meDown = down;
+    },
+  };
+}
+const bodyOf = (fetchMock: ReturnType<typeof open>['fetchMock'], key: string) => {
+  const call = fetchMock.mock.calls.find(([u, i]) => `${i?.method ?? 'GET'} ${u}` === key);
+  return call?.[1]?.body ? JSON.parse(call[1].body as string) : undefined;
+};
+const reauth = async (user: ReturnType<typeof userEvent.setup>) => {
+  const dialog = await screen.findByRole('dialog', { name: /Conferma/ });
+  await user.type(within(dialog).getByLabelText(/Password/), 'segreta');
+  await user.type(within(dialog).getByLabelText(/Codice/), '123456');
+};
+
+describe('backup page', () => {
+  it('shows the folder, the schedule and the history with failures explained', async () => {
+    open({ 'GET /api/admin/backups': () => json(overview()) });
+    expect(await screen.findByText('/var/backups/spuntino')).toBeInTheDocument();
+    expect(screen.getByText(/Spazio libero: 12 GB/)).toBeInTheDocument();
+    expect(screen.getByText(/APP_SECRET_KEY/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /Backup automatici/ })).toBeChecked();
+    expect(screen.getByLabelText(/Orario/)).toHaveValue('03:30');
+    expect(screen.getByText(/Ora del server \(Europe\/Rome\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Prossimo backup:/)).toBeInTheDocument();
+    const history = screen.getByRole('list', { name: 'Cronologia' });
+    const items = within(history).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]!).getByText('Non riuscito')).toBeInTheDocument();
+    expect(within(items[0]!).getByText('spazio su disco esaurito')).toBeInTheDocument();
+    expect(within(items[0]!).queryByRole('button')).toBeNull();
+    expect(within(items[1]!).getByText('Automatico')).toBeInTheDocument();
+    expect(within(items[1]!).getByRole('button', { name: /Scarica il backup/ })).toBeInTheDocument();
+  });
+
+  it('runs a backup after re-authentication', async () => {
+    const user = userEvent.setup();
+    let first = true;
+    let running = false;
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () => json(overview({ running })),
+      'POST /api/admin/backups/run': () => {
+        if (first) {
+          first = false;
+          return err(403, 'auth.reauth_required');
+        }
+        running = true;
+        return json({ runId: 'r1' }, 202);
+      },
+      'POST /api/auth/reauth': () => json(ADMIN),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Esegui backup ora' }));
+    await reauth(user);
+    expect(await screen.findByText('Backup avviato.')).toBeInTheDocument();
+    expect(await screen.findByText('Backup in corso…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Esegui backup ora' })).toBeDisabled();
+    expect(
+      fetchMock.mock.calls.filter(([u, i]) => u === '/api/admin/backups/run' && i?.method === 'POST'),
+    ).toHaveLength(2);
+  });
+
+  it('validates and saves a weekly schedule', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () => json(overview()),
+      'PUT /api/admin/backups/settings': () =>
+        json(
+          overview({ settings: { enabled: true, frequency: 'weekly', timeLocal: '04:15', weekday: 1, keepLast: 7 } }),
+        ),
+    });
+    await user.click(await screen.findByRole('combobox', { name: 'Frequenza' }));
+    await user.click(await screen.findByRole('option', { name: 'Ogni settimana' }));
+    expect(screen.getByRole('combobox', { name: 'Giorno' })).toHaveTextContent(/lunedì/i);
+    const keep = screen.getByLabelText(/Backup da tenere/);
+    await user.clear(keep);
+    await user.type(keep, '0');
+    await user.click(screen.getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Da 1 a 365.')).toBeInTheDocument();
+    await user.clear(keep);
+    await user.type(keep, '7');
+    const time = screen.getByLabelText(/Orario/);
+    await user.clear(time);
+    await user.type(time, '04:15');
+    await user.click(screen.getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Pianificazione salvata.')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 'PUT /api/admin/backups/settings')).toEqual({
+      enabled: true,
+      frequency: 'weekly',
+      timeLocal: '04:15',
+      weekday: 1,
+      keepLast: 7,
+    });
+  });
+
+  it('downloads through the browser after the server checks the re-authentication', async () => {
+    const user = userEvent.setup();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    open({
+      'GET /api/admin/backups': () => json(overview()),
+      [`POST /api/admin/backups/${RUN_OK.id}/download`]: () => json({ url: `/api/admin/backups/${RUN_OK.id}/file` }),
+    });
+    await user.click(await screen.findByRole('button', { name: /Scarica il backup/ }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect((click.mock.contexts[0] as HTMLAnchorElement).getAttribute('href')).toBe(
+      `/api/admin/backups/${RUN_OK.id}/file`,
+    );
+  });
+
+  it('restores only after typing the word, survives the 503s while waiting, then shows the sign-in', async () => {
+    const user = userEvent.setup();
+    // As on the server: once the restore starts every API route but /api/maintenance/* answers 503.
+    let maintenance = false;
+    let polls = 0;
+    const ctl = open({
+      'GET /api/admin/backups': () => (maintenance ? err(503, 'maintenance') : json(overview())),
+      [`POST /api/admin/backups/${RUN_OK.id}/restore`]: () => {
+        maintenance = true;
+        return json({ restoreId: 'rs1' }, 202);
+      },
+      'GET /api/maintenance/restore/rs1': () => {
+        polls += 1;
+        if (polls < 3) return json({ status: 'running', errorCode: null, committed: false });
+        maintenance = false;
+        ctl.signOut();
+        return json({ status: 'success', errorCode: null, committed: true });
+      },
+    });
+    ctl.meDuringMaintenance(() => maintenance);
+    await user.click(await screen.findByRole('button', { name: /Ripristina il backup/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ripristinare questo backup?' });
+    expect(within(dialog).getByText(/andrà perso/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/chi è stato creato dopo non potrà accedere/)).toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: 'Ripristina' });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/Per confermare scrivi RIPRISTINA/), 'RIPRISTINA');
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    expect(await screen.findByRole('dialog', { name: /Ripristino in corso/ })).toBeInTheDocument();
+    // Coming back to the tab a minute later refetches everything stale: the 503s must not drop the wait.
+    vi.setSystemTime(Date.now() + 60_000);
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(screen.getByText(/Non riesco a raggiungere Spuntino/)).toBeInTheDocument(), {
+      timeout: 3500,
+    });
+    expect(screen.getByRole('dialog', { name: /Ripristino in corso/ })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Ripristino completato. Accedi di nuovo.', {}, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Accedi' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Ripristino in corso/ })).toBeNull();
+    expect(bodyOf(ctl.fetchMock, `POST /api/admin/backups/${RUN_OK.id}/restore`)).toEqual({ confirm: 'RIPRISTINA' });
+  }, 20_000);
+
+  it('after a failure past the commit, says the database was replaced and signs out', async () => {
+    const user = userEvent.setup();
+    const ctl = open({
+      'GET /api/admin/backups': () => json(overview()),
+      [`POST /api/admin/backups/${RUN_OK.id}/restore`]: () => json({ restoreId: 'rs3' }, 202),
+      'GET /api/maintenance/restore/rs3': () => {
+        ctl.signOut();
+        return json({ status: 'failed', errorCode: 'permission', committed: true });
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: /Ripristina il backup/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ripristinare questo backup?' });
+    await user.type(within(dialog).getByLabelText(/Per confermare/), 'RIPRISTINA');
+    await user.click(within(dialog).getByRole('button', { name: 'Ripristina' }));
+    expect(await screen.findByText(/Il database è stato ripristinato, ma un passaggio successivo/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Accedi' })).toBeInTheDocument();
+  });
+
+  it('reports a failed restore and keeps the admin signed in', async () => {
+    const user = userEvent.setup();
+    open({
+      'GET /api/admin/backups': () => json(overview()),
+      [`POST /api/admin/backups/${RUN_OK.id}/restore`]: () => json({ restoreId: 'rs2' }, 202),
+      'GET /api/maintenance/restore/rs2': () => json({ status: 'failed', errorCode: 'schema_newer', committed: false }),
+    });
+    await user.click(await screen.findByRole('button', { name: /Ripristina il backup/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ripristinare questo backup?' });
+    await user.type(within(dialog).getByLabelText(/Per confermare/), 'RIPRISTINA');
+    await user.click(within(dialog).getByRole('button', { name: 'Ripristina' }));
+    expect(
+      await screen.findByText(/Ripristino non riuscito: il backup viene da una versione più recente dell’app/),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Ripristino in corso/ })).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Backup', level: 1 })).toBeInTheDocument();
+  });
+});

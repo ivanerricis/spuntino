@@ -30,7 +30,7 @@ Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea e
 |---|---|
 | `pnpm lint` | ESLint e Prettier |
 | `pnpm typecheck` | Controllo dei tipi TypeScript |
-| `pnpm test` | Test unitari, DOM e di integrazione (Vitest) |
+| `pnpm test` | Test unitari, DOM e di integrazione (Vitest). I test dei backup usano i programmi veri (`pg_dump` 17, `psql`, `age`, `tar`): senza il client PostgreSQL 17 imposta `PG_TOOLS_DOCKER=spuntino-postgres-1` per usare quello del container; se mancano vengono saltati (in CI sono obbligatori) |
 | `pnpm test:coverage` | Test con copertura |
 | `pnpm build` | Build del client (`dist/client`) e del server (`dist/server`) |
 | `pnpm test:e2e` | Test end-to-end Playwright sulla build, con un database proprio (`<nome>_e2e`, ricavato da `TEST_DATABASE_URL`, che quindi è obbligatoria) e un server sulla porta 4174. La prima volta: `pnpm exec playwright install chromium` |

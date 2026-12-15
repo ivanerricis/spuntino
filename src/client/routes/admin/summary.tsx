@@ -1,4 +1,4 @@
-import { Images, Lock, MapPin, ShieldWarning, Users, Notebook, type Icon } from '@phosphor-icons/react';
+import { Images, Lock, MapPin, ShieldWarning, Users, Notebook, Warning, type Icon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -90,37 +90,53 @@ function Summary() {
     },
   ];
   return (
-    <div className={grid}>
-      {tiles.map(({ icon: IconCmp, label, value, detail, to, warn }) => {
-        const body = (
-          <>
-            <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <IconCmp
-                aria-hidden
-                weight="duotone"
-                className={warn ? 'size-5 text-destructive' : 'size-5 text-primary'}
-              />
-              {label}
-            </span>
-            <span className="font-heading text-4xl font-semibold tabular-nums">{nf.format(value)}</span>
-            <span className="text-sm text-pretty text-muted-foreground">{detail}</span>
-          </>
-        );
-        return to ? (
-          <Card key={label} className="p-0">
-            <Link
-              to={to}
-              className="flex h-full flex-col gap-1 rounded-[inherit] px-5 py-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
-            >
-              {body}
+    <div className="space-y-3">
+      {s.lastBackup?.status === 'failed' ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-5 py-4"
+        >
+          <Warning aria-hidden weight="duotone" className="mt-0.5 size-5 shrink-0 text-destructive" />
+          <p className="text-sm">
+            <span className="font-medium">{t('admin.summary.backupFailed')}</span>{' '}
+            <Link to={`${ADMIN_PATH}/backup`} className="font-medium text-primary underline underline-offset-4">
+              {t('admin.summary.backupFailedLink')}
             </Link>
-          </Card>
-        ) : (
-          <Card key={label} className="gap-1 px-5 py-4">
-            {body}
-          </Card>
-        );
-      })}
+          </p>
+        </div>
+      ) : null}
+      <div className={grid}>
+        {tiles.map(({ icon: IconCmp, label, value, detail, to, warn }) => {
+          const body = (
+            <>
+              <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <IconCmp
+                  aria-hidden
+                  weight="duotone"
+                  className={warn ? 'size-5 text-destructive' : 'size-5 text-primary'}
+                />
+                {label}
+              </span>
+              <span className="font-heading text-4xl font-semibold tabular-nums">{nf.format(value)}</span>
+              <span className="text-sm text-pretty text-muted-foreground">{detail}</span>
+            </>
+          );
+          return to ? (
+            <Card key={label} className="p-0">
+              <Link
+                to={to}
+                className="flex h-full flex-col gap-1 rounded-[inherit] px-5 py-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+              >
+                {body}
+              </Link>
+            </Card>
+          ) : (
+            <Card key={label} className="gap-1 px-5 py-4">
+              {body}
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }

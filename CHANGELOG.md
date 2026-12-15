@@ -32,12 +32,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Amministrazione:** in Impostazioni, solo per gli admin. Riepilogo con i numeri principali; gestione degli utenti (creazione con password temporanea mostrata una volta, ruolo, disattivazione, reimpostazione di password e 2FA con motivo, cancellazione dopo 30 giorni annullabile); luoghi di un utente in sola lettura e registrati; registro attività di 90 giorni con filtri; configurazione delle mappe. Ogni modifica chiede di riconfermare l'identità e finisce nel registro.
 - **Il tuo account:** nel Profilo, esportazione dei propri dati in JSON ed eliminazione del proprio account (disattivato subito, cancellato dopo 30 giorni).
 - **Manutenzione:** cancella definitivamente gli account scaduti con i loro dati e file.
+- **Backup:** in Amministrazione → Backup. Copia del database (`pg_dump`) e delle foto in un archivio cifrato con age, con una chiave ricavata da `APP_SECRET_KEY`. Backup subito o automatici (ogni giorno o una volta alla settimana, a un orario del server), ultimi 14 conservati, cronologia con gli errori spiegati, download e avviso nel Riepilogo se l'ultimo backup non è riuscito. Il server controlla ogni minuto se un backup è dovuto e recupera quello saltato mentre era spento.
+- **Ripristino:** dall'interfaccia scrivendo `RIPRISTINA` e riconfermando l'identità, oppure con `spuntino backup restore <file>`. Prima viene creato un backup di sicurezza; poi il database viene sostituito in un'unica transazione (se qualcosa va storto non cambia nulla), le foto tornano com'erano e tutti devono accedere di nuovo. Durante il ripristino l'API risponde 503. Un backup di una versione più recente viene rifiutato; uno più vecchio viene aggiornato con le migrazioni.
+- **CLI dei backup:** `spuntino backup run`, `tick`, `list`, `restore <file>` e `identity` (stampa la chiave per decifrare a mano un backup scaricato con `age -d`).
 - **Sviluppo e test:** PostgreSQL di sviluppo in Docker (`pnpm db:up`) e test di integrazione su un PostgreSQL reale, sia in locale sia in CI. Gli e2e usano un database proprio e un utente creato a ogni esecuzione.
 
 ### Note di migrazione
 - Serve PostgreSQL 13 o successivo (consigliato 17). La migrazione `0000` crea l'estensione `pg_trgm`, inclusa nei pacchetti PostgreSQL di Debian.
 - Nuova variabile obbligatoria con un database: `APP_SECRET_KEY` (32 byte casuali in base64, per esempio `openssl rand -base64 32`). Non va mai cambiata senza riconfigurare la verifica in due passaggi: cifra i segreti TOTP salvati.
 - Nessuna credenziale predefinita: il primo admin si crea con `spuntino admin create <utente>`.
+- Per i backup servono sul server `postgresql-client` della stessa versione del database (17), `age` e `tar` (pacchetti Debian). Nuova variabile facoltativa `BACKUP_DIR` (predefinita `/var/backups/spuntino`). Nessuna migrazione del database.
+- `APP_SECRET_KEY` ora apre anche i backup: conservala fuori dal server, senza non si possono ripristinare.
 - La migrazione `0003` aggiunge le colonne del profilo e il nome inglese delle categorie create dall'admin; la `0004` la colonna dell'immagine del voto.
 - Le foto si salvano in `UPLOADS_DIR` (predefinita `/var/lib/spuntino/uploads` in produzione): la cartella va inclusa nei backup.
 - Nuove dipendenze: `leaflet` (mappa) e `sharp` (elaborazione delle foto).

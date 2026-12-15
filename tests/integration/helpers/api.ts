@@ -18,11 +18,13 @@ export interface ApiFixture {
 }
 
 /** Real database + app with a temporary uploads directory. */
-export async function setupApi(opts: { geocodeFetch?: FetchLike } = {}): Promise<ApiFixture> {
+export async function setupApi(
+  opts: { geocodeFetch?: FetchLike; env?: Record<string, string> } = {},
+): Promise<ApiFixture> {
   const database = await setupAuthDatabase();
   const uploadsDir = await mkdtemp(path.join(tmpdir(), 'spuntino-uploads-'));
   const t = makeTestApp(database.db, {
-    env: { UPLOADS_DIR: uploadsDir },
+    env: { UPLOADS_DIR: uploadsDir, ...opts.env },
     ...(opts.geocodeFetch ? { geocodeFetch: opts.geocodeFetch } : {}),
   });
   return {

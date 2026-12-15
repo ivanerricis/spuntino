@@ -166,6 +166,8 @@ export interface AdminSummary {
   /** Denied logins and re-authentications in the last 24 hours. */
   failedLogins24h: number;
   auditEntries: number;
+  /** Latest finished backup (success or failure), or null when none was ever made. */
+  lastBackup: { status: 'success' | 'failed'; at: string } | null;
 }
 
 // ─── The user's own account ─────────────────────────────────────────────────

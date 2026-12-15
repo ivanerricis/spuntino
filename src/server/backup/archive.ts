@@ -1,0 +1,143 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { BackupError, runPipeline } from './tools';
+
+/** age-encrypted tar: manifest.json + db.dump (pg_dump custom format) + the uploads folder. */
+export const ARCHIVE_EXT = '.tar.age';
+export const MANIFEST = 'manifest.json';
+export const DUMP = 'db.dump';
+export const ARCHIVE_FORMAT = 1;
+
+export interface Manifest {
+  format: typeof ARCHIVE_FORMAT;
+  app: 'spuntino';
+  appVersion: string;
+  /** Tag of the last migration applied when the backup was taken, e.g. 0004_rating_image. */
+  schemaVersion: string;
+  createdAt: string;
+  trigger: string;
+  dumpSha256: string;
+  dumpBytes: number;
+  /** Name of the uploads folder inside the archive (the basename of UPLOADS_DIR). */
+  uploadsEntry: string;
+}
+
+const HOUR = 60 * 60 * 1000;
+
+export async function sha256File(file: string): Promise<string> {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(file)) hash.update(chunk as Buffer);
+  return hash.digest('hex');
+}
+
+/**
+ * Writes the identity to a fresh 0600 file in the temporary directory (PrivateTmp under systemd),
+ * runs `fn` with its path and always removes it. The identity never appears on a command line.
+ */
+export async function withIdentityFile<T>(identity: string, fn: (file: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'spuntino-age-'));
+  const file = path.join(dir, `${randomUUID()}.key`);
+  try {
+    await writeFile(file, `${identity}\n`, { mode: 0o600, flag: 'wx' });
+    return await fn(file);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** tar the staging files and the uploads folder, encrypt to the recipient, write `outFile`. */
+export async function createArchive(opts: {
+  stagingDir: string;
+  uploadsDir: string;
+  recipient: string;
+  outFile: string;
+}): Promise<void> {
+  await runPipeline(
+    [
+      {
+        step: {
+          command: 'tar',
+          args: [
+            '-cf',
+            '-',
+            '-C',
+            opts.stagingDir,
+            MANIFEST,
+            DUMP,
+            '-C',
+            path.dirname(opts.uploadsDir),
+            path.basename(opts.uploadsDir),
+          ],
+        },
+        failCode: 'archive',
+      },
+      { step: { command: 'age', args: ['-r', opts.recipient, '-o', opts.outFile] }, failCode: 'encrypt' },
+    ],
+    { timeoutMs: 2 * HOUR },
+  );
+}
+
+/** Rejects absolute paths, `..` segments, links, and anything but the manifest, the dump and one folder. */
+export function checkEntries(names: string[], verbose: string[]): { uploadsEntry: string | null } {
+  let folder: string | null = null;
+  for (const raw of names) {
+    const name = raw.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!name) continue;
+    if (name.startsWith('/') || /^[A-Za-z]:/.test(name) || name.split('/').includes('..')) {
+      throw new BackupError('invalid_archive', `percorso non ammesso: ${name}`);
+    }
+    const top = name.split('/')[0]!;
+    if (top === MANIFEST || top === DUMP) continue;
+    if (folder !== null && folder !== top) throw new BackupError('invalid_archive', `voce inattesa: ${top}`);
+    folder = top;
+  }
+  for (const line of verbose) {
+    if (/^[lh]/.test(line) || / link to /.test(line)) {
+      throw new BackupError('invalid_archive', 'collegamenti non ammessi');
+    }
+  }
+  if (!names.some((n) => n.replace(/^\.\//, '') === MANIFEST) || !names.some((n) => n.replace(/^\.\//, '') === DUMP)) {
+    throw new BackupError('invalid_archive', 'manifest o dump mancanti');
+  }
+  return { uploadsEntry: folder };
+}
+
+async function listArchive(file: string, identityFile: string, verbose: boolean): Promise<string[]> {
+  const out = await runPipeline(
+    [
+      { step: { command: 'age', args: ['-d', '-i', identityFile] }, failCode: 'encrypt' },
+      { step: { command: 'tar', args: [verbose ? '-tvf' : '-tf', '-'] }, failCode: 'invalid_archive' },
+    ],
+    { input: createReadStream(file), timeoutMs: 2 * HOUR },
+  );
+  return out.split(/\r?\n/).filter(Boolean);
+}
+
+/** Decrypts and lists the archive: proves the file is readable with our key and well formed. */
+export async function verifyArchive(file: string, identity: string): Promise<{ uploadsEntry: string | null }> {
+  return withIdentityFile(identity, async (id) =>
+    checkEntries(await listArchive(file, id, false), await listArchive(file, id, true)),
+  );
+}
+
+/** Checks the entries, then decrypts and extracts into `destDir` (which must exist and be empty). */
+export async function extractArchive(
+  file: string,
+  identity: string,
+  destDir: string,
+): Promise<{ uploadsEntry: string | null }> {
+  return withIdentityFile(identity, async (id) => {
+    const entries = checkEntries(await listArchive(file, id, false), await listArchive(file, id, true));
+    await runPipeline(
+      [
+        { step: { command: 'age', args: ['-d', '-i', id] }, failCode: 'encrypt' },
+        { step: { command: 'tar', args: ['-xf', '-', '-C', destDir] }, failCode: 'invalid_archive' },
+      ],
+      { input: createReadStream(file), timeoutMs: 2 * HOUR },
+    );
+    return entries;
+  });
+}

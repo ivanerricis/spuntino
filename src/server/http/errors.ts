@@ -34,7 +34,10 @@ export type HttpErrorCode =
   | 'rate_limited'
   | 'user_exists'
   | 'last_admin'
-  | 'self_action';
+  | 'self_action'
+  | 'maintenance'
+  | 'backup_busy'
+  | 'backup_failed';
 
 const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   'auth.invalid_credentials': 'Credenziali non valide.',
@@ -63,6 +66,9 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   user_exists: 'Esiste già un utente con questo nome.',
   last_admin: 'Serve almeno un amministratore attivo.',
   self_action: 'Non puoi farlo sul tuo account da qui.',
+  maintenance: 'Manutenzione in corso. Riprova tra qualche minuto.',
+  backup_busy: 'È già in corso un backup o un ripristino.',
+  backup_failed: 'Operazione di backup non riuscita.',
 };
 
 /** Thrown from handlers and middleware; app.onError turns it into the JSON error envelope. */

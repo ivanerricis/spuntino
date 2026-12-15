@@ -1,4 +1,6 @@
 import { createAdminRoutes } from './admin/routes';
+import { createBackupRoutes, createMaintenanceRoutes, maintenanceGuard } from './backup/routes';
+import { BackupService } from './backup/service';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -40,6 +42,8 @@ export interface AppDeps {
   hibpFetch?: FetchLike | null;
   /** HTTP client for the geocoder, injectable for tests (never hits the network there); defaults to global fetch. */
   geocodeFetch?: FetchLike;
+  /** Backup service (shared with the scheduler in main.ts); created from the config when omitted. */
+  backup?: BackupService;
 }
 
 export function createApp({
@@ -50,6 +54,7 @@ export function createApp({
   now = () => new Date(),
   hibpFetch,
   geocodeFetch,
+  backup: backupService,
 }: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -107,6 +112,23 @@ export function createApp({
     // Handlers that serve immutable files (photos) set their own Cache-Control.
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
+  const backup =
+    backupService ??
+    (db && config.DATABASE_URL && config.APP_SECRET_KEY
+      ? new BackupService({
+          db,
+          logger,
+          databaseUrl: config.DATABASE_URL,
+          secretKey: keyFromBase64(config.APP_SECRET_KEY),
+          backupDir: config.backupDir,
+          uploadsDir: config.uploadsDir,
+          dockerContainer: config.PG_TOOLS_DOCKER,
+          now,
+        })
+      : undefined);
+  // During a restore the whole API answers 503, except the status the restoring page polls.
+  api.use(maintenanceGuard(backup, db));
+  api.route('/maintenance', createMaintenanceRoutes(backup));
   api.use(originCheck(config.origin));
   // JSON everywhere, except the two upload routes: multipart only, with their own size limit.
   api.use(uploadAware(jsonOnly, apiBodyLimit));
@@ -128,6 +150,7 @@ export function createApp({
     api.route('/categories', categoryRoutes.user);
     api.route('/admin/categories', categoryRoutes.admin);
     api.route('/profile', createProfileRoutes(deps));
+    if (backup) api.route('/admin/backups', createBackupRoutes(deps, backup));
     api.route('/admin', createAdminRoutes(deps));
     api.route('/', createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike) }));
   }

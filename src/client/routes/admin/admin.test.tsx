@@ -89,9 +89,15 @@ describe('admin pages', () => {
       photos: { count: 12, bytes: 2_500_000 },
       failedLogins24h: 4,
       auditEntries: 321,
+      lastBackup: { status: 'failed', at: '2026-12-15T02:30:00.000Z' },
     };
     open('/impostazioni/amministrazione', { 'GET /api/admin/summary': () => json(summary) });
     expect(await screen.findByText('42')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent("L'ultimo backup non è riuscito.");
+    expect(screen.getByRole('link', { name: 'Apri i backup' })).toHaveAttribute(
+      'href',
+      '/impostazioni/amministrazione/backup',
+    );
     expect(screen.getByText('2 admin · 1 disattivati · 0 in cancellazione')).toBeInTheDocument();
     expect(screen.getByText(/2,5 MB occupati/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Accessi falliti/ })).toHaveAttribute(

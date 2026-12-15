@@ -1,5 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
+import { keyFromBase64 } from './auth/secret-box';
+import { BackupService, startBackupScheduler } from './backup/service';
 import { ConfigError, loadConfig } from './config';
 import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
@@ -34,9 +36,23 @@ async function start() {
     logger.warn('DATABASE_URL non impostata: avvio senza database (solo sviluppo)');
   }
 
+  const backup =
+    database && config.DATABASE_URL && config.APP_SECRET_KEY
+      ? new BackupService({
+          db: database.db,
+          logger,
+          databaseUrl: config.DATABASE_URL,
+          secretKey: keyFromBase64(config.APP_SECRET_KEY),
+          backupDir: config.backupDir,
+          uploadsDir: config.uploadsDir,
+          dockerContainer: config.PG_TOOLS_DOCKER,
+        })
+      : undefined;
+
   const app = createApp({
     config,
     logger,
+    ...(backup ? { backup } : {}),
     ...(database ? { db: database.db } : {}),
     readinessChecks: database ? { database: database.ping } : {},
   });
@@ -45,6 +61,13 @@ async function start() {
   const stopMaintenance = database
     ? startMaintenance(database.db, logger, { uploadsDir: config.uploadsDir })
     : () => {};
+  // A restore that crashed must not leave the API answering 503 after a restart.
+  if (backup)
+    await backup
+      .markInterrupted()
+      .catch((err: unknown) => logger.error({ err }, 'pulizia dei backup interrotti non riuscita'));
+  // Scheduled backups: checked once a minute inside the server (the CLI `backup tick` does the same check).
+  const stopBackups = backup ? startBackupScheduler(backup, logger) : () => {};
 
   const server = serve({ fetch: app.fetch, hostname: config.HOST, port: config.PORT }, (info) => {
     logger.info(
@@ -56,6 +79,7 @@ async function start() {
   const shutdown = (signal: string) => {
     logger.info({ signal }, 'arresto in corso');
     stopMaintenance();
+    stopBackups();
     server.close(() => {
       void (database?.close() ?? Promise.resolve()).finally(() => process.exit(0));
     });
