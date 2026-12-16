@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  activePreset,
   applyPreferences,
   DEFAULT_PREFERENCES,
   getPreferences,
@@ -8,6 +9,7 @@ import {
   resolveTheme,
   setPreferences,
   STORAGE_KEY,
+  THEME_PRESETS,
 } from './preferences';
 
 const root = document.documentElement;
@@ -30,6 +32,14 @@ describe('parsePreferences', () => {
     const p = parsePreferences(JSON.stringify({ theme: 'dark', text: 'huge', accent: 'neon', font: 'hyperlegible' }));
     expect(p).toMatchObject({ theme: 'dark', text: 'md', accent: 'arancio', font: 'hyperlegible' });
   });
+  it('keeps the list and maps choices of this device, and ignores unknown values', () => {
+    const ok = parsePreferences(
+      JSON.stringify({ startPage: 'to_visit', sort: 'rating', maps: 'apple', listView: '3' }),
+    );
+    expect(ok).toMatchObject({ startPage: 'to_visit', sort: 'rating', maps: 'apple', listView: '3' });
+    const bad = parsePreferences(JSON.stringify({ startPage: 'admin', sort: 'price', maps: 'bing', listView: '9' }));
+    expect(bad).toMatchObject({ startPage: 'places', sort: 'recent', maps: 'google', listView: 'auto' });
+  });
   it('drops a custom accent without its computed shades', () => {
     expect(parsePreferences(JSON.stringify({ accent: 'custom', accentCustom: '#123456' })).accent).toBe('arancio');
   });
@@ -41,6 +51,46 @@ describe('resolveTheme', () => {
     expect(resolveTheme('system', false)).toBe('light');
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
+  });
+  it('treats "crema" as a light theme and "nero" as a dark one', () => {
+    expect(resolveTheme('crema', true)).toBe('light');
+    expect(resolveTheme('nero', false)).toBe('dark');
+  });
+});
+
+describe('alternative backgrounds and ready-made themes', () => {
+  it('marks the background on <html> and keeps the colour scheme right', () => {
+    const meta = () => document.querySelector('meta[name="color-scheme"]')?.getAttribute('content');
+    applyPreferences({ ...DEFAULT_PREFERENCES, theme: 'nero' });
+    expect(root.classList.contains('dark')).toBe(true);
+    expect(root.dataset.theme).toBe('nero');
+    expect(meta()).toBe('dark');
+    applyPreferences({ ...DEFAULT_PREFERENCES, theme: 'crema' });
+    expect(root.classList.contains('dark')).toBe(false);
+    expect(root.dataset.theme).toBe('crema');
+    expect(meta()).toBe('light');
+    applyPreferences({ ...DEFAULT_PREFERENCES, theme: 'light' });
+    expect(root.dataset.theme).toBeUndefined();
+  });
+  it('accepts the new backgrounds from storage', () => {
+    expect(parsePreferences(JSON.stringify({ theme: 'nero' })).theme).toBe('nero');
+    expect(parsePreferences(JSON.stringify({ theme: 'sepia' })).theme).toBe('system');
+  });
+  it('finds the preset only while background, colour and shape all match', () => {
+    expect(activePreset(DEFAULT_PREFERENCES)?.id).toBe('classico');
+    const trattoria = THEME_PRESETS.find((p) => p.id === 'trattoria')!;
+    const prefs = {
+      ...DEFAULT_PREFERENCES,
+      theme: trattoria.theme,
+      accent: trattoria.accent,
+      rating: trattoria.rating,
+    };
+    expect(activePreset(prefs)?.id).toBe('trattoria');
+    expect(activePreset({ ...prefs, rating: 'star' })).toBeUndefined();
+  });
+  it('has distinct presets', () => {
+    const keys = THEME_PRESETS.map((p) => `${p.theme}/${p.accent}/${p.rating}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
 

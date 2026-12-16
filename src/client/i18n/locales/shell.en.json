@@ -57,7 +57,9 @@
       "label": "Theme",
       "system": "System",
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "crema": "Cream",
+      "nero": "Black"
     },
     "accent": {
       "label": "Main colour",
@@ -108,7 +110,29 @@
       "action": "Open"
     },
     "reset": "Restore defaults",
-    "resetDone": "Appearance restored."
+    "resetDone": "Appearance restored.",
+    "places": {
+      "label": "Places and maps",
+      "hint": "Like the appearance, they apply to this device only.",
+      "start": "Start page",
+      "startHint": "Where the app opens.",
+      "startPlaces": "Your places",
+      "startToVisit": "To visit",
+      "sort": "List order",
+      "view": "List view",
+      "maps": "Maps app",
+      "mapsHint": "For the button that opens the place in maps. When you share a place the link stays a Google Maps one, which opens on any phone."
+    },
+    "presets": {
+      "label": "Ready-made themes",
+      "hint": "One tap changes background, main colour and rating shape. You can still adjust each choice below.",
+      "classico": "Classic",
+      "trattoria": "Trattoria",
+      "gelateria": "Gelato",
+      "orto": "Garden",
+      "enoteca": "Wine bar",
+      "notte": "Night"
+    }
   },
   "pwa": {
     "updateTitle": "New version available",

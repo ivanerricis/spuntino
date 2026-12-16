@@ -11,6 +11,7 @@ import type {
   TrashResponse,
 } from '@shared/places';
 import { apiFetch, apiSend, apiUpload } from './api';
+import type { MapsApp } from './preferences';
 
 export const PLACES_KEY = ['places'] as const;
 export const placeKey = (id: string) => ['places', 'detail', id] as const;
@@ -93,4 +94,30 @@ export function googleMapsUrl(place: Pick<PlaceDto, 'name' | 'address' | 'city' 
     ? `${place.coords.lat},${place.coords.lng}`
     : [place.name, place.address, place.city].filter(Boolean).join(', ');
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+/**
+ * Link that opens the place in the user's maps app (device preference). Plain https links, no SDK and no key:
+ * on phones with the app installed they open the app, otherwise its website.
+ */
+export function mapsUrl(place: Pick<PlaceDto, 'name' | 'address' | 'city' | 'coords'>, app: MapsApp): string {
+  const text = [place.name, place.address, place.city].filter(Boolean).join(', ');
+  const c = place.coords;
+  const enc = encodeURIComponent;
+  switch (app) {
+    case 'apple':
+      return c
+        ? `https://maps.apple.com/?ll=${c.lat},${c.lng}&q=${enc(place.name)}`
+        : `https://maps.apple.com/?q=${enc(text)}`;
+    case 'osm':
+      return c
+        ? `https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lng}#map=18/${c.lat}/${c.lng}`
+        : `https://www.openstreetmap.org/search?query=${enc(text)}`;
+    case 'waze':
+      return c
+        ? `https://waze.com/ul?ll=${c.lat},${c.lng}&navigate=yes`
+        : `https://waze.com/ul?q=${enc(text)}&navigate=yes`;
+    default:
+      return googleMapsUrl(place);
+  }
 }

@@ -1,14 +1,22 @@
-import { FunnelSimple, MagnifyingGlass, Plus, Trash, X } from '@phosphor-icons/react';
+import { FunnelSimple, MagnifyingGlass, Plus, Rows, SquaresFour, Trash, X } from '@phosphor-icons/react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { PLACE_SORTS, type PlaceListQuery, type PlaceSort, type PlaceStatus } from '@shared/places';
 import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { PlaceCard } from '@/components/places/place-card';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -28,9 +36,40 @@ import { useCategoryTree } from '@/lib/categories';
 import { listParams, placesApi, PLACES_KEY } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounced } from '@/lib/use-debounced';
+import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
+import { cn } from '@/lib/utils';
 
 const PAGE = 30;
 const ALL = 'all';
+
+/**
+ * The app may open on "Da visitare" (device preference), but only when it starts at the bare address: opening
+ * a shared link, or tapping "Luoghi" later, always shows what was asked for.
+ */
+let startPending = typeof window !== 'undefined' && window.location.pathname === '/' && !window.location.search;
+/** True only the first time it is asked, and only if the app started at the bare address. */
+function takeStart(): boolean {
+  const pending = startPending;
+  startPending = false;
+  return pending;
+}
+
+export function HomePage() {
+  const { startPage } = usePreferences();
+  // Read once per mount: the answer must not change while this page is shown.
+  const [redirect] = useState(() => takeStart() && startPage === 'to_visit');
+  return redirect ? <Navigate to="/da-visitare" replace /> : <PlacesPage />;
+}
+
+/** Columns of each view; the chosen number is a maximum (2 on phones, 3 on tablets, 4 on computers). */
+const GRID: Record<ListView, string> = {
+  auto: 'grid-cols-1 md:grid-cols-2',
+  '1': 'grid-cols-1',
+  '2': 'grid-cols-2',
+  '3': 'grid-cols-2 sm:grid-cols-3',
+  '4': 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+};
+const isCards = (view: ListView) => view !== 'auto' && view !== '1';
 
 /**
  * "Luoghi" (every place) and "Da visitare" (only places still to visit) share this page.
@@ -41,6 +80,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const uid = useId();
   const [params, setParams] = useSearchParams();
   const { tree, nameOf } = useCategoryTree();
+  const prefs = usePreferences();
 
   const statusParam = params.get('stato');
   const status: PlaceStatus | undefined =
@@ -52,7 +92,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const sortParam = params.get('ordine');
   const sort: PlaceSort = (PLACE_SORTS as readonly string[]).includes(sortParam ?? '')
     ? (sortParam as PlaceSort)
-    : 'recent';
+    : prefs.sort;
   const categoryId = params.get('categoria') ?? undefined;
   const city = params.get('citta') ?? undefined;
   const minRatingParam = Number(params.get('voto'));
@@ -161,6 +201,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
               className="h-11 pl-10 text-base"
             />
           </div>
+          <ViewMenu value={prefs.listView} onChange={(listView) => setPreferences({ listView })} />
           <Button
             type="button"
             variant="outline"
@@ -236,17 +277,27 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
 
       {list.isPending ? (
         <LoadingBlock>
-          <ul className="space-y-3">
-            {[0, 1, 2, 3].map((i) => (
-              <li key={i} className="flex h-[5.5rem] items-center gap-3 rounded-2xl border bg-card px-4">
-                <Skeleton className="size-12 shrink-0 rounded-xl" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className={i % 2 ? 'h-4 w-1/2' : 'h-4 w-2/3'} />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-                <Skeleton className="size-11 shrink-0 rounded-full" />
-              </li>
-            ))}
+          <ul className={cn('grid gap-3', GRID[prefs.listView])}>
+            {[0, 1, 2, 3].map((i) =>
+              isCards(prefs.listView) ? (
+                <li key={i} className="overflow-hidden rounded-2xl border bg-card">
+                  <Skeleton className="aspect-4/3 w-full rounded-none" />
+                  <div className="space-y-2 p-3">
+                    <Skeleton className={i % 2 ? 'h-4 w-1/2' : 'h-4 w-2/3'} />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                </li>
+              ) : (
+                <li key={i} className="flex h-[5.5rem] items-center gap-3 rounded-2xl border bg-card px-4">
+                  <Skeleton className="size-12 shrink-0 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className={i % 2 ? 'h-4 w-1/2' : 'h-4 w-2/3'} />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                  <Skeleton className="size-11 shrink-0 rounded-full" />
+                </li>
+              ),
+            )}
           </ul>
         </LoadingBlock>
       ) : list.isError ? (
@@ -281,10 +332,18 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         )
       ) : (
         <>
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label={title}>
+          <ul className={cn('grid gap-3', GRID[prefs.listView])} aria-label={title}>
             {items.map((place) => {
               const category = tree.byId.get(place.categoryId);
-              return <PlaceCard key={place.id} place={place} category={category} categoryName={nameOf(category)} />;
+              return (
+                <PlaceCard
+                  key={place.id}
+                  place={place}
+                  category={category}
+                  categoryName={nameOf(category)}
+                  layout={isCards(prefs.listView) ? 'card' : 'row'}
+                />
+              );
             })}
           </ul>
           {list.hasNextPage ? (
@@ -307,6 +366,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         onOpenChange={setFiltersOpen}
         showRating={status !== 'to_visit'}
         values={{ categoryId, city, minRating, sort }}
+        defaultSort={prefs.sort}
         onApply={(v) => {
           setParams(
             (prev) => {
@@ -315,7 +375,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
               set('categoria', v.categoryId);
               set('citta', v.city);
               set('voto', v.minRating ? String(v.minRating) : undefined);
-              set('ordine', v.sort === 'recent' ? undefined : v.sort);
+              // The device's default order needs no parameter; any other is kept in the URL.
+              set('ordine', v.sort === prefs.sort ? undefined : v.sort);
               return next;
             },
             { replace: true },
@@ -358,12 +419,14 @@ function FiltersSheet({
   values,
   onApply,
   showRating,
+  defaultSort,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   values: FilterValues;
   onApply: (values: FilterValues) => void;
   showRating: boolean;
+  defaultSort: PlaceSort;
 }) {
   const { t } = useTranslation();
   const uid = useId();
@@ -486,7 +549,9 @@ function FiltersSheet({
             type="button"
             variant="ghost"
             className="h-11 flex-1"
-            onClick={() => setDraft({ categoryId: undefined, city: undefined, minRating: undefined, sort: 'recent' })}
+            onClick={() =>
+              setDraft({ categoryId: undefined, city: undefined, minRating: undefined, sort: defaultSort })
+            }
           >
             {t('places.filters.reset')}
           </Button>
@@ -496,5 +561,41 @@ function FiltersSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Layout of the list (device preference): automatic rows, or 1 to 4 columns. Same choice as in Aspetto. */
+function ViewMenu({ value, onChange }: { value: ListView; onChange: (v: ListView) => void }) {
+  const { t } = useTranslation();
+  const label = (v: ListView) =>
+    v === 'auto' ? t('places.view.auto') : t('places.view.columns', { count: Number(v) });
+  const IconCmp = isCards(value) ? SquaresFour : Rows;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 shrink-0"
+          aria-label={t('places.view.open', { current: label(value) })}
+        >
+          <IconCmp aria-hidden weight="duotone" className="size-5" />
+          <span className="hidden sm:inline">{t('places.view.title')}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel>{t('places.view.title')}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as ListView)}>
+          {LIST_VIEWS.map((v) => (
+            <DropdownMenuRadioItem key={v} value={v} className="min-h-11">
+              {label(v)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <p className="px-2 pt-1 pb-2 text-xs text-pretty whitespace-normal text-muted-foreground">
+          {t('places.view.hint')}
+        </p>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

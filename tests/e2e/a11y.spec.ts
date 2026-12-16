@@ -23,7 +23,7 @@ const ACCENTS = [
   'cacao',
 ] as const;
 
-type Prefs = { theme?: 'light' | 'dark'; contrast?: 'high'; accent?: string; text?: 'xl' };
+type Prefs = { theme?: 'light' | 'crema' | 'dark' | 'nero'; contrast?: 'high'; accent?: string; text?: 'xl' };
 
 let placeId = '';
 
@@ -96,6 +96,8 @@ async function violations(page: Page, label: string): Promise<string[]> {
 const THEMES: [string, Prefs][] = [
   ['chiaro', { theme: 'light' }],
   ['scuro', { theme: 'dark' }],
+  ['crema', { theme: 'crema' }],
+  ['nero', { theme: 'nero' }],
   ['chiaro alto contrasto', { theme: 'light', contrast: 'high' }],
   ['scuro alto contrasto', { theme: 'dark', contrast: 'high' }],
 ];
@@ -112,12 +114,12 @@ for (const [name, prefs] of THEMES) {
   });
 }
 
-test('every main colour, light and dark', async ({ page, isMobile }) => {
+test('every main colour, on every background', async ({ page, isMobile }) => {
   test.skip(isMobile, 'colours do not depend on the layout');
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const found: string[] = [];
   for (const accent of ACCENTS) {
-    for (const theme of ['light', 'dark'] as const) {
+    for (const theme of ['light', 'crema', 'dark', 'nero'] as const) {
       for (const path of ['/', `/luoghi/${placeId}`, '/impostazioni/aspetto']) {
         await open(page, path, { theme, accent });
         found.push(...(await violations(page, `${accent}/${theme} ${path}`)));

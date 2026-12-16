@@ -138,6 +138,18 @@
       "action": "Condividi",
       "copied": "Testo copiato: incollalo dove vuoi",
       "failed": "Non riesco a condividere da questo dispositivo."
+    },
+    "view": {
+      "title": "Vista",
+      "open": "Vista: {{current}}. Cambia",
+      "auto": "Automatica",
+      "columns_one": "{{count}} colonna",
+      "columns_other": "{{count}} colonne",
+      "hint": "Sugli schermi piccoli le colonne si riducono: al massimo 2 sul telefono e 3 sul tablet."
+    },
+    "swipe": {
+      "visit": "Spunta",
+      "trash": "Cestino"
     }
   },
   "photos": {
@@ -155,7 +167,13 @@
     "moveLeft": "Sposta la foto {{n}} indietro",
     "moveRight": "Sposta la foto {{n}} avanti",
     "alt": "Foto {{n}}",
-    "altOf": "Foto {{n}} di {{name}}"
+    "altOf": "Foto {{n}} di {{name}}",
+    "open": "Apri la foto {{n}} a schermo intero",
+    "viewerTitle": "Foto di {{name}}",
+    "viewerHint": "Scorri o usa le frecce per passare da una foto all'altra.",
+    "counter": "{{n}} di {{total}}",
+    "previous": "Foto precedente",
+    "next": "Foto successiva"
   },
   "map": {
     "find": "Trova coordinate",
@@ -188,7 +206,14 @@
     "lookingUp": "Cerco l'indirizzo…",
     "pickNoAddress": "Nessun indirizzo trovato qui: puoi usare comunque il punto.",
     "pickConfirm": "Usa questo punto",
-    "filledFrom": "Compilato con i dati di {{name}}"
+    "filledFrom": "Compilato con i dati di {{name}}",
+    "apps": {
+      "google": "Google Maps",
+      "apple": "Apple Mappe",
+      "osm": "OpenStreetMap",
+      "waze": "Waze"
+    },
+    "openIn": "Apri in {{app}}"
   },
   "trash": {
     "title": "Cestino",

@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { TRASH_DAYS } from '@shared/places';
 import { EmptyState } from '@/components/empty-state';
+import { SwipeRow } from '@/components/swipe-row';
 import { TrashArt } from '@/components/illustrations';
 import { PageHeader } from '@/components/page-header';
 import { CategoryIcon } from '@/components/places/category-icon';
@@ -88,7 +89,18 @@ export function TrashPage() {
           {items.map((p) => {
             const cat = tree.byId.get(p.categoryId);
             return (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3">
+              // On touch screens, swiping right restores (same as the button); deleting for good stays a button
+              // with a confirmation, never a gesture.
+              <SwipeRow
+                key={p.id}
+                className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3"
+                right={{
+                  label: t('trash.restore'),
+                  icon: ArrowCounterClockwise,
+                  tone: 'primary',
+                  run: () => action.mutate({ kind: 'restore', id: p.id }),
+                }}
+              >
                 <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent text-primary">
                   <CategoryIcon name={cat?.icon} className="size-6" />
                 </span>
@@ -125,7 +137,7 @@ export function TrashPage() {
                     <Trash aria-hidden weight="bold" className="size-5" />
                   </Button>
                 </div>
-              </li>
+              </SwipeRow>
             );
           })}
         </ul>

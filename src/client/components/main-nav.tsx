@@ -1,6 +1,6 @@
 import { Bookmarks, GearSix, MapPin, Plus, Trophy, UserCircle, type Icon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation } from 'react-router';
+import { NavLink, useLocation, useMatch } from 'react-router';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
@@ -34,6 +34,8 @@ function IconItem({ item }: { item: NavItem }) {
   const { t } = useTranslation();
   const { to, labelKey, icon: IconCmp } = item;
   const label = t(labelKey);
+  // The tooltip trigger merges classes as strings, so NavLink's function form would be lost: compute it here.
+  const isActive = useMatch({ path: to, end: false }) !== null;
   return (
     <li>
       <Tooltip>
@@ -41,14 +43,12 @@ function IconItem({ item }: { item: NavItem }) {
           <NavLink
             to={to}
             aria-label={label}
-            className={({ isActive }) =>
-              cn(
-                'grid size-11 place-items-center rounded-xl transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
-                isActive ? 'bg-accent text-primary' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-              )
-            }
+            className={cn(
+              'grid size-11 place-items-center rounded-xl transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
+              isActive ? 'bg-accent text-primary' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+            )}
           >
-            {({ isActive }) => <IconCmp aria-hidden weight={isActive ? 'fill' : 'regular'} className="size-6" />}
+            <IconCmp aria-hidden weight={isActive ? 'fill' : 'regular'} className="size-6" />
           </NavLink>
         </TooltipTrigger>
         <TooltipContent side="top">{label}</TooltipContent>

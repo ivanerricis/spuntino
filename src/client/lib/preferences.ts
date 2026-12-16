@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
+import { PLACE_SORTS, type PlaceSort } from '@shared/places';
 import { accessibleAccent, isHexColor } from './color';
 
 /**
- * Appearance preferences: stored in localStorage (`spuntino:prefs`), applied as attributes on <html>.
+ * Device preferences (appearance, list and maps): stored in localStorage (`spuntino:prefs`), so each phone or computer
+ * keeps its own (Apple Maps on the iPhone, Google Maps on the PC). The appearance ones are applied as attributes on <html>.
  * public/prefs-boot.js applies the same values before first paint: keep the two in sync.
  * Once the account API exists, the server copy (user_preferences) becomes the source of truth.
  */
@@ -19,11 +21,25 @@ export const ACCENTS = [
   'cacao',
 ] as const;
 export type PaletteAccent = (typeof ACCENTS)[number];
-export type ThemePref = 'system' | 'light' | 'dark';
+/** "crema" is a warmer light theme, "nero" a pure black dark theme (OLED screens). */
+export const THEMES = ['system', 'light', 'crema', 'dark', 'nero'] as const;
+export type ThemePref = (typeof THEMES)[number];
 export type TextSize = 'sm' | 'md' | 'lg' | 'xl';
 /** Shape drawn for ratings; "custom" is the user's uploaded image. */
 export const RATING_SHAPES = ['star', 'heart', 'pizza', 'fork', 'fire'] as const;
 export type RatingShape = (typeof RATING_SHAPES)[number] | 'custom';
+/** Page the app opens on (only when it starts at "/", never when the user taps "Luoghi"). */
+export const START_PAGES = ['places', 'to_visit'] as const;
+export type StartPage = (typeof START_PAGES)[number];
+/** App opened by "Apri nelle mappe". Sharing always uses a Google Maps link, which every phone can open. */
+export const MAPS_APPS = ['google', 'apple', 'osm', 'waze'] as const;
+export type MapsApp = (typeof MAPS_APPS)[number];
+/**
+ * How the place lists are laid out. "auto" and "1" are rows; 2-4 are photo cards, and the number is a maximum:
+ * at most 2 columns on phones, 3 on tablets, 4 on computers, so a card never gets too small to read.
+ */
+export const LIST_VIEWS = ['auto', '1', '2', '3', '4'] as const;
+export type ListView = (typeof LIST_VIEWS)[number];
 
 export interface Preferences {
   theme: ThemePref;
@@ -41,6 +57,34 @@ export interface Preferences {
   rating: RatingShape;
   /** Key of the uploaded rating image, only when rating = 'custom' (it changes with every upload). */
   ratingImage?: string;
+  startPage: StartPage;
+  /** Order of the lists when the URL does not choose one. */
+  sort: PlaceSort;
+  maps: MapsApp;
+  listView: ListView;
+}
+
+/**
+ * Ready-made looks: one tap sets background, main colour and rating shape together; every choice can still be
+ * changed on its own afterwards. A preset counts as "on" while all three still match.
+ */
+export const THEME_PRESETS = [
+  { id: 'classico', theme: 'system', accent: 'arancio', rating: 'star' },
+  { id: 'trattoria', theme: 'crema', accent: 'pomodoro', rating: 'pizza' },
+  { id: 'gelateria', theme: 'light', accent: 'lampone', rating: 'heart' },
+  { id: 'orto', theme: 'crema', accent: 'basilico', rating: 'fork' },
+  { id: 'enoteca', theme: 'dark', accent: 'melanzana', rating: 'star' },
+  { id: 'notte', theme: 'nero', accent: 'zafferano', rating: 'fire' },
+] as const satisfies readonly {
+  id: string;
+  theme: ThemePref;
+  accent: PaletteAccent;
+  rating: (typeof RATING_SHAPES)[number];
+}[];
+export type ThemePreset = (typeof THEME_PRESETS)[number];
+
+export function activePreset(prefs: Preferences): ThemePreset | undefined {
+  return THEME_PRESETS.find((p) => p.theme === prefs.theme && p.accent === prefs.accent && p.rating === prefs.rating);
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -52,6 +96,10 @@ export const DEFAULT_PREFERENCES: Preferences = {
   motion: 'system',
   font: 'default',
   rating: 'star',
+  startPage: 'places',
+  sort: 'recent',
+  maps: 'google',
+  listView: 'auto',
 };
 
 export const STORAGE_KEY = 'spuntino:prefs';
@@ -62,7 +110,7 @@ const oneOf =
   (v: unknown): v is T =>
     typeof v === 'string' && (values as readonly string[]).includes(v);
 const validators: { [K in keyof Preferences]-?: (v: unknown) => boolean } = {
-  theme: oneOf(['system', 'light', 'dark']),
+  theme: oneOf(THEMES),
   accent: oneOf([...ACCENTS, 'custom']),
   accentCustom: (v) => typeof v === 'string' && isHexColor(v),
   customLight: (v) => typeof v === 'string' && isHexColor(v),
@@ -74,6 +122,10 @@ const validators: { [K in keyof Preferences]-?: (v: unknown) => boolean } = {
   font: oneOf(['default', 'hyperlegible']),
   rating: oneOf([...RATING_SHAPES, 'custom']),
   ratingImage: (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v),
+  startPage: oneOf(START_PAGES),
+  sort: oneOf(PLACE_SORTS),
+  maps: oneOf(MAPS_APPS),
+  listView: oneOf(LIST_VIEWS),
 };
 
 /** Parses untrusted stored JSON, keeping only valid fields. */
@@ -102,7 +154,8 @@ function systemPrefersDark(): boolean {
 }
 
 export function resolveTheme(theme: ThemePref, systemDark = systemPrefersDark()): 'light' | 'dark' {
-  return theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+  if (theme === 'system') return systemDark ? 'dark' : 'light';
+  return theme === 'dark' || theme === 'nero' ? 'dark' : 'light';
 }
 
 /**
@@ -129,9 +182,13 @@ export function applyPreferences(prefs: Preferences, root: HTMLElement = documen
 }
 
 function applyNow(prefs: Preferences, root: HTMLElement) {
-  root.classList.toggle('dark', resolveTheme(prefs.theme) === 'dark');
+  const resolved = resolveTheme(prefs.theme);
+  root.classList.toggle('dark', resolved === 'dark');
+  // The alternative backgrounds sit on top of the light or dark tokens.
+  if (prefs.theme === 'crema' || prefs.theme === 'nero') root.setAttribute('data-theme', prefs.theme);
+  else root.removeAttribute('data-theme');
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-  if (meta) meta.content = prefs.theme === 'system' ? 'light dark' : prefs.theme;
+  if (meta) meta.content = prefs.theme === 'system' ? 'light dark' : resolved;
   for (const key of ['accent', 'text', 'density', 'contrast', 'motion', 'font', 'rating'] as const) {
     root.setAttribute(`data-${key}`, prefs[key]);
   }

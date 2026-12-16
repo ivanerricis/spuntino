@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Temi pronti:** sei combinazioni a tema cibo (Classico, Trattoria, Gelateria, Orto, Enoteca, Notte) che cambiano insieme fondo, colore principale e forma del voto. Due fondi nuovi: **Crema**, chiaro e più caldo, e **Nero**, scuro a nero pieno per gli schermi OLED. Contrasti verificati con axe su tutti i colori.
+- **Luoghi e mappe in Aspetto:** pagina iniziale (Luoghi o Da visitare), ordine predefinito dell'elenco e app con cui aprire i luoghi (Google Maps, Apple Mappe, OpenStreetMap, Waze). Restano sul dispositivo, come le altre scelte di aspetto.
+- **Vista dell'elenco:** righe oppure griglia da 2, 3 o 4 colonne con le foto in evidenza, in Luoghi e Da visitare; sul telefono al massimo 2 colonne, sul tablet 3.
+- **Scorciatoie con lo swipe sul telefono:** nell'elenco, verso destra si spunta un luogo e verso sinistra va nel cestino (con Annulla); nel cestino, verso destra si ripristina. Ogni azione resta anche come pulsante, e l'eliminazione definitiva non è mai un gesto.
+- **Foto a schermo intero:** nella scheda del luogo una foto si apre a tutto schermo e si scorre alle altre con il dito, le frecce o la tastiera.
+
+### Corretto
+- L'icona delle impostazioni nella barra laterale era evidenziata anche quando la pagina non era aperta.
+- La scheda **Backup automatici** ripeteva il titolo e aveva i campi disallineati: ora titolo e interruttore stanno su una riga e i campi sono in fila, con le spiegazioni sotto.
 ## [1.0.0-rc.1] - 2026-12-16
 Prima versione candidata alla 1.0: tutte le funzioni previste, da provare su un server di test prima della 1.0.0. È una pre-release: si installa solo chiedendola per nome, con `install.sh --release v1.0.0-rc.1` oppure `update.sh v1.0.0-rc.1`.
 

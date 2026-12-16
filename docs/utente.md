@@ -71,13 +71,16 @@ Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comu
 - Quando ci sei stato, tocca **Segna come visitato**, dai un voto da 1 a 5 e conferma con **Spunta!**. Puoi aggiungere la data della visita e una recensione.
 - Il voto si può cambiare quando vuoi. Con **Rimetti tra i da visitare** tornano indietro voto e data; la recensione resta come nota.
 
-**Altre azioni nella scheda del luogo:** **Modifica**, **Condividi** (manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo; recensione e note restano private), **Apri in Google Maps**, **Sposta nel cestino**.
+**Altre azioni nella scheda del luogo:** **Modifica**, **Condividi** (manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo; recensione e note restano private), **Apri in Google Maps** (o nell'app di mappe scelta in **Aspetto**), **Sposta nel cestino**. Tocca una foto per vederla a schermo intero e scorrere le altre.
+
+**Scorciatoie sul telefono:** nell'elenco dei luoghi trascina una riga verso destra per spuntarla (si apre il voto), verso sinistra per spostarla nel cestino (con **Annulla**). Nel cestino, verso destra la ripristini. Sono solo scorciatoie: gli stessi comandi ci sono anche come pulsanti.
 
 ## 5. Cercare, filtrare, ordinare
 Nella pagina **Luoghi**:
 - **Cerca** per nome, città o testo della recensione;
 - **Filtri:** stato, categoria, città, voto minimo;
-- **Ordina per:** più recenti, nome, voto più alto, visita più recente.
+- **Ordina per:** più recenti, nome, voto più alto, visita più recente;
+- **Vista:** elenco o griglia da 2, 3 o 4 colonne (sul telefono al massimo 2, sul tablet 3).
 
 I filtri attivi compaiono sopra l'elenco: toccane uno per toglierlo, oppure usa **Azzera i filtri**.
 
@@ -95,12 +98,14 @@ Il cestino è in **Impostazioni → Cestino**.
 **Profilo:** immagine (un'illustrazione, una tua foto ritagliata a quadrato, oppure le iniziali), nome da mostrare, nome e cognome, città di casa (la proponiamo quando aggiungi un luogo). È tutto facoltativo, e lo vedete solo tu e gli amministratori. Qui trovi anche qualche statistica sui tuoi luoghi.
 
 **Impostazioni → Aspetto** (le scelte restano su questo dispositivo):
-- tema chiaro, scuro o come il sistema;
+- **temi pronti** (Classico, Trattoria, Gelateria, Orto, Enoteca, Notte): un tocco cambia fondo, colore principale e forma del voto;
+- tema chiaro, crema, scuro, nero (nero pieno, per gli schermi OLED) o come il sistema;
 - colore principale, tra dieci colori o uno personalizzato (restano tutti leggibili);
 - dimensione del testo, da Piccolo a Molto grande;
 - densità comoda o compatta;
 - alto contrasto, riduci animazioni, font ad alta leggibilità;
-- forma del voto: stelle, cuori, pizze, forchette, fiammelle o un'immagine tua.
+- forma del voto: stelle, cuori, pizze, forchette, fiammelle o un'immagine tua;
+- **luoghi e mappe:** pagina iniziale (Luoghi o Da visitare), ordine e vista predefiniti dell'elenco, app di mappe (Google Maps, Apple Mappe, OpenStreetMap, Waze).
 
 ## 9. Sicurezza dell'account
 In **Impostazioni → Sicurezza** trovi:

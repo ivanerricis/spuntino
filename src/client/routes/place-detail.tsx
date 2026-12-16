@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { ShareButton } from '@/components/places/share-button';
 import { StarRating } from '@/components/places/star-rating';
+import { PhotoViewer } from '@/components/places/photo-viewer';
 import { VisitDialog } from '@/components/places/visit-dialog';
 import {
   AlertDialog,
@@ -33,7 +34,8 @@ import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
-import { googleMapsUrl, invalidatePlaces, placesApi, usePlace, useSetStatus } from '@/lib/places';
+import { invalidatePlaces, mapsUrl, placesApi, usePlace, useSetStatus } from '@/lib/places';
+import { usePreferences } from '@/lib/preferences';
 import { useMapConfig } from '@/lib/profile';
 
 const PlaceMap = lazy(() => import('@/components/places/place-map'));
@@ -46,9 +48,12 @@ export function PlaceDetailPage() {
   const query = usePlace(id);
   const { tree, nameOf } = useCategoryTree();
   const mapConfig = useMapConfig();
+  const { maps } = usePreferences();
   const setStatus = useSetStatus();
   const [visitOpen, setVisitOpen] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
+  /** Index of the photo open full screen, or null. */
+  const [viewer, setViewer] = useState<number | null>(null);
 
   const remove = useMutation({
     mutationFn: (placeId: string) => placesApi.remove(placeId),
@@ -144,15 +149,22 @@ export function PlaceDetailPage() {
         >
           {place.photos.map((photo, i) => (
             <li key={photo.id} className="w-[85%] shrink-0 snap-center sm:w-[60%]">
-              <img
-                src={photo.url}
-                alt={t('photos.altOf', { n: i + 1, name: place.name })}
-                width={photo.width}
-                height={photo.height}
-                loading={i === 0 ? 'eager' : 'lazy'}
-                decoding="async"
-                className="aspect-[4/3] w-full rounded-2xl bg-muted object-cover"
-              />
+              <button
+                type="button"
+                onClick={() => setViewer(i)}
+                aria-label={t('photos.open', { n: i + 1 })}
+                className="block w-full rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+              >
+                <img
+                  src={photo.url}
+                  alt={t('photos.altOf', { n: i + 1, name: place.name })}
+                  width={photo.width}
+                  height={photo.height}
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  className="aspect-[4/3] w-full rounded-2xl bg-muted object-cover"
+                />
+              </button>
             </li>
           ))}
         </ul>
@@ -238,9 +250,9 @@ export function PlaceDetailPage() {
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" className="h-11">
-              <a href={googleMapsUrl(place)} target="_blank" rel="noopener noreferrer">
+              <a href={mapsUrl(place, maps)} target="_blank" rel="noopener noreferrer">
                 <MapTrifold aria-hidden weight="bold" className="size-5" />
-                {t('map.openGoogle')}
+                {t('map.openIn', { app: t(`map.apps.${maps}`) })}
                 <span className="sr-only">{t('common.newTab')}</span>
               </a>
             </Button>
@@ -273,6 +285,9 @@ export function PlaceDetailPage() {
       ) : null}
 
       {visitOpen ? <VisitDialog place={place} open={visitOpen} onOpenChange={setVisitOpen} /> : null}
+      {viewer !== null ? (
+        <PhotoViewer photos={place.photos} placeName={place.name} start={viewer} onClose={() => setViewer(null)} />
+      ) : null}
       <AlertDialog open={confirmUndo} onOpenChange={setConfirmUndo}>
         <AlertDialogContent>
           <AlertDialogHeader>

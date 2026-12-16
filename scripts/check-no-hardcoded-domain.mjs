@@ -17,6 +17,10 @@ const ALLOW = [
   /^https:\/\/nominatim\.openstreetmap\.org$/,
   // Public "Open in Google Maps" link (no key, no SDK: docs/analisi.md §14, option 1).
   /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/,
+  // The other maps apps a user can pick in Aspetto (public links, no key): Apple Maps, OpenStreetMap, Waze.
+  /^https:\/\/maps\.apple\.com\/(\?(ll|q)=|$)/,
+  /^https:\/\/www\.openstreetmap\.org\/(\?mlat=|search\?query=)/,
+  /^https:\/\/waze\.com\/ul\?(ll|q)=/,
   // Have I Been Pwned k-anonymity range API (only 5 hex chars of the SHA-1 are sent).
   /^https:\/\/api\.pwnedpasswords\.com\/range\//,
   // Daily update check and release links (UPDATE_CHECK_REPO, can be off): the project's releases, not this server.

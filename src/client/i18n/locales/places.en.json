@@ -138,6 +138,18 @@
       "action": "Share",
       "copied": "Text copied: paste it anywhere",
       "failed": "Can't share from this device."
+    },
+    "view": {
+      "title": "View",
+      "open": "View: {{current}}. Change",
+      "auto": "Automatic",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "hint": "On small screens there are fewer columns: at most 2 on phones and 3 on tablets."
+    },
+    "swipe": {
+      "visit": "Tick off",
+      "trash": "Trash"
     }
   },
   "photos": {
@@ -155,7 +167,13 @@
     "moveLeft": "Move photo {{n}} back",
     "moveRight": "Move photo {{n}} forward",
     "alt": "Photo {{n}}",
-    "altOf": "Photo {{n}} of {{name}}"
+    "altOf": "Photo {{n}} of {{name}}",
+    "open": "Open photo {{n}} full screen",
+    "viewerTitle": "Photos of {{name}}",
+    "viewerHint": "Swipe or use the arrows to move between photos.",
+    "counter": "{{n}} of {{total}}",
+    "previous": "Previous photo",
+    "next": "Next photo"
   },
   "map": {
     "find": "Find coordinates",
@@ -188,7 +206,14 @@
     "lookingUp": "Looking up the address…",
     "pickNoAddress": "No address found here: you can still use the spot.",
     "pickConfirm": "Use this spot",
-    "filledFrom": "Filled in from {{name}}"
+    "filledFrom": "Filled in from {{name}}",
+    "apps": {
+      "google": "Google Maps",
+      "apple": "Apple Maps",
+      "osm": "OpenStreetMap",
+      "waze": "Waze"
+    },
+    "openIn": "Open in {{app}}"
   },
   "trash": {
     "title": "Trash",

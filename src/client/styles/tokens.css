@@ -140,6 +140,26 @@
 .dark[data-accent='custom'] {
   --primary: var(--accent-custom-dark, oklch(0.639 0.182 45));
 }
+/* fondi alternativi: "crema" è un tema chiaro più caldo, "nero" un tema scuro a nero pieno (schermi OLED).
+   I colori principali restano quelli del tema chiaro o scuro; i contrasti sono verificati dagli e2e (axe). */
+[data-theme='crema'] {
+  --background: oklch(0.968 0.022 70);
+  --card: oklch(0.99 0.012 70);
+  --popover: oklch(0.99 0.012 70);
+  --secondary: oklch(0.93 0.03 70);
+  --muted: oklch(0.93 0.026 70);
+  --muted-foreground: oklch(0.45 0.035 45); /* >= 4.5:1 sul fondo crema */
+  --border: oklch(0.87 0.03 65);
+}
+.dark[data-theme='nero'] {
+  --background: oklch(0 0 0);
+  --card: oklch(0.17 0.01 47);
+  --popover: oklch(0.17 0.01 47);
+  --secondary: oklch(0.23 0.014 47);
+  --muted: oklch(0.23 0.014 47);
+  --border: oklch(0.28 0.015 47);
+  --input: oklch(0.33 0.018 47);
+}
 /* dimensione del testo: tutta la UI è in rem */
 html[data-text='sm'] {
   font-size: 87.5%;

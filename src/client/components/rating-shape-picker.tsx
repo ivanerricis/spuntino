@@ -1,14 +1,4 @@
-import {
-  Fire,
-  ForkKnife,
-  Heart,
-  ImageSquare,
-  Pizza,
-  Star,
-  Trash,
-  UploadSimple,
-  type Icon,
-} from '@phosphor-icons/react';
+import { ImageSquare, Trash, UploadSimple } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,15 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { errorText } from '@/lib/auth';
 import { RATING_SHAPES, ratingImageUrl, setPreferences, type Preferences, type RatingShape } from '@/lib/preferences';
 import { PROFILE_KEY, profileApi, useProfile } from '@/lib/profile';
+import { SHAPE_ICONS } from '@/lib/rating-icons';
 import { cn } from '@/lib/utils';
-
-const SHAPE_ICONS: Record<(typeof RATING_SHAPES)[number], Icon> = {
-  star: Star,
-  heart: Heart,
-  pizza: Pizza,
-  fork: ForkKnife,
-  fire: Fire,
-};
 
 /**
  * Settings → Appearance: the shape drawn for ratings (stars, hearts, pizza slices, forks, flames)

@@ -2,9 +2,11 @@ import {
   ArrowCounterClockwise,
   ArrowLeft,
   Check,
+  Coffee,
   Desktop,
   Eyedropper,
   Moon,
+  MoonStars,
   Sun,
   type Icon,
 } from '@phosphor-icons/react';
@@ -19,17 +21,23 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { PLACE_SORTS } from '@shared/places';
 import { PALETTE } from '@/lib/palette';
 import {
   ACCENTS,
+  activePreset,
+  LIST_VIEWS,
+  MAPS_APPS,
   resetPreferences,
   setPreferences,
+  THEME_PRESETS,
   usePreferences,
   useResolvedTheme,
   type Preferences,
   type TextSize,
   type ThemePref,
 } from '@/lib/preferences';
+import { SHAPE_ICONS } from '@/lib/rating-icons';
 import { cn } from '@/lib/utils';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -232,6 +240,126 @@ function Preview() {
   );
 }
 
+/** Approximate swatch colours of each background (decorative only: the real tokens live in tokens.css). */
+const SWATCH: Record<'light' | 'crema' | 'dark' | 'nero', { bg: string; card: string; family: 'light' | 'dark' }> = {
+  light: { bg: '#FBF6F1', card: '#FFFFFF', family: 'light' },
+  crema: { bg: '#F8EEE1', card: '#FFFCF7', family: 'light' },
+  dark: { bg: '#1E1511', card: '#271D18', family: 'dark' },
+  nero: { bg: '#000000', card: '#17110E', family: 'dark' },
+};
+
+/** Ready-made looks: background, main colour and rating shape in one tap. */
+function PresetPicker({ prefs }: { prefs: Preferences }) {
+  const { t } = useTranslation();
+  const active = activePreset(prefs);
+  return (
+    <div role="radiogroup" aria-label={t('appearance.presets.label')} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {THEME_PRESETS.map((preset) => {
+        const selected = active?.id === preset.id;
+        const Shape = SHAPE_ICONS[preset.rating];
+        const look = SWATCH[preset.theme === 'system' ? 'light' : preset.theme];
+        const primary = PALETTE[preset.accent][look.family];
+        // "Classico" follows the device: half light, half dark.
+        const background =
+          preset.theme === 'system'
+            ? `linear-gradient(135deg, ${SWATCH.light.bg} 50%, ${SWATCH.dark.bg} 50%)`
+            : look.bg;
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => setPreferences({ theme: preset.theme, accent: preset.accent, rating: preset.rating })}
+            className={cn(
+              'flex flex-col gap-2 rounded-2xl border p-2 text-left transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/60',
+              selected && 'border-primary bg-accent',
+            )}
+          >
+            <span
+              aria-hidden
+              className="relative block h-16 w-full overflow-hidden rounded-xl border"
+              style={{ background }}
+            >
+              <span className="absolute top-2 left-2 h-5 w-3/5 rounded-md" style={{ background: look.card }} />
+              <Shape weight="fill" className="absolute bottom-2 left-2 size-5" style={{ color: primary }} />
+              <span className="absolute right-2 bottom-2 h-5 w-10 rounded-full" style={{ background: primary }} />
+            </span>
+            <span className="flex min-h-6 items-center justify-between gap-1 px-1 text-sm font-medium">
+              {t(`appearance.presets.${preset.id}`)}
+              {selected ? <Check aria-hidden weight="bold" className="size-4 text-primary" /> : null}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** List and maps preferences of this device: start page, default order, list view, maps app. */
+function PlacesPrefs({ prefs }: { prefs: Preferences }) {
+  const { t } = useTranslation();
+  const field = (label: string, hint: string | null, control: ReactNode) => (
+    <div className="space-y-2">
+      <div>
+        <p className="font-medium">{label}</p>
+        {hint ? <p className="text-sm text-pretty text-muted-foreground">{hint}</p> : null}
+      </div>
+      {control}
+    </div>
+  );
+  return (
+    <div className="space-y-5">
+      {field(
+        t('appearance.places.start'),
+        t('appearance.places.startHint'),
+        <Choice
+          label={t('appearance.places.start')}
+          value={prefs.startPage}
+          options={[
+            { value: 'places', label: t('appearance.places.startPlaces') },
+            { value: 'to_visit', label: t('appearance.places.startToVisit') },
+          ]}
+          onChange={(startPage) => setPreferences({ startPage })}
+        />,
+      )}
+      {field(
+        t('appearance.places.sort'),
+        null,
+        <Choice
+          label={t('appearance.places.sort')}
+          value={prefs.sort}
+          options={PLACE_SORTS.map((s) => ({ value: s, label: t(`places.sort.${s}`) }))}
+          onChange={(sort) => setPreferences({ sort })}
+        />,
+      )}
+      {field(
+        t('appearance.places.view'),
+        t('places.view.hint'),
+        <Choice
+          label={t('appearance.places.view')}
+          value={prefs.listView}
+          options={LIST_VIEWS.map((v) => ({
+            value: v,
+            label: v === 'auto' ? t('places.view.auto') : t('places.view.columns', { count: Number(v) }),
+          }))}
+          onChange={(listView) => setPreferences({ listView })}
+        />,
+      )}
+      {field(
+        t('appearance.places.maps'),
+        t('appearance.places.mapsHint'),
+        <Choice
+          label={t('appearance.places.maps')}
+          value={prefs.maps}
+          options={MAPS_APPS.map((m) => ({ value: m, label: t(`map.apps.${m}`) }))}
+          onChange={(maps) => setPreferences({ maps })}
+        />,
+      )}
+    </div>
+  );
+}
+
 export function AppearancePage() {
   const { t } = useTranslation();
   const prefs = usePreferences();
@@ -243,7 +371,9 @@ export function AppearancePage() {
       icon: Desktop,
     },
     { value: 'light', label: t('appearance.theme.light'), icon: Sun },
+    { value: 'crema', label: t('appearance.theme.crema'), icon: Coffee },
     { value: 'dark', label: t('appearance.theme.dark'), icon: Moon },
+    { value: 'nero', label: t('appearance.theme.nero'), icon: MoonStars },
   ];
   const samples: Record<TextSize, string> = { sm: 'text-sm', md: 'text-base', lg: 'text-lg', xl: 'text-xl' };
   const textOptions = (['sm', 'md', 'lg', 'xl'] as const).map((v) => ({
@@ -264,6 +394,10 @@ export function AppearancePage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <div className="space-y-4">
+          <Section title={t('appearance.presets.label')} hint={t('appearance.presets.hint')}>
+            <PresetPicker prefs={prefs} />
+          </Section>
+
           <Section title={t('appearance.theme.label')}>
             <Choice
               label={t('appearance.theme.label')}
@@ -300,6 +434,10 @@ export function AppearancePage() {
               ]}
               onChange={(density) => setPreferences({ density })}
             />
+          </Section>
+
+          <Section title={t('appearance.places.label')} hint={t('appearance.places.hint')}>
+            <PlacesPrefs prefs={prefs} />
           </Section>
 
           <Section title={t('appearance.access.label')}>

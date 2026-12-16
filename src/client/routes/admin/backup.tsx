@@ -43,6 +43,7 @@ import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { startRestoreWatch } from '@/lib/restore-watch';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
+import { cn } from '@/lib/utils';
 import { DestinationsCard } from './backup-destinations';
 import { AdminOnly, BackLink } from './shared';
 
@@ -195,7 +196,25 @@ function ScheduleCard({ data }: { data: BackupOverview }) {
 
   return (
     <Card className="px-5 py-5">
-      <h2 className="text-lg font-semibold">{t('admin.backup.schedule')}</h2>
+      {/* Title, explanation and on/off switch in one row: the switch is named by the title. */}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id={`${switchId}-title`} className="text-lg font-semibold">
+            {t('admin.backup.schedule')}
+          </h2>
+          <p id={`${switchId}-hint`} className="text-sm text-muted-foreground">
+            {t('admin.backup.enabledHint')}
+          </p>
+        </div>
+        <Switch
+          id={switchId}
+          aria-labelledby={`${switchId}-title`}
+          aria-describedby={`${switchId}-hint`}
+          checked={form.enabled}
+          onCheckedChange={(v) => set('enabled', v)}
+          className="mt-1"
+        />
+      </div>
       <form
         noValidate
         className="space-y-2"
@@ -215,86 +234,89 @@ function ScheduleCard({ data }: { data: BackupOverview }) {
           save.mutate(parsed.data);
         }}
       >
-        <div className="flex min-h-11 items-center justify-between gap-4 pb-4">
-          <label htmlFor={switchId} className="flex-1 cursor-pointer">
-            <span className="block font-medium">{t('admin.backup.enabled')}</span>
-            <span className="block text-sm text-muted-foreground">{t('admin.backup.enabledHint')}</span>
-          </label>
-          <Switch id={switchId} checked={form.enabled} onCheckedChange={(v) => set('enabled', v)} />
-        </div>
-        <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-          <FormField id="backup-frequency" label={t('admin.backup.frequency')} error={err('frequency')}>
-            {(ids) => (
-              <Select
-                value={form.frequency}
-                onValueChange={(v) => set('frequency', v as BackupSettingsDto['frequency'])}
-              >
-                <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="daily">{t('admin.backup.daily')}</SelectItem>
-                  <SelectItem value="weekly">{t('admin.backup.weekly')}</SelectItem>
-                </SelectContent>
-              </Select>
+        {/* Daily: three fields in a row when the card is wide enough; weekly adds the day, in a 2×2 grid. */}
+        <div className="@container pt-4">
+          <div
+            className={cn(
+              'grid grid-cols-1 gap-x-4',
+              form.frequency === 'weekly' ? '@sm:grid-cols-2' : '@sm:grid-cols-2 @lg:grid-cols-3',
             )}
-          </FormField>
-          {form.frequency === 'weekly' ? (
-            <FormField id="backup-weekday" label={t('admin.backup.weekday')} error={err('weekday')}>
+          >
+            <FormField id="backup-frequency" label={t('admin.backup.frequency')} error={err('frequency')}>
               {(ids) => (
-                <Select value={String(form.weekday ?? 1)} onValueChange={(v) => set('weekday', Number(v))}>
-                  <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full capitalize">
+                <Select
+                  value={form.frequency}
+                  onValueChange={(v) => set('frequency', v as BackupSettingsDto['frequency'])}
+                >
+                  <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {weekdays.map((d) => (
-                      <SelectItem key={d.value} value={String(d.value)} className="capitalize">
-                        {d.label}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="daily">{t('admin.backup.daily')}</SelectItem>
+                    <SelectItem value="weekly">{t('admin.backup.weekly')}</SelectItem>
                   </SelectContent>
                 </Select>
               )}
             </FormField>
-          ) : null}
-          <FormField
-            id="backup-time"
-            label={t('admin.backup.time')}
-            hint={t('admin.backup.timeHint', { zone: data.timeZone })}
-            error={err('timeLocal')}
-          >
-            {(ids) => (
-              <Input
-                id={ids.id}
-                type="time"
-                step={60}
-                aria-describedby={ids.describedBy}
-                aria-invalid={ids.invalid}
-                value={form.timeLocal}
-                onChange={(e) => set('timeLocal', e.target.value)}
-                className="h-11"
-              />
-            )}
-          </FormField>
-          <FormField
-            id="backup-keep"
-            label={t('admin.backup.keepLast')}
-            hint={t('admin.backup.keepLastHint')}
-            error={err('keepLast')}
-          >
-            {(ids) => (
-              <Input
-                id={ids.id}
-                inputMode="numeric"
-                aria-describedby={ids.describedBy}
-                aria-invalid={ids.invalid}
-                value={keepText}
-                onChange={(e) => setKeepText(e.target.value)}
-                className="h-11"
-                autoComplete="off"
-              />
-            )}
-          </FormField>
+            {form.frequency === 'weekly' ? (
+              <FormField id="backup-weekday" label={t('admin.backup.weekday')} error={err('weekday')}>
+                {(ids) => (
+                  <Select value={String(form.weekday ?? 1)} onValueChange={(v) => set('weekday', Number(v))}>
+                    <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full capitalize">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {weekdays.map((d) => (
+                        <SelectItem key={d.value} value={String(d.value)} className="capitalize">
+                          {d.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
+            ) : null}
+            <FormField
+              id="backup-time"
+              label={t('admin.backup.time')}
+              hint={t('admin.backup.timeHint', { zone: data.timeZone })}
+              hintBelow
+              error={err('timeLocal')}
+            >
+              {(ids) => (
+                <Input
+                  id={ids.id}
+                  type="time"
+                  step={60}
+                  aria-describedby={ids.describedBy}
+                  aria-invalid={ids.invalid}
+                  value={form.timeLocal}
+                  onChange={(e) => set('timeLocal', e.target.value)}
+                  className="h-11"
+                />
+              )}
+            </FormField>
+            <FormField
+              id="backup-keep"
+              label={t('admin.backup.keepLast')}
+              hint={t('admin.backup.keepLastHint')}
+              hintBelow
+              error={err('keepLast')}
+            >
+              {(ids) => (
+                <Input
+                  id={ids.id}
+                  inputMode="numeric"
+                  aria-describedby={ids.describedBy}
+                  aria-invalid={ids.invalid}
+                  value={keepText}
+                  onChange={(e) => setKeepText(e.target.value)}
+                  className="h-11"
+                  autoComplete="off"
+                />
+              )}
+            </FormField>
+          </div>
         </div>
         <p className="min-h-6 pb-2 text-sm text-muted-foreground">
           {data.nextRunAt ? t('admin.backup.nextRun', { date: when(data.nextRunAt) }) : ''}

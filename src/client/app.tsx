@@ -18,7 +18,7 @@ import { NotFoundPage } from '@/routes/not-found';
 import { CommonCategoriesPage, MyCategoriesPage } from '@/routes/categories';
 import { PlaceDetailPage } from '@/routes/place-detail';
 import { AddPlacePage, EditPlacePage } from '@/routes/place-form';
-import { PlacesPage } from '@/routes/places';
+import { HomePage, PlacesPage } from '@/routes/places';
 import { AchievementsPage } from '@/routes/placeholders';
 import { TrashPage } from '@/routes/trash';
 import { ProfilePage } from '@/routes/profile';
@@ -50,7 +50,7 @@ export function App() {
           <AuthGate>
             <AppShell>
               <Routes>
-                <Route index element={<PlacesPage />} />
+                <Route index element={<HomePage />} />
                 <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
                 <Route path="aggiungi" element={<AddPlacePage />} />
                 <Route path="luoghi/:id" element={<PlaceDetailPage />} />

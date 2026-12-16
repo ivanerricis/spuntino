@@ -23,6 +23,7 @@ export function FormField({
   error,
   required,
   note,
+  hintBelow,
   className,
   children,
 }: {
@@ -33,6 +34,8 @@ export function FormField({
   required?: boolean;
   /** Non-blocking note shown in the reserved row when there is no error (e.g. "you already have…"). */
   note?: ReactNode;
+  /** Hint under the control instead of above it: keeps side-by-side fields aligned when only some have a hint. */
+  hintBelow?: boolean;
   className?: string;
   children: (ids: FieldIds) => ReactNode;
 }) {
@@ -49,12 +52,17 @@ export function FormField({
           </span>
         ) : null}
       </Label>
-      {hint ? (
+      {hint && !hintBelow ? (
         <p id={hintId} className="text-sm text-muted-foreground">
           {hint}
         </p>
       ) : null}
       {children({ id, describedBy, invalid: error ? true : undefined, required: required ? true : undefined })}
+      {hint && hintBelow ? (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       {/* One fixed line for error or note: messages never move the fields below. */}
       {error || !note ? (
         <p id={errId} className="h-5 truncate text-sm text-destructive">

@@ -57,7 +57,9 @@
       "label": "Tema",
       "system": "Sistema",
       "light": "Chiaro",
-      "dark": "Scuro"
+      "dark": "Scuro",
+      "crema": "Crema",
+      "nero": "Nero"
     },
     "accent": {
       "label": "Colore principale",
@@ -108,7 +110,29 @@
       "action": "Apri"
     },
     "reset": "Ripristina predefinite",
-    "resetDone": "Aspetto ripristinato."
+    "resetDone": "Aspetto ripristinato.",
+    "places": {
+      "label": "Luoghi e mappe",
+      "hint": "Come l'aspetto, valgono solo su questo dispositivo.",
+      "start": "Pagina iniziale",
+      "startHint": "Dove si apre l'app.",
+      "startPlaces": "I tuoi luoghi",
+      "startToVisit": "Da visitare",
+      "sort": "Ordine dell'elenco",
+      "view": "Vista dell'elenco",
+      "maps": "App di mappe",
+      "mapsHint": "Per il tasto che apre il luogo nelle mappe. Quando condividi un luogo il link resta di Google Maps, che si apre su ogni telefono."
+    },
+    "presets": {
+      "label": "Temi pronti",
+      "hint": "Un tocco cambia fondo, colore principale e forma del voto. Poi puoi ritoccare ogni scelta qui sotto.",
+      "classico": "Classico",
+      "trattoria": "Trattoria",
+      "gelateria": "Gelateria",
+      "orto": "Orto",
+      "enoteca": "Enoteca",
+      "notte": "Notte"
+    }
   },
   "pwa": {
     "updateTitle": "Nuova versione disponibile",

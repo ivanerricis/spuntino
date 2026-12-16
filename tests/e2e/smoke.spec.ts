@@ -86,6 +86,30 @@ test.describe('shell & appearance', () => {
     await shapes.getByRole('radio', { name: 'Stelle' }).click();
   });
 
+  test('a ready-made theme sets background, colour and shape, also before first paint', async ({ page }) => {
+    await page.goto('/impostazioni/aspetto');
+    const html = page.locator('html');
+    const presets = page.getByRole('radiogroup', { name: 'Temi pronti' });
+    await presets.getByRole('radio', { name: 'Notte' }).click();
+    await expect(presets.getByRole('radio', { name: 'Notte' })).toHaveAttribute('aria-checked', 'true');
+    await expect(html).toHaveClass(/dark/);
+    await expect(html).toHaveAttribute('data-theme', 'nero');
+    await expect(html).toHaveAttribute('data-accent', 'zafferano');
+    await expect(html).toHaveAttribute('data-rating', 'fire');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toMatch(
+      /^(rgb\(0, 0, 0\)|oklch\(0 0 0\))$/,
+    );
+    await page.reload();
+    await expect(html).toHaveAttribute('data-theme', 'nero');
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
+
+    await presets.getByRole('radio', { name: 'Trattoria' }).click();
+    await expect(html).not.toHaveClass(/dark/);
+    await expect(html).toHaveAttribute('data-theme', 'crema');
+    await page.getByRole('button', { name: 'Ripristina predefinite' }).click();
+    await expect(html).not.toHaveAttribute('data-theme');
+  });
+
   test('a custom colour is corrected to a readable shade', async ({ page }) => {
     await page.goto('/impostazioni/aspetto');
     await page.getByLabel('Scegli un colore personalizzato').fill('#ffff00');

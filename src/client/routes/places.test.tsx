@@ -1,15 +1,20 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import type { PlaceDto } from '@shared/places';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../i18n';
+import { getPreferences, resetPreferences, setPreferences } from '../lib/preferences';
 import { PLACE, apiError, bodyOf, calls, json, mockApi, noContent, openAt, summary } from '../test/harness';
 
 beforeAll(() => {
   initI18n('it');
 });
 afterEach(async () => {
+  // Toasts live outside the rendered tree: clear them so they don't leak into the next test.
+  act(() => toast.dismiss());
   vi.unstubAllGlobals();
+  resetPreferences();
   window.history.pushState({}, '', '/');
   await i18n.changeLanguage('it');
 });
@@ -24,8 +29,87 @@ const VISITED: PlaceDto = {
   visitedOn: '2026-11-02',
   review: 'Pistacchio top',
 };
+/** A touch swipe on `el`, from x=200 by `dx` pixels (jsdom has no PointerEvent: a MouseEvent with pointerType). */
+function swipe(el: Element, dx: number) {
+  const fire = (type: string, x: number) => {
+    const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 100 });
+    Object.defineProperties(e, { pointerType: { value: 'touch' }, pointerId: { value: 1 } });
+    fireEvent(el, e);
+  };
+  fire('pointerdown', 200);
+  fire('pointermove', 200 + dx / 2);
+  fire('pointermove', 200 + dx);
+  fire('pointerup', 200 + dx);
+}
+
 const list = (items: PlaceDto[], counts = { toVisit: 1, visited: 1 }) =>
   json({ items: items.map(summary), total: items.length, counts });
+
+describe('Swipe on touch screens', () => {
+  it('swiping a row right opens the tick-off dialog, left moves it to the trash with Undo', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places': () => list([PLACE]),
+      'DELETE /api/places/p1': () => noContent(),
+      'POST /api/places/p1/restore': () => json(PLACE),
+    });
+    openAt('/');
+    const name = await screen.findByText('Da Michele');
+    swipe(name, 150);
+    const dialog = await screen.findByRole('dialog', { name: "Com'è andata?" });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    swipe(screen.getByText('Da Michele'), -150);
+    expect(await screen.findByText('Da Michele spostato nel cestino')).toBeInTheDocument();
+    expect(calls(fetchMock, 'DELETE', '/api/places/p1')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/places/p1/restore')).toHaveLength(1));
+  });
+
+  it('a short or vertical movement does nothing, and a mouse drag is never a swipe', async () => {
+    const fetchMock = mockApi({ 'GET /api/places': () => list([PLACE]) });
+    openAt('/');
+    const name = await screen.findByText('Da Michele');
+    swipe(name, 5);
+    const down = new MouseEvent('pointerdown', { bubbles: true, clientX: 200, clientY: 100 });
+    Object.defineProperty(down, 'pointerType', { value: 'mouse' });
+    fireEvent(name, down);
+    fireEvent(name, new MouseEvent('pointermove', { bubbles: true, clientX: 0, clientY: 100 }));
+    fireEvent(name, new MouseEvent('pointerup', { bubbles: true, clientX: 0, clientY: 100 }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls(fetchMock, 'DELETE', '/api/places/p1')).toHaveLength(0);
+  });
+
+  it('a visited place has no swipe to tick off', async () => {
+    const fetchMock = mockApi({ 'GET /api/places': () => list([VISITED]) });
+    openAt('/');
+    swipe(await screen.findByText('Gelateria Fantasia'), 150);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls(fetchMock, 'PATCH', '/api/places/p2/status')).toHaveLength(0);
+  });
+});
+
+describe('Photo viewer', () => {
+  it('opens the photos full screen, with arrows and a counter', async () => {
+    const photos = [1, 2].map((n) => ({
+      id: `ph${n}`,
+      width: 800,
+      height: 600,
+      url: `/api/photos/ph${n}`,
+      thumbUrl: `/api/photos/ph${n}?size=thumb`,
+    }));
+    mockApi({ 'GET /api/places/p2': () => json({ ...VISITED, photos }) });
+    openAt('/luoghi/p2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Apri la foto 2 a schermo intero' }));
+    const viewer = await screen.findByRole('dialog', { name: 'Foto di Gelateria Fantasia' });
+    expect(within(viewer).getAllByRole('img')).toHaveLength(2);
+    expect(within(viewer).getByRole('button', { name: 'Foto precedente' })).toBeInTheDocument();
+    expect(within(viewer).getByRole('button', { name: 'Foto successiva' })).toBeInTheDocument();
+    expect(within(viewer).getByText(/di 2$/)).toBeInTheDocument();
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
 
 describe('Places list', () => {
   it('shows the places with category, city and rating, and searches as you type', async () => {
@@ -71,6 +155,37 @@ describe('Places list', () => {
     await waitFor(() =>
       expect(calls(fetchMock, 'GET', '/api/places').some(([u]) => u.includes('status=to_visit'))).toBe(true),
     );
+  });
+
+  it('the view menu lays the places out as photo cards in columns, remembered on this device', async () => {
+    mockApi({ 'GET /api/places': () => list([PLACE, VISITED]) });
+    openAt('/');
+    await screen.findByText('Da Michele');
+    const places = screen.getByRole('list', { name: 'I tuoi luoghi' });
+    expect(places).toHaveClass('md:grid-cols-2');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Vista: Automatica. Cambia' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: '3 colonne' }));
+    // At most 2 columns on phones, 3 from tablets up: the choice is a maximum.
+    await waitFor(() => expect(places).toHaveClass('grid-cols-2', 'sm:grid-cols-3'));
+    expect(within(places).getAllByRole('listitem')[0]!.querySelector('.aspect-4\\/3')).not.toBeNull();
+    expect(getPreferences().listView).toBe('3');
+    expect(screen.getByRole('button', { name: 'Vista: 3 colonne. Cambia' })).toBeInTheDocument();
+  });
+
+  it('the order chosen in Aspetto is the default, without a parameter in the URL', async () => {
+    setPreferences({ sort: 'rating' });
+    const fetchMock = mockApi({ 'GET /api/places': () => list([PLACE]) });
+    openAt('/');
+    await screen.findByText('Da Michele');
+    expect(calls(fetchMock, 'GET', '/api/places').every(([u]) => u.includes('sort=rating'))).toBe(true);
+    expect(window.location.search).not.toContain('ordine');
+
+    // Another order goes into the URL; going back to the default removes it.
+    await userEvent.click(screen.getByRole('button', { name: 'Filtri' }));
+    const sheet = await screen.findByRole('dialog');
+    await userEvent.click(within(sheet).getByRole('button', { name: /Azzera/ }));
+    expect(within(sheet).getByRole('combobox', { name: 'Ordina per' })).toHaveTextContent('Voto');
   });
 
   it('a failed load offers a retry', async () => {
@@ -159,6 +274,12 @@ describe('Place detail', () => {
       'href',
       expect.stringContaining('google.com/maps'),
     );
+    // The maps app is a choice of this device.
+    act(() => setPreferences({ maps: 'apple' }));
+    expect(await screen.findByRole('link', { name: /Apri in Apple Mappe/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://maps.apple.com/'),
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
     expect(await screen.findByText('Gelateria Fantasia spostato nel cestino')).toBeInTheDocument();
@@ -202,6 +323,9 @@ describe('Trash', () => {
     expect(screen.getByText(/Eliminazione automatica il 31 dic 2026/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Ripristina' }));
     await waitFor(() => expect(calls(fetchMock, 'POST', '/api/places/p2/restore')).toHaveLength(1));
+    // On touch screens a swipe to the right does the same.
+    swipe(screen.getByText('Gelateria Fantasia'), 150);
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/places/p2/restore')).toHaveLength(2));
 
     await userEvent.click(screen.getByRole('button', { name: 'Svuota il cestino' }));
     const confirm = await screen.findByRole('alertdialog', { name: 'Svuotare il cestino?' });
