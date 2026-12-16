@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../i18n';
 import { ADMIN, CATEGORIES, apiError, bodyOf, calls, json, mockApi, noContent, openAt } from '../test/harness';
@@ -8,6 +9,7 @@ beforeAll(() => {
   initI18n('it');
 });
 afterEach(async () => {
+  act(() => toast.dismiss());
   vi.unstubAllGlobals();
   window.history.pushState({}, '', '/');
   await i18n.changeLanguage('it');
@@ -54,6 +56,60 @@ describe('My categories', () => {
     const confirm = await screen.findByRole('alertdialog');
     expect(within(confirm).getByText(/Contiene ancora 2 luoghi/)).toBeInTheDocument();
   });
+
+  it('with no categories of mine, explains and offers to create one', async () => {
+    mockApi({ 'GET /api/categories': () => json({ categories: [CIBO, PIZZA, GELATO] }) });
+    openAt('/impostazioni/categorie');
+    expect(await screen.findByText('Ancora nessuna categoria tua')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova categoria' }));
+    expect(await screen.findByRole('dialog', { name: 'Nuova categoria' })).toBeInTheDocument();
+  });
+
+  it('renames, archives, brings back and deletes an unused category', async () => {
+    let archived = false;
+    const fetchMock = mockApi({
+      'GET /api/categories': () => json({ categories: [CIBO, PIZZA, { ...MINE, archived }] }),
+      [`PATCH /api/categories/personal/${MINE.id}`]: (init) => {
+        const body = bodyOf(init) as { archived?: boolean };
+        if (body.archived !== undefined) archived = body.archived;
+        return json({ ...MINE, archived, ...body });
+      },
+      [`DELETE /api/categories/personal/${MINE.id}`]: () => noContent(),
+    });
+    openAt('/impostazioni/categorie');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Modifica Sushi bar' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByRole('textbox', { name: 'Nome' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Sushi');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    await waitFor(() =>
+      expect(bodyOf(calls(fetchMock, 'PATCH', `/api/categories/personal/${MINE.id}`)[0]![1])).toMatchObject({
+        name: 'Sushi',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Archivia Sushi bar' }));
+    expect(await screen.findByText(/Categoria archiviata/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ripristina Sushi bar' }));
+    expect(await screen.findByText('Categoria di nuovo disponibile')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Elimina Sushi bar' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Eliminare Sushi bar?' });
+    expect(within(confirm).getByText('La categoria verrà eliminata. Non si può annullare.')).toBeInTheDocument();
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+    expect(await screen.findByText('Categoria eliminata')).toBeInTheDocument();
+    expect(calls(fetchMock, 'DELETE', `/api/categories/personal/${MINE.id}`)).toHaveLength(1);
+  });
+
+  it('shows the error when archiving fails', async () => {
+    mockApi({ [`PATCH /api/categories/personal/${MINE.id}`]: () => apiError(404, 'not_found') });
+    openAt('/impostazioni/categorie');
+    await userEvent.click(await screen.findByRole('button', { name: 'Archivia Sushi bar' }));
+    expect(await screen.findByText('Non trovato: forse è stato eliminato.')).toBeInTheDocument();
+  });
 });
 
 describe('Shared categories (admin)', () => {
@@ -85,6 +141,40 @@ describe('Shared categories (admin)', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Archivia' }));
     await waitFor(() => expect(calls(fetchMock, 'PATCH', `/api/admin/categories/${GELATO.id}`)).toHaveLength(1));
     expect(bodyOf(calls(fetchMock, 'PATCH', `/api/admin/categories/${GELATO.id}`)[0]![1])).toEqual({ archived: true });
+  });
+
+  it('moves the places of a category to another one, and deletes a category after confirming', async () => {
+    const common = CATEGORIES.filter((c) => c.kind === 'common');
+    const fetchMock = mockApi(
+      {
+        'GET /api/admin/categories': () => json({ categories: common }),
+        [`POST /api/admin/categories/${PIZZA.id}/move-places`]: () => noContent(),
+        [`DELETE /api/admin/categories/${GELATO.id}`]: () => noContent(),
+      },
+      ADMIN,
+    );
+    openAt('/impostazioni/categorie-comuni');
+    await userEvent.click(await screen.findByRole('button', { name: 'Altre azioni per Pizzeria' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sposta i luoghi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sposta i luoghi di Pizzeria' });
+    expect(within(dialog).getByText("Sposta 1 luogo in un'altra categoria.")).toBeInTheDocument();
+    const move = within(dialog).getByRole('button', { name: 'Sposta' });
+    expect(move).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Nuova categoria' }));
+    await userEvent.click(await screen.findByRole('option', { name: /Gelateria/ }));
+    await userEvent.click(move);
+    expect(await screen.findByText('1 luogo spostato')).toBeInTheDocument();
+    expect(bodyOf(calls(fetchMock, 'POST', `/api/admin/categories/${PIZZA.id}/move-places`)[0]![1])).toEqual({
+      targetId: GELATO.id,
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Altre azioni per Gelateria' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Elimina' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Eliminare Gelateria?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => expect(calls(fetchMock, 'DELETE', `/api/admin/categories/${GELATO.id}`)).toHaveLength(1));
+    expect(await screen.findByText('Categoria eliminata')).toBeInTheDocument();
   });
 
   it('creates a main category with Italian and English names', async () => {
