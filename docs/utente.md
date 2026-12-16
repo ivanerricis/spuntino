@@ -71,7 +71,7 @@ Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comu
 - Quando ci sei stato, tocca **Segna come visitato**, dai un voto da 1 a 5 e conferma con **Spunta!**. Puoi aggiungere la data della visita e una recensione.
 - Il voto si può cambiare quando vuoi. Con **Rimetti tra i da visitare** tornano indietro voto e data; la recensione resta come nota.
 
-**Altre azioni nella scheda del luogo:** **Modifica**, **Condividi** (manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo; recensione e note restano private), **Apri in Google Maps** (o nell'app di mappe scelta in **Aspetto**), **Sposta nel cestino**. Tocca una foto per vederla a schermo intero e scorrere le altre.
+**Altre azioni nella scheda del luogo:** **Modifica**, **Condividi** (manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo; recensione e note restano private), **Apri in Google Maps** (o nell'app di mappe scelta in **Aspetto**), **Sposta nel cestino**. Le foto si sfogliano una alla volta: scorri col dito, usa le frecce o tocca i pallini sotto la foto. Tocca una foto per vederla a schermo intero.
 
 **Scorciatoie sul telefono:** nell'elenco dei luoghi trascina una riga verso destra per spuntarla (si apre il voto), verso sinistra per spostarla nel cestino (con **Annulla**). Nel cestino, verso destra la ripristini. Sono solo scorciatoie: gli stessi comandi ci sono anche come pulsanti.
 

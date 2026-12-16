@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { ShareButton } from '@/components/places/share-button';
 import { StarRating } from '@/components/places/star-rating';
-import { PhotoViewer } from '@/components/places/photo-viewer';
+import { PhotoCarousel } from '@/components/places/photo-carousel';
 import { VisitDialog } from '@/components/places/visit-dialog';
 import {
   AlertDialog,
@@ -52,8 +52,6 @@ export function PlaceDetailPage() {
   const setStatus = useSetStatus();
   const [visitOpen, setVisitOpen] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
-  /** Index of the photo open full screen, or null. */
-  const [viewer, setViewer] = useState<number | null>(null);
 
   const remove = useMutation({
     mutationFn: (placeId: string) => placesApi.remove(placeId),
@@ -142,33 +140,7 @@ export function PlaceDetailPage() {
         </div>
       ) : null}
 
-      {place.photos.length ? (
-        <ul
-          className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
-          aria-label={t('photos.title')}
-        >
-          {place.photos.map((photo, i) => (
-            <li key={photo.id} className="w-[85%] shrink-0 snap-center sm:w-[60%]">
-              <button
-                type="button"
-                onClick={() => setViewer(i)}
-                aria-label={t('photos.open', { n: i + 1 })}
-                className="block w-full rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-              >
-                <img
-                  src={photo.url}
-                  alt={t('photos.altOf', { n: i + 1, name: place.name })}
-                  width={photo.width}
-                  height={photo.height}
-                  loading={i === 0 ? 'eager' : 'lazy'}
-                  decoding="async"
-                  className="aspect-[4/3] w-full rounded-2xl bg-muted object-cover"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {place.photos.length ? <PhotoCarousel photos={place.photos} placeName={place.name} /> : null}
 
       <header className="space-y-2">
         <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -285,9 +257,6 @@ export function PlaceDetailPage() {
       ) : null}
 
       {visitOpen ? <VisitDialog place={place} open={visitOpen} onOpenChange={setVisitOpen} /> : null}
-      {viewer !== null ? (
-        <PhotoViewer photos={place.photos} placeName={place.name} start={viewer} onClose={() => setViewer(null)} />
-      ) : null}
       <AlertDialog open={confirmUndo} onOpenChange={setConfirmUndo}>
         <AlertDialogContent>
           <AlertDialogHeader>

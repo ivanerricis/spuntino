@@ -173,7 +173,9 @@
     "viewerHint": "Scorri o usa le frecce per passare da una foto all'altra.",
     "counter": "{{n}} di {{total}}",
     "previous": "Foto precedente",
-    "next": "Foto successiva"
+    "next": "Foto successiva",
+    "goTo": "Mostra la foto {{n}}",
+    "carousel": "carosello"
   },
   "map": {
     "find": "Trova coordinate",

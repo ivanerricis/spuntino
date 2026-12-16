@@ -90,24 +90,52 @@ describe('Swipe on touch screens', () => {
 });
 
 describe('Photo viewer', () => {
-  it('opens the photos full screen, with arrows and a counter', async () => {
-    const photos = [1, 2].map((n) => ({
-      id: `ph${n}`,
-      width: 800,
-      height: 600,
-      url: `/api/photos/ph${n}`,
-      thumbUrl: `/api/photos/ph${n}?size=thumb`,
-    }));
+  const photos = [1, 2].map((n) => ({
+    id: `ph${n}`,
+    width: 800,
+    height: 600,
+    url: `/api/photos/ph${n}`,
+    thumbUrl: `/api/photos/ph${n}?size=thumb`,
+  }));
+
+  it('shows the photos as a carousel with dots, one photo focusable at a time', async () => {
     mockApi({ 'GET /api/places/p2': () => json({ ...VISITED, photos }) });
     openAt('/luoghi/p2');
-    await userEvent.click(await screen.findByRole('button', { name: 'Apri la foto 2 a schermo intero' }));
+    const first = await screen.findByRole('button', { name: 'Apri la foto 1 a schermo intero' });
+    const second = screen.getByRole('button', { name: 'Apri la foto 2 a schermo intero' });
+    expect(first.closest('li')).not.toHaveAttribute('inert');
+    expect(second.closest('li')).toHaveAttribute('inert');
+    expect(screen.getByRole('button', { name: 'Mostra la foto 1' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Foto precedente' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mostra la foto 2' }));
+    expect(screen.getByRole('button', { name: 'Mostra la foto 2' })).toHaveAttribute('aria-current', 'true');
+    expect(second.closest('li')).not.toHaveAttribute('inert');
+    expect(screen.getByText('2 di 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Foto successiva' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Foto precedente' }));
+    expect(screen.getByText('1 di 2')).toBeInTheDocument();
+  });
+
+  it('opens the photo showing full screen, and gives it focus back on close', async () => {
+    mockApi({ 'GET /api/places/p2': () => json({ ...VISITED, photos }) });
+    openAt('/luoghi/p2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Mostra la foto 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la foto 2 a schermo intero' }));
     const viewer = await screen.findByRole('dialog', { name: 'Foto di Gelateria Fantasia' });
     expect(within(viewer).getAllByRole('img')).toHaveLength(2);
-    expect(within(viewer).getByRole('button', { name: 'Foto precedente' })).toBeInTheDocument();
-    expect(within(viewer).getByRole('button', { name: 'Foto successiva' })).toBeInTheDocument();
-    expect(within(viewer).getByText(/di 2$/)).toBeInTheDocument();
+    expect(within(viewer).getByText('2 di 2')).toBeInTheDocument();
+    expect(within(viewer).getByRole('button', { name: 'Foto successiva' })).toBeDisabled();
+
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(within(viewer).getByText('1 di 2')).toBeInTheDocument();
+
     await userEvent.click(within(viewer).getByRole('button', { name: 'Chiudi' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const first = screen.getByRole('button', { name: 'Apri la foto 1 a schermo intero' });
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'Mostra la foto 1' })).toHaveAttribute('aria-current', 'true');
   });
 });
 

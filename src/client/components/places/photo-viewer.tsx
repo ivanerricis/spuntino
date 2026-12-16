@@ -1,5 +1,5 @@
 import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useSnapScroll } from '@/lib/use-snap-scroll';
 import { useTranslation } from 'react-i18next';
 import type { PhotoDto } from '@shared/places';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -20,29 +20,15 @@ export function PhotoViewer({
   photos: PhotoDto[];
   placeName: string;
   start: number;
-  onClose: () => void;
+  /** Called with the photo that was showing, so the page can scroll to it and give it focus back. */
+  onClose: (index: number) => void;
 }) {
   const { t } = useTranslation();
-  const list = useRef<HTMLUListElement>(null);
-  const [index, setIndex] = useState(start);
-
-  // Open on the photo that was tapped, without an animated scroll from the first one.
-  useEffect(() => {
-    const el = list.current;
-    if (el) el.scrollLeft = start * el.clientWidth;
-  }, [start]);
-
-  const go = (to: number) => {
-    const el = list.current;
-    if (!el) return;
-    const next = Math.max(0, Math.min(photos.length - 1, to));
-    const reduce =
-      matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
-    el.scrollTo({ left: next * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
-  };
+  // Opens on the photo that was tapped, without an animated scroll from the first one.
+  const { ref, index, go, onScroll } = useSnapScroll(photos.length, start);
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && onClose(index)}>
       <DialogContent
         showCloseButton={false}
         className="h-dvh max-h-none w-screen max-w-none gap-0 rounded-none border-0 bg-black p-0 text-white sm:max-w-none"
@@ -54,12 +40,9 @@ export function PhotoViewer({
         <DialogTitle className="sr-only">{t('photos.viewerTitle', { name: placeName })}</DialogTitle>
         <DialogDescription className="sr-only">{t('photos.viewerHint')}</DialogDescription>
         <ul
-          ref={list}
-          className="flex h-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-contain"
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            setIndex(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
-          }}
+          ref={ref}
+          className="flex h-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
+          onScroll={onScroll}
         >
           {photos.map((photo, i) => (
             <li key={photo.id} className="grid h-full w-full shrink-0 snap-center place-items-center">
