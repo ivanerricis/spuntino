@@ -4,6 +4,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Modificato
+
+- Le foto di un luogo sono un carosello: una foto alla volta, con pallini e frecce al posto della barra di scorrimento.
+
+### Corretto
+
+- Il visualizzatore a schermo intero si apre sulla foto toccata (prima mostrava la prima foto col contatore della seconda).
+- Chiudendo il visualizzatore, lo stato attivo torna sulla foto invece di perdersi.
+- Sul telefono le notifiche compaiono sopra la barra di navigazione in basso invece di coprirla.
+- La finestra "Conferma che sei tu" non ha più uno spazio vuoto tra il codice e i pulsanti.
+- Nella scheda "Backup automatici" non resta una riga vuota sopra "Salva" quando i backup automatici sono spenti.
+
 ## [1.0.0-rc.2] - 2026-12-16
 Seconda versione candidata alla 1.0, con le personalizzazioni per dispositivo e le scorciatoie per il telefono. È una pre-release: si installa con `install.sh --release v1.0.0-rc.2` oppure si aggiorna con `update.sh v1.0.0-rc.2`.
 

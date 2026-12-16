@@ -80,15 +80,18 @@ export function ReauthDialog({ open, onConfirmed, onCancel }: ReauthDialogProps)
               ref={otp}
               id={`${pwId}-otp`}
               label={t('auth.ui.codeLabel')}
+              // One reserved error line for the whole form, under the last field: no second empty row.
+              error={error}
               onComplete={(c) => {
                 code.current = c;
                 if (password) void submit();
               }}
             />
-          ) : null}
-          <p role="alert" className="line-clamp-2 h-10 text-sm text-destructive">
-            {error ?? ''}
-          </p>
+          ) : (
+            <p role="alert" className="min-h-5 text-sm text-destructive">
+              {error ?? ''}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" className="h-11" onClick={onCancel}>
               {t('auth.ui.cancel')}

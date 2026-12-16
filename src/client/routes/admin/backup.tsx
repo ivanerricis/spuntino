@@ -318,10 +318,13 @@ function ScheduleCard({ data }: { data: BackupOverview }) {
             </FormField>
           </div>
         </div>
-        <p className="min-h-6 pb-2 text-sm text-muted-foreground">
-          {data.nextRunAt ? t('admin.backup.nextRun', { date: when(data.nextRunAt) }) : ''}
-        </p>
-        <div className="flex justify-end">
+        {/* The next run shares the row with Save: no empty line when automatic backups are off. */}
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          {data.nextRunAt ? (
+            <p className="mr-auto text-sm text-muted-foreground">
+              {t('admin.backup.nextRun', { date: when(data.nextRunAt) })}
+            </p>
+          ) : null}
           <Button type="submit" className="h-11" disabled={save.isPending}>
             {t('common.save')}
           </Button>

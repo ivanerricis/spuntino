@@ -16,6 +16,9 @@ const Toaster = (props: ToasterProps) => {
       className="toaster group"
       closeButton
       swipeDirections={['left', 'right', 'bottom']}
+      // Above the bottom navigation bar while it is on screen: see --toast-bottom in index.css.
+      offset={{ bottom: 'var(--toast-bottom)' }}
+      mobileOffset={{ bottom: 'var(--toast-bottom-mobile)' }}
       // Sonner's close button is 20 px: 24 px meets the WCAG 2.2 minimum target size.
       toastOptions={{ classNames: { closeButton: '!size-6' } }}
       icons={{

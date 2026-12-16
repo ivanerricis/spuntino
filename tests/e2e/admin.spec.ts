@@ -2,11 +2,13 @@ import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_STORAGE_STATE, E2E_BASE_URL } from './e2e-env';
+import { settle } from './settle';
 
 const uniqueName = (prefix: string) => `${prefix}${randomBytes(4).toString('hex')}`;
 const NEW_PASSWORD = 'una pizza fritta al volo';
 
 async function seriousViolations(page: Page) {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   return results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')

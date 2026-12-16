@@ -263,3 +263,18 @@ input[type='range'].rating {
   border-radius: 1rem;
   z-index: 0;
 }
+
+/*
+ * Toasts (Sonner) sit at the bottom. While the bottom navigation bar is on screen (below 1024px) they go above
+ * it instead of covering it; elsewhere (sign-in pages, desktop sidebar) they keep Sonner's own offsets.
+ */
+:root {
+  --toast-bottom: 24px;
+  --toast-bottom-mobile: 16px;
+}
+@media (width < 64rem) {
+  :root:has([data-bottom-nav]) {
+    --toast-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    --toast-bottom-mobile: var(--toast-bottom);
+  }
+}

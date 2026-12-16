@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_STORAGE_STATE, E2E_BASE_URL } from './e2e-env';
+import { settle } from './settle';
 
 /**
  * WCAG 2.2 AA audit of every screen (docs/analisi.md, phase 7): axe with the A/AA rules of WCAG 2.0, 2.1 and
@@ -84,6 +85,7 @@ async function open(page: Page, path: string, prefs: Prefs) {
 }
 
 async function violations(page: Page, label: string): Promise<string[]> {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   return results.violations.flatMap((v) =>
     v.nodes.map(
