@@ -215,7 +215,8 @@ if [ "$proxy" = caddy ]; then
       journalctl -u caddy -n 30 --no-pager >&2 || true
       die "Caddy non parte: vedi sopra"
     }
-  fifi
+  fi
+fi
 
 # --- Firewall ------------------------------------------------------------------------------------------
 if [ "$firewall" = yes ]; then
