@@ -41,6 +41,17 @@ import { BackupError, classifyError, pgStep, runPipeline, type ToolsConfig } fro
 const HOUR = 60 * 60 * 1000;
 /** One key for every backup and restore, in every process (server and CLI). */
 const LOCK_SQL = sql`select pg_try_advisory_xact_lock(hashtext('spuntino:backup')) as ok`;
+
+/**
+ * `done` settles only once the lock's transaction has committed: the outcome is known a moment earlier, and a
+ * backup started right then (the next one in a script, the CLI after a restore) would otherwise find it busy.
+ */
+function afterUnlock<T>(outcome: Promise<T>, lock: Promise<unknown>): Promise<T> {
+  return outcome.then(async (value) => {
+    await lock.catch(() => undefined);
+    return value;
+  });
+}
 const LOCAL_DESTINATION = 'Locale';
 const FAILED_RUNS_KEEP_DAYS = 90;
 const RESTORE_STATUS_KEEP = 20;
@@ -590,7 +601,7 @@ export class BackupService {
         const runId = await this.insertRun(opts.trigger, opts.startedBy ?? null);
         started = true;
         const outcome = this.performBackup(runId, opts.trigger, opts.startedBy ?? null);
-        resolve({ runId, done: outcome });
+        resolve({ runId, done: afterUnlock(outcome, done) });
         return outcome;
       });
       done.catch((err: unknown) => {
@@ -895,7 +906,7 @@ export class BackupService {
         started = true;
         this.setRestoreStatus(restoreId, { status: 'running', errorCode: null, committed: false });
         const outcome = this.performRestore(restoreId, source, opts);
-        resolve({ restoreId, done: outcome });
+        resolve({ restoreId, done: afterUnlock(outcome, done) });
         return outcome;
       });
       done.catch((err: unknown) => {
