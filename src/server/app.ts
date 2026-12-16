@@ -171,7 +171,16 @@ export function createApp({
       },
     }),
   );
-  app.use('*', serveStatic({ root: path.relative(process.cwd(), staticRoot) }));
+  // Unhashed names (sw.js, the manifest, icons, index.html): always revalidated, so a release is picked up.
+  app.use(
+    '*',
+    serveStatic({
+      root: path.relative(process.cwd(), staticRoot),
+      onFound: (_path, c) => {
+        c.header('Cache-Control', 'no-cache');
+      },
+    }),
+  );
 
   // SPA fallback: every other GET returns index.html, never cached so new releases are picked up.
   app.get('*', async (c) => {

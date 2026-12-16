@@ -1,5 +1,6 @@
 {
   "nav": {
+    "skipToContent": "Skip to content",
     "label": "Main navigation",
     "places": "Places",
     "toVisit": "To visit",
@@ -107,5 +108,19 @@
     },
     "reset": "Restore defaults",
     "resetDone": "Appearance restored."
+  },
+  "pwa": {
+    "updateTitle": "New version available",
+    "updateText": "Update to use it now, or it will apply the next time you open the app.",
+    "update": "Update",
+    "offline": "You're offline: changes are saved once you're back online.",
+    "offlineTitle": "You're offline",
+    "offlineText": "Spuntino needs a connection to show your places. Try again once you are back online.",
+    "installTitle": "Install the app",
+    "installText": "Add Spuntino to your home screen: it opens full screen, like an app.",
+    "install": "Install",
+    "installed": "Spuntino is installed.",
+    "iosStep1": "In Safari, tap <icon /> <strong>Share</strong>.",
+    "iosStep2": "Choose <icon /> <strong>Add to Home Screen</strong>."
   }
 }

@@ -1,0 +1,178 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { ADMIN_STORAGE_STATE, E2E_BASE_URL } from './e2e-env';
+
+/**
+ * WCAG 2.2 AA audit of every screen (docs/analisi.md, phase 7): axe with the A/AA rules of WCAG 2.0, 2.1 and
+ * 2.2 in light, dark and high contrast, with every main colour, plus checks axe cannot make: reflow at 320 px
+ * with the largest text, and focus never hidden behind the bottom bar. Every violation counts, not only
+ * the serious ones. Automated checks are a subset of WCAG: keyboard and screen reader checks stay manual.
+ */
+test.use({ storageState: ADMIN_STORAGE_STATE });
+
+const ACCENTS = [
+  'arancio',
+  'pomodoro',
+  'lampone',
+  'melanzana',
+  'mirtillo',
+  'menta',
+  'basilico',
+  'pistacchio',
+  'zafferano',
+  'cacao',
+] as const;
+
+type Prefs = { theme?: 'light' | 'dark'; contrast?: 'high'; accent?: string; text?: 'xl' };
+
+let placeId = '';
+
+test.beforeAll(async ({ browser }) => {
+  // One place of the admin's own, visited, with a review: detail and edit pages need it.
+  const context = await browser.newContext({ storageState: ADMIN_STORAGE_STATE, baseURL: E2E_BASE_URL });
+  const request = context.request;
+  const { categories } = (await (await request.get('/api/categories')).json()) as {
+    categories: { id: string; nameKey: string | null }[];
+  };
+  const category = categories.find((c) => c.nameKey === 'categories.gelateria')!;
+  const created = await request.post('/api/places', {
+    headers: { Origin: E2E_BASE_URL },
+    data: {
+      name: 'Gelateria Audit',
+      categoryId: category.id,
+      status: 'visited',
+      rating: 4,
+      review: 'Pistacchio ottimo, coda lunga la sera.',
+      city: 'Bologna',
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  placeId = ((await created.json()) as { id: string }).id;
+  await context.close();
+});
+
+function pages(): string[] {
+  return [
+    '/',
+    '/da-visitare',
+    '/aggiungi',
+    `/luoghi/${placeId}`,
+    `/luoghi/${placeId}/modifica`,
+    '/cestino',
+    '/traguardi',
+    '/profilo',
+    '/impostazioni',
+    '/impostazioni/aspetto',
+    '/impostazioni/sicurezza',
+    '/impostazioni/categorie',
+    '/impostazioni/categorie-comuni',
+    '/impostazioni/amministrazione',
+    '/impostazioni/amministrazione/utenti',
+    '/impostazioni/amministrazione/registro',
+    '/impostazioni/amministrazione/mappe',
+    '/impostazioni/amministrazione/backup',
+    '/pagina-che-non-esiste',
+  ];
+}
+
+async function open(page: Page, path: string, prefs: Prefs) {
+  await page.addInitScript((p) => localStorage.setItem('spuntino:prefs', JSON.stringify(p)), prefs);
+  await page.goto(path);
+  await expect(page.locator('main h1')).toBeVisible();
+  // Skeletons gone: audit the loaded page, not the placeholder.
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+}
+
+async function violations(page: Page, label: string): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  return results.violations.flatMap((v) =>
+    v.nodes.map(
+      (n) =>
+        `${label} · ${v.id} (${v.impact}) · ${n.target.join(' ')} · ${n.failureSummary?.split('\n')[1]?.trim() ?? ''}`,
+    ),
+  );
+}
+
+const THEMES: [string, Prefs][] = [
+  ['chiaro', { theme: 'light' }],
+  ['scuro', { theme: 'dark' }],
+  ['chiaro alto contrasto', { theme: 'light', contrast: 'high' }],
+  ['scuro alto contrasto', { theme: 'dark', contrast: 'high' }],
+];
+
+for (const [name, prefs] of THEMES) {
+  test(`every screen, theme ${name}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const found: string[] = [];
+    for (const path of pages()) {
+      await open(page, path, prefs);
+      found.push(...(await violations(page, path)));
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+test('every main colour, light and dark', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'colours do not depend on the layout');
+  test.setTimeout(240_000);
+  const found: string[] = [];
+  for (const accent of ACCENTS) {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const path of ['/', `/luoghi/${placeId}`, '/impostazioni/aspetto']) {
+        await open(page, path, { theme, accent });
+        found.push(...(await violations(page, `${accent}/${theme} ${path}`)));
+      }
+    }
+  }
+  expect(found).toEqual([]);
+});
+
+// 320 px (WCAG 1.4.10), then tablet portrait and the width where the sidebar replaces the bottom bar.
+for (const width of [320, 768, 1024]) {
+  test(`reflow at ${width} px with the largest text: nothing scrolls sideways`, async ({ page, isMobile }) => {
+    test.skip(isMobile && width > 320, 'tablet widths run once, on desktop');
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height: 800 });
+    const wide: string[] = [];
+    for (const path of pages()) {
+      await open(page, path, { text: 'xl' });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 0) wide.push(`${path}: ${overflow}px`);
+    }
+    expect(wide).toEqual([]);
+  });
+}
+
+test('keyboard focus is never hidden behind the bottom bar', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the bottom bar exists only on phones');
+  const hidden: string[] = [];
+  for (const path of ['/', '/impostazioni', `/luoghi/${placeId}`, '/impostazioni/amministrazione/backup']) {
+    await open(page, path, {});
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      const covered = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        const bar = document.querySelector('nav[aria-label] ')?.closest('.fixed');
+        if (!bar || bar.contains(el)) return null;
+        const r = el.getBoundingClientRect();
+        const b = bar.getBoundingClientRect();
+        // WCAG 2.4.11: not entirely hidden. Report it when the whole element is under the bar.
+        return r.top >= b.top && r.bottom <= b.bottom + 1
+          ? (el.getAttribute('aria-label') ?? el.textContent ?? el.tagName).trim().slice(0, 40)
+          : null;
+      });
+      if (covered) hidden.push(`${path}: ${covered}`);
+    }
+  }
+  expect(hidden).toEqual([]);
+});
+
+test('a skip link reaches the main content first', async ({ page }) => {
+  await open(page, '/', {});
+  await page.keyboard.press('Tab');
+  const first = page.locator(':focus');
+  await expect(first).toHaveAttribute('href', '#main');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+});

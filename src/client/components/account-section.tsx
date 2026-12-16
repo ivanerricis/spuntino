@@ -48,7 +48,7 @@ export function AccountSection({ username }: { username: string }) {
       <div className="space-y-1">
         <Button
           variant="outline"
-          className="h-11 w-full justify-start border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="h-11 w-full justify-start border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive dark:bg-background dark:hover:bg-destructive/10"
           onClick={() => setDeleting(true)}
         >
           <Trash aria-hidden className="size-5" />

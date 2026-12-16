@@ -1,15 +1,14 @@
 import type { Role } from './types';
 
 const MIN = 60_000;
-const HOUR = 60 * MIN;
-const DAY = 24 * HOUR;
+const DAY = 24 * 60 * MIN;
 
 /** Session lifetimes (docs/analisi.md §9). */
 export const SESSION_LIMITS: Record<Role, { idleMs: number; absoluteMs: number; slideEveryMs: number }> = {
   // Sliding update at most every 10 minutes for users.
   user: { idleMs: 14 * DAY, absoluteMs: 30 * DAY, slideEveryMs: 10 * MIN },
-  // Admins have a 30-minute idle window: a 10-minute granularity would make it uselessly coarse, so every minute.
-  admin: { idleMs: 30 * MIN, absoluteMs: 12 * HOUR, slideEveryMs: MIN },
+  // Same as users for now (user's choice, 2026-12-16; to reconsider at the end: it was 30 minutes idle and 12 hours\n  // absolute). Sensitive admin actions still need a fresh re-authentication (ELEVATION_MS).
+  admin: { idleMs: 14 * DAY, absoluteMs: 30 * DAY, slideEveryMs: 10 * MIN },
 };
 export const PARTIAL_SESSION_MS = 5 * MIN;
 export const ELEVATION_MS = 10 * MIN;

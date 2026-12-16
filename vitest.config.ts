@@ -9,6 +9,7 @@ const alias = {
 
 export default defineConfig({
   resolve: { alias },
+  define: { __APP_VERSION__: JSON.stringify('0.0.0-test') },
   test: {
     coverage: {
       provider: 'v8',
@@ -35,6 +36,7 @@ export default defineConfig({
       {
         plugins: [react()],
         resolve: { alias },
+        define: { __APP_VERSION__: JSON.stringify('0.0.0-test') },
         test: {
           name: 'dom',
           environment: 'jsdom',

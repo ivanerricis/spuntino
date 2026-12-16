@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { VersionInfo } from '@shared/api-types';
+import { InstallCard } from '@/components/install-card';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -133,6 +134,8 @@ export function SettingsPage() {
             )}
           </p>
         </Card>
+
+        <InstallCard />
 
         <LogoutButton />
       </div>

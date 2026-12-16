@@ -383,8 +383,8 @@ L'autorizzazione si applica **sul server**, in un unico modulo `can(user, action
 ## 9. Gestione delle sessioni (valori da confermare, D-S2)
 | Parametro | Utente | Admin |
 |---|---|---|
-| Timeout di inattività | 14 giorni (pensato per la PWA sul telefono) | 30 minuti |
-| Durata massima assoluta | 30 giorni | 12 ore |
+| Timeout di inattività | 14 giorni (pensato per la PWA sul telefono) | 14 giorni (era 30 minuti: da rivalutare a fine programma) |
+| Durata massima assoluta | 30 giorni | 30 giorni (era 12 ore: da rivalutare a fine programma) |
 | Rinnovo | "Sliding": `idle_expires_at` si aggiorna al massimo una volta ogni 10 minuti | uguale |
 | Elevazione per le azioni sensibili | 10 minuti dopo la riautenticazione (password + TOTP) | uguale |
 
@@ -806,7 +806,7 @@ Esempio, **T3 Auth backend**:
 | Account | Creati **dall'admin** con password temporanea; **cambio password obbligatorio al primo login** |
 | Password dimenticata | Reset dall'admin con nuova password temporanea. Nessuna email raccolta |
 | 2FA | **Obbligatoria per gli admin**; facoltativa per gli utenti, con **promemoria** finché non la attivano |
-| Sessioni | Utente: 14 giorni di inattività, massimo 30. Admin: 30 minuti, massimo 12 ore. Riautenticazione valida 10 minuti |
+| Sessioni | Utente: 14 giorni di inattività, massimo 30. Admin: per ora uguale (era 30 minuti, massimo 12 ore; da rivalutare a fine programma). Riautenticazione valida 10 minuti |
 | Admin e dati degli utenti | **Sola lettura** dei luoghi altrui, con audit di ogni accesso. Nessuna modifica, nessuna impersonazione |
 | Cancellazione di un utente | Disattivazione immediata, cancellazione definitiva dopo 30 giorni, annullabile nel frattempo |
 | Reset 2FA | Procedura tracciata: riautenticazione dell'admin, motivo, revoca delle sessioni, nuova configurazione |
@@ -1002,3 +1002,14 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Download e ripristino dal NAS:** se il file locale non c'è più, si usa una copia verificata su un NAS attivo, scaricata in una cartella temporanea e controllata con l'SHA-256 prima di tutto il resto.
 - **Prova della connessione:** accesso, creazione delle cartelle mancanti, scrittura, rilettura e cancellazione di un file di prova entro 10 secondi; l'esito resta sulla destinazione e va nel registro (mai la password).
 - **Sviluppo e test:** NAS di prova Samba in Docker (`pnpm nas:up`, profilo `nas`); su Windows smbclient gira dentro il container (`SMB_TOOLS_DOCKER`, vietato in produzione). In CI un container Samba e il pacchetto smbclient; la password di prova contiene spazi e simboli apposta.
+
+### 22.14 PWA, accessibilità e responsive (16/12/2026)
+- **Service worker:** `vite-plugin-pwa` (Workbox, solo in build), `generateSW` con `registerType: 'prompt'`. Precache dell'app shell (JS, CSS, HTML, icone, font); `navigateFallback` su `index.html` tranne `/api`, `/healthz`, `/readyz`; nessuna cache a runtime, quindi le risposte delle API (dati privati) non vengono mai salvate. `cleanupOutdatedCaches`. Registrazione con `workbox-window` in `src/client/lib/pwa.ts`, solo nella build di produzione.
+- **Manifest:** `id`, `start_url` e `scope` relativi (`/`), `display: standalone`, icone 192, 512 e maskable 512. Nessun dominio, controllato anche in e2e.
+- **Cache HTTP:** `/assets/*` (nomi con hash) immutabili per un anno; tutti gli altri file statici (`sw.js`, manifest, icone, `index.html`) `no-cache`, così una release viene vista subito.
+- **Aggiornamento:** toast persistente "Nuova versione disponibile → Aggiorna"; si applica solo al clic (mai mentre si scrive), altrimenti alla prossima apertura a freddo. Controllo ogni ora e quando l'header `X-App-Version` di una risposta API è diverso dalla versione del client (`__APP_VERSION__`).
+- **Offline:** riga "Sei offline" nella regione di stato riservata; avvio senza rete: l'app shell si apre dalla cache e mostra "Sei offline", poi riprova da sola quando torna la connessione.
+- **Installazione:** scheda "Installa l'app" in Impostazioni con il prompt del browser (Chromium); su iPhone e iPad i passi Condividi → Aggiungi alla schermata Home; nascosta se l'app è già installata o il browser non lo permette.
+- **Accessibilità (WCAG 2.2 AA):** audit automatico in e2e (`tests/e2e/a11y.spec.ts`) con le regole axe A/AA di WCAG 2.0, 2.1 e 2.2 su tutte le schermate in tema chiaro, scuro e alto contrasto, e su tutti i 10 colori principali; riflusso a 320 px con il testo più grande; focus mai coperto dalla barra in basso; link "Vai al contenuto". I controlli automatici coprono solo una parte di WCAG: tastiera e lettore di schermo restano da provare a mano.
+- **Sessione admin:** per ora uguale a quella degli utenti (14 giorni di inattività, 30 al massimo), da rivalutare a fine programma (§ 9).
+- **Dati finti:** `pnpm dev:seed` riempie il database di sviluppo (solo locale) con utenti e luoghi inventati.

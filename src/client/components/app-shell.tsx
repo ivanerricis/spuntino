@@ -2,8 +2,10 @@ import { GearSix } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
+import { useOnline } from '@/lib/pwa';
 import { cn } from '@/lib/utils';
 import { MainNav } from './main-nav';
+import { OfflineNotice } from './pwa-update';
 
 function Brand() {
   const { t } = useTranslation();
@@ -28,8 +30,17 @@ function Brand() {
  */
 export function AppShell({ children, status }: { children: ReactNode; status?: ReactNode }) {
   const { t } = useTranslation();
+  const online = useOnline();
+  const message = status ?? (online ? null : <OfflineNotice />);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
+      {/* First stop for keyboard users (WCAG 2.4.1): straight to the page content, past the navigation. */}
+      <a
+        href="#main"
+        className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground outline-none focus-visible:translate-y-0 focus-visible:ring-3 focus-visible:ring-ring/60 motion-safe:transition-transform"
+      >
+        {t('nav.skipToContent')}
+      </a>
       <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r px-4 py-5 lg:flex">
         <Brand />
         <MainNav variant="side" />
@@ -57,11 +68,15 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
           aria-live="polite"
           aria-label={t('status.region')}
           data-testid="status-region"
-          className={cn('mx-4 flex items-center text-sm sm:mx-6 lg:mx-10', status ? 'h-10' : 'h-2 lg:h-10')}
+          className={cn('mx-4 flex items-center text-sm sm:mx-6 lg:mx-10', message ? 'h-10' : 'h-2 lg:h-10')}
         >
-          {status}
+          {message}
         </div>
-        <main className="flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pb-10">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-10 lg:pb-10"
+        >
           <div className="mx-auto w-full max-w-3xl">{children}</div>
         </main>
       </div>

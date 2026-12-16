@@ -378,11 +378,12 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                     </ul>
                   ) : null}
                 </div>
+                {/* Side by side when they fit; wrapped on narrow phones with very large text. */}
                 {r.available ? (
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     <Button
                       variant="outline"
-                      className="h-11 flex-1 sm:flex-none"
+                      className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
                       aria-label={t('admin.backup.downloadLabel', { date })}
                       disabled={download.isPending}
                       onClick={() => download.mutate(r.id)}
@@ -392,7 +393,7 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                     </Button>
                     <Button
                       variant="outline"
-                      className="h-11 flex-1 sm:flex-none"
+                      className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
                       aria-label={t('admin.backup.restoreLabel', { date })}
                       disabled={data.running}
                       onClick={() => setRestoring(r)}

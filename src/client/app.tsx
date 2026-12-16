@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { AppShell } from '@/components/app-shell';
 import { AuthGate } from '@/components/auth/auth-gate';
+import { UpdatePrompt } from '@/components/pwa-update';
 import { RestoreWatcher } from '@/components/restore-watcher';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -75,6 +76,7 @@ export function App() {
         </BrowserRouter>
         {/* Outside the gate: a restore signs everybody out while it is being followed. */}
         <RestoreWatcher />
+        <UpdatePrompt />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

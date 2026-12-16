@@ -244,7 +244,7 @@ function ActionButton({
       variant="outline"
       className={
         destructive
-          ? 'h-11 justify-start border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
+          ? 'h-11 justify-start border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive dark:bg-background dark:hover:bg-destructive/10'
           : 'h-11 justify-start'
       }
       {...props}

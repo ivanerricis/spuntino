@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 // The public domain is never configured here: it comes from APP_BASE_URL on the server at runtime.
 export default defineConfig(({ mode }) => {
@@ -9,7 +13,42 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const api = `http://127.0.0.1:${env.PORT ?? '3000'}`;
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      // Service worker and manifest (production builds only). Paths are relative: no domain anywhere.
+      VitePWA({
+        strategies: 'generateSW',
+        registerType: 'prompt',
+        injectRegister: false, // registered by src/client/lib/pwa.ts
+        manifest: {
+          id: '/',
+          name: 'Spuntino',
+          short_name: 'Spuntino',
+          description: 'I tuoi posti, assaggiati e da assaggiare.',
+          lang: 'it',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          theme_color: '#FFF8F3',
+          background_color: '#FFF8F3',
+          icons: [
+            { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+        workbox: {
+          // The app shell only. API answers are never cached (private data, and never stale).
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/, /^\/readyz$/],
+          cleanupOutdatedCaches: true,
+          runtimeCaching: [],
+        },
+      }),
+    ],
+    define: { __APP_VERSION__: JSON.stringify(version) },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src/client', import.meta.url)),

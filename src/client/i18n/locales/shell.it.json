@@ -1,5 +1,6 @@
 {
   "nav": {
+    "skipToContent": "Vai al contenuto",
     "label": "Navigazione principale",
     "places": "Luoghi",
     "toVisit": "Da visitare",
@@ -107,5 +108,19 @@
     },
     "reset": "Ripristina predefinite",
     "resetDone": "Aspetto ripristinato."
+  },
+  "pwa": {
+    "updateTitle": "Nuova versione disponibile",
+    "updateText": "Aggiorna per usarla subito, oppure si applicherà alla prossima apertura.",
+    "update": "Aggiorna",
+    "offline": "Sei offline: le modifiche si salvano quando torna la connessione.",
+    "offlineTitle": "Sei offline",
+    "offlineText": "Spuntino ha bisogno della connessione per mostrare i tuoi posti. Riprova quando sei di nuovo online.",
+    "installTitle": "Installa l'app",
+    "installText": "Aggiungi Spuntino alla schermata Home: si apre a tutto schermo, come un'app.",
+    "install": "Installa",
+    "installed": "Spuntino è installata.",
+    "iosStep1": "In Safari tocca <icon /> <strong>Condividi</strong>.",
+    "iosStep2": "Scegli <icon /> <strong>Aggiungi alla schermata Home</strong>."
   }
 }

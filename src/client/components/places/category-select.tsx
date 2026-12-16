@@ -65,7 +65,7 @@ export function CategorySelect({
         <SelectTrigger
           id={id}
           aria-required={required}
-          className="h-11 w-full flex-1 text-base"
+          className="h-11 w-full min-w-0 flex-1 text-base *:data-[slot=select-value]:truncate"
           aria-invalid={invalid}
           aria-describedby={describedBy}
         >

@@ -1,10 +1,11 @@
-import { SpinnerGap } from '@phosphor-icons/react';
+import { SpinnerGap, WifiSlash } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/auth';
+import { useOnline } from '@/lib/pwa';
 import { ChangePasswordStep, SetupTwoFactorStep } from '@/routes/auth/first-access';
 import { LoginPage } from '@/routes/auth/login';
 import { TwoFactorPage } from '@/routes/auth/two-factor';
@@ -17,6 +18,7 @@ import { WelcomeStep } from '@/routes/auth/welcome';
 export function AuthGate({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const me = useMe();
+  const online = useOnline();
   const [notice, setNotice] = useState<string>();
   const navigate = useNavigate();
   const reminded = useRef(false);
@@ -43,6 +45,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
     });
   }, [remind, t, navigate]);
 
+  // Back online after an offline start: try again without waiting for a tap.
+  const failed = me.isError;
+  const refetch = me.refetch;
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    if (failed && online && !wasOnline.current) void refetch();
+    wasOnline.current = online;
+  }, [failed, online, refetch]);
+
   if (me.isPending) {
     return (
       <div className="grid min-h-dvh place-items-center" role="status" aria-label={t('auth.ui.loading')}>
@@ -51,10 +62,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (me.isError) {
+    // Offline the app shell still opens (service worker), but nothing can be shown without the server.
     return (
       <div className="grid min-h-dvh place-items-center px-4">
         <div className="max-w-sm space-y-4 text-center">
-          <p role="alert">{t('auth.ui.serverDown')}</p>
+          {online ? (
+            <p role="alert">{t('auth.ui.serverDown')}</p>
+          ) : (
+            <div role="alert" className="space-y-2">
+              <WifiSlash aria-hidden weight="duotone" className="mx-auto size-12 text-primary" />
+              <h1 className="font-heading text-xl font-semibold">{t('pwa.offlineTitle')}</h1>
+              <p className="text-muted-foreground">{t('pwa.offlineText')}</p>
+            </div>
+          )}
           <Button className="h-11" onClick={() => void me.refetch()}>
             {t('auth.ui.retry')}
           </Button>

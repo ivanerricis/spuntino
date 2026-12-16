@@ -1,5 +1,6 @@
 import type { ApiError } from '@shared/api-types';
-import { REQUEST_ID_HEADER } from '@shared/constants';
+import { REQUEST_ID_HEADER, VERSION_HEADER } from '@shared/constants';
+import { noteServerVersion } from './pwa';
 
 /** Error thrown by apiFetch; carries the request id to show in error toasts. */
 export class ApiRequestError extends Error {
@@ -48,6 +49,7 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
       ...init.headers,
     },
   });
+  noteServerVersion(res.headers.get(VERSION_HEADER));
   if (!res.ok) throw await errorFrom(res);
   // 204 No Content (logout, revoke…): nothing to parse.
   if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
