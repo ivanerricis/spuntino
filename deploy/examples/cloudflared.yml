@@ -1,4 +1,6 @@
 # Cloudflare Tunnel (optional): no open ports, Cloudflare handles TLS.
+# The simplest way: install.sh --cloudflare-tunnel creates all of this by itself. The steps below are for a
+# tunnel you set up by hand.
 # Install Spuntino with: install.sh --domain spuntino.example.org --proxy none --cloudflare
 # (TRUST_PROXY=cloudflare: the app reads the client address from CF-Connecting-IP, only from the local tunnel).
 #
