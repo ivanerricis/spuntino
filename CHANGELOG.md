@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+
+- **Installazione con Cloudflare Tunnel in un passo:** `install.sh` chiede come si raggiunge l'app e, scegliendo Cloudflare (o con `--cloudflare-tunnel`), installa `cloudflared`, fa autorizzare il dominio nel browser, crea il tunnel, il **record DNS** e il servizio. Nessun token da copiare e nessuna porta da aprire; l'autorizzazione dell'account non resta sul server.
+- **Installazione con un comando:** `get.sh`, allegato a ogni release, scarica l'ultima versione, ne verifica il checksum e avvia `install.sh`: `wget https://github.com/ivanerricis/spuntino/releases/latest/download/get.sh` e poi `sudo bash get.sh`.
+- `spuntino doctor` controlla anche il tunnel Cloudflare: servizio `cloudflared` attivo e tunnel che punta al dominio di `APP_BASE_URL` e alla porta dell'app.
+
+### Modificato
+
+- Con `--cloudflare` lo script non installa più Caddy, che dietro il tunnel non serve (prima bisognava aggiungere `--proxy none`).
+
 ## [1.0.0] - 2026-12-16
 Prima versione stabile: contiene tutto quello delle due versioni candidate (rc.1 e rc.2), più le correzioni qui sotto. Si installa con `install.sh` e si aggiorna con `update.sh`, senza indicare la versione.
 

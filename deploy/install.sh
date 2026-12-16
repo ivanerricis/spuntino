@@ -2,7 +2,7 @@
 # Installs Spuntino on Debian 13 (also works on Ubuntu 24.04): PostgreSQL on the same machine,
 # systemd service, CLI, and optionally Caddy (HTTPS), firewall, clock sync and automatic security updates.
 #
-#   sudo ./install.sh                                    asks for everything it needs
+#   sudo ./install.sh                                    asks for everything it needs (also how the app is reached)
 #   sudo ./install.sh --domain spuntino.example.org --admin mario --yes
 #
 # Options:
@@ -11,9 +11,11 @@
 #                        otherwise the latest one on GitHub)
 #   --sums FILE          SHA256SUMS for a local archive
 #   --repo OWNER/NAME    GitHub repository of the releases (default ivanerricis/spuntino)
-#   --proxy caddy|none   caddy (default) or none (Nginx, Cloudflare Tunnel: see docs/installazione.md)
+#   --proxy caddy|none   caddy (default with --yes) or none (Nginx, your own Caddy: see docs/installazione.md)
 #   --tls auto|internal  certificate: auto = Let's Encrypt (default), internal = Caddy's own CA (LAN, tests)
-#   --cloudflare         the app is reached through a Cloudflare Tunnel (TRUST_PROXY=cloudflare, no ports opened)
+#   --cloudflare         the app is reached through a Cloudflare Tunnel you set up yourself (TRUST_PROXY=cloudflare)
+#   --cloudflare-tunnel  also set up that tunnel: installs cloudflared, asks you to authorise the domain in the
+#                        browser, creates the tunnel, its DNS record and the service (implies --proxy none)
 #   --firewall | --no-firewall    ufw: deny incoming, SSH from the LAN, 80/443 for Caddy (default: ask)
 #   --ssh-from CIDR      networks allowed to SSH, comma separated (default: the network you are connected from)
 #   --no-system-tweaks   skip clock sync and unattended-upgrades
@@ -24,7 +26,7 @@ here="$(dirname "$(readlink -f "$0")")"
 # shellcheck source=deploy/lib.sh
 . "$here/lib.sh"
 
-domain="" release="" sums="" proxy=caddy tls=auto cloudflare=0 firewall=ask ssh_from="" tweaks=1 admin=admin yes=0
+domain="" release="" sums="" proxy="" tls=auto cloudflare=0 tunnel=0 firewall=ask ssh_from="" tweaks=1 admin=admin yes=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) domain="${2:?}"; shift 2 ;;
@@ -34,6 +36,7 @@ while [ $# -gt 0 ]; do
     --proxy) proxy="${2:?}"; shift 2 ;;
     --tls) tls="${2:?}"; shift 2 ;;
     --cloudflare) cloudflare=1; shift ;;
+    --cloudflare-tunnel) cloudflare=1 tunnel=1; shift ;;
     --firewall) firewall=yes; shift ;;
     --no-firewall) firewall=no; shift ;;
     --ssh-from) ssh_from="${2:?}"; shift 2 ;;
@@ -62,6 +65,25 @@ case "${ID:-}" in
   debian | ubuntu) ;;
   *) warn "sistema non provato ($PRETTY_NAME): lo script è pensato per Debian 13" ;;
 esac
+# How the app is reached: asked when no option says it (Cloudflare is a choice, never a requirement).
+if [ -z "$proxy" ] && [ "$cloudflare" -eq 0 ] && [ "$yes" -eq 0 ] && [ -t 0 ]; then
+  echo "Come si raggiunge Spuntino da fuori?"
+  echo "  1) Cloudflare Tunnel: nessuna porta da aprire; il dominio deve essere su Cloudflare."
+  echo "     Lo script crea da solo tunnel e record DNS (ti chiede solo di autorizzare il dominio nel browser)."
+  echo "  2) Caddy con le porte 80 e 443 aperte sul router (certificato Let's Encrypt)."
+  echo "  3) Un proxy che configuri tu (Nginx, Caddy a mano, VPN): vedi docs/installazione.md."
+  case "$(ask "Scelta" "2")" in
+    1) cloudflare=1 tunnel=1 ;;
+    2) proxy=caddy ;;
+    3) proxy=none ;;
+    *) die "scelta non valida" ;;
+  esac
+fi
+# Behind Cloudflare the tunnel talks to the app directly: no Caddy unless asked for explicitly.
+if [ -z "$proxy" ]; then
+  if [ "$cloudflare" -eq 1 ]; then proxy=none; else proxy=caddy; fi
+fi
+[ "$tunnel" -eq 1 ] && proxy=none
 [[ "$proxy" =~ ^(caddy|none)$ ]] || die "--proxy deve essere caddy o none"
 [[ "$tls" =~ ^(auto|internal)$ ]] || die "--tls deve essere auto o internal"
 [[ "$admin" =~ ^[a-z0-9._-]{3,32}$ ]] || die "nome admin non valido: 3-32 caratteri tra a-z, 0-9, punto, trattino e underscore"
@@ -73,7 +95,9 @@ domain="${domain%%/*}"
 [[ "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || die "nome di dominio non valido: $domain"
 
 if [ "$firewall" = ask ]; then
-  case "$(ask "Configurare il firewall ufw (in ingresso solo SSH dalla LAN e HTTPS)? s/n" "s")" in
+  incoming="solo SSH dalla LAN e HTTPS"
+  [ "$proxy" = caddy ] || incoming="solo SSH dalla LAN"
+  case "$(ask "Configurare il firewall ufw (in ingresso $incoming)? s/n" "s")" in
     s | S | si | sì | y | yes) firewall=yes ;;
     *) firewall=no ;;
   esac
@@ -218,6 +242,14 @@ if [ "$proxy" = caddy ]; then
   fi
 fi
 
+# --- Cloudflare Tunnel ----------------------------------------------------------------------------------
+if [ "$tunnel" -eq 1 ]; then
+  # shellcheck source=deploy/cloudflare-tunnel.sh
+  . "$here/cloudflare-tunnel.sh"
+  port="$(env_value PORT)"
+  setup_cloudflare_tunnel "$domain" "${port:-3000}"
+fi
+
 # --- Firewall ------------------------------------------------------------------------------------------
 if [ "$firewall" = yes ]; then
   say "Configuro il firewall"
@@ -263,4 +295,6 @@ say "Spuntino $version è installato: https://$domain"
 echo "  - Conserva una copia di APP_SECRET_KEY (sudo grep APP_SECRET_KEY $ENV_FILE) in un posto sicuro."
 [ "$proxy" = caddy ] && [ "$tls" = auto ] && [ "$cloudflare" -eq 0 ] &&
   echo "  - Il dominio deve puntare a questo server e le porte 80/443 devono arrivarci (certificato Let's Encrypt)."
+[ "$tunnel" -eq 1 ] &&
+  echo "  - Il traffico arriva dal tunnel Cloudflare: nessuna porta da aprire sul router."
 echo "  - Aggiornamenti: sudo $CURRENT/deploy/update.sh"

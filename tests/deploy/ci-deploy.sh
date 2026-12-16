@@ -31,6 +31,7 @@ tar -xzf "$archive" -C "$work"
 sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --admin ciadmin --yes |
   tee "$work/install.log"
 [ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "symlink current"
+[ -f "/opt/spuntino/releases/$version/deploy/cloudflare-tunnel.sh" ] || fail "cloudflare-tunnel.sh manca nella release"
 [ "$(sudo stat -c '%U:%G %a' /etc/spuntino/app.env)" = "root:spuntino 640" ] || fail "permessi di app.env"
 [ "$(stat -c '%U' "/opt/spuntino/releases/$version/dist/server/main.js")" = root ] || fail "il codice deve essere di root"
 password="$(sed -n 's/^Password temporanea: //p' "$work/install.log")"

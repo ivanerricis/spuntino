@@ -7,7 +7,7 @@ import { keyFromBase64 } from '../server/auth/secret-box';
 import { UserCommandError, createAdmin, resetPassword } from '../server/auth/users';
 import { BackupService } from '../server/backup/service';
 import { BackupError } from '../server/backup/tools';
-import { clockCheck, databaseChecks, folderChecks, formatChecks, toolChecks, type Check } from './doctor';
+import { clockCheck, databaseChecks, folderChecks, formatChecks, toolChecks, tunnelChecks, type Check } from './doctor';
 import { ConfigError, loadConfig } from '../server/config';
 import { createDatabase } from '../server/db/client';
 import { runMigrations } from '../server/db/migrate';
@@ -208,7 +208,7 @@ async function doctorCommand(): Promise<void> {
     serverMajor = db.serverMajor;
   } else checks.push({ name: 'database', status: 'fail', detail: 'DATABASE_URL non impostata' });
   if (!config.PG_TOOLS_DOCKER) checks.push(...toolChecks(undefined, serverMajor));
-  checks.push(...folderChecks(config), clockCheck());
+  checks.push(...folderChecks(config), clockCheck(), ...tunnelChecks(config));
   console.log(formatChecks(checks));
   if (checks.some((c) => c.status === 'fail')) process.exitCode = 1;
 }
@@ -220,7 +220,7 @@ Uso: spuntino <comando>
 
 Comandi:
   version                          mostra la versione installata
-  doctor                           controlla database, migrazioni, strumenti di backup, cartelle e orologio
+  doctor                           controlla database, migrazioni, strumenti di backup, cartelle, orologio e tunnel
   db migrate                       applica le migrazioni del database
   admin create <utente>            crea un amministratore con password temporanea (mostrata una sola volta)
   admin reset-password <utente>    nuova password temporanea, sessioni revocate

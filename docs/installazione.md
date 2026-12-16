@@ -14,12 +14,12 @@ Lo script installa da solo il resto: PostgreSQL 17, Caddy, gli strumenti dei bac
 
 ## 2. Come raggiungere l'app
 
-Scegli prima come l'app sarà raggiungibile: cambia un'opzione dell'installazione.
+Scegli prima come l'app sarà raggiungibile: `install.sh` te lo chiede, oppure lo dici con un'opzione.
 
 | Modo | Quando sceglierlo | Opzioni di `install.sh` |
 |---|---|---|
 | **Caddy con porte aperte** (consigliato) | Hai un IP pubblico e puoi aprire le porte 80 e 443 sul router | nessuna (predefinito) |
-| **Cloudflare Tunnel** | Il dominio è su Cloudflare, oppure il provider usa CGNAT e le porte in ingresso non funzionano | `--proxy none --cloudflare` |
+| **Cloudflare Tunnel** | Il dominio è su Cloudflare, oppure il provider usa CGNAT e le porte in ingresso non funzionano | `--cloudflare-tunnel` (tunnel e DNS creati dallo script) |
 | **Solo rete locale** | Nessun accesso da fuori (o solo tramite VPN, es. WireGuard o Tailscale) | vedi § 2.3 |
 | **Nginx** | Hai già Nginx sul server | `--proxy none` |
 
@@ -35,11 +35,21 @@ La porta 80 resta aperta: serve per il certificato e per il redirect.
 
 ### 2.2 Cloudflare Tunnel
 
-Nessuna porta aperta: il traffico arriva tramite il tunnel, che parte dalla VM.
+Nessuna porta aperta sul router: il traffico arriva tramite il tunnel, che parte dalla VM. Cloudflare gestisce anche il certificato.
 
-1. Installa con `--proxy none --cloudflare` (§ 3): l'app ascolta solo su `127.0.0.1:3000`.
-2. Installa `cloudflared` seguendo la [guida di Cloudflare](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/), poi crea il tunnel e la sua configurazione. C'è un esempio commentato in `deploy/examples/cloudflared.yml`.
-3. Facoltativo: Cloudflare Access come livello di accesso in più.
+**Serve solo:** il dominio aggiunto al tuo account Cloudflare (con i nameserver di Cloudflare). Il record DNS **non** va creato: lo crea lo script.
+
+1. Lancia `install.sh` (§ 3) e alla domanda "Come si raggiunge Spuntino da fuori?" scegli **1) Cloudflare Tunnel**. Senza domande: `--cloudflare-tunnel`.
+2. Lo script installa `cloudflared` e mostra un link: aprilo nel browser del PC, accedi a Cloudflare e scegli il dominio. Lo script va avanti da solo.
+3. Crea il tunnel `spuntino-<dominio>`, il record DNS del dominio verso il tunnel e il servizio `cloudflared`, poi controlla che `https://il-tuo-dominio` risponda.
+
+Cosa resta sul server: `/etc/cloudflared/config.yml` e le credenziali del solo tunnel (`/etc/cloudflared/<ID>.json`, leggibili solo da root). L'autorizzazione dell'account, che permetterebbe di creare tunnel e record su tutto il dominio, viene cancellata subito dopo l'uso.
+
+Se il nome ha già un record A, AAAA o CNAME, lo script si ferma senza toccarlo: cancellalo nel pannello DNS di Cloudflare e rilancia `install.sh` (il tunnel già creato viene riusato).
+
+**Tunnel creato a mano:** installa con `--cloudflare` (l'app ascolta su `127.0.0.1:3000`, senza Caddy) e configura `cloudflared` da te. C'è un esempio commentato in `deploy/examples/cloudflared.yml`.
+
+Facoltativo: Cloudflare Access come livello di accesso in più.
 
 ### 2.3 Solo rete locale
 
@@ -57,7 +67,16 @@ Due regole importanti, già nell'esempio:
 
 ## 3. Installazione
 
-Sul server, scarica l'ultima release da GitHub (sostituisci la versione con quella più recente della [pagina delle release](https://github.com/ivanerricis/spuntino/releases)):
+Sul server bastano due comandi: `get.sh` scarica l'ultima release, ne verifica il checksum e avvia `install.sh`, che chiede quello che manca.
+
+```sh
+wget https://github.com/ivanerricis/spuntino/releases/latest/download/get.sh
+sudo bash get.sh
+```
+
+Le opzioni di `install.sh` (§ 3.2) si passano a `get.sh`, per esempio con Cloudflare: `sudo bash get.sh --domain spuntino.esempio.it --cloudflare-tunnel`. Con `--version vX.Y.Z` installa una versione precisa. Se manca `curl`, `get.sh` lo installa.
+
+A mano, passo per passo (sostituisci la versione con quella più recente della [pagina delle release](https://github.com/ivanerricis/spuntino/releases)):
 
 ```sh
 V=v1.0.0
@@ -70,7 +89,7 @@ sudo ./spuntino-$V-linux-x64/deploy/install.sh --domain spuntino.esempio.it
 
 Facoltativo: ogni archivio ha un'attestazione di provenienza firmata da GitHub Actions. Con la CLI `gh` installata, la verifichi con `gh attestation verify spuntino-$V-linux-x64.tar.gz --repo ivanerricis/spuntino`.
 
-Lo script chiede quello che manca e si può rieseguire: non sovrascrive la configurazione né la chiave.
+Lo script chiede quello che manca (come si raggiunge l'app, dominio, firewall) e si può rieseguire: non sovrascrive la configurazione, la chiave né un tunnel già configurato. Con Cloudflare: `sudo ./spuntino-$V-linux-x64/deploy/install.sh --domain spuntino.esempio.it --cloudflare-tunnel`.
 
 ### 3.1 Cosa fa
 
@@ -90,9 +109,10 @@ Lo script chiede quello che manca e si può rieseguire: non sovrascrive la confi
 |---|---|
 | `--domain NOME` | Nome di dominio dell'app (obbligatorio, chiesto se manca) |
 | `--admin NOME` | Nome del primo amministratore (predefinito `admin`) |
-| `--proxy caddy\|none` | `none` per Nginx, Cloudflare Tunnel o un Caddy configurato a mano |
+| `--proxy caddy\|none` | `none` per Nginx o un Caddy configurato a mano |
 | `--tls internal` | Certificato della CA interna di Caddy invece di Let's Encrypt (solo LAN, § 2.3 b) |
-| `--cloudflare` | L'app è dietro un Cloudflare Tunnel: `TRUST_PROXY=cloudflare`, nessuna porta aperta |
+| `--cloudflare-tunnel` | Crea e avvia il Cloudflare Tunnel, con il record DNS (§ 2.2) |
+| `--cloudflare` | L'app è dietro un Cloudflare Tunnel che configuri tu: `TRUST_PROXY=cloudflare`, senza Caddy |
 | `--firewall` / `--no-firewall` | Configura o salta `ufw` (predefinito: lo chiede) |
 | `--ssh-from RETI` | Reti da cui consentire SSH, separate da virgole (predefinito: la rete da cui sei collegato) |
 | `--no-system-tweaks` | Non tocca orologio e aggiornamenti automatici |
@@ -169,7 +189,7 @@ Se manca il backup, lo script si ferma. In quel caso scegli tu un backup da `sud
 
 Il dominio si cambia **solo dalla configurazione**. Una schermata dell'app che cambia il dominio rischierebbe di chiudere fuori tutti in caso di errore, e il dominio dipende comunque da DNS e proxy.
 
-1. **DNS:** crea il record del nuovo dominio: `A`/`AAAA`, oppure un nuovo hostname nell'ingress del tunnel Cloudflare.
+1. **DNS:** crea il record del nuovo dominio: `A`/`AAAA`. Con il tunnel creato dallo script: `sudo cloudflared tunnel login`, poi `sudo cloudflared tunnel route dns <ID> nuovo-dominio` (l'ID è in `/etc/cloudflared/config.yml`), cambia `hostname` nello stesso file, `sudo systemctl restart cloudflared` e infine `sudo rm /root/.cloudflared/cert.pem`.
 2. **Proxy:** in `/etc/caddy/Caddyfile` sostituisci il nome (`sudo systemctl reload caddy`), oppure cambia `server_name` e certificato in Nginx. Con Cloudflare il certificato è automatico.
 3. **App:** cambia `APP_BASE_URL` in `/etc/spuntino/app.env` e riavvia (`sudo systemctl restart spuntino`). Origini consentite, link assoluti e intestazioni derivano tutti da qui.
 4. Facoltativo: un redirect 301 dal vecchio dominio al nuovo per un periodo di transizione.
