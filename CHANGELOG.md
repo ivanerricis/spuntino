@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.0.1] - 2026-12-16
+Installazione più semplice, soprattutto con Cloudflare: un comando, e tunnel e record DNS li crea lo script.
+
+### Note di migrazione
+- Nessuna: niente migrazioni del database e niente variabili nuove rispetto alla 1.0.0.
+
 ### Aggiunto
 
 - **Installazione con Cloudflare Tunnel in un passo:** `install.sh` chiede come si raggiunge l'app e, scegliendo Cloudflare (o con `--cloudflare-tunnel`), installa `cloudflared`, fa autorizzare il dominio nel browser, crea il tunnel, il **record DNS** e il servizio. Nessun token da copiare e nessuna porta da aprire; l'autorizzazione dell'account non resta sul server.
