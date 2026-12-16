@@ -2,7 +2,11 @@
 
 # Spuntino
 
+[![CI](https://github.com/ivanerricis/spuntino/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ivanerricis/spuntino/actions/workflows/ci.yml)
 [![Copertura dei test](https://codecov.io/gh/ivanerricis/spuntino/graph/badge.svg)](https://codecov.io/gh/ivanerricis/spuntino)
+[![Ultima versione](https://img.shields.io/github/v/release/ivanerricis/spuntino?include_prereleases&sort=semver&label=versione)](https://github.com/ivanerricis/spuntino/releases)
+[![Licenza AGPL-3.0](https://img.shields.io/github/license/ivanerricis/spuntino?label=licenza)](LICENSE)
+[![Node 24+](https://img.shields.io/badge/node-%3E%3D24-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
 **I tuoi posti, assaggiati e da assaggiare.** Spuntino è una PWA self-hosted per salvare luoghi di interesse, a partire da dove mangiare. Ogni luogo ha una categoria, un voto da 1 a 5, una recensione e uno stato: "da visitare" o "visitato". È installabile su telefono e desktop, gira su una piccola macchina Debian (ad esempio una VM su Proxmox) e funziona con o senza Cloudflare.
 
