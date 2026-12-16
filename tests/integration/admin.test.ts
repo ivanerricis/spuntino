@@ -249,12 +249,14 @@ describe.skipIf(!testDatabaseUrl)('admin area', { timeout: 30_000 }, () => {
       tileUrl: 'https://tiles.example.org/tile.png',
     });
     expect(noPlaceholders.body.error?.fields).toEqual({ tileUrl: 'admin.errors.tile_placeholders' });
-    const ok = await admin.agent.put<{ geocodingEnabled: boolean }>('/api/admin/settings/maps', {
+    // A field no other test file changes: maps.test.ts toggles geocodingEnabled on the same database, in parallel.
+    const attribution = `© Test ${Date.now()}`;
+    const ok = await admin.agent.put<{ attribution: string }>('/api/admin/settings/maps', {
       ...current.body,
-      geocodingEnabled: false,
+      attribution,
     });
-    expect(ok.body.geocodingEnabled).toBe(false);
-    expect(await lastAudit('maps.configured', admin.id)).toMatchObject({ metadata: { changed: ['geocodingEnabled'] } });
+    expect(ok.body.attribution).toBe(attribution);
+    expect(await lastAudit('maps.configured', admin.id)).toMatchObject({ metadata: { changed: ['attribution'] } });
     await admin.agent.put('/api/admin/settings/maps', current.body);
   });
 
