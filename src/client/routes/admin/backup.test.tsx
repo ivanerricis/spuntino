@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import type { Me } from '@shared/auth';
 import type { BackupDestinationDto, BackupOverview, BackupRunDto } from '@shared/backup';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -12,6 +13,8 @@ beforeAll(() => {
   initI18n('it');
 });
 afterEach(() => {
+  // Toasts live outside the rendered tree: clear them so they don't leak into the next test.
+  act(() => toast.dismiss());
   stopRestoreWatch();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -348,10 +351,12 @@ describe('backup page: outcomes and errors', () => {
       'PUT /api/admin/backups/settings': () => err(404, 'not_found'),
       [`POST /api/admin/backups/${RUN_OK.id}/download`]: () => err(404, 'not_found'),
     });
+    const message = 'Non trovato: forse è stato eliminato.';
     await user.click(await screen.findByRole('button', { name: 'Salva' }));
-    expect(await screen.findByText('Non trovato: forse è stato eliminato.')).toBeInTheDocument();
+    // Toasts may be announced more than once (visible toast and live region): count, don't expect one.
+    const afterSave = (await screen.findAllByText(message)).length;
     await user.click(screen.getByRole('button', { name: /Scarica il backup/ }));
-    await waitFor(() => expect(screen.getAllByText('Non trovato: forse è stato eliminato.')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThan(afterSave));
   });
 
   it('turning automatic backups off saves the switch, and the next run line goes away', async () => {
