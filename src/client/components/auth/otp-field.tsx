@@ -81,8 +81,8 @@ export function OtpField({ id, label, hint, error, disabled, autoFocus, onComple
           error && 'border-destructive',
         )}
       />
-      {/* Reserved line: an error never pushes the layout down. */}
-      <p id={errorId} role="alert" className="h-5 truncate text-sm text-destructive">
+      {/* Reserved line: a one-line error never pushes the layout down (a longer one wraps rather than being cut). */}
+      <p id={errorId} role="alert" className="min-h-5 text-sm text-destructive">
         {error ?? ''}
       </p>
     </div>

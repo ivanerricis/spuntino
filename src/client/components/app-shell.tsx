@@ -81,7 +81,10 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
         </main>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-[max(0.25rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden">
+      <div
+        data-bottom-nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-[max(0.25rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden"
+      >
         <MainNav variant="bottom" />
       </div>
     </div>
