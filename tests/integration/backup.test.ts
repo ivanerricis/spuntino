@@ -131,11 +131,13 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
 
   it('keeps only the newest N backups', async () => {
     await service.saveSettings({ enabled: false, frequency: 'daily', timeLocal: '03:30', weekday: null, keepLast: 2 });
+    // Back to back, often within one second: names have one-second resolution, yet each needs its own file.
+    const names = new Set<string | null>();
     for (let i = 0; i < 2; i++) {
       const { done } = await service.backup({ trigger: 'manual' });
-      await done;
-      await new Promise((r) => setTimeout(r, 1100)); // file names have one-second resolution
+      names.add((await done).fileName);
     }
+    expect(names.size).toBe(2);
     const files = (await readdir(backupDir)).filter((f) => f.endsWith('.tar.age'));
     expect(files).toHaveLength(2);
     const ok = await database.db.select().from(backupRuns).where(eq(backupRuns.status, 'success'));

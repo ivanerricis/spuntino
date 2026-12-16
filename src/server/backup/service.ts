@@ -617,6 +617,24 @@ export class BackupService {
   }
 
   /** Runs inside the lock. Never throws: the outcome is written to backup_runs and the audit log. */
+  /**
+   * Names have one-second resolution: two backups in the same second (a manual one right after another, the
+   * safety copy of a restore) would share a file, and retention or the NAS would then lose both. Moves on by a
+   * second until the name is free, here and among the runs (whose file may now be only on a NAS).
+   */
+  private async freeFileName(at: Date, trigger: BackupTrigger): Promise<string> {
+    for (let i = 0; ; i++) {
+      const name = backupFileName(new Date(at.getTime() + i * 1000), trigger);
+      if (existsSync(this.filePath(name))) continue;
+      const [taken] = await this.deps.db
+        .select({ id: backupRuns.id })
+        .from(backupRuns)
+        .where(eq(backupRuns.fileName, name))
+        .limit(1);
+      if (!taken) return name;
+    }
+  }
+
   /** `retention: false` for the safety copy of a restore: pruning then could delete the backup being restored. */
   private async performBackup(
     runId: string,
@@ -627,7 +645,7 @@ export class BackupService {
     const { backupDir, uploadsDir } = this.deps;
     const startedAt = this.now();
     const staging = path.join(backupDir, `.staging-${runId}`);
-    const fileName = backupFileName(startedAt, trigger);
+    const fileName = await this.freeFileName(startedAt, trigger);
     const finalFile = path.join(backupDir, fileName);
     const partFile = `${finalFile}.part`;
     try {
