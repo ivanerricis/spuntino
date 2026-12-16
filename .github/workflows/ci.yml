@@ -85,7 +85,7 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e --project ${{ matrix.project }}
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-${{ matrix.project }}
@@ -120,7 +120,7 @@ jobs:
       - run: bash deploy/package-release.sh
       - name: Deploy test (install.sh, Caddy, update.sh, rollback.sh)
         run: bash tests/deploy/ci-deploy.sh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-linux-x64
           path: release/
