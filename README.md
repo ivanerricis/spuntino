@@ -2,6 +2,8 @@
 
 # Spuntino
 
+[![Copertura dei test](https://codecov.io/gh/ivanerricis/spuntino/graph/badge.svg)](https://codecov.io/gh/ivanerricis/spuntino)
+
 **I tuoi posti, assaggiati e da assaggiare.** Spuntino è una PWA self-hosted per salvare luoghi di interesse, a partire da dove mangiare. Ogni luogo ha una categoria, un voto da 1 a 5, una recensione e uno stato: "da visitare" o "visitato". È installabile su telefono e desktop, gira su una piccola macchina Debian (ad esempio una VM su Proxmox) e funziona con o senza Cloudflare.
 
 > **Stato:** verso la versione 1.0. Ci sono tutte le funzioni previste: accesso con verifica in due passaggi, luoghi con foto e mappa, categorie, amministrazione con registro attività, backup cifrati anche su NAS, installazione e aggiornamenti su un server. Il piano completo è in [docs/analisi.md](docs/analisi.md).

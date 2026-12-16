@@ -13,6 +13,8 @@ export default defineConfig({
   test: {
     coverage: {
       provider: 'v8',
+      // lcov for Codecov (uploaded by CI), html for reading it locally.
+      reporter: ['text', 'html', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/client/components/ui/**',

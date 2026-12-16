@@ -67,6 +67,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check:domain
       - run: pnpm test:coverage
+      # Coverage report to Codecov (CODECOV_TOKEN secret). Informational: never fails the build, also without the
+      # token (pull requests from forks).
+      - uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          fail_ci_if_error: false
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
