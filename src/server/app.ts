@@ -27,6 +27,7 @@ import type { Database } from './db/client';
 import type { AppEnv } from './http/env';
 import { ApiException, apiError, dbErrorCode, exceptionResponse } from './http/errors';
 import { apiBodyLimit, jsonOnly, originCheck } from './http/origin';
+import { releaseUrl, type UpdateChecker } from './updates';
 import { APP_VERSION } from './version';
 
 export interface AppDeps {
@@ -44,6 +45,8 @@ export interface AppDeps {
   geocodeFetch?: FetchLike;
   /** Backup service (shared with the scheduler in main.ts); created from the config when omitted. */
   backup?: BackupService;
+  /** Daily check for a newer release (main.ts starts it); none when UPDATE_CHECK_REPO is off. */
+  updates?: UpdateChecker;
 }
 
 export function createApp({
@@ -55,6 +58,7 @@ export function createApp({
   hibpFetch,
   geocodeFetch,
   backup: backupService,
+  updates,
 }: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -152,10 +156,16 @@ export function createApp({
     api.route('/admin/categories', categoryRoutes.admin);
     api.route('/profile', createProfileRoutes(deps));
     if (backup) api.route('/admin/backups', createBackupRoutes(deps, backup));
-    api.route('/admin', createAdminRoutes(deps));
+    api.route('/admin', createAdminRoutes(deps, updates));
     api.route('/', createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike) }));
   }
-  api.get('/version', (c) => c.json<VersionInfo>({ name: 'spuntino', version: APP_VERSION }));
+  api.get('/version', (c) =>
+    c.json<VersionInfo>({
+      name: 'spuntino',
+      version: APP_VERSION,
+      releaseNotesUrl: config.updateRepo ? releaseUrl(config.updateRepo, APP_VERSION) : null,
+    }),
+  );
   // Catch-all inside /api so unknown API paths never fall through to the SPA fallback.
   api.all('*', (c) => c.json(apiError('not_found', 'Risorsa non trovata', c.get('requestId')), 404));
   app.route('/api', api);

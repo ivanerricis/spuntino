@@ -46,6 +46,7 @@ import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
 import { tileOrigin } from '../maps/csp';
+import type { UpdateChecker } from '../updates';
 
 type C = Context<AppEnv>;
 const DAY_MS = 86_400_000;
@@ -56,7 +57,7 @@ const DAY_MS = 86_400_000;
  * An admin cannot lock themselves out from here (no self-disable, self-demotion or self-deletion),
  * and the last active admin can never be removed.
  */
-export function createAdminRoutes({ db, config, now }: AuthDeps) {
+export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: UpdateChecker) {
   const r = new Hono<AppEnv>();
   r.use('*', requireAuth);
 
@@ -465,6 +466,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps) {
               at: lastRun.at.toISOString(),
             }
           : null,
+      update: updates?.available() ?? null,
     });
   });
 

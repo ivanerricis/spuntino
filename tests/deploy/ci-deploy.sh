@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Deploy test on a throwaway Linux machine with systemd (GitHub runner): never run it on a real server.
+# Uses the artefact built by deploy/package-release.sh in release/ and checks, for real:
+#   install.sh (PostgreSQL, service, Caddy with HTTPS, clock, first admin), login through the proxy,
+#   backups inside the service's sandbox (pg_dump, age, tar, smbclient), update.sh with a new migration,
+#   rollback.sh with restore, and the automatic rollback when the new release does not start.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/../.."
+
+[ "${CI:-}" = true ] || {
+  echo "solo in CI: questo test installa pacchetti e servizi di sistema" >&2
+  exit 1
+}
+
+DOMAIN=spuntino.test
+work="$(mktemp -d)"
+archive="$(ls release/spuntino-v*-linux-x64.tar.gz)"
+base_name="$(basename "$archive" .tar.gz)"
+version="v$(node -p 'require("./package.json").version')"
+https() { curl -fsS -k --resolve "$DOMAIN:443:127.0.0.1" "$@"; }
+psql_app() { sudo -u spuntino psql -d spuntino -tAc "$1"; }
+step() { printf '\n\033[1;34m### %s\033[0m\n' "$*"; }
+fail() {
+  echo "FALLITO: $*" >&2
+  sudo journalctl -u spuntino -n 60 --no-pager >&2 || true
+  exit 1
+}
+
+step "Installazione da una release estratta"
+tar -xzf "$archive" -C "$work"
+sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --admin ciadmin --yes |
+  tee "$work/install.log"
+[ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "symlink current"
+[ "$(stat -c '%U:%G %a' /etc/spuntino/app.env)" = "root:spuntino 640" ] || fail "permessi di app.env"
+[ "$(stat -c '%U' "/opt/spuntino/releases/$version/dist/server/main.js")" = root ] || fail "il codice deve essere di root"
+password="$(sed -n 's/^Password temporanea: //p' "$work/install.log")"
+[ -n "$password" ] || fail "password temporanea non stampata"
+sudo systemd-analyze verify /etc/systemd/system/spuntino.service || fail "unit non valida"
+sudo systemd-analyze security spuntino --no-pager | tail -n 1
+
+step "Seconda esecuzione: non deve rompere nulla né cambiare la chiave"
+key_before="$(sudo sha256sum /etc/spuntino/app.env)"
+sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --admin ciadmin --yes >/dev/null
+[ "$(sudo sha256sum /etc/spuntino/app.env)" = "$key_before" ] || fail "app.env riscritto"
+
+step "HTTPS tramite Caddy: health, header, login"
+https "https://$DOMAIN/readyz"
+echo
+headers="$(https -D - -o /dev/null "https://$DOMAIN/")"
+grep -qi '^strict-transport-security: max-age=' <<<"$headers" || fail "HSTS mancante"
+grep -qi '^content-security-policy:' <<<"$headers" || fail "CSP mancante"
+grep -qi '^cache-control: no-cache' <<<"$headers" || fail "index.html deve essere no-cache"
+body="$(jq -nc --arg u ciadmin --arg p "$password" '{username: $u, password: $p}')"
+login="$(https -D - -o "$work/login.json" -H "Origin: https://$DOMAIN" -H 'Content-Type: application/json' \
+  --data "$body" "https://$DOMAIN/api/auth/login")" || fail "login tramite il proxy"
+grep -qi '^set-cookie: __Host-' <<<"$login" || fail "cookie __Host- mancante"
+grep -qi 'secure' <<<"$(grep -i '^set-cookie:' <<<"$login")" || fail "cookie non Secure"
+cat "$work/login.json"
+echo
+# Wrong Origin: refused (the proxy must not rewrite it).
+code="$(curl -s -k -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0.1" -H 'Origin: https://evil.test' \
+  -H 'Content-Type: application/json' --data "$body" "https://$DOMAIN/api/auth/login")"
+[ "$code" = 403 ] || fail "Origin estranea accettata ($code)"
+# The client address comes from Caddy's X-Forwarded-For: connect through the machine's own LAN address,
+# so a wrong password is recorded with that address, not with the proxy's 127.0.0.1.
+lan_ip="$(hostname -I | awk '{ print $1 }')"
+bad="$(jq -nc '{username: "ciadmin", password: "wrong password for the test"}')"
+curl -s -k -o /dev/null --resolve "$DOMAIN:443:$lan_ip" -H "Origin: https://$DOMAIN" -H 'Content-Type: application/json' \
+  --data "$bad" "https://$DOMAIN/api/auth/login"
+recorded="$(psql_app "select ip_prefix from audit_log where action = 'auth.login' and result = 'denied' order by at desc limit 1")"
+[ "$recorded" = "${lan_ip%.*}.0/24" ] || fail "indirizzo del client: atteso ${lan_ip%.*}.0/24, registrato $recorded"
+
+step "CLI e doctor"
+[ "$(sudo spuntino version)" = "${version#v}" ] || fail "spuntino version"
+sudo spuntino doctor | tee "$work/doctor.txt" || true
+for check in database migrazioni pg_dump psql age tar smbclient 'cartella foto' 'cartella backup'; do
+  grep -q "^OK   $check:" "$work/doctor.txt" || fail "doctor: $check"
+done
+spuntino version >/dev/null 2>&1 && fail "la CLI non deve girare come utente normale"
+
+step "Backup dentro la sandbox del servizio (stessa unit, ExecStart diverso)"
+cat >"$work/smb-auth" <<EOF
+username = spuntino
+password = $SMB_TEST_PASSWORD
+EOF
+sudo install -o spuntino -g spuntino -m 0600 "$work/smb-auth" /var/lib/spuntino/ci-smb-auth
+{
+  # The [Service] section of the real unit (hardening included), with oneshot commands at its end.
+  sed -e 's/^Type=simple/Type=oneshot/' -e '/^Restart/d' -e '/^ExecStart=/d' -e '/^\[Install\]/,$d' \
+    /etc/systemd/system/spuntino.service
+  echo 'ExecStart=/opt/spuntino/current/node/bin/node --env-file=/etc/spuntino/app.env dist/server/cli.js backup run'
+  echo 'ExecStart=/usr/bin/smbclient //127.0.0.1/backups -A /var/lib/spuntino/ci-smb-auth -c "put /etc/hostname ci-probe; ls ci-probe; rm ci-probe"'
+} | sudo tee /etc/systemd/system/spuntino-sandbox-test.service >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl start spuntino-sandbox-test || {
+  sudo journalctl -u spuntino-sandbox-test --no-pager >&2
+  fail "backup o smbclient bloccati dalla sandbox"
+}
+grep -q 'Backup creato' <<<"$(sudo journalctl -u spuntino-sandbox-test --no-pager)" || fail "backup nella sandbox"
+sudo rm -f /etc/systemd/system/spuntino-sandbox-test.service /var/lib/spuntino/ci-smb-auth
+sudo systemctl daemon-reload
+[ -z "$(sudo find /var/backups/spuntino /var/lib/spuntino -not -user spuntino)" ] || fail "file non dell'utente spuntino"
+
+# make_release <version> <migration sql> [broken]: a copy of the artefact with one more migration.
+make_release() {
+  local v="$1" sql="$2" broken="${3:-}" dir name tag
+  name="spuntino-v$v-linux-x64"
+  dir="$work/build-$v/$name"
+  mkdir -p "$work/build-$v"
+  tar -xzf "$archive" -C "$work/build-$v"
+  mv "$work/build-$v/$base_name" "$dir"
+  echo "$v" >"$dir/VERSION"
+  tag="0099_ci_$(echo "$v" | tr -c 'a-z0-9\n' '_')"
+  echo "$sql" >"$dir/drizzle/$tag.sql"
+  node -e '
+    const fs = require("fs"); const f = process.argv[1]; const j = JSON.parse(fs.readFileSync(f, "utf8"));
+    j.entries.push({ idx: j.entries.length, version: "7", when: Date.now(), tag: process.argv[2], breakpoints: true });
+    fs.writeFileSync(f, JSON.stringify(j, null, 2));' "$dir/drizzle/meta/_journal.json" "$tag"
+  if [ -n "$broken" ]; then
+    # Applies the migrations, then dies: /readyz never answers.
+    printf '%s\n' 'process.argv.splice(2, 0, "db", "migrate");' 'await import("./cli.js");' 'process.exit(1);' \
+      >"$dir/dist/server/main.js"
+  fi
+  tar --owner=0 --group=0 -C "$work/build-$v" -czf "$work/$name.tar.gz" "$name"
+  (cd "$work" && sha256sum "$name.tar.gz" >"SHA256SUMS-$v")
+}
+
+step "Aggiornamento con una migrazione nuova"
+
+make_release 0.99.1 'CREATE TABLE "ci_update_probe" ("id" integer);'
+sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v0.99.1-linux-x64.tar.gz" --sums "$work/SHA256SUMS-0.99.1"
+[ "$(readlink -f /opt/spuntino/current)" = /opt/spuntino/releases/v0.99.1 ] || fail "symlink dopo l'aggiornamento"
+[ "$(psql_app "select to_regclass('public.ci_update_probe') is not null")" = t ] || fail "migrazione non applicata"
+https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo l'aggiornamento"
+grep -q "	$version	v0.99.1	/var/backups/spuntino/" /opt/spuntino/update-history.tsv || fail "storico aggiornamenti"
+[ "$(psql_app "select trigger from backup_runs order by started_at desc limit 1")" = pre_update ] || fail "backup pre_update"
+
+step "Rollback manuale: ripristina il backup perché lo schema era cambiato"
+sudo /opt/spuntino/current/deploy/rollback.sh --yes
+[ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "symlink dopo il rollback"
+[ "$(psql_app "select to_regclass('public.ci_update_probe') is null")" = t ] || fail "il backup non è stato ripristinato"
+https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo il rollback"
+
+step "Rollback automatico: la nuova release applica la migrazione e poi non parte"
+make_release 0.99.2 'CREATE TABLE "ci_broken_probe" ("id" integer);' broken
+if sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v0.99.2-linux-x64.tar.gz" --sums "$work/SHA256SUMS-0.99.2"; then
+  fail "update.sh doveva fallire"
+fi
+[ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "non è tornato alla release precedente"
+[ "$(psql_app "select to_regclass('public.ci_broken_probe') is null")" = t ] || fail "database non ripristinato"
+https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo il rollback automatico"
+
+step "Checksum errato: rifiutato prima di toccare qualcosa"
+echo "0000000000000000000000000000000000000000000000000000000000000000  spuntino-v0.99.1-linux-x64.tar.gz" >"$work/bad-sums"
+out="$(sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v0.99.1-linux-x64.tar.gz" --sums "$work/bad-sums" 2>&1)" &&
+  fail "update.sh doveva rifiutare il checksum"
+printf '%s\n' "$out"
+grep -q 'checksum errato' <<<"$out" || fail "messaggio del checksum errato"
+[ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "release cambiata con checksum errato"
+
+step "Tutto a posto"

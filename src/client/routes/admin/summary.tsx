@@ -1,4 +1,14 @@
-import { Images, Lock, MapPin, ShieldWarning, Users, Notebook, Warning, type Icon } from '@phosphor-icons/react';
+import {
+  ArrowCircleUp,
+  Images,
+  Lock,
+  MapPin,
+  ShieldWarning,
+  Users,
+  Notebook,
+  Warning,
+  type Icon,
+} from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -91,6 +101,32 @@ function Summary() {
   ];
   return (
     <div className="space-y-3">
+      {s.update ? (
+        <section
+          aria-label={t('admin.summary.updateLabel')}
+          className="flex items-start gap-3 rounded-2xl border border-primary/30 bg-accent px-5 py-4"
+        >
+          <ArrowCircleUp aria-hidden weight="duotone" className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div className="min-w-0 space-y-1 text-sm">
+            <p>
+              <span className="font-medium">{t('admin.summary.updateAvailable', { version: s.update.version })}</span>{' '}
+              <a
+                href={s.update.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                {t('admin.summary.updateNotes')}
+                <span className="sr-only">{t('common.newTab')}</span>
+              </a>
+            </p>
+            <p className="text-muted-foreground">
+              {t('admin.summary.updateHowTo')}{' '}
+              <code className="font-mono break-all text-foreground">sudo /opt/spuntino/current/deploy/update.sh</code>
+            </p>
+          </div>
+        </section>
+      ) : null}
       {s.lastBackup && s.lastBackup.status !== 'success' ? (
         <div
           role="alert"

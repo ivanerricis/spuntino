@@ -19,6 +19,9 @@ const ALLOW = [
   /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/,
   // Have I Been Pwned k-anonymity range API (only 5 hex chars of the SHA-1 are sent).
   /^https:\/\/api\.pwnedpasswords\.com\/range\//,
+  // Daily update check and release links (UPDATE_CHECK_REPO, can be off): the project's releases, not this server.
+  /^https:\/\/api\.github\.com\/repos\//,
+  /^https:\/\/github\.com\/\$\{/,
 ];
 const URL_RE = /https?:\/\/[^\s'"`)<>]+/g;
 const files = [];

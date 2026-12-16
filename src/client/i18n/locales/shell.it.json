@@ -44,6 +44,7 @@
       "about": "Informazioni",
       "version": "Versione {{version}}",
       "versionError": "Impossibile leggere la versione del server.",
+      "releaseNotes": "Novità di questa versione",
       "security": "Sicurezza",
       "securityHint": "Password, verifica in due passaggi, dispositivi"
     }

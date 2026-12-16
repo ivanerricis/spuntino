@@ -42,6 +42,10 @@
       "auditEntriesDetail": "Kept for 90 days",
       "backupFailed": "The last backup failed.",
       "backupFailedLink": "Open backups",
+      "updateLabel": "Update available",
+      "updateAvailable": "Version {{version}} is available.",
+      "updateNotes": "What's new",
+      "updateHowTo": "To update, on the server:",
       "copyFailed": "The last backup was not copied to the NAS."
     },
     "users": {

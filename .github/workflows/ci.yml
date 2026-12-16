@@ -77,6 +77,39 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  deploy:
+    name: Release package, install, update, rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SMB_TEST_PASSWORD: 'nas ci%only=#;"q'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Shellcheck
+        run: shellcheck -x deploy/*.sh deploy/spuntino-cli tests/deploy/*.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Test NAS (Samba)
+        run: |
+          docker run -d --name samba -p 127.0.0.1:445:445 \
+            -e "ACCOUNT_spuntino=$SMB_TEST_PASSWORD" -e UID_spuntino=1000 \
+            -e "SAMBA_VOLUME_CONFIG_backups=[backups]; path=/shares/backups; valid users = spuntino; guest ok = no; read only = no; browseable = yes" \
+            --entrypoint /bin/sh \
+            ghcr.io/servercontainers/samba@sha256:3326cc85890a3bd02c033618f2b270e3641f20ca57322576564827423d4c45d3 \
+            -c 'mkdir -p /shares/backups && chown 1000:1000 /shares/backups && exec /container/scripts/entrypoint.sh runsvdir -P /container/config/runit'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: bash deploy/package-release.sh
+      - name: Deploy test (install.sh, Caddy, update.sh, rollback.sh)
+        run: bash tests/deploy/ci-deploy.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-linux-x64
+          path: release/
+          retention-days: 7
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

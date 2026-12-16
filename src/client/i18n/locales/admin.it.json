@@ -42,6 +42,10 @@
       "auditEntriesDetail": "Conservate 90 giorni",
       "backupFailed": "L'ultimo backup non è riuscito.",
       "backupFailedLink": "Apri i backup",
+      "updateLabel": "Aggiornamento disponibile",
+      "updateAvailable": "È disponibile la versione {{version}}.",
+      "updateNotes": "Novità",
+      "updateHowTo": "Per aggiornare, sul server:",
       "copyFailed": "L’ultimo backup non è stato copiato sul NAS."
     },
     "users": {

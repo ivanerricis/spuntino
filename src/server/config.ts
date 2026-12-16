@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
+import { DEFAULT_UPDATE_REPO } from './updates';
 
 /**
  * Runtime configuration, read once from the environment and validated.
@@ -41,6 +42,17 @@ const envSchema = z
     PG_TOOLS_DOCKER: z
       .string()
       .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'PG_TOOLS_DOCKER: nome di container non valido')
+      .optional(),
+    /**
+     * GitHub repository checked once a day for a newer release (only admins see the notice).
+     * "off" disables the check. Default: the official repository in production, off otherwise.
+     */
+    UPDATE_CHECK_REPO: z
+      .string()
+      .trim()
+      .regex(/^(|off|[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100})$/, {
+        message: 'UPDATE_CHECK_REPO: usa proprietario/repository (es. ivanerricis/spuntino) oppure off',
+      })
       .optional(),
     /** Development only: run smbclient inside this Docker container (the dev Samba, e.g. spuntino-samba-1). */
     SMB_TOOLS_DOCKER: z
@@ -99,6 +111,8 @@ export type AppConfig = Readonly<
     uploadsDir: string;
     /** Absolute path of BACKUP_DIR. */
     backupDir: string;
+    /** Repository for the update check, or null when it is off. */
+    updateRepo: string | null;
   }
 >;
 
@@ -125,6 +139,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     backupDir: path.resolve(
       data.BACKUP_DIR ?? (data.NODE_ENV === 'production' ? '/var/backups/spuntino' : 'data/backups'),
     ),
+    updateRepo:
+      data.UPDATE_CHECK_REPO === undefined
+        ? data.NODE_ENV === 'production'
+          ? DEFAULT_UPDATE_REPO
+          : null
+        : ['', 'off'].includes(data.UPDATE_CHECK_REPO)
+          ? null
+          : data.UPDATE_CHECK_REPO,
   });
 }
 

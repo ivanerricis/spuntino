@@ -1,0 +1,122 @@
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import postgres from 'postgres';
+import type { AppConfig } from '../server/config';
+import { findMigrationsDir } from '../server/db/migrate';
+
+/**
+ * `spuntino doctor`: checks the installation the way the service sees it (same configuration file):
+ * database and migrations, backup tools, writable folders and the clock, which TOTP depends on.
+ * Prints one line per check; never prints secrets.
+ */
+export type CheckStatus = 'ok' | 'warn' | 'fail';
+export interface Check {
+  name: string;
+  status: CheckStatus;
+  detail: string;
+}
+
+type Run = (command: string, args: string[]) => { status: number | null; stdout: string };
+
+const defaultRun: Run = (command, args) => {
+  const r = spawnSync(command, args, { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+  return { status: r.error ? null : r.status, stdout: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+};
+
+/** Major version printed by `pg_dump --version` ("pg_dump (PostgreSQL) 17.2 (Debian 17.2-1)" → 17). */
+export function pgMajor(output: string): number | null {
+  const m = /\(PostgreSQL\)\s+(\d+)/.exec(output);
+  return m ? Number(m[1]) : null;
+}
+
+export function toolChecks(run: Run = defaultRun, serverMajor: number | null = null): Check[] {
+  const checks: Check[] = [];
+  const dump = run('pg_dump', ['--version']);
+  const major = dump.status === 0 ? pgMajor(dump.stdout) : null;
+  if (major === null)
+    checks.push({ name: 'pg_dump', status: 'fail', detail: 'mancante: apt install postgresql-client' });
+  else if (serverMajor !== null && major < serverMajor)
+    checks.push({
+      name: 'pg_dump',
+      status: 'fail',
+      detail: `versione ${major} più vecchia del server (${serverMajor}): i backup non funzionerebbero`,
+    });
+  else checks.push({ name: 'pg_dump', status: 'ok', detail: `PostgreSQL ${major}` });
+  for (const [tool, args, pkg] of [
+    ['psql', ['--version'], 'postgresql-client'],
+    ['age', ['--version'], 'age'],
+    ['tar', ['--version'], 'tar'],
+  ] as const) {
+    const ok = run(tool, [...args]).status === 0;
+    checks.push({ name: tool, status: ok ? 'ok' : 'fail', detail: ok ? 'presente' : `mancante: apt install ${pkg}` });
+  }
+  const smb = run('smbclient', ['--version']).status === 0;
+  checks.push({
+    name: 'smbclient',
+    status: smb ? 'ok' : 'warn',
+    detail: smb ? 'presente' : 'mancante: serve solo per le copie sul NAS (apt install smbclient)',
+  });
+  return checks;
+}
+
+/** systemd-timesyncd (or chrony) must keep the clock in sync, or 2FA codes are refused. */
+export function clockCheck(run: Run = defaultRun, platform: NodeJS.Platform = process.platform): Check {
+  if (platform !== 'linux') return { name: 'orologio', status: 'warn', detail: 'controllo disponibile solo su Linux' };
+  const r = run('timedatectl', ['show', '-p', 'NTPSynchronized', '--value']);
+  if (r.status !== 0) return { name: 'orologio', status: 'warn', detail: 'timedatectl non disponibile' };
+  return r.stdout.trim() === 'yes'
+    ? { name: 'orologio', status: 'ok', detail: 'sincronizzato' }
+    : {
+        name: 'orologio',
+        status: 'fail',
+        detail: 'non sincronizzato: i codici 2FA verranno rifiutati (systemctl enable --now systemd-timesyncd)',
+      };
+}
+
+export function folderChecks(config: Pick<AppConfig, 'uploadsDir' | 'backupDir'>): Check[] {
+  return [
+    ['foto', config.uploadsDir],
+    ['backup', config.backupDir],
+  ].map(([name, dir]) => {
+    try {
+      accessSync(dir!, constants.W_OK);
+      return { name: `cartella ${name}`, status: 'ok' as const, detail: dir! };
+    } catch {
+      return { name: `cartella ${name}`, status: 'fail' as const, detail: `${dir} non esiste o non è scrivibile` };
+    }
+  });
+}
+
+export async function databaseChecks(url: string): Promise<{ checks: Check[]; serverMajor: number | null }> {
+  const sql = postgres(url, { max: 1, onnotice: () => {}, connect_timeout: 5 });
+  try {
+    const [row] = await sql<{ num: string }[]>`select current_setting('server_version_num') as num`;
+    const serverMajor = Math.floor(Number(row!.num) / 10_000);
+    const journal = JSON.parse(readFileSync(join(findMigrationsDir(), 'meta', '_journal.json'), 'utf8')) as {
+      entries: unknown[];
+    };
+    const [applied] = await sql<{ n: number }[]>`
+      select count(*)::int as n from drizzle.__drizzle_migrations`.catch(() => [{ n: 0 }]);
+    const missing = journal.entries.length - (applied?.n ?? 0);
+    return {
+      serverMajor,
+      checks: [
+        { name: 'database', status: 'ok', detail: `PostgreSQL ${serverMajor} raggiungibile` },
+        missing <= 0
+          ? { name: 'migrazioni', status: 'ok', detail: `${journal.entries.length} applicate` }
+          : { name: 'migrazioni', status: 'fail', detail: `${missing} da applicare: spuntino db migrate` },
+      ],
+    };
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? 'errore';
+    return { serverMajor: null, checks: [{ name: 'database', status: 'fail', detail: `non raggiungibile (${code})` }] };
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+export function formatChecks(checks: Check[]): string {
+  const mark = { ok: 'OK  ', warn: 'AVV ', fail: 'ERR ' };
+  return checks.map((c) => `${mark[c.status]} ${c.name}: ${c.detail}`).join('\n');
+}

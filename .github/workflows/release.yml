@@ -1,20 +1,24 @@
 name: Release
 
-# Builds the versioned artefact for Debian (linux-x64) when a tag vX.Y.Z is pushed.
-# The full update/rollback procedure (deploy/update.sh, updater service) arrives in Phase 8.
+# Pushing a tag vX.Y.Z (equal to the version in package.json) builds the linux-x64 artefact and
+# creates a DRAFT GitHub release with the archive and SHA256SUMS. Publishing the draft is a manual step:
+# only published releases reach update.sh and the "new version" notice of installed servers.
 on:
   push:
     tags: ['v*.*.*']
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
   release:
+    name: Build and draft the release
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -22,27 +26,30 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - name: Check tag matches package.json
-        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - name: Package artefact (production dependencies, linux-x64)
+      - name: Tag and package.json agree
         run: |
-          NAME="spuntino-${GITHUB_REF_NAME}-linux-x64"
-          mkdir -p "out/${NAME}"
-          cp -r dist drizzle package.json pnpm-lock.yaml LICENSE README.md CHANGELOG.md .env.example "out/${NAME}/"
-          cd "out/${NAME}" && pnpm install --prod --frozen-lockfile --ignore-scripts=false && cd ..
-          tar -czf "${NAME}.tar.gz" "${NAME}"
-          sha256sum "${NAME}.tar.gz" > SHA256SUMS
+          expected="v$(node -p 'require("./package.json").version')"
+          [ "$GITHUB_REF_NAME" = "$expected" ] || { echo "Tag $GITHUB_REF_NAME, package.json $expected"; exit 1; }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm build
+      - run: bash deploy/package-release.sh
+      # Signed provenance: gh attestation verify spuntino-vX.Y.Z-linux-x64.tar.gz --repo OWNER/NAME
       - uses: actions/attest-build-provenance@v3
         with:
-          subject-path: out/*.tar.gz
-      - name: Extract changelog section
+          subject-path: release/*.tar.gz
+      - name: Release notes from CHANGELOG.md
         run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > release-notes.md
-      - uses: softprops/action-gh-release@v2
-        with:
-          body_path: release-notes.md
-          files: |
-            out/*.tar.gz
-            out/SHA256SUMS
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" 'index($0, "## [" v "]") == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md >release/notes.md
+          [ -s release/notes.md ] || echo "Vedi CHANGELOG.md." >release/notes.md
+          printf '\n---\nInstallazione e aggiornamento: docs/installazione.md. Verifica: sha256sum -c SHA256SUMS\n' >>release/notes.md
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/SHA256SUMS \
+            --draft $prerelease --title "Spuntino $GITHUB_REF_NAME" --notes-file release/notes.md

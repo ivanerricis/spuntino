@@ -2,7 +2,7 @@
 
 # Spuntino
 
-**I tuoi posti, assaggiati e da assaggiare.** Spuntino è una PWA self-hosted per salvare luoghi di interesse, a partire da dove mangiare. Ogni luogo ha una categoria, un voto da 1 a 5, una recensione e uno stato: "da visitare" o "visitato". È installabile su telefono e desktop, gira su un piccolo container Debian (LXC su Proxmox) e funziona con o senza Cloudflare.
+**I tuoi posti, assaggiati e da assaggiare.** Spuntino è una PWA self-hosted per salvare luoghi di interesse, a partire da dove mangiare. Ogni luogo ha una categoria, un voto da 1 a 5, una recensione e uno stato: "da visitare" o "visitato". È installabile su telefono e desktop, gira su una piccola macchina Debian (ad esempio una VM su Proxmox) e funziona con o senza Cloudflare.
 
 > **Stato:** in sviluppo. Completate la Fase 1 (struttura, strumenti e CI) e la Fase 2 (schema del database e migrazioni). Login, luoghi, admin e backup arrivano nelle fasi successive. Il piano completo è in [docs/analisi.md](docs/analisi.md).
 
@@ -44,6 +44,9 @@ Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea e
 
 > **Windows:** se la cartella del progetto ha un percorso molto lungo, `esbuild.exe` può non partire (errore `ENOENT`, limite MAX_PATH). Sposta il progetto in un percorso più corto, oppure imposta `ESBUILD_BINARY_PATH` verso una copia di `esbuild.exe` in una cartella breve.
 
+## Installazione su un server
+Ogni [release](https://github.com/ivanerricis/spuntino/releases) contiene tutto, Node.js compreso, e lo script `deploy/install.sh` prepara una macchina Debian 13 con PostgreSQL, servizio systemd, HTTPS con Caddy e primo amministratore. Aggiornamenti e rollback si fanno con `deploy/update.sh` e `deploy/rollback.sh`; gli amministratori vedono nell'app quando esce una versione nuova. Guida completa: [docs/installazione.md](docs/installazione.md).
+
 ## Configurazione
 Tutta la configurazione arriva da variabili d'ambiente, validate all'avvio: con valori mancanti o non sicuri l'app non parte. Il dominio pubblico è **solo** `APP_BASE_URL`, quindi per cambiare dominio non serve toccare il codice. Con un database serve anche `APP_SECRET_KEY` (32 byte casuali in base64, cifra i segreti della verifica in due passaggi). Vedi [.env.example](.env.example).
 
@@ -51,7 +54,8 @@ Tutta la configurazione arriva da variabili d'ambiente, validate all'avvio: con 
 - [Analisi e decisioni di progetto](docs/analisi.md)
 - [Schema del database](docs/schema-db.md)
 - [Design system](docs/brand/design-system.md) · [Guida d'uso del logo](docs/brand/linee-guida-logo.md)
-- Guide utente, installazione (Debian/Proxmox, con e senza Cloudflare) e admin: in arrivo nelle fasi 8-9
+- [Installazione, aggiornamenti e cambio di dominio](docs/installazione.md)
+- Guide per utenti e amministratori: in arrivo nella fase 9
 
 ## Contribuire e sicurezza
 Vedi [CONTRIBUTING.md](CONTRIBUTING.md) e [SECURITY.md](SECURITY.md).

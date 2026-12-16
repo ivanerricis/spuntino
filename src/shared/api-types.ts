@@ -2,6 +2,8 @@
 export interface VersionInfo {
   name: string;
   version: string;
+  /** Notes of the installed release on GitHub; null when the update check is off. */
+  releaseNotesUrl: string | null;
 }
 
 /** Response of GET /healthz and /readyz. */

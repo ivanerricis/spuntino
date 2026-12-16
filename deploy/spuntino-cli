@@ -1,0 +1,17 @@
+#!/bin/sh
+# Spuntino command line: installed as /usr/local/bin/spuntino.
+# Runs as the service user with the service's configuration, so backups and photos keep the right owner.
+set -eu
+
+APP=/opt/spuntino/current
+ENV_FILE=/etc/spuntino/app.env
+SERVICE_USER=spuntino
+
+case "$(id -un)" in
+  root) exec runuser -u "$SERVICE_USER" -- "$APP/node/bin/node" --env-file="$ENV_FILE" "$APP/dist/server/cli.js" "$@" ;;
+  "$SERVICE_USER") exec "$APP/node/bin/node" --env-file="$ENV_FILE" "$APP/dist/server/cli.js" "$@" ;;
+  *)
+    echo "Usa sudo: sudo spuntino $*" >&2
+    exit 77
+    ;;
+esac

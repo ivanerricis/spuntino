@@ -1,12 +1,13 @@
 /**
  * Spuntino command line (runs on the server as the service user).
- * Commands arriving in later phases: doctor.
+ * In production the /usr/local/bin/spuntino wrapper runs it as the service user with the service's env file.
  */
 import path from 'node:path';
 import { keyFromBase64 } from '../server/auth/secret-box';
 import { UserCommandError, createAdmin, resetPassword } from '../server/auth/users';
 import { BackupService } from '../server/backup/service';
 import { BackupError } from '../server/backup/tools';
+import { clockCheck, databaseChecks, folderChecks, formatChecks, toolChecks, type Check } from './doctor';
 import { ConfigError, loadConfig } from '../server/config';
 import { createDatabase } from '../server/db/client';
 import { runMigrations } from '../server/db/migrate';
@@ -78,6 +79,9 @@ switch (command) {
   case 'backup':
     await backupCommand(sub, arg);
     break;
+  case 'doctor':
+    await doctorCommand();
+    break;
   case 'version':
   case '--version':
     console.log(APP_VERSION);
@@ -139,7 +143,9 @@ async function backupCommand(action: string | undefined, file: string | undefine
           return;
         }
         case 'run': {
-          const { done } = await service.backup({ trigger: 'manual' });
+          // --pre-update: the backup deploy/update.sh takes with the old release, before switching.
+          if (file !== undefined && file !== '--pre-update') usage(64);
+          const { done } = await service.backup({ trigger: file === '--pre-update' ? 'pre_update' : 'manual' });
           const outcome = await done;
           if (outcome.status === 'success')
             console.log(`Backup creato: ${path.join(config.backupDir, outcome.fileName!)}`);
@@ -176,6 +182,36 @@ async function backupCommand(action: string | undefined, file: string | undefine
     }
   });
 }
+async function doctorCommand(): Promise<void> {
+  let config;
+  try {
+    config = loadConfig();
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.log(formatChecks([{ name: 'configurazione', status: 'fail', detail: err.message.replace(/\n/g, ' ') }]));
+      process.exit(1);
+    }
+    throw err;
+  }
+  const checks: Check[] = [
+    { name: 'versione', status: 'ok', detail: APP_VERSION },
+    {
+      name: 'configurazione',
+      status: config.isProduction || config.APP_BASE_URL.startsWith('https://') ? 'ok' : 'warn',
+      detail: `${config.APP_BASE_URL} (${config.NODE_ENV})`,
+    },
+  ];
+  let serverMajor: number | null = null;
+  if (config.DATABASE_URL) {
+    const db = await databaseChecks(config.DATABASE_URL);
+    checks.push(...db.checks);
+    serverMajor = db.serverMajor;
+  } else checks.push({ name: 'database', status: 'fail', detail: 'DATABASE_URL non impostata' });
+  if (!config.PG_TOOLS_DOCKER) checks.push(...toolChecks(undefined, serverMajor));
+  checks.push(...folderChecks(config), clockCheck());
+  console.log(formatChecks(checks));
+  if (checks.some((c) => c.status === 'fail')) process.exitCode = 1;
+}
 function usage(code: number): never {
   console.log(
     `spuntino ${APP_VERSION}
@@ -184,11 +220,12 @@ Uso: spuntino <comando>
 
 Comandi:
   version                          mostra la versione installata
+  doctor                           controlla database, migrazioni, strumenti di backup, cartelle e orologio
   db migrate                       applica le migrazioni del database
   admin create <utente>            crea un amministratore con password temporanea (mostrata una sola volta)
   admin reset-password <utente>    nuova password temporanea, sessioni revocate
   sessions purge                   rimuove sessioni scadute, blocchi di accesso e audit oltre 90 giorni
-  backup run                       crea subito un backup cifrato in BACKUP_DIR
+  backup run [--pre-update]        crea subito un backup cifrato in BACKUP_DIR (--pre-update: prima di un aggiornamento)
   backup tick                      esegue il backup pianificato se è dovuto (per un timer systemd)
   backup list                      elenca i backup
   backup restore <file>            ripristina un backup (prima ne crea uno di sicurezza)

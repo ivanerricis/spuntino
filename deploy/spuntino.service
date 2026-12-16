@@ -1,0 +1,50 @@
+# Spuntino: installed by deploy/install.sh as /etc/systemd/system/spuntino.service.
+# Local changes go in a drop-in (systemctl edit spuntino), not here: updates rewrite this file.
+[Unit]
+Description=Spuntino
+Documentation=https://github.com/ivanerricis/spuntino/blob/main/docs/installazione.md
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=spuntino
+Group=spuntino
+# The symlink is resolved at start: a restart picks up the release that "current" points to.
+WorkingDirectory=/opt/spuntino/current
+# Node reads the same file as the CLI wrapper (one parser for both). Migrations run at start.
+ExecStart=/opt/spuntino/current/node/bin/node --env-file=/etc/spuntino/app.env dist/server/main.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0027
+
+# Hardening. The service writes only its data folders; backups run pg_dump, age, tar and smbclient as children.
+ReadWritePaths=/var/lib/spuntino /var/backups/spuntino
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+# No MemoryDenyWriteExecute: V8's JIT needs writable and executable memory.
+
+[Install]
+WantedBy=multi-user.target

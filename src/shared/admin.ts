@@ -169,6 +169,8 @@ export interface AdminSummary {
   /** Latest finished backup (success or failure), or null when none was ever made. */
   /** copy_failed: the backup worked but its copy on a NAS did not. */
   lastBackup: { status: 'success' | 'failed' | 'copy_failed'; at: string } | null;
+  /** A newer published release (daily check of UPDATE_CHECK_REPO), or null. */
+  update: { version: string; url: string } | null;
 }
 
 // ─── The user's own account ─────────────────────────────────────────────────

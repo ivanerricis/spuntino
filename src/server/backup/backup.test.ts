@@ -99,6 +99,15 @@ describe('PostgreSQL tools', () => {
     });
   });
 
+  it('reads the URL that deploy/install.sh writes (socket wins over localhost, user named)', () => {
+    // Exactly the line in install.sh: WHATWG URL rejects an empty host after a user (postgres://user@/db).
+    expect(pgEnv('postgres://spuntino@localhost/spuntino?host=/var/run/postgresql')).toEqual({
+      PGHOST: '/var/run/postgresql',
+      PGUSER: 'spuntino',
+      PGDATABASE: 'spuntino',
+    });
+  });
+
   it('runs inside the dev container with only user, password and database', () => {
     const step = pgStep(
       { databaseUrl: 'postgres://spuntino:pw@127.0.0.1:5434/spuntino_x', dockerContainer: 'spuntino-postgres-1' },

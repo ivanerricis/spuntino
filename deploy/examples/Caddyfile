@@ -1,0 +1,27 @@
+# Caddy in front of Spuntino (what install.sh writes). Replace the name with your own domain.
+# Caddy gets and renews the Let's Encrypt certificate and redirects HTTP to HTTPS by itself.
+# It forwards Host and Origin unchanged and sets X-Forwarded-For: keep TRUST_PROXY=loopback in app.env.
+spuntino.example.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
+
+# LAN only, option (a): a real domain pointing to the private IP, certificate through the DNS-01 challenge.
+# Needs a Caddy build with your DNS provider's plugin (https://caddyserver.com/download), for example Cloudflare:
+#
+# spuntino.example.org {
+# 	tls {
+# 		dns cloudflare {env.CF_API_TOKEN}
+# 	}
+# 	encode zstd gzip
+# 	reverse_proxy 127.0.0.1:3000
+# }
+
+# LAN only, option (b): Caddy's own certificate authority. Every device must trust Caddy's root certificate
+# (/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt), which is fiddly on iOS and Android.
+#
+# spuntino.lan {
+# 	tls internal
+# 	encode zstd gzip
+# 	reverse_proxy 127.0.0.1:3000
+# }

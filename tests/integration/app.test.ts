@@ -39,9 +39,16 @@ describe('HTTP app', () => {
   it('GET /api/version returns the version and the version header', async () => {
     const res = await makeApp().request('/api/version');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ name: 'spuntino', version: APP_VERSION });
+    expect(await res.json()).toEqual({ name: 'spuntino', version: APP_VERSION, releaseNotesUrl: null });
     expect(res.headers.get('X-App-Version')).toBe(APP_VERSION);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('GET /api/version links the notes of the installed release when the update check is on', async () => {
+    const res = await makeApp({ UPDATE_CHECK_REPO: 'owner/app' }).request('/api/version');
+    expect(((await res.json()) as { releaseNotesUrl: string }).releaseNotesUrl).toBe(
+      `https://github.com/owner/app/releases/tag/v${APP_VERSION}`,
+    );
   });
 
   it('unknown API routes return a JSON 404 with request id, never the SPA', async () => {

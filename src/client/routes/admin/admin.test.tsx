@@ -90,9 +90,17 @@ describe('admin pages', () => {
       failedLogins24h: 4,
       auditEntries: 321,
       lastBackup: { status: 'failed', at: '2026-12-15T02:30:00.000Z' },
+      update: { version: '1.2.0', url: 'https://github.example/spuntino/releases/tag/v1.2.0' },
     };
     open('/impostazioni/amministrazione', { 'GET /api/admin/summary': () => json(summary) });
     expect(await screen.findByText('42')).toBeInTheDocument();
+    const update = screen.getByRole('region', { name: 'Aggiornamento disponibile' });
+    expect(update).toHaveTextContent('È disponibile la versione 1.2.0');
+    expect(update).toHaveTextContent('sudo /opt/spuntino/current/deploy/update.sh');
+    expect(within(update).getByRole('link', { name: /Novità/ })).toHaveAttribute(
+      'href',
+      'https://github.example/spuntino/releases/tag/v1.2.0',
+    );
     expect(screen.getByRole('alert')).toHaveTextContent("L'ultimo backup non è riuscito.");
     expect(screen.getByRole('link', { name: 'Apri i backup' })).toHaveAttribute(
       'href',

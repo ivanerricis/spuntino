@@ -465,20 +465,20 @@ Come quarto livello consiglio i backup della VM fatti da Proxmox (vzdump o Proxm
 
 ### 11.1 Base comune (Debian su Proxmox)
 - **VM:** Debian 13, 1-2 vCPU, 1-2 GB di RAM, 10-20 GB di disco. Consiglio una VM e non un container LXC, come hai indicato.
-- **Utente di sistema:** `app`, senza shell.
+- **Utente di sistema:** `spuntino`, senza shell. PostgreSQL 17 sulla stessa VM, raggiunto dal socket Unix con autenticazione *peer*: nessuna password del database (aggiornato in §22.15).
 - **Percorsi:**
 
   | Percorso | Contenuto |
   |---|---|
-  | `/opt/app/releases/vX.Y.Z` | Le release installate |
-  | `/opt/app/current` | Symlink alla release attiva |
-  | `/etc/app/app.env` | Configurazione (root:app, 0640) |
-  | `/var/lib/app` | Database |
-  | `/var/backups/app` | Backup locali |
+  | `/opt/spuntino/releases/vX.Y.Z` | Le release installate (di root, in sola lettura per il servizio) |
+  | `/opt/spuntino/current` | Symlink alla release attiva |
+  | `/etc/spuntino/app.env` | Configurazione (root:spuntino, 0640) |
+  | `/var/lib/spuntino/uploads` | Foto |
+  | `/var/backups/spuntino` | Backup locali |
 
-- **Servizio `app.service`:**
-  - `ExecStartPre=` lancia le migrazioni, precedute da un backup `pre_migration` automatico;
-  - hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `ReadWritePaths=/var/lib/app /var/backups/app`, `CapabilityBoundingSet=`, `RestrictAddressFamilies`, `SystemCallFilter=@system-service`;
+- **Servizio `spuntino.service`:**
+  - le migrazioni si applicano all'avvio dell'app; il backup che le precede lo fa `update.sh` con la release ancora installata (`pre_update`);
+  - hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ReadWritePaths=/var/lib/spuntino /var/backups/spuntino`, `CapabilityBoundingSet=`, `RestrictAddressFamilies`, `SystemCallFilter=@system-service ~@privileged` (niente `MemoryDenyWriteExecute`, che blocca il JIT di V8);
   - `Restart=on-failure`;
   - ascolta solo su `127.0.0.1`.
 - **Health check:** `GET /healthz` (processo vivo) e `GET /readyz` (DB raggiungibile, migrazioni applicate). Nessun dato sensibile nelle risposte.
@@ -488,13 +488,12 @@ Come quarto livello consiglio i backup della VM fatti da Proxmox (vzdump o Proxm
   |---|---|
   | `APP_BASE_URL` | URL pubblico, es. `https://luoghi.esempio.it` |
   | `HOST`, `PORT` | Indirizzo e porta di ascolto (solo `127.0.0.1`) |
-  | `DATABASE_PATH` | Percorso del file SQLite |
-  | `APP_SECRET_KEY` | 32 byte in base64, per cifrare TOTP e SMB |
+  | `DATABASE_URL` | PostgreSQL, es. `postgres://spuntino@localhost/spuntino?host=/var/run/postgresql` |
+  | `APP_SECRET_KEY` | 32 byte in base64: cifra TOTP, password SMB e (tramite la chiave age derivata) i backup |
   | `TRUST_PROXY` | `none`, `loopback` o `cloudflare` |
   | `LOG_LEVEL` | Livello dei log |
-  | `BACKUP_LOCAL_DIR` | Cartella dei backup locali |
-  | `BACKUP_AGE_RECIPIENT` | Chiave pubblica age, se i backup sono cifrati |
-  | `UPDATE_CHECK_REPO` | Repository GitHub per l'avviso di aggiornamento |
+  | `UPLOADS_DIR`, `BACKUP_DIR` | Cartelle di foto e backup locali |
+  | `UPDATE_CHECK_REPO` | Repository GitHub per l'avviso di aggiornamento (`off` per disattivarlo) |
   | `MAPS_*` | Solo se le mappe vengono approvate |
 
   `.env.example` documenta ogni variabile.
@@ -531,17 +530,17 @@ La PWA e i cookie `Secure` richiedono HTTPS anche in LAN. Ci sono due opzioni:
 **Limiti:** niente accesso da fuori senza una VPN (es. WireGuard o Tailscale).
 
 ### 11.5 Aggiornamento e rollback tramite release
-- **Artefatto:** `app-vX.Y.Z-linux-x64.tar.gz` con il client buildato, il server buildato, le migrazioni e `node_modules` di produzione compilati per linux-x64. Accanto, il file `SHA256SUMS`.
+- **Artefatto:** `spuntino-vX.Y.Z-linux-x64.tar.gz` con il client buildato, il server buildato, le migrazioni, `node_modules` di produzione compilati per linux-x64 e il binario ufficiale di Node.js. Accanto, il file `SHA256SUMS` (aggiornato in §22.15).
 - **Aggiornamento:** `deploy/update.sh vX.Y.Z`:
   1. scarica l'artefatto da GitHub Releases;
   2. verifica il checksum;
   3. lo estrae in `releases/vX.Y.Z`;
-  4. esegue il backup `pre_migration`;
+  4. ferma il servizio ed esegue il backup `pre_update` con la release **ancora installata**;
   5. sposta il symlink `current`;
-  6. riavvia il servizio, che applica le migrazioni;
+  6. avvia il servizio, che applica le migrazioni;
   7. controlla `/readyz`;
-  8. se il controllo fallisce, fa il **rollback automatico** del symlink.
-- **Rollback manuale:** `deploy/rollback.sh vX.Y.W` sposta il symlink sulla release precedente. Se la release più nuova aveva migrazioni non retrocompatibili, ripristina anche il backup `pre_migration` di quella release. Le note di rilascio dicono sempre se una migrazione è reversibile.
+  8. se il controllo fallisce, fa il **rollback automatico** del symlink e, se la nuova release ha più migrazioni, ripristina il backup del punto 4.
+- **Rollback manuale:** `deploy/rollback.sh [vX.Y.W]` sposta il symlink sulla release precedente. Se la release attuale ha più migrazioni, ripristina anche il backup `pre_update` fatto prima di arrivarci (lo storico è in `/opt/spuntino/update-history.tsv`). Le note di rilascio dicono sempre se una migrazione è reversibile.
 - Le migrazioni vanno solo in avanti e quando possibile sono "expand/contract", cioè compatibili con la release precedente.
 
 ### 11.6 Cambio dominio (D-X1)
@@ -1013,3 +1012,13 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Accessibilità (WCAG 2.2 AA):** audit automatico in e2e (`tests/e2e/a11y.spec.ts`) con le regole axe A/AA di WCAG 2.0, 2.1 e 2.2 su tutte le schermate in tema chiaro, scuro e alto contrasto, e su tutti i 10 colori principali; riflusso a 320 px con il testo più grande; focus mai coperto dalla barra in basso; link "Vai al contenuto". I controlli automatici coprono solo una parte di WCAG: tastiera e lettore di schermo restano da provare a mano.
 - **Sessione admin:** per ora uguale a quella degli utenti (14 giorni di inattività, 30 al massimo), da rivalutare a fine programma (§ 9).
 - **Dati finti:** `pnpm dev:seed` riempie il database di sviluppo (solo locale) con utenti e luoghi inventati.
+
+### 22.15 Deploy, aggiornamenti e avviso di nuova versione (16/12/2026)
+- **Scelte:** PostgreSQL 17 sulla stessa VM; Node.js dentro la release (aggiornamento e rollback atomici, nessuna versione sbagliata sul server); `install.sh` configura anche Caddy, `ufw` e orologio/aggiornamenti automatici. L'hardening di SSH resta nella guida (`docs/installazione.md` § 8): un errore chiuderebbe fuori dal server.
+- **Release:** `deploy/package-release.sh` (solo Linux x64, in CI) crea `spuntino-vX.Y.Z-linux-x64.tar.gz` con `node_modules` di produzione piatti (`node-linker=hoisted`, senza symlink) e il Node.js della stessa versione dei test, verificato con `SHASUMS256.txt` firmato (chiavi di `nodejs/release-keys`). Il workflow `release.yml` parte dal tag `vX.Y.Z`, aggiunge l'attestazione di provenienza e crea una release **in bozza**: si pubblica a mano.
+- **Database senza password:** `DATABASE_URL=postgres://spuntino@localhost/spuntino?host=/var/run/postgresql`; postgres.js e `pg_dump`/`psql` usano lo stesso socket.
+- **CLI:** `/usr/local/bin/spuntino` gira sempre come utente `spuntino` con `node --env-file=/etc/spuntino/app.env`, come il servizio (un solo parser della configurazione, file sempre dell'utente giusto). `spuntino doctor` controlla configurazione, database, migrazioni, strumenti dei backup, cartelle e orologio.
+- **Aggiornamento:** ordine stop → backup `pre_update` con la release vecchia → symlink → start → `/readyz`; se non risponde, rollback automatico con ripristino del database quando il numero di migrazioni è cresciuto. Si tengono le ultime tre release.
+- **Proxy:** Caddy inoltra `Host` e `Origin` invariati e imposta `X-Forwarded-For` (con `TRUST_PROXY=loopback` vale l'ultimo hop). Esempi per Nginx (sostituire, non accodare `X-Forwarded-For`), Cloudflare Tunnel e LAN (DNS-01 o `tls internal`).
+- **Test del deploy in CI** (`tests/deploy/ci-deploy.sh`, job `deploy`): installazione vera su una macchina con systemd, login HTTPS tramite Caddy, rifiuto di un'`Origin` estranea, IP del client letto da `X-Forwarded-For`, backup e `smbclient` dentro la stessa sandbox del servizio, aggiornamento con una migrazione nuova, rollback con ripristino, rollback automatico di una release che non parte, checksum errato. `shellcheck` su tutti gli script.
+- **Avviso di nuova versione:** `UpdateChecker` chiede una volta al giorno `api.github.com/repos/<UPDATE_CHECK_REPO>/releases/latest` (primo controllo un minuto dopo l'avvio) con un `User-Agent` generico: nessun dominio, versione o cookie. Attivo di default solo in produzione, `off` lo disattiva. Gli admin vedono "È disponibile la versione X.Y.Z" nel Riepilogo con il link alle note e il comando da lanciare; in Impostazioni → Informazioni tutti hanno il link alle novità della versione installata.

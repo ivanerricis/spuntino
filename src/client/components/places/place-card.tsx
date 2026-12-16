@@ -42,11 +42,12 @@ export function PlaceCard({
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <h3 className="truncate text-base font-semibold">
-          {/* Stretched link: the card is one big target, the spunta button stays separate. */}
+        <h3 className="text-base font-semibold">
+          {/* Stretched link: the card is one big target, the spunta button stays separate.
+              Block and full width, so even a one-letter name is a target of at least 24 px. */}
           <Link
             to={`/luoghi/${place.id}`}
-            className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-3 focus-visible:after:ring-ring/60"
+            className="block truncate outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-3 focus-visible:after:ring-ring/60"
           >
             {place.name}
           </Link>

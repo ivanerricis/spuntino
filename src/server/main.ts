@@ -7,6 +7,7 @@ import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
 import { createLogger } from './logger';
 import { startMaintenance } from './maintenance';
+import { UpdateChecker } from './updates';
 import { APP_VERSION } from './version';
 
 async function start() {
@@ -50,10 +51,16 @@ async function start() {
         })
       : undefined;
 
+  const updates = config.updateRepo
+    ? new UpdateChecker({ repo: config.updateRepo, currentVersion: APP_VERSION, logger })
+    : undefined;
+  const stopUpdates = updates ? updates.start() : () => {};
+
   const app = createApp({
     config,
     logger,
     ...(backup ? { backup } : {}),
+    ...(updates ? { updates } : {}),
     ...(database ? { db: database.db } : {}),
     readinessChecks: database ? { database: database.ping } : {},
   });
@@ -81,6 +88,7 @@ async function start() {
     logger.info({ signal }, 'arresto in corso');
     stopMaintenance();
     stopBackups();
+    stopUpdates();
     server.close(() => {
       void (database?.close() ?? Promise.resolve()).finally(() => process.exit(0));
     });

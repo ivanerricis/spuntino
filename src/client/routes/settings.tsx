@@ -130,7 +130,23 @@ export function SettingsPage() {
             ) : version.isError ? (
               t('pages.settings.versionError')
             ) : (
-              t('pages.settings.version', { version: version.data.version })
+              <>
+                {t('pages.settings.version', { version: version.data.version })}
+                {version.data.releaseNotesUrl ? (
+                  <>
+                    {' · '}
+                    <a
+                      href={version.data.releaseNotesUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-primary underline underline-offset-4"
+                    >
+                      {t('pages.settings.releaseNotes')}
+                      <span className="sr-only">{t('common.newTab')}</span>
+                    </a>
+                  </>
+                ) : null}
+              </>
             )}
           </p>
         </Card>

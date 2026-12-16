@@ -39,6 +39,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Accessibilità:** link "Vai al contenuto", contrasti corretti anche in alto contrasto scuro, nessuno scorrimento laterale a 320 px con il testo più grande; audit WCAG 2.2 automatico su tutte le schermate, temi e colori.
 - **Sessioni:** per ora la sessione dell'admin dura quanto quella degli utenti (14 giorni di inattività, 30 al massimo).
 - **CLI dei backup:** `spuntino backup run`, `tick`, `list`, `restore <file>` e `identity` (stampa la chiave per decifrare a mano un backup scaricato con `age -d`).
+- **Installazione su un server:** ogni release è un archivio `linux-x64` con Node.js incluso (verificato con le firme di nodejs.org), le dipendenze già compilate, `SHA256SUMS` e un'attestazione di provenienza di GitHub Actions. `deploy/install.sh` prepara Debian 13: PostgreSQL sul socket locale senza password, utente di sistema, servizio systemd con sandbox, Caddy con HTTPS, firewall, orologio sincronizzato, aggiornamenti di sicurezza e primo amministratore. Esempi per Nginx, Cloudflare Tunnel e uso solo in LAN. Guida: `docs/installazione.md`.
+- **Aggiornamenti e rollback:** `deploy/update.sh` scarica e verifica la release, fa un backup `pre_update` con la versione installata, passa alla nuova e, se questa non risponde su `/readyz`, torna da solo alla precedente ripristinando il database se era cambiato. `deploy/rollback.sh` torna a una release ancora installata, con lo stesso ripristino quando serve.
+- **Avviso di nuova versione:** il server controlla una volta al giorno le release su GitHub (`UPDATE_CHECK_REPO`, `off` per disattivarlo) senza inviare nulla sull'installazione; gli admin vedono "È disponibile la versione X.Y.Z" nel Riepilogo. In Impostazioni → Informazioni c'è il link alle novità della versione installata.
+- **`spuntino doctor`:** controlla configurazione, database e migrazioni, strumenti dei backup (con la versione di `pg_dump`), cartelle e sincronizzazione dell'orologio. `spuntino backup run --pre-update` crea il backup usato dagli aggiornamenti.
 - **Sviluppo e test:** PostgreSQL di sviluppo in Docker (`pnpm db:up`) e test di integrazione su un PostgreSQL reale, sia in locale sia in CI. Gli e2e usano un database proprio e un utente creato a ogni esecuzione.
 
 ### Note di migrazione
@@ -50,6 +54,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - La migrazione `0003` aggiunge le colonne del profilo e il nome inglese delle categorie create dall'admin; la `0004` la colonna dell'immagine del voto.
 - Le foto si salvano in `UPLOADS_DIR` (predefinita `/var/lib/spuntino/uploads` in produzione): la cartella va inclusa nei backup.
 - Nuove dipendenze: `leaflet` (mappa) e `sharp` (elaborazione delle foto).
+- In produzione Node.js arriva con la release (non serve installarlo) e i percorsi sono quelli di `install.sh`: `/opt/spuntino`, `/etc/spuntino/app.env`, `/var/lib/spuntino/uploads`, `/var/backups/spuntino`. Nuova variabile facoltativa `UPDATE_CHECK_REPO`.
 
 ## [0.1.0] - Fase 1
 ### Aggiunto

@@ -1,0 +1,15 @@
+# Cloudflare Tunnel (optional): no open ports, Cloudflare handles TLS.
+# Install Spuntino with: install.sh --domain spuntino.example.org --proxy none --cloudflare
+# (TRUST_PROXY=cloudflare: the app reads the client address from CF-Connecting-IP, only from the local tunnel).
+#
+#   cloudflared tunnel login
+#   cloudflared tunnel create spuntino
+#   cloudflared tunnel route dns spuntino spuntino.example.org
+#   save this file as /etc/cloudflared/config.yml, then: cloudflared service install
+tunnel: spuntino
+credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
+
+ingress:
+  - hostname: spuntino.example.org
+    service: http://127.0.0.1:3000
+  - service: http_status:404
