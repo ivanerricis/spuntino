@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a tag vX.Y.Z (equal to the version in package.json) builds the linux-x64 artefact and
-# creates a DRAFT GitHub release with the archive and SHA256SUMS. Publishing the draft is a manual step:
+# creates a DRAFT GitHub release with the archive, SHA256SUMS and get.sh (the one-command installer). Publishing the draft is a manual step:
 # only published releases reach update.sh and the "new version" notice of installed servers.
 on:
   push:
@@ -51,5 +51,5 @@ jobs:
         run: |
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/SHA256SUMS deploy/get.sh \
             --draft $prerelease --title "Spuntino $GITHUB_REF_NAME" --notes-file release/notes.md

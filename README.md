@@ -56,7 +56,14 @@ Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea e
 > **Windows:** se la cartella del progetto ha un percorso molto lungo, `esbuild.exe` può non partire (errore `ENOENT`, limite MAX_PATH). Sposta il progetto in un percorso più corto, oppure imposta `ESBUILD_BINARY_PATH` verso una copia di `esbuild.exe` in una cartella breve.
 
 ## Installazione su un server
-Ogni [release](https://github.com/ivanerricis/spuntino/releases) contiene tutto, Node.js compreso, e lo script `deploy/install.sh` prepara una macchina Debian 13 con PostgreSQL, servizio systemd, HTTPS con Caddy e primo amministratore. Aggiornamenti e rollback si fanno con `deploy/update.sh` e `deploy/rollback.sh`; gli amministratori vedono nell'app quando esce una versione nuova. Guida completa: [docs/installazione.md](docs/installazione.md).
+Ogni [release](https://github.com/ivanerricis/spuntino/releases) contiene tutto, Node.js compreso, e lo script `deploy/install.sh` prepara una macchina Debian 13 con PostgreSQL, servizio systemd, HTTPS con Caddy e primo amministratore. Aggiornamenti e rollback si fanno con `deploy/update.sh` e `deploy/rollback.sh`; gli amministratori vedono nell'app quando esce una versione nuova. Per installare bastano due comandi sul server (con Cloudflare aggiungi `--cloudflare-tunnel`: tunnel e record DNS li crea lo script):
+
+```sh
+wget https://github.com/ivanerricis/spuntino/releases/latest/download/get.sh
+sudo bash get.sh
+```
+
+Guida completa: [docs/installazione.md](docs/installazione.md).
 
 ## Configurazione
 Tutta la configurazione arriva da variabili d'ambiente, validate all'avvio: con valori mancanti o non sicuri l'app non parte. Il dominio pubblico è **solo** `APP_BASE_URL`, quindi per cambiare dominio non serve toccare il codice. Con un database serve anche `APP_SECRET_KEY` (32 byte casuali in base64, cifra i segreti della verifica in due passaggi). Vedi [.env.example](.env.example).

@@ -74,6 +74,61 @@ export function clockCheck(run: Run = defaultRun, platform: NodeJS.Platform = pr
       };
 }
 
+/**
+ * With TRUST_PROXY=cloudflare: the cloudflared service runs, and the tunnel set up by install.sh serves the
+ * domain of APP_BASE_URL on the app's port. A tunnel managed elsewhere (no local config) is noted, not failed.
+ */
+export function tunnelChecks(
+  config: Pick<AppConfig, 'TRUST_PROXY' | 'APP_BASE_URL' | 'PORT'>,
+  run: Run = defaultRun,
+  readConfig: () => string | null = () => {
+    try {
+      return readFileSync('/etc/cloudflared/config.yml', 'utf8');
+    } catch {
+      return null;
+    }
+  },
+): Check[] {
+  if (config.TRUST_PROXY !== 'cloudflare') return [];
+  const checks: Check[] = [];
+  const state = run('systemctl', ['is-active', 'cloudflared']).stdout.trim();
+  if (state === 'active') checks.push({ name: 'tunnel cloudflare', status: 'ok', detail: 'cloudflared attivo' });
+  else if (/^(inactive|failed|activating|deactivating|unknown)$/.test(state))
+    checks.push({
+      name: 'tunnel cloudflare',
+      status: 'fail',
+      detail: `cloudflared non attivo (${state}): sudo systemctl status cloudflared`,
+    });
+  else checks.push({ name: 'tunnel cloudflare', status: 'warn', detail: 'stato di cloudflared non leggibile' });
+
+  const yml = readConfig();
+  if (yml === null) {
+    checks.push({
+      name: 'configurazione tunnel',
+      status: 'warn',
+      detail: 'nessun /etc/cloudflared/config.yml: tunnel gestito altrove, nome e porta non controllati',
+    });
+    return checks;
+  }
+  const host = new URL(config.APP_BASE_URL).hostname;
+  const hosts = [...yml.matchAll(/^\s*-?\s*hostname:\s*["']?([^\s"']+)/gm)].map((m) => m[1]!.toLowerCase());
+  const ports = [...yml.matchAll(/^\s*-?\s*service:\s*["']?https?:\/\/[^\s:/"']+:(\d+)/gm)].map((m) => Number(m[1]));
+  if (!hosts.includes(host.toLowerCase()))
+    checks.push({
+      name: 'configurazione tunnel',
+      status: 'fail',
+      detail: `il tunnel serve ${hosts.join(', ') || 'nessun nome'}, ma APP_BASE_URL è ${host}`,
+    });
+  else if (!ports.includes(config.PORT))
+    checks.push({
+      name: 'configurazione tunnel',
+      status: 'fail',
+      detail: `il tunnel non punta alla porta dell'app (${config.PORT})`,
+    });
+  else checks.push({ name: 'configurazione tunnel', status: 'ok', detail: `${host} → porta ${config.PORT}` });
+  return checks;
+}
+
 export function folderChecks(config: Pick<AppConfig, 'uploadsDir' | 'backupDir'>): Check[] {
   return [
     ['foto', config.uploadsDir],

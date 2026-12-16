@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clockCheck, folderChecks, formatChecks, pgMajor, toolChecks } from './doctor';
+import { clockCheck, folderChecks, formatChecks, pgMajor, toolChecks, tunnelChecks } from './doctor';
 
 const runner = (table: Record<string, { status: number | null; stdout?: string }>) => (command: string) => ({
   status: table[command]?.status ?? null,
@@ -53,6 +53,32 @@ describe('doctor', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('checks the Cloudflare tunnel only behind Cloudflare', () => {
+    const cfg = { TRUST_PROXY: 'cloudflare' as const, APP_BASE_URL: 'https://spuntino.example', PORT: 3000 };
+    const yml = [
+      'tunnel: 8d3c2f1e-1111-4222-8333-0123456789ab',
+      'ingress:',
+      '  - hostname: spuntino.example',
+      '    service: http://127.0.0.1:3000',
+      '  - service: http_status:404',
+    ].join('\n');
+    const active = runner({ systemctl: { status: 0, stdout: 'active\n' } });
+    expect(tunnelChecks({ ...cfg, TRUST_PROXY: 'loopback' }, active, () => yml)).toEqual([]);
+    expect(tunnelChecks(cfg, active, () => yml).map((c) => c.status)).toEqual(['ok', 'ok']);
+
+    const [service] = tunnelChecks(cfg, runner({ systemctl: { status: 3, stdout: 'failed\n' } }), () => yml);
+    expect(service).toMatchObject({ status: 'fail', detail: expect.stringContaining('systemctl status cloudflared') });
+    expect(tunnelChecks(cfg, runner({}), () => yml)[0]!.status).toBe('warn');
+
+    const other = tunnelChecks({ ...cfg, APP_BASE_URL: 'https://nuovo.example' }, active, () => yml)[1];
+    expect(other).toMatchObject({ status: 'fail', detail: expect.stringContaining('nuovo.example') });
+    expect(tunnelChecks({ ...cfg, PORT: 3001 }, active, () => yml)[1]).toMatchObject({
+      status: 'fail',
+      detail: expect.stringContaining('3001'),
+    });
+    expect(tunnelChecks(cfg, active, () => null)[1]).toMatchObject({ status: 'warn' });
   });
 
   it('formats one line per check', () => {

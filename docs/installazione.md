@@ -67,7 +67,16 @@ Due regole importanti, già nell'esempio:
 
 ## 3. Installazione
 
-Sul server, scarica l'ultima release da GitHub (sostituisci la versione con quella più recente della [pagina delle release](https://github.com/ivanerricis/spuntino/releases)):
+Sul server bastano due comandi: `get.sh` scarica l'ultima release, ne verifica il checksum e avvia `install.sh`, che chiede quello che manca.
+
+```sh
+wget https://github.com/ivanerricis/spuntino/releases/latest/download/get.sh
+sudo bash get.sh
+```
+
+Le opzioni di `install.sh` (§ 3.2) si passano a `get.sh`, per esempio con Cloudflare: `sudo bash get.sh --domain spuntino.esempio.it --cloudflare-tunnel`. Con `--version vX.Y.Z` installa una versione precisa. Se manca `curl`, `get.sh` lo installa.
+
+A mano, passo per passo (sostituisci la versione con quella più recente della [pagina delle release](https://github.com/ivanerricis/spuntino/releases)):
 
 ```sh
 V=v1.0.0
