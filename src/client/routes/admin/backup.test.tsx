@@ -286,6 +286,121 @@ describe('backup page', () => {
   });
 });
 
+describe('backup page: outcomes and errors', () => {
+  const RUN_NEW: BackupRunDto = { ...RUN_OK, id: 'r1', trigger: 'manual', startedAt: '2026-12-16T10:00:00.000Z' };
+
+  it.each([
+    ['success', [], 'Backup completato.'],
+    [
+      'success',
+      [{ destinationId: 'd1', destinationName: 'NAS casa', status: 'failed' as const, errorCode: 'network' as const }],
+      'Backup completato, ma la copia su NAS casa non è riuscita.',
+    ],
+    ['failed', [], 'Backup non riuscito: spazio su disco esaurito'],
+  ] as const)('announces the end of a backup started here (%s, %j)', async (status, copies, message) => {
+    const user = userEvent.setup();
+    let started = false;
+    open({
+      'GET /api/admin/backups': () =>
+        json(
+          overview({
+            runs: started
+              ? [{ ...RUN_NEW, status, copies: [...copies], errorCode: status === 'failed' ? 'disk_full' : null }]
+              : [RUN_OK],
+          }),
+        ),
+      'POST /api/admin/backups/run': () => {
+        started = true;
+        return json({ runId: 'r1' }, 202);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Esegui backup ora' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it('cancelling the re-authentication shows no error; other failures do', async () => {
+    const user = userEvent.setup();
+    let reauthFirst = true;
+    open({
+      'GET /api/admin/backups': () => json(overview()),
+      'POST /api/admin/backups/run': () => {
+        if (reauthFirst) {
+          reauthFirst = false;
+          return err(403, 'auth.reauth_required');
+        }
+        return err(404, 'not_found');
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Esegui backup ora' }));
+    const dialog = await screen.findByRole('dialog', { name: /Conferma/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText(/Non trovato/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Esegui backup ora' }));
+    expect(await screen.findByText('Non trovato: forse è stato eliminato.')).toBeInTheDocument();
+  });
+
+  it('shows the error when saving the schedule or preparing a download fails', async () => {
+    const user = userEvent.setup();
+    open({
+      'GET /api/admin/backups': () => json(overview()),
+      'PUT /api/admin/backups/settings': () => err(404, 'not_found'),
+      [`POST /api/admin/backups/${RUN_OK.id}/download`]: () => err(404, 'not_found'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Non trovato: forse è stato eliminato.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Scarica il backup/ }));
+    await waitFor(() => expect(screen.getAllByText('Non trovato: forse è stato eliminato.')).toHaveLength(2));
+  });
+
+  it('turning automatic backups off saves the switch, and the next run line goes away', async () => {
+    const user = userEvent.setup();
+    let enabled = true;
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () =>
+        json(
+          overview({ settings: { ...overview().settings, enabled }, nextRunAt: enabled ? overview().nextRunAt : null }),
+        ),
+      'PUT /api/admin/backups/settings': (init) => {
+        enabled = (JSON.parse(String(init?.body)) as { enabled: boolean }).enabled;
+        return json(overview({ settings: { ...overview().settings, enabled }, nextRunAt: null }));
+      },
+    });
+    await user.click(await screen.findByRole('switch', { name: /Backup automatici/ }));
+    await user.click(screen.getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Pianificazione salvata.')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 'PUT /api/admin/backups/settings')).toMatchObject({ enabled: false });
+    expect(screen.queryByText(/Prossimo backup:/)).toBeNull();
+  });
+
+  it('the restore asks for the exact word, shows the server refusing it, and starts clean after Annulla', async () => {
+    const user = userEvent.setup();
+    open({
+      'GET /api/admin/backups': () => json(overview()),
+      [`POST /api/admin/backups/${RUN_OK.id}/restore`]: () =>
+        err(400, 'validation', { confirm: 'admin.errors.confirm_word' }),
+    });
+    await user.click(await screen.findByRole('button', { name: /Ripristina il backup/ }));
+    let dialog = await screen.findByRole('dialog', { name: 'Ripristinare questo backup?' });
+    const word = within(dialog).getByLabelText(/Per confermare/);
+    await user.type(word, 'ripristina');
+    expect(within(dialog).getByRole('button', { name: 'Ripristina' })).toBeDisabled();
+
+    await user.clear(word);
+    await user.type(word, 'RIPRISTINA');
+    await user.click(within(dialog).getByRole('button', { name: 'Ripristina' }));
+    expect(await within(dialog).findByText('Scrivi RIPRISTINA in maiuscolo.')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: /Ripristina il backup/ }));
+    dialog = await screen.findByRole('dialog', { name: 'Ripristinare questo backup?' });
+    expect(within(dialog).getByLabelText(/Per confermare/)).toHaveValue('');
+    expect(within(dialog).queryByText('Scrivi RIPRISTINA in maiuscolo.')).toBeNull();
+  });
+});
+
 describe('NAS destinations', () => {
   const NAS: BackupDestinationDto = {
     id: '01900000-0000-7000-8000-0000000000d1',

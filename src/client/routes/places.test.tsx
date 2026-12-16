@@ -227,6 +227,69 @@ describe('Places list', () => {
   });
 });
 
+describe('Places list: filters and paging', () => {
+  it('filters by category, city and rating, sorts, shows chips that remove a filter, and resets', async () => {
+    const fetchMock = mockApi({ 'GET /api/places': () => list([PLACE, VISITED]) });
+    openAt('/');
+    await screen.findByText('Da Michele');
+    await userEvent.click(screen.getByRole('radio', { name: /^Visitato/ }));
+    expect(new URLSearchParams(window.location.search).get('stato')).toBe('visited');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filtri' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filtra e ordina' });
+    await userEvent.click(within(sheet).getByRole('combobox', { name: 'Categoria' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Pizzeria' }));
+    await userEvent.click(within(sheet).getByRole('combobox', { name: 'Città' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Napoli' }));
+    await userEvent.click(within(sheet).getByRole('radio', { name: '4+ stelle' }));
+    await userEvent.click(within(sheet).getByRole('combobox', { name: 'Ordina per' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Nome (A-Z)' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Mostra i risultati' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const params = new URLSearchParams(window.location.search);
+    expect(Object.fromEntries(params)).toMatchObject({
+      categoria: '0193a000-0000-7000-8000-000000000002',
+      citta: 'Napoli',
+      voto: '4',
+      ordine: 'name',
+    });
+    const last = new URL(String(calls(fetchMock, 'GET', '/api/places').at(-1)![0]), 'http://localhost');
+    expect(last.searchParams.get('city')).toBe('Napoli');
+
+    const chips = screen.getByRole('list', { name: 'Filtri attivi' });
+    expect(within(chips).getByText('Almeno 4 stelle')).toBeInTheDocument();
+    await userEvent.click(within(chips).getByRole('button', { name: 'Togli il filtro Napoli' }));
+    expect(new URLSearchParams(window.location.search).get('citta')).toBeNull();
+    await userEvent.click(within(chips).getByRole('button', { name: 'Togli il filtro Almeno 4 stelle' }));
+    expect(new URLSearchParams(window.location.search).get('voto')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Filtri \(/ }));
+    const again = await screen.findByRole('dialog', { name: 'Filtra e ordina' });
+    await userEvent.click(within(again).getByRole('button', { name: 'Azzera i filtri' }));
+    await userEvent.click(within(again).getByRole('button', { name: 'Mostra i risultati' }));
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Filtri attivi' })).not.toBeInTheDocument());
+    expect(new URLSearchParams(window.location.search).get('categoria')).toBeNull();
+    expect(new URLSearchParams(window.location.search).get('ordine')).toBeNull();
+  });
+
+  it('"Mostra altri" loads the next page', async () => {
+    const fetchMock = mockApi({
+      'GET /api/places': (_, url) =>
+        url.searchParams.get('offset') === '1'
+          ? json({ items: [summary(VISITED)], total: 2, counts: { toVisit: 1, visited: 1 } })
+          : json({ items: [summary(PLACE)], total: 2, counts: { toVisit: 1, visited: 1 } }),
+    });
+    openAt('/');
+    await screen.findByText('Da Michele');
+    expect(screen.queryByText('Gelateria Fantasia')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mostra altri' }));
+    expect(await screen.findByText('Gelateria Fantasia')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mostra altri' })).not.toBeInTheDocument();
+    expect(calls(fetchMock, 'GET', '/api/places')).toHaveLength(2);
+  });
+});
+
 describe('Add and edit a place', () => {
   it('validates, then creates the place and opens it', async () => {
     const fetchMock = mockApi({
