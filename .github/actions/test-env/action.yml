@@ -1,0 +1,44 @@
+name: Test environment
+description: >-
+  Node and dependencies, the backup tools (pg_dump 17, age, tar, smbclient) and the test NAS (Samba) for the
+  integration and e2e tests. PostgreSQL itself is a service of each job.
+inputs:
+  smb-password:
+    description: Password of the test NAS user.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v5
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - name: Backup tools (pg_dump 17 from the PostgreSQL repository, age, tar, smbclient)
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq postgresql-common age smbclient
+        sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+        sudo apt-get install -y -qq postgresql-client-17
+        echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+    # Started by hand, not as a service: the share folder must exist and belong to the Samba user first.
+    - name: Test NAS (Samba)
+      shell: bash
+      env:
+        SMB_PASSWORD: ${{ inputs.smb-password }}
+      run: |
+        docker run -d --name samba -p 127.0.0.1:445:445 \
+          -e "ACCOUNT_spuntino=$SMB_PASSWORD" -e UID_spuntino=1000 \
+          -e "SAMBA_VOLUME_CONFIG_backups=[backups]; path=/shares/backups; valid users = spuntino; guest ok = no; read only = no; browseable = yes" \
+          --entrypoint /bin/sh \
+          ghcr.io/servercontainers/samba@sha256:3326cc85890a3bd02c033618f2b270e3641f20ca57322576564827423d4c45d3 \
+          -c 'mkdir -p /shares/backups && chown 1000:1000 /shares/backups && exec /container/scripts/entrypoint.sh runsvdir -P /container/config/runit'
+        for i in $(seq 1 30); do
+          [ "$(docker inspect -f '{{.State.Health.Status}}' samba)" = healthy ] && exit 0
+          sleep 2
+        done
+        docker logs samba
+        exit 1
+    - shell: bash
+      run: pnpm install --frozen-lockfile
