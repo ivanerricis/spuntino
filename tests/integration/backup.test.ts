@@ -248,4 +248,70 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     const { done: restored } = await stranger.restore({ runId }, { actorId: null });
     await expect(restored).resolves.toEqual({ status: 'failed', errorCode: 'encrypt', committed: false });
   }, 180_000);
+
+  it('the scheduler check runs a backup once per slot, and never when disabled', async () => {
+    let clock = new Date('2026-06-01T12:00:00Z');
+    const scheduled = new BackupService({
+      db: database.db,
+      logger: silent,
+      databaseUrl: url,
+      secretKey,
+      backupDir,
+      uploadsDir,
+      dockerContainer: pgToolsDocker,
+      now: () => clock,
+    });
+    await scheduled.saveSettings({
+      enabled: false,
+      frequency: 'daily',
+      timeLocal: '03:30',
+      weekday: null,
+      keepLast: 5,
+    });
+    clock = new Date('2026-06-03T12:00:00Z');
+    expect(await scheduled.tick()).toBeNull();
+
+    clock = new Date('2026-06-01T12:00:00Z');
+    await scheduled.saveSettings({ enabled: true, frequency: 'daily', timeLocal: '03:30', weekday: null, keepLast: 5 });
+    // Saved at noon: today's 03:30 slot came before the change, so nothing is owed yet.
+    expect(await scheduled.tick()).toBeNull();
+
+    clock = new Date('2026-06-02T12:00:00Z');
+    const runId = await scheduled.tick();
+    expect(runId).toEqual(expect.any(String));
+    const [run] = await database.db.select().from(backupRuns).where(eq(backupRuns.id, runId!));
+    expect(run).toMatchObject({ trigger: 'scheduled', status: 'success' });
+    // Same slot again: already done.
+    expect(await scheduled.tick()).toBeNull();
+  }, 180_000);
+
+  it('a backup that cannot be written is marked failed, audited, and leaves no file behind', async () => {
+    const blocker = path.join(root, 'not-a-folder');
+    await writeFile(blocker, 'x');
+    const broken = new BackupService({
+      db: database.db,
+      logger: silent,
+      databaseUrl: url,
+      secretKey,
+      backupDir: blocker,
+      uploadsDir,
+      dockerContainer: pgToolsDocker,
+    });
+    const { runId, done } = await broken.backup({ trigger: 'manual' });
+    const outcome = await done;
+    expect(outcome).toMatchObject({ runId, status: 'failed', fileName: null, copies: [] });
+    expect(outcome.errorCode).toEqual(expect.any(String));
+    const [run] = await database.db.select().from(backupRuns).where(eq(backupRuns.id, runId));
+    expect(run).toMatchObject({ status: 'failed', errorCode: outcome.errorCode });
+    expect(run!.finishedAt).not.toBeNull();
+    const audited = await database.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'backup.failed'), eq(auditLog.targetId, runId)));
+    expect(audited).toHaveLength(1);
+    expect(await readFile(blocker, 'utf8')).toBe('x');
+    // The next backup with the real folder works again (and puts the local destination back).
+    const { done: again } = await service.backup({ trigger: 'manual' });
+    await expect(again).resolves.toMatchObject({ status: 'success' });
+  }, 180_000);
 });

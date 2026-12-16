@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { TRASH_DAYS } from '@shared/places';
 import { EmptyState } from '@/components/empty-state';
+import { TrashArt } from '@/components/illustrations';
 import { PageHeader } from '@/components/page-header';
 import { CategoryIcon } from '@/components/places/category-icon';
 import {
@@ -79,7 +80,7 @@ export function TrashPage() {
       {trash.isPending ? (
         <RowsSkeleton rows={2} />
       ) : items.length === 0 ? (
-        <EmptyState icon={Trash} title={t('trash.emptyTitle')}>
+        <EmptyState art={TrashArt} title={t('trash.emptyTitle')}>
           {t('trash.emptyText')}
         </EmptyState>
       ) : (

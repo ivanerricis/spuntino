@@ -1,8 +1,9 @@
-import { SpinnerGap, WifiSlash } from '@phosphor-icons/react';
+import { SpinnerGap } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { OfflineArt, ServerDownArt } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/auth';
 import { useOnline } from '@/lib/pwa';
@@ -65,12 +66,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
     // Offline the app shell still opens (service worker), but nothing can be shown without the server.
     return (
       <div className="grid min-h-dvh place-items-center px-4">
-        <div className="max-w-sm space-y-4 text-center">
+        <div className="flex max-w-sm flex-col items-center gap-4 text-center">
           {online ? (
-            <p role="alert">{t('auth.ui.serverDown')}</p>
+            <>
+              <ServerDownArt className="aspect-4/3 w-48" />
+              <p role="alert">{t('auth.ui.serverDown')}</p>
+            </>
           ) : (
-            <div role="alert" className="space-y-2">
-              <WifiSlash aria-hidden weight="duotone" className="mx-auto size-12 text-primary" />
+            <div role="alert" className="flex flex-col items-center gap-2">
+              <OfflineArt className="aspect-4/3 w-48" />
               <h1 className="font-heading text-xl font-semibold">{t('pwa.offlineTitle')}</h1>
               <p className="text-muted-foreground">{t('pwa.offlineText')}</p>
             </div>

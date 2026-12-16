@@ -7,7 +7,6 @@ import {
   DotsThreeVertical,
   PencilSimple,
   Plus,
-  Tag,
   Trash,
   TrayArrowUp,
 } from '@phosphor-icons/react';
@@ -23,6 +22,7 @@ import {
 } from '@shared/categories';
 import { FormField, issuesToFields } from '@/components/form-field';
 import { EmptyState } from '@/components/empty-state';
+import { CategoriesArt } from '@/components/illustrations';
 import { PageHeader } from '@/components/page-header';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { IconPicker, PersonalCategoryDialog } from '@/components/places/category-select';
@@ -127,7 +127,7 @@ export function MyCategoriesPage() {
         <RowsSkeleton rows={3} />
       ) : personal.length === 0 ? (
         <EmptyState
-          icon={Tag}
+          art={CategoriesArt}
           title={t('categories.noPersonalTitle')}
           action={
             <Button onClick={() => setEditing('new')}>

@@ -3,6 +3,7 @@ import type { AccountLocale, Me } from '@shared/auth';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { WelcomeArt } from '@/components/illustrations';
 import { ChangePasswordForm } from '@/components/auth/change-password-form';
 import { TwoFactorSetup } from '@/components/auth/two-factor-setup';
 import { LanguageToggle } from '@/components/language-toggle';
@@ -20,7 +21,7 @@ function ChooseLanguage({ onDone }: { onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const change = useChangeLanguage();
   return (
-    <AuthLayout title={t('auth.ui.welcomeTitle')} intro={t('auth.ui.welcomeIntro')}>
+    <AuthLayout art={WelcomeArt} title={t('auth.ui.welcomeTitle')} intro={t('auth.ui.welcomeIntro')}>
       <div className="space-y-6">
         <div className="space-y-3">
           <h2 id="first-lang" className="font-semibold">

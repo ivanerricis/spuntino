@@ -22,7 +22,16 @@ export default defineConfig({
         'src/server/main.ts',
       ],
       // Fase 1: soglie di base. Saliranno all'85% su auth/authz/backup quando quei moduli esisteranno.
-      thresholds: { lines: 70, functions: 70, branches: 60, statements: 70 },
+      // Floors a little under the current values, so a drop fails CI (docs/analisi.md §18: 85% on auth, authz, backup).
+      thresholds: {
+        lines: 85,
+        functions: 78,
+        branches: 74,
+        statements: 84,
+        'src/server/auth/**': { lines: 95, functions: 95, branches: 85, statements: 95 },
+        'src/server/authz/**': { lines: 95, functions: 95, branches: 90, statements: 95 },
+        'src/server/backup/**': { lines: 85, functions: 85, branches: 70, statements: 85 },
+      },
     },
     projects: [
       {

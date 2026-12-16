@@ -87,7 +87,9 @@ const FIELD_ORDER = ['name', 'categoryId', 'rating', 'visitedOn', 'review', 'add
 
 export function AddPlacePage() {
   const profile = useProfile();
-  if (profile.isPending) return <FormSkeleton />;
+  // The lookup box at the top depends on the map settings: waiting for them keeps it from pushing the form down.
+  const mapConfig = useMapConfig();
+  if (profile.isPending || mapConfig.isPending) return <FormSkeleton />;
   return <PlaceForm homeCity={profile.data?.homeCity ?? null} />;
 }
 

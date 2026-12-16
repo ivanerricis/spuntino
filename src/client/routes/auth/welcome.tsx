@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { profileRequest } from '@shared/profile';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { WelcomeArt } from '@/components/illustrations';
 import { Avatar } from '@/components/avatar';
 import { AvatarPicker } from '@/components/avatar-picker';
 import { FormField, issuesToFields } from '@/components/form-field';
@@ -61,7 +62,7 @@ export function WelcomeStep({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <AuthLayout title={t('welcome.title')} intro={t('welcome.intro')}>
+    <AuthLayout art={WelcomeArt} title={t('welcome.title')} intro={t('welcome.intro')}>
       {profile.data ? (
         <div className="space-y-6">
           <div className="flex items-center gap-4">

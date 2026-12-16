@@ -10,7 +10,8 @@ test-results/
 *.log
 .DS_Store
 
-# Local Claude preview config (machine-specific paths)
-.claude/
+# Local Claude config (machine-specific paths, dev secrets); the project skills are shared
+.claude/*
+!.claude/skills/
 tests/e2e/.auth/
 release/

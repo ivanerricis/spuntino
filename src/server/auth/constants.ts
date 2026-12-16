@@ -7,7 +7,8 @@ const DAY = 24 * 60 * MIN;
 export const SESSION_LIMITS: Record<Role, { idleMs: number; absoluteMs: number; slideEveryMs: number }> = {
   // Sliding update at most every 10 minutes for users.
   user: { idleMs: 14 * DAY, absoluteMs: 30 * DAY, slideEveryMs: 10 * MIN },
-  // Same as users for now (user's choice, 2026-12-16; to reconsider at the end: it was 30 minutes idle and 12 hours\n  // absolute). Sensitive admin actions still need a fresh re-authentication (ELEVATION_MS).
+  // Same as users (user's decision for v1.0, 2026-12-16; it was 30 minutes idle and 12 hours absolute).
+  // Sensitive admin actions still need a fresh re-authentication (ELEVATION_MS).
   admin: { idleMs: 14 * DAY, absoluteMs: 30 * DAY, slideEveryMs: 10 * MIN },
 };
 export const PARTIAL_SESSION_MS = 5 * MIN;

@@ -1,10 +1,11 @@
-import { Bookmarks, ForkKnife, FunnelSimple, MagnifyingGlass, Plus, Trash, X } from '@phosphor-icons/react';
+import { FunnelSimple, MagnifyingGlass, Plus, Trash, X } from '@phosphor-icons/react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { PLACE_SORTS, type PlaceListQuery, type PlaceSort, type PlaceStatus } from '@shared/places';
 import { EmptyState } from '@/components/empty-state';
+import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { PlaceCard } from '@/components/places/place-card';
 import { Button } from '@/components/ui/button';
@@ -257,13 +258,13 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         </div>
       ) : items.length === 0 ? (
         filtered ? (
-          <EmptyState icon={MagnifyingGlass} title={t('places.list.noResultsTitle')}>
+          <EmptyState art={NoResultsArt} title={t('places.list.noResultsTitle')}>
             {t('places.list.noResultsText')}
           </EmptyState>
         ) : (
           <div className="space-y-4">
             <EmptyState
-              icon={mode === 'to_visit' ? Bookmarks : ForkKnife}
+              art={mode === 'to_visit' ? ToVisitArt : PlacesArt}
               title={mode === 'to_visit' ? t('pages.toVisit.emptyTitle') : t('pages.places.emptyTitle')}
             >
               {mode === 'to_visit' ? t('pages.toVisit.emptyText') : t('pages.places.emptyText')}

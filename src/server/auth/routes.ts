@@ -71,15 +71,14 @@ export function createAuthRoutes(deps: AuthDeps) {
       await db.update(users).set({ last2faReminderAt: t }).where(eq(users.id, user.id));
     }
     const until = state.session.elevatedUntil;
-    const [prefs] = await db
-      .select({ locale: userPreferences.locale })
-      .from(userPreferences)
-      .where(eq(userPreferences.userId, user.id));
+    const [[prefs], [profile]] = await Promise.all([
+      db.select({ locale: userPreferences.locale }).from(userPreferences).where(eq(userPreferences.userId, user.id)),
+      db
+        .select({ displayName: users.displayName, avatarKind: users.avatarKind, avatarKey: users.avatarKey })
+        .from(users)
+        .where(eq(users.id, user.id)),
+    ]);
     const locale = prefs?.locale === 'it' || prefs?.locale === 'en' ? prefs.locale : null;
-    const [profile] = await db
-      .select({ displayName: users.displayName, avatarKind: users.avatarKind, avatarKey: users.avatarKey })
-      .from(users)
-      .where(eq(users.id, user.id));
     return {
       id: user.id,
       username: user.username,

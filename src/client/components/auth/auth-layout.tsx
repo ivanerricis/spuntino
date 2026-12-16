@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageToggle } from '@/components/language-toggle';
 import { cn } from '@/lib/utils';
@@ -11,12 +11,15 @@ export function AuthLayout({
   title,
   intro,
   wide = false,
+  art: Art,
   children,
 }: {
   title: string;
   intro?: ReactNode;
   /** Two-column content from 768px (2FA setup: QR beside the steps). */
   wide?: boolean;
+  /** Decorative scene above the title (illustrations.tsx). Hidden on short screens, where the form needs the room. */
+  art?: ComponentType<{ className?: string }>;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -31,8 +34,11 @@ export function AuthLayout({
           <LanguageToggle compact />
         </header>
         <main className="rounded-3xl border bg-card p-6 shadow-sm sm:p-8">
-          <h1 className="font-heading text-2xl font-semibold text-balance sm:text-3xl">{title}</h1>
-          {intro ? <div className="mt-2 text-pretty text-muted-foreground">{intro}</div> : null}
+          {Art ? (
+            <Art className="mx-auto -mt-2 mb-2 aspect-2/1 w-40 sm:w-48 [@media(max-height:640px)]:hidden" />
+          ) : null}
+          <h1 className="text-center font-heading text-2xl font-semibold text-balance sm:text-3xl">{title}</h1>
+          {intro ? <div className="mt-2 text-center text-pretty text-muted-foreground">{intro}</div> : null}
           <div className="mt-6">{children}</div>
         </main>
       </div>

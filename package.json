@@ -26,6 +26,7 @@
     "test:integration": "vitest run --project integration",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "stress": "tsx scripts/stress.ts",
     "check:domain": "node scripts/check-no-hardcoded-domain.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/cli/index.ts db migrate",

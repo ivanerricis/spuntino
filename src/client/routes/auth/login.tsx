@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { LoginArt } from '@/components/illustrations';
 import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,7 +36,7 @@ export function LoginPage({ notice }: { notice?: string | undefined }) {
   };
 
   return (
-    <AuthLayout title={t('auth.ui.loginTitle')} intro={t('auth.ui.loginIntro')}>
+    <AuthLayout art={LoginArt} title={t('auth.ui.loginTitle')} intro={t('auth.ui.loginIntro')}>
       <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate={false}>
         {notice ? <p className="rounded-xl bg-accent px-4 py-3 text-sm text-accent-foreground">{notice}</p> : null}
         <div className="space-y-2">

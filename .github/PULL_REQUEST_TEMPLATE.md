@@ -8,4 +8,5 @@
 - [ ] Nessun segreto nei log o nel codice
 - [ ] UI: componenti shadcn, toast Sonner, icone Phosphor, nessun layout shift, testi in it ed en
 - [ ] CHANGELOG aggiornato (sezione "Non rilasciato")
-- [ ] Migrazioni del DB: reversibili? Note di migrazione scritte?
+- [ ] Migrazioni del DB: solo in avanti, con le note di migrazione nel CHANGELOG
+- [ ] Documentazione aggiornata (`docs/`) se cambia qualcosa per utenti, admin o installazione

@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Vulnerabilità di sicurezza
+    url: https://github.com/ivanerricis/spuntino/security/advisories/new
+    about: Segnalala in privato, non con una issue pubblica.
+  - name: Guide
+    url: https://github.com/ivanerricis/spuntino/tree/main/docs
+    about: Uso, amministrazione, installazione e sicurezza.

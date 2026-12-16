@@ -107,19 +107,22 @@ export function createPlaceRoutes(deps: AuthDeps) {
       visited: [sql`${places.visitedOn} desc nulls last`, desc(places.updatedAt), asc(places.id)],
     }[q.sort];
 
-    const rows = await db
-      .select()
-      .from(places)
-      .where(where)
-      .orderBy(...order)
-      .limit(q.limit)
-      .offset(q.offset);
-    const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(places).where(where);
-    const grouped = await db
-      .select({ status: places.status, n: count() })
-      .from(places)
-      .where(and(eq(places.userId, userId), isNull(places.deletedAt)))
-      .groupBy(places.status);
+    // Independent queries in parallel: one round trip to the database instead of three.
+    const [rows, [{ total } = { total: 0 }], grouped] = await Promise.all([
+      db
+        .select()
+        .from(places)
+        .where(where)
+        .orderBy(...order)
+        .limit(q.limit)
+        .offset(q.offset),
+      db.select({ total: count() }).from(places).where(where),
+      db
+        .select({ status: places.status, n: count() })
+        .from(places)
+        .where(and(eq(places.userId, userId), isNull(places.deletedAt)))
+        .groupBy(places.status),
+    ]);
     const counts = { toVisit: 0, visited: 0 };
     for (const g of grouped) counts[g.status === 'visited' ? 'visited' : 'toVisit'] = g.n;
     const covers = await coversOf(

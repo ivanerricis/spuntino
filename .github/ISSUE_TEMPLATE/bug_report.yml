@@ -7,13 +7,18 @@ body:
       value: 'Non inserire password, codici 2FA, token o dati personali. Per vulnerabilità di sicurezza usa SECURITY.md, non le issue.'
   - type: input
     id: version
-    attributes: { label: Versione di Spuntino, placeholder: 'es. 0.1.0 (pagina Info)' }
+    attributes:
+      label: Versione di Spuntino
+      placeholder: 'es. 1.0.0 (Impostazioni → Informazioni, oppure sudo spuntino version)'
     validations: { required: true }
   - type: dropdown
     id: exposure
     attributes:
       label: Modalità di installazione
-      options: [Cloudflare Tunnel, Caddy/Nginx senza Cloudflare, Solo rete locale, Sviluppo locale]
+      options: [Caddy con install.sh, Nginx, Cloudflare Tunnel, Solo rete locale, Sviluppo locale]
+  - type: input
+    id: device
+    attributes: { label: Dispositivo e browser, placeholder: 'es. Android 15, Chrome 140, app installata' }
   - type: textarea
     id: steps
     attributes: { label: Passi per riprodurre }
@@ -25,3 +30,9 @@ body:
   - type: input
     id: requestid
     attributes: { label: Request id (se mostrato nel messaggio d'errore) }
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output di sudo spuntino doctor (problemi del server)
+      description: Facoltativo. Controlla che non contenga indirizzi o nomi che non vuoi rendere pubblici.
+      render: text
