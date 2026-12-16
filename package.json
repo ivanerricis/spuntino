@@ -1,6 +1,6 @@
 {
   "name": "spuntino",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "description": "Spuntino: i tuoi posti, assaggiati e da assaggiare. PWA self-hosted per salvare luoghi di interesse.",
   "license": "AGPL-3.0-only",

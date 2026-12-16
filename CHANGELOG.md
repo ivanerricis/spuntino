@@ -3,8 +3,12 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento: [SemVer](https://semver.org/lang/it/).
 
 ## [Non rilasciato]
+
+## [1.0.0-rc.1] - 2026-12-16
+Prima versione candidata alla 1.0: tutte le funzioni previste, da provare su un server di test prima della 1.0.0. È una pre-release: si installa solo chiedendola per nome, con `install.sh --release v1.0.0-rc.1` oppure `update.sh v1.0.0-rc.1`.
+
 ### Aggiunto
-- **Accesso:** login con nome utente e password (Argon2id), sessioni con cookie `HttpOnly`/`SameSite=Lax` (`__Host-` su https), scadenze diverse per utenti (14 giorni di inattività, 30 al massimo) e admin (vedi Sessioni), protezione CSRF sull'origine.
+- **Accesso:** login con nome utente e password (Argon2id), sessioni con cookie `HttpOnly`/`SameSite=Lax` (`__Host-` su https), scadenza di 14 giorni di inattività e 30 al massimo, uguale per utenti e admin, protezione CSRF sull'origine.
 - **Verifica in due passaggi (TOTP):** obbligatoria per gli admin, facoltativa per gli utenti con un promemoria ogni 7 giorni. QR, chiave da copiare, link diretto all'app sul telefono, 10 codici di recupero mostrati una sola volta. Il codice si invia da solo appena completo. Nell'app authenticator compare il nome "Spuntino" e, su https e nelle app che lo supportano, il logo.
 - **Primo accesso guidato:** lingua (salvata sull'account), sostituzione della password temporanea, verifica in due passaggi.
 - **Regole della password:** almeno 12 caratteri, niente nome utente, diversa dalla precedente, non facile da indovinare (zxcvbn) e non trapelata (Have I Been Pwned, k-anonymity, disattivabile con `HIBP_ENABLED=false`). I requisiti si spuntano mentre si scrive.
