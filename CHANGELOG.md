@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.0.0] - 2026-12-16
+Prima versione stabile: contiene tutto quello delle due versioni candidate (rc.1 e rc.2), più le correzioni qui sotto. Si installa con `install.sh` e si aggiorna con `update.sh`, senza indicare la versione.
+
+### Note di migrazione
+- Da 1.0.0-rc.2: nessuna, niente migrazioni del database e niente variabili nuove.
+- Da una versione precedente: valgono le note di migrazione della rc.1 e della rc.2 qui sotto. `update.sh` crea un backup prima di aggiornare e applica le migrazioni all'avvio.
+
 ### Modificato
 
 - Le foto di un luogo sono un carosello: una foto alla volta, con pallini e frecce al posto della barra di scorrimento.
