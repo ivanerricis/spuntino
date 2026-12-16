@@ -36,7 +36,7 @@ jobs:
       - run: pnpm build
       - run: bash deploy/package-release.sh
       # Signed provenance: gh attestation verify spuntino-vX.Y.Z-linux-x64.tar.gz --repo OWNER/NAME
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: release/*.tar.gz
       - name: Release notes from CHANGELOG.md
