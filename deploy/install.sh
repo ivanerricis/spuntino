@@ -209,8 +209,13 @@ if [ "$proxy" = caddy ]; then
   } >"$caddyfile"
   caddy validate --config "$caddyfile" --adapter caddyfile >/dev/null 2>&1 || die "Caddyfile non valido"
   systemctl enable caddy >/dev/null
-  systemctl reload-or-restart caddy
-fi
+  # Right after the package is installed Caddy may not take a reload yet: fall back to a restart.
+  if ! systemctl reload caddy 2>/dev/null; then
+    systemctl restart caddy || {
+      journalctl -u caddy -n 30 --no-pager >&2 || true
+      die "Caddy non parte: vedi sopra"
+    }
+  fifi
 
 # --- Firewall ------------------------------------------------------------------------------------------
 if [ "$firewall" = yes ]; then
