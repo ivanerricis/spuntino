@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -52,7 +52,7 @@ jobs:
       SMB_TEST_HOST: 127.0.0.1
       SMB_TEST_PASSWORD: 'nas ci%only=#;"q'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/test-env
         with:
           smb-password: ${{ env.SMB_TEST_PASSWORD }}
@@ -78,7 +78,7 @@ jobs:
       postgres: *postgres
     env: *test-env
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/test-env
         with:
           smb-password: ${{ env.SMB_TEST_PASSWORD }}
@@ -99,7 +99,7 @@ jobs:
     env:
       SMB_TEST_PASSWORD: 'nas ci%only=#;"q'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Shellcheck
         run: shellcheck -x deploy/*.sh deploy/spuntino-cli tests/deploy/*.sh
       - name: Cloudflare Tunnel (cloudflared finto)
@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
