@@ -41,7 +41,8 @@
       "auditEntries": "Voci nel registro",
       "auditEntriesDetail": "Conservate 90 giorni",
       "backupFailed": "L'ultimo backup non è riuscito.",
-      "backupFailedLink": "Apri i backup"
+      "backupFailedLink": "Apri i backup",
+      "copyFailed": "L’ultimo backup non è stato copiato sul NAS."
     },
     "users": {
       "title": "Utenti",
@@ -189,7 +190,11 @@
           "settings_changed": "Pianificazione dei backup cambiata",
           "downloaded": "Backup scaricato",
           "restored": "Backup ripristinato",
-          "restore_failed": "Ripristino non riuscito"
+          "restore_failed": "Ripristino non riuscito",
+          "destination_created": "Destinazione NAS aggiunta",
+          "destination_changed": "Destinazione NAS modificata",
+          "destination_deleted": "Destinazione NAS eliminata",
+          "destination_tested": "Connessione al NAS provata"
         }
       }
     },
@@ -215,7 +220,16 @@
       "reason_short": "Scrivi almeno 5 caratteri.",
       "backup_time": "Scrivi un orario valido (HH:MM).",
       "backup_keep": "Da 1 a 365.",
-      "confirm_word": "Scrivi RIPRISTINA in maiuscolo."
+      "confirm_word": "Scrivi RIPRISTINA in maiuscolo.",
+      "smb_name": "Al massimo 60 caratteri.",
+      "smb_name_taken": "Esiste già una destinazione con questo nome.",
+      "smb_host": "Scrivi il nome o l’indirizzo IP del NAS (per esempio nas.local o 192.168.1.20).",
+      "smb_share": "Solo lettere, numeri, spazi e . _ - $ (senza barre).",
+      "smb_path": "Cartelle separate da /, con lettere, numeri, spazi e . _ -",
+      "smb_domain": "Solo lettere, numeri e . _ -",
+      "smb_username": "Solo lettere, numeri e . _ @ -",
+      "smb_password": "Scrivi la password (al massimo 256 caratteri, su una riga).",
+      "smb_password_again": "Hai cambiato server, cartella o utente: scrivi di nuovo la password."
     },
     "backup": {
       "title": "Backup",
@@ -290,7 +304,61 @@
         "schema_newer": "il backup viene da una versione più recente dell’app",
         "interrupted": "interrotto (riavvio del server)",
         "timeout": "tempo scaduto",
-        "unknown": "errore sconosciuto"
+        "unknown": "errore sconosciuto",
+        "network": "il NAS non risponde (rete o NAS spento)",
+        "smb_auth": "utente o password del NAS non accettati",
+        "smb_share": "la cartella condivisa non esiste sul NAS",
+        "smb_path": "il percorso non esiste sul NAS"
+      },
+      "doneCopyFailed": "Backup completato, ma la copia su {{names}} non è riuscita.",
+      "copiesLabel": "Copie sul NAS",
+      "onlyNas": "Solo sul NAS",
+      "copy": {
+        "success": "Copiato su {{name}}",
+        "running": "Copia su {{name}}…"
+      },
+      "copyFailed": "Copia su {{name}} non riuscita: {{reason}}",
+      "nas": {
+        "listLabel": "NAS configurati",
+        "title": "Copie sul NAS",
+        "intro": "Ogni backup viene anche copiato e riletto su ogni NAS attivo (cartella condivisa SMB), così resta una copia fuori da questo server.",
+        "empty": "Nessun NAS configurato: i backup restano solo nella cartella del server.",
+        "add": "Aggiungi un NAS",
+        "addTitle": "Nuovo NAS",
+        "editTitle": "Modifica il NAS",
+        "formIntro": "La password viene salvata cifrata e non viene mai mostrata.",
+        "edit": "Modifica",
+        "editLabel": "Modifica {{name}}",
+        "delete": "Elimina",
+        "deleteLabel": "Elimina {{name}}",
+        "deleteTitle": "Eliminare {{name}}?",
+        "deleteText": "I prossimi backup non verranno più copiati qui. Le copie già sul NAS restano dove sono.",
+        "deleted": "Destinazione eliminata.",
+        "saved": "Destinazione salvata.",
+        "disabled": "Disattivato",
+        "enabled": "Attivo",
+        "enabledHint": "Copia qui ogni nuovo backup.",
+        "test": "Prova la connessione",
+        "testing": "Provo la connessione…",
+        "testOk": "Connessione riuscita: il NAS accetta, rilegge e cancella un file di prova.",
+        "testFailed": "Connessione non riuscita: {{reason}}.",
+        "lastTestOk": "Ultima prova riuscita il {{date}}",
+        "lastTestFailed": "Ultima prova non riuscita il {{date}}: {{reason}}",
+        "fields": {
+          "name": "Nome",
+          "host": "Server",
+          "share": "Cartella condivisa",
+          "path": "Percorso nella cartella",
+          "domain": "Dominio o gruppo di lavoro",
+          "username": "Utente",
+          "password": "Password"
+        },
+        "hints": {
+          "host": "Nome o indirizzo IP del NAS.",
+          "path": "Facoltativo, per esempio backup/spuntino. Le cartelle mancanti vengono create.",
+          "domain": "Facoltativo, di solito vuoto.",
+          "passwordKeep": "Lascia vuoto per tenere quella salvata."
+        }
       }
     }
   },

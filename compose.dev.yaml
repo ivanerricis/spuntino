@@ -15,5 +15,22 @@ services:
       test: ['CMD-SHELL', 'pg_isready -U spuntino -d spuntino']
       interval: 2s
       retries: 30
+  # Test NAS for the SMB backup destinations (phase 6b): `pnpm nas:up`. Development and tests only.
+  # smbclient runs inside it (SMB_TOOLS_DOCKER=spuntino-samba-1): Windows already uses port 445.
+  # From the app: server 127.0.0.1, share "backups", user "spuntino", password as below.
+  samba:
+    profiles: ['nas']
+    image: ghcr.io/servercontainers/samba@sha256:3326cc85890a3bd02c033618f2b270e3641f20ca57322576564827423d4c45d3
+    environment:
+      # Spaces and symbols on purpose: the credentials file must cope with them.
+      ACCOUNT_spuntino: 'nas dev%only=#;"q'
+      UID_spuntino: '1000'
+      SAMBA_VOLUME_CONFIG_backups: '[backups]; path=/shares/backups; valid users = spuntino; guest ok = no; read only = no; browseable = yes'
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - 'mkdir -p /shares/backups && chown 1000:1000 /shares/backups && exec /container/scripts/entrypoint.sh runsvdir -P /container/config/runit'
+    volumes:
+      - nasdata:/shares/backups
 volumes:
   pgdata:
+  nasdata:

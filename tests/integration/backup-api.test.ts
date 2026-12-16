@@ -1,11 +1,17 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { BackupOverview } from '@shared/backup';
-import { auditLog } from '../../src/server/db/schema';
-import { backupToolsAvailable, pgToolsDocker } from './helpers/backup-tools';
+import type { BackupDestinationDto, BackupOverview } from '@shared/backup';
+import { auditLog, backupDestinations } from '../../src/server/db/schema';
+import {
+  backupToolsAvailable,
+  pgToolsDocker,
+  smbAvailable,
+  smbTestTarget,
+  smbToolsDocker,
+} from './helpers/backup-tools';
 import { elevate, loginAdmin, loginUser, setupApi, type ApiFixture } from './helpers/api';
 import { authDatabaseUrl, testDatabaseUrl } from './helpers/db';
 
@@ -26,6 +32,7 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
         DATABASE_URL: authDatabaseUrl(testDatabaseUrl!),
         BACKUP_DIR: backupDir,
         ...(pgToolsDocker ? { PG_TOOLS_DOCKER: pgToolsDocker } : {}),
+        ...(smbToolsDocker ? { SMB_TOOLS_DOCKER: smbToolsDocker } : {}),
       },
     });
   }, 60_000);
@@ -47,6 +54,10 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
       ['POST', `/api/admin/backups/${UUID}/download`],
       ['GET', `/api/admin/backups/${UUID}/file`],
       ['POST', `/api/admin/backups/${UUID}/restore`, { confirm: 'RIPRISTINA' }],
+      ['POST', '/api/admin/backups/destinations', {}],
+      ['PUT', `/api/admin/backups/destinations/${UUID}`, {}],
+      ['DELETE', `/api/admin/backups/destinations/${UUID}`],
+      ['POST', '/api/admin/backups/destinations/test', {}],
     ];
     it.each(routes)('%s %s', async (method, url, body) => {
       const { agent, password } = await loginUser(fx.t);
@@ -173,4 +184,100 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
     },
     180_000,
   );
+
+  it('manages NAS destinations: password encrypted and never returned, strict fields, audited', async () => {
+    const admin = await loginAdmin(fx.t);
+    const base = {
+      name: 'NAS prova API',
+      enabled: false, // never copies here: the backup test above shares this database
+      host: smbTestTarget.host,
+      share: 'backups',
+      path: 'spuntino-api',
+      domain: '',
+      username: 'spuntino',
+      password: 'segreta-nas-api',
+    };
+    // Leftovers of an interrupted run on this shared database.
+    await fx.t.db.delete(backupDestinations).where(inArray(backupDestinations.name, [base.name, 'NAS rinominato']));
+    expect((await admin.agent.post('/api/admin/backups/destinations', base)).body.error?.code).toBe(
+      'auth.reauth_required',
+    );
+    await elevate(admin.agent, admin.password, admin.secret);
+
+    const bad = await admin.agent.post('/api/admin/backups/destinations', {
+      ...base,
+      share: 'a/b',
+      path: 'x; !curl evil',
+      password: 'riga\naltro',
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error?.fields).toMatchObject({
+      share: 'admin.errors.smb_share',
+      path: 'admin.errors.smb_path',
+      password: 'admin.errors.smb_password',
+    });
+    const noPassword = await admin.agent.post('/api/admin/backups/destinations', { ...base, password: null });
+    expect(noPassword.body.error?.fields).toEqual({ password: 'admin.errors.smb_password' });
+
+    const created = await admin.agent.post<BackupDestinationDto>('/api/admin/backups/destinations', base);
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ name: base.name, passwordSet: true, enabled: false });
+    expect(JSON.stringify(created.body)).not.toContain(base.password);
+    const id = created.body.id;
+    const overview = await admin.agent.get<BackupOverview>('/api/admin/backups');
+    expect(overview.body.destinations.map((d) => d.id)).toContain(id);
+    expect(JSON.stringify(overview.body)).not.toContain(base.password);
+    const [row] = await fx.t.db.select().from(backupDestinations).where(eq(backupDestinations.id, id));
+    expect(row!.smbPasswordEnc!.includes(Buffer.from(base.password))).toBe(false);
+    const entry = await lastAudit('backup.destination_created', admin.id);
+    expect(entry).toMatchObject({ targetId: id });
+    expect(JSON.stringify(entry?.metadata)).not.toContain(base.password);
+
+    expect((await admin.agent.post('/api/admin/backups/destinations', base)).body.error?.fields).toEqual({
+      name: 'admin.errors.smb_name_taken',
+    });
+    // The stored password is never sent to another server without typing it again.
+    const moved = await admin.agent.put(`/api/admin/backups/destinations/${id}`, {
+      ...base,
+      host: 'altro-nas.local',
+      password: null,
+    });
+    expect(moved.body.error?.fields).toEqual({ password: 'admin.errors.smb_password_again' });
+    const renamed = await admin.agent.put<BackupDestinationDto>(`/api/admin/backups/destinations/${id}`, {
+      ...base,
+      name: 'NAS rinominato',
+      password: null,
+    });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ name: 'NAS rinominato', passwordSet: true });
+
+    if (smbAvailable()) {
+      // Real Samba: the stored password is wrong for it, so the test reports the login failure.
+      const tested = await admin.agent.post('/api/admin/backups/destinations/test', {
+        ...base,
+        destinationId: id,
+        password: null,
+      });
+      expect(tested.body).toEqual({ ok: false, errorCode: 'smb_auth' });
+      const good = await admin.agent.post('/api/admin/backups/destinations/test', {
+        ...base,
+        password: smbTestTarget.password,
+      });
+      expect(good.body).toEqual({ ok: true, errorCode: null });
+      const tests = (await fx.t.db.select().from(auditLog).where(eq(auditLog.action, 'backup.destination_tested')))
+        .filter((e) => e.actorId === admin.id)
+        .map((e) => e.metadata);
+      expect(tests).toEqual(
+        expect.arrayContaining([
+          { ok: true, host: base.host, share: base.share },
+          { ok: false, error: 'smb_auth', host: base.host, share: base.share },
+        ]),
+      );
+      expect(JSON.stringify(tests)).not.toContain(smbTestTarget.password);
+    }
+
+    expect((await admin.agent.send('DELETE', `/api/admin/backups/destinations/${id}`)).status).toBe(204);
+    expect((await admin.agent.send('DELETE', `/api/admin/backups/destinations/${id}`)).status).toBe(404);
+    expect(await lastAudit('backup.destination_deleted', admin.id)).toMatchObject({ targetId: id });
+  }, 60_000);
 });

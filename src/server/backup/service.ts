@@ -7,6 +7,8 @@ import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import {
   BACKUP_HISTORY_LIMIT,
+  type BackupCopyDto,
+  type BackupDestinationDto,
   type BackupErrorCode,
   type BackupOverview,
   type BackupRunDto,
@@ -17,7 +19,8 @@ import {
 import { audit } from '../audit/audit';
 import type { Database } from '../db/client';
 import { runMigrations } from '../db/migrate';
-import { appSettings, backupDestinations, backupRuns, backupSettings, sessions } from '../db/schema';
+import { decrypt, encrypt } from '../auth/secret-box';
+import { appSettings, backupCopies, backupDestinations, backupRuns, backupSettings, sessions } from '../db/schema';
 import { APP_VERSION } from '../version';
 import { deriveAgeKeyPair, type AgeKeyPair } from './age-key';
 import {
@@ -32,6 +35,7 @@ import {
   type Manifest,
 } from './archive';
 import { compareSchemaVersions, isDue, latestSchemaVersion, nextSlot } from './schedule';
+import { createSmbClient, withRetry, type SmbClient, type SmbTarget } from './smb';
 import { BackupError, classifyError, pgStep, runPipeline, type ToolsConfig } from './tools';
 
 const HOUR = 60 * 60 * 1000;
@@ -76,6 +80,12 @@ export interface BackupServiceDeps {
   backupDir: string;
   uploadsDir: string;
   dockerContainer?: string | undefined;
+  /** Development only: run smbclient inside this container (the dev Samba). */
+  smbDockerContainer?: string | undefined;
+  /** Injected in tests. */
+  smb?: SmbClient;
+  /** Waits between NAS retries (tests use 0). */
+  retryDelayMs?: number;
   now?: () => Date;
   /** Injected in tests. */
   migrate?: (url: string) => Promise<void>;
@@ -87,9 +97,33 @@ export interface BackupOutcome {
   status: 'success' | 'failed';
   errorCode: BackupErrorCode | null;
   fileName: string | null;
+  /** Copies on the NAS destinations (empty when none is configured). */
+  copies: Array<{ destinationId: string; status: 'success' | 'failed'; errorCode: BackupErrorCode | null }>;
 }
 
 type RestoreSource = { runId: string } | { file: string };
+
+/** Connection values of an SMB destination form, already validated (backupDestinationRequest). */
+export interface DestinationInput {
+  host: string;
+  share: string;
+  path: string;
+  domain: string;
+  username: string;
+  /** Empty, null or omitted = keep the stored one (only allowed for the same server, share and account). */
+  password?: string | null | undefined;
+}
+
+/** A form value the service refuses: shown next to `field` as the translated `key`. */
+export class DestinationInputError extends Error {
+  constructor(
+    readonly field: 'password' | 'name',
+    readonly key: string,
+  ) {
+    super(key);
+    this.name = 'DestinationInputError';
+  }
+}
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -107,6 +141,7 @@ const SAFE_FILE = /^spuntino-\d{8}-\d{6}-[a-z_]+\.tar\.age$/;
 export class BackupService {
   readonly keys: AgeKeyPair;
   private readonly tools: ToolsConfig;
+  private readonly smb: SmbClient;
   private readonly now: () => Date;
   private maintenance: { since: Date; reason: string } | null = null;
   private readonly restores = new Map<string, RestoreStatus>();
@@ -116,6 +151,7 @@ export class BackupService {
     this.keys = deriveAgeKeyPair(deps.secretKey);
     this.tools = { databaseUrl: deps.databaseUrl, dockerContainer: deps.dockerContainer };
     this.now = deps.now ?? (() => new Date());
+    this.smb = deps.smb ?? createSmbClient({ dockerContainer: deps.smbDockerContainer });
   }
 
   /** True while a restore runs in this process: the API answers 503. */
@@ -195,7 +231,8 @@ export class BackupService {
       .where(eq(backupSettings.id, 1));
   }
 
-  private toDto(r: typeof backupRuns.$inferSelect): BackupRunDto {
+  private toDto(r: typeof backupRuns.$inferSelect, copies: Array<BackupCopyDto & { usable: boolean }>): BackupRunDto {
+    const local = r.status === 'success' && r.fileName !== null && existsSync(this.filePath(r.fileName));
     return {
       id: r.id,
       trigger: r.trigger,
@@ -206,7 +243,9 @@ export class BackupService {
       sizeBytes: r.sizeBytes,
       appVersion: r.appVersion,
       errorCode: (r.errorCode as BackupErrorCode | null) ?? null,
-      available: r.status === 'success' && r.fileName !== null && existsSync(this.filePath(r.fileName)),
+      local,
+      copies: copies.map(({ usable: _u, ...c }) => c),
+      available: r.status === 'success' && (local || copies.some((c) => c.usable)),
     };
   }
 
@@ -231,24 +270,309 @@ export class BackupService {
       // Free space is only informative: unknown on file systems that do not report it.
     }
     const { updatedAt: _ignored, ...dto } = settings;
+    const destinations = await this.smbDestinations();
+    const names = new Map(destinations.map((d) => [d.id, d]));
+    const copyRows = runs.length
+      ? await this.deps.db
+          .select()
+          .from(backupCopies)
+          .where(
+            inArray(
+              backupCopies.runId,
+              runs.map((r) => r.id),
+            ),
+          )
+      : [];
+    const copiesOf = (runId: string) =>
+      copyRows
+        .filter((c) => c.runId === runId && names.has(c.destinationId))
+        .map((c) => {
+          const dest = names.get(c.destinationId)!;
+          return {
+            destinationId: c.destinationId,
+            destinationName: dest.name,
+            status: c.status,
+            errorCode: (c.errorCode as BackupErrorCode | null) ?? null,
+            usable: c.status === 'success' && dest.enabled,
+          };
+        });
     return {
       settings: dto,
       nextRunAt: settings.enabled ? nextSlot(settings, this.now()).toISOString() : null,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       destination: { path: this.deps.backupDir, freeBytes },
+      destinations: destinations.map((d) => this.destinationDto(d)),
       running: this.running > 0 || runs.some((r) => r.status === 'running'),
-      runs: runs.map((r) => this.toDto(r)),
+      runs: runs.map((r) => this.toDto(r, copiesOf(r.id))),
     };
   }
 
-  /** The archive of a successful run, checked against its SHA-256. For downloads and restores. */
-  async runFile(runId: string): Promise<{ file: string; fileName: string; sizeBytes: number }> {
+  /**
+   * The archive of a successful run, for downloads and restores: the local file, or else a verified copy
+   * fetched from an active NAS into `fetchDir` (the caller removes it with `cleanup`). Checked against the
+   * run's SHA-256 either way.
+   */
+  async runFile(
+    runId: string,
+    fetchDir?: string,
+  ): Promise<{ file: string; fileName: string; sizeBytes: number; cleanup: () => Promise<void> }> {
     const [run] = await this.deps.db.select().from(backupRuns).where(eq(backupRuns.id, runId));
     if (!run || run.status !== 'success' || !run.fileName) throw new BackupError('not_found');
-    const file = this.filePath(run.fileName);
-    const info = await stat(file).catch(() => null);
-    if (!info) throw new BackupError('not_found', 'file non più presente');
-    return { file, fileName: run.fileName, sizeBytes: info.size };
+    const fileName = run.fileName;
+    const local = this.filePath(fileName);
+    const info = await stat(local).catch(() => null);
+    const nothing = async () => {};
+    if (info) {
+      if (run.sha256 && run.sha256 !== (await sha256File(local))) throw new BackupError('checksum');
+      return { file: local, fileName, sizeBytes: info.size, cleanup: nothing };
+    }
+    // Not here any more: the newest verified copy on an active NAS.
+    const copies = await this.deps.db
+      .select({ destination: backupDestinations })
+      .from(backupCopies)
+      .innerJoin(backupDestinations, eq(backupCopies.destinationId, backupDestinations.id))
+      .where(
+        and(
+          eq(backupCopies.runId, runId),
+          eq(backupCopies.status, 'success'),
+          eq(backupDestinations.enabled, true),
+          eq(backupDestinations.kind, 'smb'),
+        ),
+      );
+    if (copies.length === 0) throw new BackupError('not_found', 'file non più presente');
+    const dir = fetchDir ?? this.deps.backupDir;
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, `.fetch-${randomUUID()}${ARCHIVE_EXT}`);
+    const cleanup = () => rm(file, { force: true });
+    let lastError: unknown = new BackupError('not_found');
+    for (const { destination } of copies) {
+      try {
+        await withRetry(() => this.smb.download(this.target(destination), fileName, createWriteStream(file)), {
+          baseDelayMs: this.deps.retryDelayMs ?? 2000,
+        });
+        if (run.sha256 && run.sha256 !== (await sha256File(file)))
+          throw new BackupError('checksum', 'copia NAS alterata');
+        return { file, fileName, sizeBytes: (await stat(file)).size, cleanup };
+      } catch (err) {
+        lastError = err;
+        this.deps.logger.warn(
+          { runId, destination: destination.name, err: classifyError(err).code },
+          'copia NAS non scaricata',
+        );
+        await cleanup();
+      }
+    }
+    throw classifyError(lastError);
+  }
+
+  /** Whether a run can be downloaded or restored, without fetching anything from the NAS. */
+  async hasFile(runId: string): Promise<boolean> {
+    const [run] = await this.deps.db.select().from(backupRuns).where(eq(backupRuns.id, runId));
+    if (!run || run.status !== 'success' || !run.fileName || !SAFE_FILE.test(run.fileName)) return false;
+    if (existsSync(this.filePath(run.fileName))) return true;
+    const [copy] = await this.deps.db
+      .select({ id: backupCopies.id })
+      .from(backupCopies)
+      .innerJoin(backupDestinations, eq(backupCopies.destinationId, backupDestinations.id))
+      .where(
+        and(eq(backupCopies.runId, runId), eq(backupCopies.status, 'success'), eq(backupDestinations.enabled, true)),
+      )
+      .limit(1);
+    return Boolean(copy);
+  }
+
+  // ─── SMB/NAS destinations ──────────────────────────────────────────────────
+  private async smbDestinations() {
+    return this.deps.db
+      .select()
+      .from(backupDestinations)
+      .where(eq(backupDestinations.kind, 'smb'))
+      .orderBy(backupDestinations.name);
+  }
+
+  private destinationDto(d: typeof backupDestinations.$inferSelect): BackupDestinationDto {
+    return {
+      id: d.id,
+      name: d.name,
+      host: d.smbHost ?? '',
+      share: d.smbShare ?? '',
+      path: d.smbPath ?? '',
+      domain: d.smbDomain ?? '',
+      username: d.smbUsername ?? '',
+      passwordSet: d.smbPasswordEnc !== null,
+      enabled: d.enabled,
+      lastTestAt: d.lastTestAt?.toISOString() ?? null,
+      lastTestOk: d.lastTestOk,
+      lastTestError: (d.lastTestError as BackupErrorCode | null) ?? null,
+    };
+  }
+
+  /** Connection values of a saved destination, with the password decrypted (in memory only). */
+  private target(d: typeof backupDestinations.$inferSelect): SmbTarget {
+    if (d.kind !== 'smb' || !d.smbHost || !d.smbShare) throw new BackupError('not_found', 'destinazione non SMB');
+    return {
+      host: d.smbHost,
+      share: d.smbShare,
+      path: d.smbPath ?? '',
+      domain: d.smbDomain ?? '',
+      username: d.smbUsername ?? '',
+      password: d.smbPasswordEnc ? decrypt(this.deps.secretKey, d.smbPasswordEnc) : '',
+    };
+  }
+
+  async destination(id: string) {
+    const [row] = await this.deps.db
+      .select()
+      .from(backupDestinations)
+      .where(and(eq(backupDestinations.id, id), eq(backupDestinations.kind, 'smb')));
+    return row ?? null;
+  }
+
+  /**
+   * Password to use for a form: the typed one, or the stored one when the connection still points at the same
+   * place. Changing host, share, user or domain needs the password again, so a stored password is never sent
+   * to a new server (DestinationInputError on field "password").
+   */
+  private async resolvePassword(id: string | null | undefined, input: DestinationInput): Promise<string> {
+    if (input.password) return input.password;
+    const row = id ? await this.destination(id) : null;
+    if (!row?.smbPasswordEnc) throw new DestinationInputError('password', 'admin.errors.smb_password');
+    const same =
+      row.smbHost === input.host &&
+      row.smbShare === input.share &&
+      (row.smbUsername ?? '') === input.username &&
+      (row.smbDomain ?? '') === input.domain;
+    if (!same) throw new DestinationInputError('password', 'admin.errors.smb_password_again');
+    return decrypt(this.deps.secretKey, row.smbPasswordEnc);
+  }
+
+  async createDestination(input: DestinationInput & { name: string; enabled: boolean }): Promise<BackupDestinationDto> {
+    const password = await this.resolvePassword(null, input);
+    const [row] = await this.deps.db
+      .insert(backupDestinations)
+      .values({ kind: 'smb', ...this.columns(input), smbPasswordEnc: encrypt(this.deps.secretKey, password) })
+      .onConflictDoNothing()
+      .returning();
+    if (!row) throw new DestinationInputError('name', 'admin.errors.smb_name_taken');
+    return this.destinationDto(row);
+  }
+
+  async updateDestination(
+    id: string,
+    input: DestinationInput & { name: string; enabled: boolean },
+  ): Promise<{ dto: BackupDestinationDto; changed: string[] } | null> {
+    const before = await this.destination(id);
+    if (!before) return null;
+    const password = await this.resolvePassword(id, input);
+    const values = {
+      ...this.columns(input),
+      smbPasswordEnc: encrypt(this.deps.secretKey, password),
+      updatedAt: this.now(),
+    };
+    const conflict = await this.deps.db
+      .select({ id: backupDestinations.id })
+      .from(backupDestinations)
+      .where(eq(backupDestinations.name, values.name));
+    if (conflict.some((c) => c.id !== id)) throw new DestinationInputError('name', 'admin.errors.smb_name_taken');
+    const [row] = await this.deps.db
+      .update(backupDestinations)
+      .set(values)
+      .where(eq(backupDestinations.id, id))
+      .returning();
+    const changed = (['name', 'enabled', 'smbHost', 'smbShare', 'smbPath', 'smbDomain', 'smbUsername'] as const).filter(
+      (k) => before[k] !== values[k],
+    ) as string[];
+    if (input.password) changed.push('password');
+    return { dto: this.destinationDto(row!), changed };
+  }
+
+  /** Removes the destination and its copy records. Files already on the NAS stay there. */
+  async deleteDestination(id: string): Promise<boolean> {
+    const rows = await this.deps.db
+      .delete(backupDestinations)
+      .where(and(eq(backupDestinations.id, id), eq(backupDestinations.kind, 'smb')))
+      .returning({ id: backupDestinations.id });
+    return rows.length > 0;
+  }
+
+  /** "Testa connessione": login, write, read back, delete within 10 s. Records the result on a saved one. */
+  async testDestination(id: string | null | undefined, input: DestinationInput): Promise<BackupErrorCode | null> {
+    if (id && !(await this.destination(id))) throw new BackupError('not_found');
+    const password = await this.resolvePassword(id, input);
+    let error: BackupErrorCode | null = null;
+    try {
+      await this.smb.test({ ...input, password });
+    } catch (err) {
+      const e = classifyError(err);
+      error = e.code;
+      this.deps.logger.warn(
+        { destinationId: id ?? null, code: e.code, detail: e.detail },
+        'test della destinazione non riuscito',
+      );
+    }
+    if (id) {
+      await this.deps.db
+        .update(backupDestinations)
+        .set({ lastTestAt: this.now(), lastTestOk: error === null, lastTestError: error })
+        .where(eq(backupDestinations.id, id));
+    }
+    return error;
+  }
+
+  private columns(input: DestinationInput & { name: string; enabled: boolean }) {
+    return {
+      name: input.name,
+      enabled: input.enabled,
+      smbHost: input.host,
+      smbShare: input.share,
+      smbPath: input.path,
+      smbDomain: input.domain || null,
+      smbUsername: input.username,
+    };
+  }
+
+  /** Copies a finished backup to every active NAS, with up to 3 attempts for network errors. */
+  private async copyToDestinations(
+    runId: string,
+    file: string,
+    fileName: string,
+    sha256: string,
+  ): Promise<BackupOutcome['copies']> {
+    const destinations = (await this.smbDestinations()).filter((d) => d.enabled);
+    const results: BackupOutcome['copies'] = [];
+    for (const dest of destinations) {
+      const [copy] = await this.deps.db
+        .insert(backupCopies)
+        .values({ runId, destinationId: dest.id, startedAt: this.now() })
+        .returning({ id: backupCopies.id });
+      let attempts = 0;
+      try {
+        await withRetry(
+          async () => {
+            attempts++;
+            await this.smb.upload(this.target(dest), file, fileName, sha256);
+          },
+          { baseDelayMs: this.deps.retryDelayMs ?? 2000 },
+        );
+        await this.deps.db
+          .update(backupCopies)
+          .set({ status: 'success', verifiedAt: this.now(), attempts })
+          .where(eq(backupCopies.id, copy!.id));
+        results.push({ destinationId: dest.id, status: 'success', errorCode: null });
+      } catch (err) {
+        const e = classifyError(err);
+        this.deps.logger.error(
+          { runId, destination: dest.name, code: e.code, detail: e.detail, attempts },
+          'copia sul NAS non riuscita',
+        );
+        await this.deps.db
+          .update(backupCopies)
+          .set({ status: 'failed', attempts, errorCode: e.code })
+          .where(eq(backupCopies.id, copy!.id));
+        results.push({ destinationId: dest.id, status: 'failed', errorCode: e.code });
+      }
+    }
+    return results;
   }
 
   // ─── Backup ────────────────────────────────────────────────────────────────
@@ -364,17 +688,25 @@ export class BackupService {
         .update(backupRuns)
         .set({ status: 'success', finishedAt: this.now(), fileName, sizeBytes, sha256 })
         .where(eq(backupRuns.id, runId));
+      // 5. Copies on the NAS (3-2-1). The safety copy of a restore stays local: a NAS that is down must
+      //    not block or slow down a restore. A failed copy does not fail the backup: it is reported apart.
+      const copies = trigger === 'pre_restore' ? [] : await this.copyToDestinations(runId, finalFile, fileName, sha256);
       if (retention) await this.applyRetention();
+      const failedCopies = copies.filter((c) => c.status === 'failed').length;
       await audit(this.deps.db, {
         actorId,
         action: 'backup.created',
         targetType: 'backup',
         targetId: runId,
-        metadata: { trigger, fileName, sizeBytes },
+        result: failedCopies > 0 ? 'error' : 'ok',
+        metadata: { trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
         at: this.now(),
       });
-      this.deps.logger.info({ runId, trigger, fileName, sizeBytes }, 'backup completato');
-      return { runId, status: 'success', errorCode: null, fileName };
+      this.deps.logger.info(
+        { runId, trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
+        'backup completato',
+      );
+      return { runId, status: 'success', errorCode: null, fileName, copies };
     } catch (err) {
       const e = classifyError(err);
       this.deps.logger.error({ runId, trigger, code: e.code, detail: e.detail }, 'backup non riuscito');
@@ -394,13 +726,17 @@ export class BackupService {
         metadata: { trigger, error: e.code },
         at: this.now(),
       }).catch(() => {});
-      return { runId, status: 'failed', errorCode: e.code, fileName: null };
+      return { runId, status: 'failed', errorCode: e.code, fileName: null, copies: [] };
     } finally {
       await rm(staging, { recursive: true, force: true }).catch(() => {});
     }
   }
 
-  /** Keeps the newest `keepLast` successful backups; failed runs leave the history after 90 days. */
+  /**
+   * Keeps the newest `keepLast` successful backups on each destination: locally, and on every active NAS
+   * among its verified copies. A run leaves the history once no copy of it is left anywhere. Failed runs
+   * leave the history after 90 days. A NAS that cannot be reached keeps its old copies until the next time.
+   */
   async applyRetention(): Promise<number> {
     const { keepLast } = await this.loadSettings();
     const destinationId = await this.localDestinationId();
@@ -413,13 +749,46 @@ export class BackupService {
     for (const run of old) {
       if (run.fileName) await rm(this.filePath(run.fileName), { force: true });
     }
+
+    for (const dest of (await this.smbDestinations()).filter((d) => d.enabled)) {
+      const extra = await this.deps.db
+        .select({ copyId: backupCopies.id, fileName: backupRuns.fileName })
+        .from(backupCopies)
+        .innerJoin(backupRuns, eq(backupCopies.runId, backupRuns.id))
+        .where(and(eq(backupCopies.destinationId, dest.id), eq(backupCopies.status, 'success')))
+        .orderBy(desc(backupRuns.startedAt))
+        .offset(keepLast);
+      for (const copy of extra) {
+        try {
+          if (copy.fileName) await this.smb.remove(this.target(dest), copy.fileName);
+          await this.deps.db.delete(backupCopies).where(eq(backupCopies.id, copy.copyId));
+        } catch (err) {
+          this.deps.logger.warn(
+            { destination: dest.name, code: classifyError(err).code },
+            'copia vecchia sul NAS non rimossa',
+          );
+          break; // unreachable now: try again after the next backup
+        }
+      }
+    }
+
+    // Runs with no file left: not here (beyond the limit) and no verified copy on any NAS.
     if (old.length > 0) {
-      await this.deps.db.delete(backupRuns).where(
-        inArray(
-          backupRuns.id,
-          old.map((r) => r.id),
-        ),
-      );
+      const withCopies = await this.deps.db
+        .selectDistinct({ runId: backupCopies.runId })
+        .from(backupCopies)
+        .where(
+          and(
+            eq(backupCopies.status, 'success'),
+            inArray(
+              backupCopies.runId,
+              old.map((r) => r.id),
+            ),
+          ),
+        );
+      const kept = new Set(withCopies.map((c) => c.runId));
+      const gone = old.filter((r) => !kept.has(r.id)).map((r) => r.id);
+      if (gone.length > 0) await this.deps.db.delete(backupRuns).where(inArray(backupRuns.id, gone));
     }
     await this.deps.db
       .delete(backupRuns)
@@ -445,6 +814,10 @@ export class BackupService {
           .set({ status: 'failed', finishedAt: this.now(), errorCode: 'interrupted' })
           .where(eq(backupRuns.status, 'running'))
           .returning({ id: backupRuns.id });
+        await this.deps.db
+          .update(backupCopies)
+          .set({ status: 'failed', errorCode: 'interrupted' })
+          .where(eq(backupCopies.status, 'running'));
         const cleared = await this.deps.db
           .update(appSettings)
           .set({ maintenanceSince: null, maintenanceReason: null })
@@ -541,14 +914,12 @@ export class BackupService {
     let file: string;
     let label: string;
     let committed = false;
+    let cleanupSource = async () => {};
     try {
       if ('runId' in source) {
+        // Local file or, when gone, a verified copy from the NAS (fetched before anything changes).
         const run = await this.runFile(source.runId);
-        const [row] = await db
-          .select({ sha256: backupRuns.sha256 })
-          .from(backupRuns)
-          .where(eq(backupRuns.id, source.runId));
-        if (row?.sha256 && row.sha256 !== (await sha256File(run.file))) throw new BackupError('checksum');
+        cleanupSource = run.cleanup;
         file = run.file;
         label = run.fileName;
       } else {
@@ -582,6 +953,7 @@ export class BackupService {
         destinations: await db.select().from(backupDestinations),
         settings: await db.select().from(backupSettings),
         runs: await db.select().from(backupRuns),
+        copies: await db.select().from(backupCopies),
       };
 
       // SQL script from the dump, then BEGIN + clean + script + COMMIT through psql. If the input is cut
@@ -624,12 +996,15 @@ export class BackupService {
       };
       await bestEffort('ripristino della cronologia dei backup', () =>
         db.transaction(async (tx) => {
+          // Children first, parents back first (foreign keys): copies → runs → destinations.
+          await tx.delete(backupCopies);
           await tx.delete(backupRuns);
           await tx.delete(backupSettings);
           await tx.delete(backupDestinations);
           if (keep.destinations.length) await tx.insert(backupDestinations).values(keep.destinations);
           if (keep.settings.length) await tx.insert(backupSettings).values(keep.settings);
           if (keep.runs.length) await tx.insert(backupRuns).values(keep.runs);
+          if (keep.copies.length) await tx.insert(backupCopies).values(keep.copies);
         }),
       );
 
@@ -676,6 +1051,7 @@ export class BackupService {
       return status;
     } finally {
       await rm(staging, { recursive: true, force: true }).catch(() => {});
+      await cleanupSource().catch(() => {});
       await this.setMaintenance(false).catch((err: unknown) => logger.error({ err }, 'manutenzione non disattivata'));
       // Pruning skipped for the safety copy happens now, when the archive is no longer needed.
       await this.applyRetention().catch((err: unknown) => logger.error({ err }, 'pulizia dei backup non riuscita'));

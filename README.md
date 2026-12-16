@@ -37,6 +37,7 @@ Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea e
 | `pnpm db:generate` | Genera una nuova migrazione dopo una modifica a `src/server/db/schema.ts` |
 | `pnpm db:migrate` | Applica le migrazioni al database di `DATABASE_URL` |
 | `pnpm db:up` / `pnpm db:down` | Avvia o ferma il PostgreSQL di sviluppo (Docker, solo sviluppo) |
+| `pnpm nas:up` / `pnpm nas:down` | Avvia o ferma il NAS di prova (Samba in Docker) per le copie dei backup. Con `SMB_TOOLS_DOCKER=spuntino-samba-1` anche i test SMB usano smbclient del container; senza vengono saltati (in CI sono obbligatori) |
 | `pnpm check:domain` | Verifica che il codice non contenga domini scritti a mano |
 | `pnpm cli sessions purge` | Rimuove subito sessioni scadute, blocchi vecchi e audit oltre 90 giorni (il server lo fa da solo ogni 6 ore) |
 

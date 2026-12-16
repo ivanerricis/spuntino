@@ -1,4 +1,13 @@
-import { ArrowCounterClockwise, CircleNotch, DownloadSimple, FolderSimple, Key, Play } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwise,
+  CheckCircle,
+  CircleNotch,
+  DownloadSimple,
+  FolderSimple,
+  Key,
+  Play,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +43,7 @@ import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { startRestoreWatch } from '@/lib/restore-watch';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
+import { DestinationsCard } from './backup-destinations';
 import { AdminOnly, BackLink } from './shared';
 
 export function AdminBackupPage() {
@@ -72,6 +82,7 @@ function BackupLoader() {
   return (
     <div className="space-y-4">
       <RunCard data={q.data} />
+      <DestinationsCard data={q.data} />
       <ScheduleCard key={JSON.stringify(q.data.settings)} data={q.data} />
       <HistoryCard data={q.data} />
     </div>
@@ -92,7 +103,10 @@ function RunCard({ data }: { data: BackupOverview }) {
     const r = data.runs.find((x) => x.id === followed.current);
     if (!r || r.status === 'running') return;
     followed.current = null;
-    if (r.status === 'success') toast.success(t('admin.backup.done'));
+    const failedCopies = r.copies.filter((c) => c.status === 'failed');
+    if (r.status === 'success' && failedCopies.length > 0)
+      toast.warning(t('admin.backup.doneCopyFailed', { names: failedCopies.map((c) => c.destinationName).join(', ') }));
+    else if (r.status === 'success') toast.success(t('admin.backup.done'));
     else toast.error(t('admin.backup.failedToast', { reason: reason(t, r.errorCode) }));
   }, [data.runs, t]);
   const start = useMutation({
@@ -334,6 +348,35 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                     {r.status === 'success' && !r.available ? <span>· {t('admin.backup.removed')}</span> : null}
                   </p>
                   {r.status === 'failed' ? <p className="text-sm text-destructive">{reason(t, r.errorCode)}</p> : null}
+                  {r.copies.length > 0 ? (
+                    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label={t('admin.backup.copiesLabel')}>
+                      {r.status === 'success' && !r.local ? (
+                        <li className="text-muted-foreground">{t('admin.backup.onlyNas')}</li>
+                      ) : null}
+                      {r.copies.map((c) => (
+                        <li
+                          key={c.destinationId}
+                          className={`flex items-center gap-1 ${c.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}
+                        >
+                          {c.status === 'success' ? (
+                            <CheckCircle aria-hidden weight="fill" className="size-4 shrink-0 text-success" />
+                          ) : c.status === 'failed' ? (
+                            <WarningCircle aria-hidden weight="fill" className="size-4 shrink-0" />
+                          ) : (
+                            <CircleNotch aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />
+                          )}
+                          <span>
+                            {c.status === 'failed'
+                              ? t('admin.backup.copyFailed', {
+                                  name: c.destinationName,
+                                  reason: reason(t, c.errorCode),
+                                })
+                              : t(`admin.backup.copy.${c.status}`, { name: c.destinationName })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
                 {r.available ? (
                   <div className="flex shrink-0 gap-2">

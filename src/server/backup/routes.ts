@@ -3,7 +3,16 @@ import { Readable } from 'node:stream';
 import { Hono, type Context } from 'hono';
 import type { MiddlewareHandler } from 'hono';
 import { eq } from 'drizzle-orm';
-import { backupSettingsRequest, restoreRequest, type BackupOverview, type RestoreStatus } from '@shared/backup';
+import {
+  backupDestinationRequest,
+  backupDestinationTestRequest,
+  backupSettingsRequest,
+  restoreRequest,
+  type BackupDestinationDto,
+  type BackupErrorCode,
+  type BackupOverview,
+  type RestoreStatus,
+} from '@shared/backup';
 import { audit, type AuditAction } from '../audit/audit';
 import { requestInfo, type AuthDeps } from '../auth/context';
 import { can, type Action } from '../authz/can';
@@ -13,7 +22,7 @@ import { appSettings } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException, apiError } from '../http/errors';
 import { parseBody } from '../http/validate';
-import type { BackupService } from './service';
+import { DestinationInputError, type BackupService } from './service';
 import { BackupError } from './tools';
 
 type C = Context<AppEnv>;
@@ -26,6 +35,8 @@ function httpError(err: unknown): never {
     if (err.code === 'not_found') throw new ApiException(404, 'not_found');
     throw new ApiException(500, 'backup_failed');
   }
+  if (err instanceof DestinationInputError)
+    throw new ApiException(400, 'validation', { fields: { [err.field]: err.key } });
   throw err;
 }
 
@@ -88,16 +99,19 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   r.post('/:id/download', async (c) => {
     check(c, 'backup.download', true);
     const id = runId(c);
-    await service.runFile(id).catch(httpError);
+    if (!(await service.hasFile(id))) throw new ApiException(404, 'not_found');
     return c.json({ url: `/api/admin/backups/${id}/file` });
   });
 
   r.get('/:id/file', async (c) => {
     check(c, 'backup.download', true);
     const id = runId(c);
+    // Local file, or a copy fetched from the NAS (removed once sent).
     const file = await service.runFile(id).catch(httpError);
     await log(c, 'backup.downloaded', id, { fileName: file.fileName, sizeBytes: file.sizeBytes });
-    return new Response(Readable.toWeb(createReadStream(file.file)) as ReadableStream, {
+    const stream = createReadStream(file.file);
+    stream.on('close', () => void file.cleanup().catch(() => {}));
+    return new Response(Readable.toWeb(stream) as ReadableStream, {
       headers: {
         'Content-Type': 'application/octet-stream',
         'Content-Length': String(file.sizeBytes),
@@ -111,7 +125,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     check(c, 'backup.restore', true);
     const id = runId(c);
     await parseBody(c, restoreRequest);
-    await service.runFile(id).catch(httpError);
+    if (!(await service.hasFile(id))) throw new ApiException(404, 'not_found');
     try {
       const { restoreId } = await service.restore(
         { runId: id },
@@ -121,6 +135,54 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     } catch (err) {
       httpError(err);
     }
+  });
+
+  // ─── SMB/NAS destinations ────────────────────────────────────────────────
+  const destinationId = (c: C) => {
+    const id = c.req.param('id') ?? '';
+    if (!UUID.test(id)) throw new ApiException(404, 'not_found');
+    return id;
+  };
+
+  r.post('/destinations', async (c) => {
+    check(c, 'backup.manage', true);
+    const body = await parseBody(c, backupDestinationRequest);
+    const dto = await service.createDestination(body).catch(httpError);
+    await log(c, 'backup.destination_created', dto.id, { name: dto.name, host: dto.host, share: dto.share });
+    return c.json<BackupDestinationDto>(dto, 201);
+  });
+
+  r.put('/destinations/:id', async (c) => {
+    check(c, 'backup.manage', true);
+    const id = destinationId(c);
+    const body = await parseBody(c, backupDestinationRequest);
+    const result = await service.updateDestination(id, body).catch(httpError);
+    if (!result) throw new ApiException(404, 'not_found');
+    await log(c, 'backup.destination_changed', id, { name: result.dto.name, changed: result.changed });
+    return c.json<BackupDestinationDto>(result.dto);
+  });
+
+  r.delete('/destinations/:id', async (c) => {
+    check(c, 'backup.manage', true);
+    const id = destinationId(c);
+    const before = await service.destination(id);
+    if (!before || !(await service.deleteDestination(id))) throw new ApiException(404, 'not_found');
+    await log(c, 'backup.destination_deleted', id, { name: before.name });
+    return c.body(null, 204);
+  });
+
+  /** Tests the form values (saved or not) within 10 s. Never says more than the classified reason. */
+  r.post('/destinations/test', async (c) => {
+    check(c, 'backup.manage', true);
+    const body = await parseBody(c, backupDestinationTestRequest);
+    const error = await service.testDestination(body.destinationId, body).catch(httpError);
+    await log(c, 'backup.destination_tested', body.destinationId ?? null, {
+      host: body.host,
+      share: body.share,
+      ok: error === null,
+      ...(error ? { error } : {}),
+    });
+    return c.json<{ ok: boolean; errorCode: BackupErrorCode | null }>({ ok: error === null, errorCode: error });
   });
 
   return r;

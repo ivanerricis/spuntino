@@ -37,11 +37,16 @@ export async function sha256File(file: string): Promise<string> {
  * Writes the identity to a fresh 0600 file in the temporary directory (PrivateTmp under systemd),
  * runs `fn` with its path and always removes it. The identity never appears on a command line.
  */
-export async function withIdentityFile<T>(identity: string, fn: (file: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'spuntino-age-'));
-  const file = path.join(dir, `${randomUUID()}.key`);
+export function withIdentityFile<T>(identity: string, fn: (file: string) => Promise<T>): Promise<T> {
+  return withSecretFile(`${identity}\n`, fn);
+}
+
+/** A secret (age identity, SMB credentials) in a fresh 0600 temporary file, removed when `fn` settles. */
+export async function withSecretFile<T>(content: string, fn: (file: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'spuntino-secret-'));
+  const file = path.join(dir, `${randomUUID()}.txt`);
   try {
-    await writeFile(file, `${identity}\n`, { mode: 0o600, flag: 'wx' });
+    await writeFile(file, content, { mode: 0o600, flag: 'wx' });
     return await fn(file);
   } finally {
     await rm(dir, { recursive: true, force: true });

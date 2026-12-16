@@ -133,6 +133,11 @@ export interface PipelineOptions {
   /** Receives the last step's stdout. Without it stdout is collected and returned. */
   output?: Writable;
   timeoutMs: number;
+  /**
+   * Judges the result from the steps' stderr (smbclient reports failures there): returns the error to throw,
+   * or null to accept. `failure` is the error the pipeline would throw otherwise (null when every step exited 0).
+   */
+  inspect?: (stderr: string, failure: BackupError | null) => BackupError | null;
 }
 
 /** Runs `a | b | …` and waits for every step. Returns the collected stdout when no output stream is given. */
@@ -201,6 +206,14 @@ export async function runPipeline(
     }),
   );
   const results = await Promise.allSettled(watched);
-  if (results.some((r) => r.status === 'rejected')) throw classifyError(firstError);
+  const failure = results.some((r) => r.status === 'rejected') ? classifyError(firstError) : null;
+  if (options.inspect) {
+    // A timeout stays a timeout: the process was killed, its stderr says nothing about why.
+    const judged =
+      failure?.code === 'timeout' ? failure : options.inspect(running.map((r) => r.stderr()).join('\n'), failure);
+    if (judged) throw judged;
+    return collected;
+  }
+  if (failure) throw failure;
   return collected;
 }

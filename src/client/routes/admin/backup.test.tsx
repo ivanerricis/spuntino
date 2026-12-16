@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager } from '@tanstack/react-query';
 import type { Me } from '@shared/auth';
-import type { BackupOverview, BackupRunDto } from '@shared/backup';
+import type { BackupDestinationDto, BackupOverview, BackupRunDto } from '@shared/backup';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app';
 import { initI18n } from '../../i18n';
@@ -47,6 +47,8 @@ const RUN_OK: BackupRunDto = {
   sizeBytes: 3_400_000,
   appVersion: '0.5.0',
   errorCode: null,
+  local: true,
+  copies: [],
   available: true,
 };
 const RUN_FAILED: BackupRunDto = {
@@ -58,6 +60,7 @@ const RUN_FAILED: BackupRunDto = {
   fileName: null,
   sizeBytes: null,
   errorCode: 'disk_full',
+  local: false,
   available: false,
 };
 const overview = (over: Partial<BackupOverview> = {}): BackupOverview => ({
@@ -65,6 +68,7 @@ const overview = (over: Partial<BackupOverview> = {}): BackupOverview => ({
   nextRunAt: '2026-12-16T02:30:00.000Z',
   timeZone: 'Europe/Rome',
   destination: { path: '/var/backups/spuntino', freeBytes: 12_000_000_000 },
+  destinations: [],
   running: false,
   runs: [RUN_FAILED, RUN_OK],
   ...over,
@@ -279,5 +283,152 @@ describe('backup page', () => {
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Ripristino in corso/ })).toBeNull());
     expect(screen.getByRole('heading', { name: 'Backup', level: 1 })).toBeInTheDocument();
+  });
+});
+
+describe('NAS destinations', () => {
+  const NAS: BackupDestinationDto = {
+    id: '01900000-0000-7000-8000-0000000000d1',
+    name: 'NAS casa',
+    host: 'nas.local',
+    share: 'backup',
+    path: 'spuntino',
+    domain: '',
+    username: 'spuntino',
+    passwordSet: true,
+    enabled: true,
+    lastTestAt: '2026-12-15T09:00:00.000Z',
+    lastTestOk: false,
+    lastTestError: 'smb_auth',
+  };
+
+  it('lists the NAS with its path, the last test and the copies in the history', async () => {
+    open({
+      'GET /api/admin/backups': () =>
+        json(
+          overview({
+            destinations: [NAS],
+            runs: [
+              {
+                ...RUN_OK,
+                local: false,
+                copies: [{ destinationId: NAS.id, destinationName: 'NAS casa', status: 'success', errorCode: null }],
+              },
+              {
+                ...RUN_OK,
+                id: '01900000-0000-7000-8000-0000000000b3',
+                copies: [
+                  { destinationId: NAS.id, destinationName: 'NAS casa', status: 'failed', errorCode: 'network' },
+                ],
+              },
+            ],
+          }),
+        ),
+    });
+    const list = await screen.findByRole('list', { name: 'NAS configurati' });
+    expect(within(list).getByText('\\\\nas.local\\backup\\spuntino')).toBeInTheDocument();
+    expect(
+      within(list).getByText(/Ultima prova non riuscita .*utente o password del NAS non accettati/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Solo sul NAS')).toBeInTheDocument();
+    expect(screen.getByText('Copiato su NAS casa')).toBeInTheDocument();
+    expect(screen.getByText(/Copia su NAS casa non riuscita: il NAS non risponde/)).toBeInTheDocument();
+  });
+
+  it('adds a NAS: checks the fields, tests the connection, then saves', async () => {
+    const user = userEvent.setup();
+    let saved: BackupDestinationDto[] = [];
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () => json(overview({ destinations: saved })),
+      'POST /api/admin/backups/destinations/test': () => json({ ok: true, errorCode: null }),
+      'POST /api/admin/backups/destinations': () => {
+        saved = [{ ...NAS, lastTestAt: null, lastTestOk: null, lastTestError: null }];
+        return json(saved[0], 201);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi un NAS' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nuovo NAS' });
+    await user.type(within(dialog).getByLabelText(/^Nome/), 'NAS casa');
+    await user.type(within(dialog).getByLabelText(/^Server/), 'nas.local');
+    await user.type(within(dialog).getByLabelText(/^Cartella condivisa/), 'back/up');
+    await user.type(within(dialog).getByLabelText(/^Percorso/), 'spuntino; !ls');
+    await user.type(within(dialog).getByLabelText(/^Utente/), 'spuntino');
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(await within(dialog).findByText(/senza barre/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Cartelle separate da \//)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Scrivi la password/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/admin/backups/destinations')).toBe(false);
+
+    const share = within(dialog).getByLabelText(/^Cartella condivisa/);
+    await user.clear(share);
+    await user.type(share, 'backup');
+    const path = within(dialog).getByLabelText(/^Percorso/);
+    await user.clear(path);
+    await user.type(path, '/spuntino/');
+    await user.type(within(dialog).getByLabelText(/^Password/), 'segreta nas');
+    await user.click(within(dialog).getByRole('button', { name: 'Prova la connessione' }));
+    expect(await within(dialog).findByText(/Connessione riuscita/)).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 'POST /api/admin/backups/destinations/test')).toMatchObject({
+      destinationId: null,
+      share: 'backup',
+      path: 'spuntino',
+      password: 'segreta nas',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Destinazione salvata.')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 'POST /api/admin/backups/destinations')).toEqual({
+      name: 'NAS casa',
+      enabled: true,
+      host: 'nas.local',
+      share: 'backup',
+      path: 'spuntino',
+      domain: '',
+      username: 'spuntino',
+      password: 'segreta nas',
+    });
+    expect(await screen.findByText('\\\\nas.local\\backup\\spuntino')).toBeInTheDocument();
+  });
+
+  it('edits without retyping the password, and shows the server asking for it again', async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () => json(overview({ destinations: [NAS] })),
+      [`PUT /api/admin/backups/destinations/${NAS.id}`]: () => {
+        calls += 1;
+        return calls === 1 ? err(400, 'validation', { password: 'admin.errors.smb_password_again' }) : json(NAS);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Modifica NAS casa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifica il NAS' });
+    expect(within(dialog).getByLabelText(/^Password/)).toHaveValue('');
+    expect(within(dialog).getByText('Lascia vuoto per tenere quella salvata.')).toBeInTheDocument();
+    const host = within(dialog).getByLabelText(/^Server/);
+    await user.clear(host);
+    await user.type(host, 'nuovo-nas.local');
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(await within(dialog).findByText(/scrivi di nuovo la password/)).toBeInTheDocument();
+    expect(bodyOf(fetchMock, `PUT /api/admin/backups/destinations/${NAS.id}`)).toMatchObject({
+      host: 'nuovo-nas.local',
+      password: null,
+    });
+  });
+
+  it('deletes a NAS after confirmation', async () => {
+    const user = userEvent.setup();
+    let list = [NAS];
+    open({
+      'GET /api/admin/backups': () => json(overview({ destinations: list })),
+      [`DELETE /api/admin/backups/destinations/${NAS.id}`]: () => {
+        list = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Elimina NAS casa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminare NAS casa?' });
+    expect(within(dialog).getByText(/Le copie già sul NAS restano/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Elimina' }));
+    expect(await screen.findByText('Destinazione eliminata.')).toBeInTheDocument();
+    expect(await screen.findByText(/Nessun NAS configurato/)).toBeInTheDocument();
   });
 });

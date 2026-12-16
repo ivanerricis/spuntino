@@ -41,7 +41,8 @@
       "auditEntries": "Log entries",
       "auditEntriesDetail": "Kept for 90 days",
       "backupFailed": "The last backup failed.",
-      "backupFailedLink": "Open backups"
+      "backupFailedLink": "Open backups",
+      "copyFailed": "The last backup was not copied to the NAS."
     },
     "users": {
       "title": "Users",
@@ -189,7 +190,11 @@
           "settings_changed": "Backup schedule changed",
           "downloaded": "Backup downloaded",
           "restored": "Backup restored",
-          "restore_failed": "Restore failed"
+          "restore_failed": "Restore failed",
+          "destination_created": "NAS destination added",
+          "destination_changed": "NAS destination changed",
+          "destination_deleted": "NAS destination deleted",
+          "destination_tested": "NAS connection tested"
         }
       }
     },
@@ -215,7 +220,16 @@
       "reason_short": "Write at least 5 characters.",
       "backup_time": "Enter a valid time (HH:MM).",
       "backup_keep": "From 1 to 365.",
-      "confirm_word": "Type RIPRISTINA in capital letters."
+      "confirm_word": "Type RIPRISTINA in capital letters.",
+      "smb_name": "At most 60 characters.",
+      "smb_name_taken": "A destination with this name already exists.",
+      "smb_host": "Enter the NAS name or IP address (for example nas.local or 192.168.1.20).",
+      "smb_share": "Only letters, digits, spaces and . _ - $ (no slashes).",
+      "smb_path": "Folders separated by /, with letters, digits, spaces and . _ -",
+      "smb_domain": "Only letters, digits and . _ -",
+      "smb_username": "Only letters, digits and . _ @ -",
+      "smb_password": "Enter the password (at most 256 characters, on one line).",
+      "smb_password_again": "You changed server, share or user: enter the password again."
     },
     "backup": {
       "title": "Backups",
@@ -290,7 +304,61 @@
         "schema_newer": "the backup comes from a newer version of the app",
         "interrupted": "interrupted (server restart)",
         "timeout": "timed out",
-        "unknown": "unknown error"
+        "unknown": "unknown error",
+        "network": "the NAS does not answer (network, or the NAS is off)",
+        "smb_auth": "NAS user or password not accepted",
+        "smb_share": "the shared folder does not exist on the NAS",
+        "smb_path": "the path does not exist on the NAS"
+      },
+      "doneCopyFailed": "Backup completed, but the copy to {{names}} failed.",
+      "copiesLabel": "Copies on the NAS",
+      "onlyNas": "Only on the NAS",
+      "copy": {
+        "success": "Copied to {{name}}",
+        "running": "Copying to {{name}}…"
+      },
+      "copyFailed": "Copy to {{name}} failed: {{reason}}",
+      "nas": {
+        "listLabel": "Configured NAS",
+        "title": "Copies on the NAS",
+        "intro": "Every backup is also copied to each active NAS (SMB shared folder) and read back, so a copy stays off this server.",
+        "empty": "No NAS configured: backups stay only in the server folder.",
+        "add": "Add a NAS",
+        "addTitle": "New NAS",
+        "editTitle": "Edit the NAS",
+        "formIntro": "The password is stored encrypted and never shown.",
+        "edit": "Edit",
+        "editLabel": "Edit {{name}}",
+        "delete": "Delete",
+        "deleteLabel": "Delete {{name}}",
+        "deleteTitle": "Delete {{name}}?",
+        "deleteText": "Next backups will no longer be copied here. Copies already on the NAS stay where they are.",
+        "deleted": "Destination deleted.",
+        "saved": "Destination saved.",
+        "disabled": "Disabled",
+        "enabled": "Active",
+        "enabledHint": "Copy every new backup here.",
+        "test": "Test the connection",
+        "testing": "Testing the connection…",
+        "testOk": "Connection works: the NAS accepts, reads back and deletes a test file.",
+        "testFailed": "Connection failed: {{reason}}.",
+        "lastTestOk": "Last test passed on {{date}}",
+        "lastTestFailed": "Last test failed on {{date}}: {{reason}}",
+        "fields": {
+          "name": "Name",
+          "host": "Server",
+          "share": "Shared folder",
+          "path": "Path in the folder",
+          "domain": "Domain or workgroup",
+          "username": "User",
+          "password": "Password"
+        },
+        "hints": {
+          "host": "NAS name or IP address.",
+          "path": "Optional, for example backup/spuntino. Missing folders are created.",
+          "domain": "Optional, usually empty.",
+          "passwordKeep": "Leave empty to keep the stored one."
+        }
       }
     }
   },

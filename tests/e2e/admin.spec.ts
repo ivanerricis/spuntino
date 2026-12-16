@@ -133,6 +133,29 @@ test.describe('administration (admin)', () => {
     await expect(dialog).toBeHidden();
     expect(await seriousViolations(page)).toEqual([]);
   });
+
+  test('NAS form: accessible, fits the screen, tests the connection to the test Samba', async ({ page }) => {
+    await page.goto('/impostazioni/amministrazione/backup');
+    await page.getByRole('button', { name: 'Aggiungi un NAS' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuovo NAS' });
+    await expect(dialog).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Only where a test Samba runs (CI, or `pnpm nas:up` with SMB_TOOLS_DOCKER). Nothing is saved.
+    const samba = Boolean(process.env.SMB_TEST_HOST || process.env.SMB_TOOLS_DOCKER);
+    if (samba) {
+      await dialog.getByLabel(/^Nome/).fill('NAS di prova');
+      await dialog.getByLabel(/^Server/).fill(process.env.SMB_TEST_HOST || '127.0.0.1');
+      await dialog.getByLabel(/^Cartella condivisa/).fill('backups');
+      await dialog.getByLabel(/^Percorso/).fill('spuntino-e2e');
+      await dialog.getByLabel(/^Utente/).fill('spuntino');
+      await dialog.getByLabel(/^Password/).fill(process.env.SMB_TEST_PASSWORD || 'nas dev%only=#;"q');
+      await dialog.getByRole('button', { name: 'Prova la connessione' }).click();
+      await expect(dialog.getByText(/Connessione riuscita/)).toBeVisible({ timeout: 15_000 });
+    }
+    await dialog.getByRole('button', { name: 'Annulla' }).click();
+    await expect(dialog).toBeHidden();
+  });
 });
 
 test.describe('administration (plain user)', () => {

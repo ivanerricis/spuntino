@@ -33,6 +33,7 @@ import type { Database } from '../db/client';
 import {
   appSettings,
   auditLog,
+  backupCopies,
   backupRuns,
   categories,
   placePhotos,
@@ -428,11 +429,19 @@ export function createAdminRoutes({ db, config, now }: AuthDeps) {
       );
     const [entries] = await db.select({ n: count() }).from(auditLog).where(isNotNull(auditLog.id));
     const [lastRun] = await db
-      .select({ status: backupRuns.status, at: backupRuns.startedAt })
+      .select({ id: backupRuns.id, status: backupRuns.status, at: backupRuns.startedAt })
       .from(backupRuns)
       .where(inArray(backupRuns.status, ['success', 'failed']))
       .orderBy(desc(backupRuns.startedAt))
       .limit(1);
+    // A backup whose NAS copy failed is reported too: the second copy (3-2-1) is missing.
+    const [failedCopy] = lastRun
+      ? await db
+          .select({ id: backupCopies.id })
+          .from(backupCopies)
+          .where(and(eq(backupCopies.runId, lastRun.id), eq(backupCopies.status, 'failed')))
+          .limit(1)
+      : [];
     return c.json<AdminSummary>({
       users: {
         active: n('active'),
@@ -450,7 +459,12 @@ export function createAdminRoutes({ db, config, now }: AuthDeps) {
       failedLogins24h: failed?.n ?? 0,
       auditEntries: entries?.n ?? 0,
       lastBackup:
-        lastRun && lastRun.status !== 'running' ? { status: lastRun.status, at: lastRun.at.toISOString() } : null,
+        lastRun && lastRun.status !== 'running'
+          ? {
+              status: lastRun.status === 'success' && failedCopy ? 'copy_failed' : lastRun.status,
+              at: lastRun.at.toISOString(),
+            }
+          : null,
     });
   });
 

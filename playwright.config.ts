@@ -32,6 +32,8 @@ export default defineConfig({
       BACKUP_DIR: 'test-results/e2e-backups',
       // Development machines without the PostgreSQL 17 client run pg_dump in the dev container (CI installs it).
       ...(process.env.PG_TOOLS_DOCKER ? { PG_TOOLS_DOCKER: process.env.PG_TOOLS_DOCKER } : {}),
+      // Same for smbclient: inside the test Samba container on Windows (CI installs it).
+      ...(process.env.SMB_TOOLS_DOCKER ? { SMB_TOOLS_DOCKER: process.env.SMB_TOOLS_DOCKER } : {}),
     },
   },
 });

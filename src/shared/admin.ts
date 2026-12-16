@@ -167,7 +167,8 @@ export interface AdminSummary {
   failedLogins24h: number;
   auditEntries: number;
   /** Latest finished backup (success or failure), or null when none was ever made. */
-  lastBackup: { status: 'success' | 'failed'; at: string } | null;
+  /** copy_failed: the backup worked but its copy on a NAS did not. */
+  lastBackup: { status: 'success' | 'failed' | 'copy_failed'; at: string } | null;
 }
 
 // ─── The user's own account ─────────────────────────────────────────────────

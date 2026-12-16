@@ -13,7 +13,15 @@ import type {
   TemporaryPasswordResponse,
   UpdateUserRequest,
 } from '@shared/admin';
-import type { BackupOverview, BackupSettingsRequest, RestoreStatus } from '@shared/backup';
+import type {
+  BackupDestinationDto,
+  BackupDestinationRequest,
+  BackupDestinationTestRequest,
+  BackupErrorCode,
+  BackupOverview,
+  BackupSettingsRequest,
+  RestoreStatus,
+} from '@shared/backup';
 import { apiFetch, apiSend, errorFrom } from './api';
 
 export const ADMIN_KEY = ['admin'] as const;
@@ -55,6 +63,14 @@ export const adminApi = {
   saveBackupSettings: (body: BackupSettingsRequest) =>
     apiSend<BackupOverview>('PUT', '/api/admin/backups/settings', body),
   runBackup: () => apiSend<{ runId: string }>('POST', '/api/admin/backups/run'),
+  createDestination: (body: BackupDestinationRequest) =>
+    apiSend<BackupDestinationDto>('POST', '/api/admin/backups/destinations', body),
+  updateDestination: (id: string, body: BackupDestinationRequest) =>
+    apiSend<BackupDestinationDto>('PUT', `/api/admin/backups/destinations/${encodeURIComponent(id)}`, body),
+  deleteDestination: (id: string) =>
+    apiSend<void>('DELETE', `/api/admin/backups/destinations/${encodeURIComponent(id)}`),
+  testDestination: (body: BackupDestinationTestRequest) =>
+    apiSend<{ ok: boolean; errorCode: BackupErrorCode | null }>('POST', '/api/admin/backups/destinations/test', body),
   /** Checks the re-authentication and returns the file URL; the browser then downloads it (streamed, not in memory). */
   prepareDownload: (id: string) =>
     apiSend<{ url: string }>('POST', `/api/admin/backups/${encodeURIComponent(id)}/download`),

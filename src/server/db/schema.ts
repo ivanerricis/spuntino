@@ -437,6 +437,33 @@ export const backupRuns = pgTable(
   (t) => [index('backup_runs_started_idx').on(t.startedAt), index('backup_runs_dest_idx').on(t.destinationId)],
 );
 
+/**
+ * Copies of a backup on the SMB/NAS destinations (the local file is the run itself). A run is available while
+ * its local file or at least one verified copy exists; retention removes copies per destination.
+ */
+export const backupCopies = pgTable(
+  'backup_copies',
+  {
+    id: id(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => backupRuns.id, { onDelete: 'cascade' }),
+    destinationId: uuid('destination_id')
+      .notNull()
+      .references(() => backupDestinations.id, { onDelete: 'cascade' }),
+    status: runStatus('status').notNull().default('running'),
+    startedAt: tz('started_at').notNull().defaultNow(),
+    /** Set once the copy was read back from the NAS and its SHA-256 matched the run's. */
+    verifiedAt: tz('verified_at'),
+    attempts: smallint('attempts').notNull().default(0),
+    errorCode: varchar('error_code', { length: 30 }),
+  },
+  (t) => [
+    uniqueIndex('backup_copies_run_dest_uq').on(t.runId, t.destinationId),
+    index('backup_copies_dest_idx').on(t.destinationId),
+  ],
+);
+
 // ─── Instance settings & metadata ───────────────────────────────────────────
 /** Single row (id = 1): settings an admin changes from the UI. The public domain is NOT here (env only). */
 export const appSettings = pgTable(

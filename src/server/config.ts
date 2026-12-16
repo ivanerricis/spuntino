@@ -42,6 +42,11 @@ const envSchema = z
       .string()
       .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'PG_TOOLS_DOCKER: nome di container non valido')
       .optional(),
+    /** Development only: run smbclient inside this Docker container (the dev Samba, e.g. spuntino-samba-1). */
+    SMB_TOOLS_DOCKER: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'SMB_TOOLS_DOCKER: nome di container non valido')
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
@@ -59,6 +64,13 @@ const envSchema = z
         code: 'custom',
         path: ['PG_TOOLS_DOCKER'],
         message: 'PG_TOOLS_DOCKER è solo per lo sviluppo: in produzione si usano i pacchetti Debian',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.SMB_TOOLS_DOCKER) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMB_TOOLS_DOCKER'],
+        message: 'SMB_TOOLS_DOCKER è solo per lo sviluppo: in produzione si usa il pacchetto Debian smbclient',
       });
     }
     const url = new URL(env.APP_BASE_URL);

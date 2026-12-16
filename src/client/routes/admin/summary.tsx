@@ -91,14 +91,16 @@ function Summary() {
   ];
   return (
     <div className="space-y-3">
-      {s.lastBackup?.status === 'failed' ? (
+      {s.lastBackup && s.lastBackup.status !== 'success' ? (
         <div
           role="alert"
           className="flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-5 py-4"
         >
           <Warning aria-hidden weight="duotone" className="mt-0.5 size-5 shrink-0 text-destructive" />
           <p className="text-sm">
-            <span className="font-medium">{t('admin.summary.backupFailed')}</span>{' '}
+            <span className="font-medium">
+              {t(s.lastBackup.status === 'failed' ? 'admin.summary.backupFailed' : 'admin.summary.copyFailed')}
+            </span>{' '}
             <Link to={`${ADMIN_PATH}/backup`} className="font-medium text-primary underline underline-offset-4">
               {t('admin.summary.backupFailedLink')}
             </Link>

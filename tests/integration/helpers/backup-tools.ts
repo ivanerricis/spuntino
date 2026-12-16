@@ -20,3 +20,25 @@ export function backupToolsAvailable(): boolean {
   if (!ok && process.env.CI) throw new Error('Backup tools missing in CI: install postgresql-client-17 and age');
   return ok;
 }
+
+/**
+ * The test NAS (compose.dev.yaml, profile "nas"; a container started by the workflow in CI). In development
+ * smbclient runs inside it (SMB_TOOLS_DOCKER=spuntino-samba-1), because Windows already holds port 445.
+ * SMB_TEST_HOST / SMB_TEST_PASSWORD override the defaults of that container.
+ */
+export const smbToolsDocker = process.env.SMB_TOOLS_DOCKER || undefined;
+export const smbTestTarget = {
+  host: process.env.SMB_TEST_HOST || '127.0.0.1',
+  share: 'backups',
+  domain: '',
+  username: 'spuntino',
+  password: process.env.SMB_TEST_PASSWORD || 'nas dev%only=#;"q',
+};
+
+export function smbAvailable(): boolean {
+  const ok = smbToolsDocker
+    ? works('docker', ['exec', smbToolsDocker, 'smbclient', '--version'])
+    : works('smbclient', ['--version']) && Boolean(process.env.SMB_TEST_HOST || process.env.CI);
+  if (!ok && process.env.CI) throw new Error('smbclient or the test Samba missing in CI');
+  return ok;
+}

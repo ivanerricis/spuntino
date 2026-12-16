@@ -112,6 +112,7 @@ async function backupCommand(action: string | undefined, file: string | undefine
       backupDir: config.backupDir,
       uploadsDir: config.uploadsDir,
       dockerContainer: config.PG_TOOLS_DOCKER,
+      smbDockerContainer: config.SMB_TOOLS_DOCKER,
     });
     try {
       switch (action) {
