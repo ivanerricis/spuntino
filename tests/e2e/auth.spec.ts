@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { E2E_PASSWORD, E2E_USER } from './e2e-env';
+import { settle } from './settle';
 
 // These tests start signed out: they must never touch the shared session in storageState.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -52,6 +53,7 @@ test.describe('sign in', () => {
   test('the login screen has no serious accessibility violations', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Bentornato!' })).toBeVisible();
+    await settle(page);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);

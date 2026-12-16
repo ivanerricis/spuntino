@@ -1,4 +1,9 @@
-<p align="center"><img src="public/brand/spuntino-horizontal.svg" alt="Spuntino" width="320"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/spuntino-horizontal-dark.svg">
+    <img src="public/brand/spuntino-horizontal.svg" alt="Spuntino" width="320">
+  </picture>
+</p>
 
 # Spuntino
 

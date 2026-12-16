@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { settle } from './settle';
 
 async function trackLayoutShift(page: Page) {
   await page.evaluate(() => {
@@ -161,6 +162,7 @@ test.describe('shell & appearance', () => {
         await page.addInitScript((t) => localStorage.setItem('spuntino:prefs', JSON.stringify({ theme: t })), theme);
         await page.goto(path);
         await expect(page.locator('main h1')).toBeVisible();
+        await settle(page);
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
           .analyze();
