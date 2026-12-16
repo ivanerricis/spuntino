@@ -61,7 +61,8 @@ jobs:
             sleep 2
           done
           docker logs samba
-          exit 1      - run: pnpm install --frozen-lockfile
+          exit 1
+      - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm check:domain
