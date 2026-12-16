@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.0.0-rc.2] - 2026-12-16
+Seconda versione candidata alla 1.0, con le personalizzazioni per dispositivo e le scorciatoie per il telefono. È una pre-release: si installa con `install.sh --release v1.0.0-rc.2` oppure si aggiorna con `update.sh v1.0.0-rc.2`.
+
+### Note di migrazione
+- Nessuna: niente migrazioni del database e niente variabili nuove rispetto alla rc.1.
+
 ### Aggiunto
 - **Temi pronti:** sei combinazioni a tema cibo (Classico, Trattoria, Gelateria, Orto, Enoteca, Notte) che cambiano insieme fondo, colore principale e forma del voto. Due fondi nuovi: **Crema**, chiaro e più caldo, e **Nero**, scuro a nero pieno per gli schermi OLED. Contrasti verificati con axe su tutti i colori.
 - **Luoghi e mappe in Aspetto:** pagina iniziale (Luoghi o Da visitare), ordine predefinito dell'elenco e app con cui aprire i luoghi (Google Maps, Apple Mappe, OpenStreetMap, Waze). Restano sul dispositivo, come le altre scelte di aspetto.
