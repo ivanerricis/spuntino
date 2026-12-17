@@ -194,6 +194,8 @@
     "dragHint": "Tap the map or drag the pin to fix the location.",
     "viewLabel": "Map showing where {{name}} is",
     "osmCredit": "Address search by OpenStreetMap Nominatim.",
+    "filling": "Filling in the place's details…",
+    "photonCredit": "Suggestions by Photon, OpenStreetMap data. Press Search for the full search.",
     "openGoogle": "Open in Google Maps",
     "openLink": "Open the map link",
     "lookupLabel": "Find the place",

@@ -476,6 +476,8 @@ export const appSettings = pgTable(
       .default('https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
     mapAttribution: varchar('map_attribution', { length: 300 }).notNull().default('© OpenStreetMap contributors'),
     geocoderUrl: varchar('geocoder_url', { length: 300 }).notNull().default('https://nominatim.openstreetmap.org'),
+    /** Photon-compatible service for results while typing (Nominatim forbids that); empty = off. */
+    suggestUrl: varchar('suggest_url', { length: 300 }).notNull().default('https://photon.komoot.io'),
     geocodingEnabled: boolean('geocoding_enabled').notNull().default(true),
     updateCheckEnabled: boolean('update_check_enabled').notNull().default(true),
     lastUpdateCheckAt: tz('last_update_check_at'),

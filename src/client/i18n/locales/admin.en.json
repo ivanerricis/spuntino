@@ -211,6 +211,8 @@
       "attributionHint": "Shown on the map: follow the provider's licence.",
       "geocoderUrl": "Address search service",
       "geocoderUrlHint": "Nominatim compatible. Searches go through the Spuntino server.",
+      "suggestUrl": "Suggestions service",
+      "suggestUrlHint": "Photon compatible, for results while typing. Leave empty to turn them off: the Search button keeps working.",
       "geocoding": "Address search on",
       "geocodingHint": "Off: no search and no auto-fill from the map point.",
       "saved": "Map settings saved",

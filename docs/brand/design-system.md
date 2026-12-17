@@ -29,26 +29,28 @@ I token sono in [`tokens.css`](tokens.css); l'anteprima della tavolozza è in [`
 
 ## 2. Colori
 - **Arancio del brand** `#E8571F`: solo per logo e illustrazioni. Sul bianco ha contrasto **3,61:1**, insufficiente per il testo.
-- **Colore principale dell'interfaccia** (`--primary`): in tema chiaro è un arancio più scuro, `#C55104` (4,6:1 con testo bianco). In tema scuro è `#E15E02`, con testo Cioccolato (4,61:1).
+- **Colore principale dell'interfaccia** (`--primary`): in tema chiaro è un arancio più scuro, `#B14700` (5,57:1 con testo bianco). In tema scuro è `#E97236`, con testo Cioccolato (5,51:1).
 - **Tavolozza selezionabile, 10 colori a tema cibo:**
 
   | Colore | Chiaro (testo bianco) | Scuro (testo Cioccolato) |
   |---|---|---|
-  | Arancio | `#C55104` | `#E15E02` |
-  | Pomodoro | `#D93733` | `#EF4D45` |
-  | Lampone | `#D2367C` | `#E74B8E` |
-  | Melanzana | `#9958C5` | `#AC6AD8` |
-  | Mirtillo | `#3770DF` | `#4882F3` |
-  | Menta | `#098474` | `#019785` |
-  | Basilico | `#01873D` | `#169B49` |
-  | Pistacchio | `#598101` | `#69931A` |
-  | Zafferano | `#9E6B06` | `#B67B01` |
-  | Cacao | `#996B51` | `#AB7C62` |
+  | Arancio | `#B14700` | `#E97236` |
+  | Pomodoro | `#CA2626` | `#FF5E54` |
+  | Lampone | `#C2246F` | `#F85B9C` |
+  | Melanzana | `#8C4BB7` | `#B978E8` |
+  | Mirtillo | `#2B63D1` | `#5992FF` |
+  | Menta | `#007667` | `#3DA493` |
+  | Basilico | `#007936` | `#3AA85C` |
+  | Pistacchio | `#4F7300` | `#77A134` |
+  | Zafferano | `#8E5F00` | `#C08B37` |
+  | Cacao | `#8B5E44` | `#BA8A6F` |
 
   **Criterio usato per tutti** (calcolato, non stimato):
-  - tema chiaro: contrasto ≥ 4,6:1 con testo bianco;
-  - tema scuro: contrasto ≥ 4,6:1 con testo Cioccolato e ≥ 3:1 sul fondo scuro `#1C1410`.
-- **Colore libero:** l'utente sceglie la tinta e l'intensità. L'app ricalcola la luminosità con **lo stesso algoritmo** in OKLCH: la massima luminosità che rispetta 4,6:1 in chiaro, la minima che rispetta i vincoli in scuro. Così qualunque colore resta leggibile. L'algoritmo è una funzione TypeScript di circa 40 righe, senza dipendenze, coperta da test unitari. Il server accetta solo un esadecimale valido.
+  - tema chiaro: contrasto ≥ 5,5:1 con testo bianco;
+  - tema scuro: contrasto ≥ 5,5:1 con testo Cioccolato e ≥ 3:1 sul fondo scuro `#1C1410`.
+
+  Non 4,5:1, il minimo AA: a quel valore il testo dei pulsanti pieni sembrava slavato, soprattutto sul telefono. Il testo dei pulsanti pieni è anche semigrassetto.
+- **Colore libero:** l'utente sceglie la tinta e l'intensità. L'app ricalcola la luminosità con **lo stesso algoritmo** in OKLCH: la massima luminosità che rispetta 5,5:1 in chiaro, la minima che rispetta i vincoli in scuro. Così qualunque colore resta leggibile. L'algoritmo è una funzione TypeScript di circa 40 righe, senza dipendenze, coperta da test unitari. Il server accetta solo un esadecimale valido.
 - **Colori di stato:** distruttivo (rosso), successo (verde) e avviso (ambra) sono **indipendenti** dal colore principale, così un errore non si confonde con l'accento scelto. Il colore non è mai l'unico segnale: c'è sempre anche un'icona o un testo.
 
 ## 3. Tipografia

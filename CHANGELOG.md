@@ -4,6 +4,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Note di migrazione
+- Migrazione `0006_suggest_url`: aggiunge l'impostazione del servizio di suggerimenti (predefinito: Photon pubblico). Si applica da sola all'avvio.
+
+### Aggiunto
+
+- **"Cerca il locale" dà risultati mentre scrivi:** dopo una breve pausa compaiono i suggerimenti di [Photon](https://photon.komoot.io), fatto apposta per la ricerca mentre si digita (Nominatim la vieta). Il tasto Cerca e l'Invio fanno ancora la ricerca completa su Nominatim. Le richieste passano dal server, con cache e limiti propri. Quando scegli un suggerimento, Spuntino chiede a Nominatim i dettagli dello stesso locale (una sola richiesta) per riconoscerne la cucina e proporre la categoria giusta, per esempio Pizzeria invece di Ristorante.
+- Admin → Mappe: **"Servizio di suggerimenti"**, compatibile Photon; vuoto spegne i suggerimenti.
+
+### Modificato
+
+- **Aggiungi:** il cursore parte da "Cerca il locale".
+- **Pulsanti più leggibili:** i colori principali hanno contrasto almeno 5,5:1 con il testo (prima 4,6:1, il minimo) e il testo dei pulsanti pieni è semigrassetto. Vale anche per il colore libero.
+- **Aspetto:** ordine, vista dell'elenco e app di mappe si scelgono da un menu a tendina invece che da pulsanti affiancati.
+- **Su telefono:** nel Profilo "I tuoi dati" viene prima di "Il tuo account"; i filtri di stato in "I tuoi luoghi" occupano tutta la larghezza.
+- Il menu della vista non ripete più la nota sulle colonne, che resta in Aspetto.
+
 ## [1.0.1] - 2026-12-16
 Installazione più semplice, soprattutto con Cloudflare: un comando, e tunnel e record DNS li crea lo script.
 

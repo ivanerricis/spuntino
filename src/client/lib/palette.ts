@@ -2,14 +2,14 @@ import type { PaletteAccent } from './preferences';
 
 /** Swatch colours from the design system (§2): light theme with white text, dark theme with Cioccolato text. */
 export const PALETTE: Record<PaletteAccent, { light: string; dark: string }> = {
-  arancio: { light: '#C55104', dark: '#E15E02' },
-  pomodoro: { light: '#D93733', dark: '#EF4D45' },
-  lampone: { light: '#D2367C', dark: '#E74B8E' },
-  melanzana: { light: '#9958C5', dark: '#AC6AD8' },
-  mirtillo: { light: '#3770DF', dark: '#4882F3' },
-  menta: { light: '#098474', dark: '#019785' },
-  basilico: { light: '#01873D', dark: '#169B49' },
-  pistacchio: { light: '#598101', dark: '#69931A' },
-  zafferano: { light: '#9E6B06', dark: '#B67B01' },
-  cacao: { light: '#996B51', dark: '#AB7C62' },
+  arancio: { light: '#B14700', dark: '#E97236' },
+  pomodoro: { light: '#CA2626', dark: '#FF5E54' },
+  lampone: { light: '#C2246F', dark: '#F85B9C' },
+  melanzana: { light: '#8C4BB7', dark: '#B978E8' },
+  mirtillo: { light: '#2B63D1', dark: '#5992FF' },
+  menta: { light: '#007667', dark: '#3DA493' },
+  basilico: { light: '#007936', dark: '#3AA85C' },
+  pistacchio: { light: '#4F7300', dark: '#77A134' },
+  zafferano: { light: '#8E5F00', dark: '#C08B37' },
+  cacao: { light: '#8B5E44', dark: '#BA8A6F' },
 };

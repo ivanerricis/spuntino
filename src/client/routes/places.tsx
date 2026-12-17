@@ -231,6 +231,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             value={status ?? ALL}
             onValueChange={(v) => v && setParam('stato', v === ALL ? undefined : v)}
             aria-label={t('places.filters.status')}
+            className="w-full sm:w-fit"
           >
             <ToggleGroupItem value={ALL} className="h-10">
               {t('places.filters.all')}
@@ -592,9 +593,6 @@ function ViewMenu({ value, onChange }: { value: ListView; onChange: (v: ListView
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <p className="px-2 pt-1 pb-2 text-xs text-pretty whitespace-normal text-muted-foreground">
-          {t('places.view.hint')}
-        </p>
       </DropdownMenuContent>
     </DropdownMenu>
   );

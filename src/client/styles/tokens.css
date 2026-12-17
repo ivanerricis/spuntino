@@ -1,5 +1,5 @@
 /* Spuntino — design tokens (bozza Fase 1). Compatibili con shadcn/ui + Tailwind v4 (@theme inline). */
-/* I colori principali sono calcolati in OKLCH: chiaro = contrasto >= 4.6:1 con testo bianco; scuro = >= 4.6:1 con testo Cioccolato e >= 3:1 sul fondo scuro. */
+/* I colori principali sono calcolati in OKLCH: chiaro = contrasto >= 5.5:1 con testo bianco; scuro = >= 5.5:1 con testo Cioccolato e >= 3:1 sul fondo scuro. */
 :root {
   --radius: 1rem;
   /* brand */
@@ -25,7 +25,7 @@
   /* colore principale: sovrascritto da [data-accent] */
   /* Rating stars: ≥ 3:1 on the card background (non-text contrast). */
   --star: oklch(0.62 0.15 70);
-  --primary: oklch(0.579 0.164 45);
+  --primary: oklch(0.533 0.153 44.7);
   --primary-foreground: oklch(1 0 0);
   --ring: var(--primary);
   --accent: color-mix(in oklch, var(--primary) 14%, var(--background));
@@ -61,72 +61,72 @@
   --success: oklch(0.7 0.15 150);
   --warning: oklch(0.78 0.13 75);
   --star: oklch(0.83 0.15 85);
-  --primary: oklch(0.639 0.182 45);
+  --primary: oklch(0.682 0.164 44.9);
   --primary-foreground: var(--brand-cioccolato);
   --accent: color-mix(in oklch, var(--primary) 18%, var(--background));
   --accent-foreground: var(--brand-crema);
 }
 /* tavolozza dei colori principali selezionabili */
 [data-accent='arancio'] {
-  --primary: oklch(0.579 0.164 45);
-} /* #C55104 4.6:1 su bianco */
+  --primary: oklch(0.533 0.153 44.7);
+} /* #B14700 5.57:1 su bianco */
 .dark[data-accent='arancio'] {
-  --primary: oklch(0.639 0.182 45);
-} /* #E15E02 4.61:1 con testo Cioccolato */
+  --primary: oklch(0.682 0.164 44.9);
+} /* #E97236 5.51:1 con testo Cioccolato */
 [data-accent='pomodoro'] {
-  --primary: oklch(0.586 0.2 27);
-} /* #D93733 4.61:1 su bianco */
+  --primary: oklch(0.544 0.199 27);
+} /* #CA2626 5.50:1 su bianco */
 .dark[data-accent='pomodoro'] {
-  --primary: oklch(0.645 0.2 27);
-} /* #EF4D45 4.61:1 con testo Cioccolato */
+  --primary: oklch(0.692 0.198 27);
+} /* #FF5E54 5.56:1 con testo Cioccolato */
 [data-accent='lampone'] {
-  --primary: oklch(0.589 0.2 358);
-} /* #D2367C 4.6:1 su bianco */
+  --primary: oklch(0.544 0.199 358.1);
+} /* #C2246F 5.56:1 su bianco */
 .dark[data-accent='lampone'] {
-  --primary: oklch(0.647 0.2 358);
-} /* #E74B8E 4.6:1 con testo Cioccolato */
+  --primary: oklch(0.694 0.2 358.1);
+} /* #F85B9C 5.55:1 con testo Cioccolato */
 [data-accent='melanzana'] {
-  --primary: oklch(0.582 0.17 310);
-} /* #9958C5 4.61:1 su bianco */
+  --primary: oklch(0.539 0.17 309.6);
+} /* #8C4BB7 5.52:1 su bianco */
 .dark[data-accent='melanzana'] {
-  --primary: oklch(0.64 0.17 310);
-} /* #AC6AD8 4.61:1 con testo Cioccolato */
+  --primary: oklch(0.685 0.17 309.4);
+} /* #B978E8 5.50:1 con testo Cioccolato */
 [data-accent='mirtillo'] {
-  --primary: oklch(0.569 0.18 262);
-} /* #3770DF 4.61:1 su bianco */
+  --primary: oklch(0.527 0.18 262);
+} /* #2B63D1 5.51:1 su bianco */
 .dark[data-accent='mirtillo'] {
-  --primary: oklch(0.627 0.18 262);
-} /* #4882F3 4.61:1 con testo Cioccolato */
+  --primary: oklch(0.674 0.172 262);
+} /* #5992FF 5.56:1 con testo Cioccolato */
 [data-accent='menta'] {
-  --primary: oklch(0.55 0.098 180);
-} /* #098474 4.61:1 su bianco */
+  --primary: oklch(0.507 0.092 179.9);
+} /* #007667 5.54:1 su bianco */
 .dark[data-accent='menta'] {
-  --primary: oklch(0.607 0.11 180);
-} /* #019785 4.6:1 con testo Cioccolato */
+  --primary: oklch(0.655 0.098 180.2);
+} /* #3DA493 5.52:1 con testo Cioccolato */
 [data-accent='basilico'] {
-  --primary: oklch(0.546 0.15 150);
-} /* #01873D 4.61:1 su bianco */
+  --primary: oklch(0.504 0.138 150.2);
+} /* #007936 5.54:1 su bianco */
 .dark[data-accent='basilico'] {
-  --primary: oklch(0.604 0.16 150);
-} /* #169B49 4.61:1 con testo Cioccolato */
+  --primary: oklch(0.651 0.15 150.2);
+} /* #3AA85C 5.52:1 con testo Cioccolato */
 [data-accent='pistacchio'] {
-  --primary: oklch(0.552 0.144 128);
-} /* #598101 4.61:1 su bianco */
+  --primary: oklch(0.509 0.133 128.1);
+} /* #4F7300 5.55:1 su bianco */
 .dark[data-accent='pistacchio'] {
-  --primary: oklch(0.61 0.15 128);
-} /* #69931A 4.6:1 con testo Cioccolato */
+  --primary: oklch(0.656 0.145 128);
+} /* #77A134 5.52:1 con testo Cioccolato */
 [data-accent='zafferano'] {
-  --primary: oklch(0.567 0.118 75);
-} /* #9E6B06 4.61:1 su bianco */
+  --primary: oklch(0.523 0.11 75.3);
+} /* #8E5F00 5.55:1 su bianco */
 .dark[data-accent='zafferano'] {
-  --primary: oklch(0.627 0.132 75);
-} /* #B67B01 4.62:1 con testo Cioccolato */
+  --primary: oklch(0.674 0.118 75.5);
+} /* #C08B37 5.56:1 con testo Cioccolato */
 [data-accent='cacao'] {
-  --primary: oklch(0.568 0.07 50);
-} /* #996B51 4.61:1 su bianco */
+  --primary: oklch(0.524 0.071 50.7);
+} /* #8B5E44 5.55:1 su bianco */
 .dark[data-accent='cacao'] {
-  --primary: oklch(0.627 0.07 50);
-} /* #AB7C62 4.62:1 con testo Cioccolato */
+  --primary: oklch(0.673 0.07 50.5);
+} /* #BA8A6F 5.53:1 con testo Cioccolato */
 :root {
   color-scheme: light;
 }
@@ -135,10 +135,10 @@
 }
 /* colore libero: tonalità calcolate in src/client/lib/color.ts, impostate inline su <html> */
 [data-accent='custom'] {
-  --primary: var(--accent-custom-light, oklch(0.579 0.164 45));
+  --primary: var(--accent-custom-light, oklch(0.533 0.153 44.7));
 }
 .dark[data-accent='custom'] {
-  --primary: var(--accent-custom-dark, oklch(0.639 0.182 45));
+  --primary: var(--accent-custom-dark, oklch(0.682 0.164 44.9));
 }
 /* fondi alternativi: "crema" è un tema chiaro più caldo, "nero" un tema scuro a nero pieno (schermi OLED).
    I colori principali restano quelli del tema chiaro o scuro; i contrasti sono verificati dagli e2e (axe). */

@@ -7,9 +7,11 @@ import {
   hexToLinear,
   linearToHex,
   linearToOklch,
+  MIN_TEXT_CONTRAST,
   oklchToLinear,
   WHITE,
 } from './color';
+import { PALETTE } from './palette';
 
 describe('colour conversions', () => {
   it('round-trips hex → OKLCH → hex', () => {
@@ -19,7 +21,7 @@ describe('colour conversions', () => {
   });
   it('computes WCAG contrast', () => {
     expect(contrast(WHITE, hexToLinear('#000000'))).toBeCloseTo(21, 1);
-    expect(contrast(WHITE, hexToLinear('#C55104'))).toBeGreaterThanOrEqual(4.6);
+    expect(contrast(WHITE, hexToLinear('#B14700'))).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
   });
 });
 
@@ -38,8 +40,8 @@ describe('accessibleAccent', () => {
   ];
   it.each(samples)('%s meets the contrast rules in both themes', (hex) => {
     const { light, dark } = accessibleAccent(hex);
-    expect(contrast(hexToLinear(light), WHITE)).toBeGreaterThanOrEqual(4.6);
-    expect(contrast(hexToLinear(dark), CIOCCOLATO)).toBeGreaterThanOrEqual(4.6);
+    expect(contrast(hexToLinear(light), WHITE)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    expect(contrast(hexToLinear(dark), CIOCCOLATO)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
     expect(contrast(hexToLinear(dark), DARK_BG)).toBeGreaterThanOrEqual(3);
   });
   it('keeps the hue of the chosen colour', () => {
@@ -49,9 +51,14 @@ describe('accessibleAccent', () => {
     expect(Math.abs(hue(dark) - hue('#3770df'))).toBeLessThan(3);
   });
   it('stays close to the hand-tuned palette for its own colours', () => {
-    // Palette arancio: light #C55104 is the lightest passing shade, so the algorithm lands on (almost) the same colour.
-    const { light } = accessibleAccent('#C55104');
-    expect(contrast(hexToLinear(light), WHITE)).toBeLessThan(4.75);
+    // Palette arancio: light #B14700 is the lightest passing shade, so the algorithm lands on (almost) the same colour.
+    const { light } = accessibleAccent('#B14700');
+    expect(contrast(hexToLinear(light), WHITE)).toBeLessThan(5.65);
+  });
+  it.each(Object.entries(PALETTE))('palette %s meets the contrast rules in both themes', (_name, { light, dark }) => {
+    expect(contrast(hexToLinear(light), WHITE)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    expect(contrast(hexToLinear(dark), CIOCCOLATO)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    expect(contrast(hexToLinear(dark), DARK_BG)).toBeGreaterThanOrEqual(3);
   });
   it('rejects invalid input', () => {
     expect(() => accessibleAccent('red')).toThrow();

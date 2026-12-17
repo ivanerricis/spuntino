@@ -298,6 +298,7 @@ describe('admin pages', () => {
       tileUrl: 'https://tiles.example/{z}/{x}/{y}.png',
       attribution: 'Esempio',
       geocoderUrl: 'https://geo.example',
+      suggestUrl: '', // suggestions off: a valid value, not a missing field
       geocodingEnabled: true,
     };
     const fetchMock = open('/impostazioni/amministrazione/mappe', {
@@ -309,6 +310,11 @@ describe('admin pages', () => {
     await userEvent.type(tiles, 'https://tiles.example/tile.png');
     await userEvent.click(screen.getByRole('button', { name: 'Salva' }));
     expect(await screen.findByText('Mancano {z}, {x} o {y}.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Servizio di suggerimenti' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Servizio di suggerimenti' })).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Ripristina OpenStreetMap' }));
     await userEvent.click(screen.getByRole('switch'));
     await userEvent.click(screen.getByRole('button', { name: 'Salva' }));
@@ -317,6 +323,7 @@ describe('admin pages', () => {
         tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         attribution: '© OpenStreetMap contributors',
         geocoderUrl: 'https://nominatim.openstreetmap.org',
+        suggestUrl: 'https://photon.komoot.io',
         geocodingEnabled: false,
       }),
     );

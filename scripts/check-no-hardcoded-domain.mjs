@@ -15,6 +15,7 @@ const ALLOW = [
   // Default third-party map services (admin can change them from the UI); not the app's own domain.
   /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/,
   /^https:\/\/nominatim\.openstreetmap\.org$/,
+  /^https:\/\/photon\.komoot\.io$/,
   // Public "Open in Google Maps" link (no key, no SDK: docs/analisi.md §14, option 1).
   /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/,
   // The other maps apps a user can pick in Aspetto (public links, no key): Apple Maps, OpenStreetMap, Waze.

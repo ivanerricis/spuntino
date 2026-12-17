@@ -120,7 +120,12 @@ export function mockApi(routes: Record<string, Handler>, me: Me = ME) {
     'GET /api/categories': () => json({ categories: CATEGORIES }),
     'GET /api/profile': () => json(PROFILE),
     'GET /api/map/config': () =>
-      json({ tileUrl: 'https://tile.example/{z}/{x}/{y}.png', attribution: 'OSM', geocodingEnabled: true }),
+      json({
+        tileUrl: 'https://tile.example/{z}/{x}/{y}.png',
+        attribution: 'OSM',
+        geocodingEnabled: true,
+        suggestEnabled: false,
+      }),
     'GET /api/places/cities': () => json({ cities: ['Napoli'] }),
     'GET /api/places/similar': () => json({ items: [] }),
     ...routes,

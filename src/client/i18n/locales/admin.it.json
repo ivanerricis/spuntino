@@ -211,6 +211,8 @@
       "attributionHint": "Mostrata sulla mappa: rispetta la licenza del fornitore.",
       "geocoderUrl": "Servizio di ricerca indirizzi",
       "geocoderUrlHint": "Compatibile Nominatim. Le ricerche passano dal server di Spuntino.",
+      "suggestUrl": "Servizio di suggerimenti",
+      "suggestUrlHint": "Compatibile Photon, per i risultati mentre si scrive. Lascia vuoto per spegnerli: il tasto Cerca continua a funzionare.",
       "geocoding": "Ricerca indirizzi attiva",
       "geocodingHint": "Spenta: niente ricerca e niente compilazione automatica dal punto sulla mappa.",
       "saved": "Impostazioni delle mappe salvate",

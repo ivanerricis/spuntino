@@ -1,0 +1,2 @@
+-- Photon-compatible service for results while typing in "Cerca il locale" (Nominatim forbids autocomplete); empty = off.
+ALTER TABLE "app_settings" ADD COLUMN "suggest_url" varchar(300) DEFAULT 'https://photon.komoot.io' NOT NULL;

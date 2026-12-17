@@ -19,6 +19,7 @@ import { StarRating } from '@/components/places/star-rating';
 import { RatingShapePicker } from '@/components/rating-shape-picker';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PLACE_SORTS } from '@shared/places';
@@ -296,6 +297,53 @@ function PresetPicker({ prefs }: { prefs: Preferences }) {
   );
 }
 
+/** A labelled dropdown, for choices with too many or too long options to sit side by side. */
+function PrefSelect<T extends string>({
+  label,
+  hint,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  hint: string | null;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  const uid = useId();
+  return (
+    <div className="space-y-2">
+      <div>
+        <label htmlFor={`${uid}-s`} className="font-medium">
+          {label}
+        </label>
+        {hint ? (
+          <p id={`${uid}-h`} className="text-sm text-pretty text-muted-foreground">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+      <Select value={value} onValueChange={(v) => onChange(v as T)}>
+        <SelectTrigger
+          id={`${uid}-s`}
+          aria-describedby={hint ? `${uid}-h` : undefined}
+          className="h-11 w-full text-base sm:max-w-xs"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value} className="min-h-11 text-base">
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 /** List and maps preferences of this device: start page, default order, list view, maps app. */
 function PlacesPrefs({ prefs }: { prefs: Preferences }) {
   const { t } = useTranslation();
@@ -323,39 +371,30 @@ function PlacesPrefs({ prefs }: { prefs: Preferences }) {
           onChange={(startPage) => setPreferences({ startPage })}
         />,
       )}
-      {field(
-        t('appearance.places.sort'),
-        null,
-        <Choice
-          label={t('appearance.places.sort')}
-          value={prefs.sort}
-          options={PLACE_SORTS.map((s) => ({ value: s, label: t(`places.sort.${s}`) }))}
-          onChange={(sort) => setPreferences({ sort })}
-        />,
-      )}
-      {field(
-        t('appearance.places.view'),
-        t('places.view.hint'),
-        <Choice
-          label={t('appearance.places.view')}
-          value={prefs.listView}
-          options={LIST_VIEWS.map((v) => ({
-            value: v,
-            label: v === 'auto' ? t('places.view.auto') : t('places.view.columns', { count: Number(v) }),
-          }))}
-          onChange={(listView) => setPreferences({ listView })}
-        />,
-      )}
-      {field(
-        t('appearance.places.maps'),
-        t('appearance.places.mapsHint'),
-        <Choice
-          label={t('appearance.places.maps')}
-          value={prefs.maps}
-          options={MAPS_APPS.map((m) => ({ value: m, label: t(`map.apps.${m}`) }))}
-          onChange={(maps) => setPreferences({ maps })}
-        />,
-      )}
+      <PrefSelect
+        label={t('appearance.places.sort')}
+        hint={null}
+        value={prefs.sort}
+        options={PLACE_SORTS.map((s) => ({ value: s, label: t(`places.sort.${s}`) }))}
+        onChange={(sort) => setPreferences({ sort })}
+      />
+      <PrefSelect
+        label={t('appearance.places.view')}
+        hint={t('places.view.hint')}
+        value={prefs.listView}
+        options={LIST_VIEWS.map((v) => ({
+          value: v,
+          label: v === 'auto' ? t('places.view.auto') : t('places.view.columns', { count: Number(v) }),
+        }))}
+        onChange={(listView) => setPreferences({ listView })}
+      />
+      <PrefSelect
+        label={t('appearance.places.maps')}
+        hint={t('appearance.places.mapsHint')}
+        value={prefs.maps}
+        options={MAPS_APPS.map((m) => ({ value: m, label: t(`map.apps.${m}`) }))}
+        onChange={(maps) => setPreferences({ maps })}
+      />
     </div>
   );
 }

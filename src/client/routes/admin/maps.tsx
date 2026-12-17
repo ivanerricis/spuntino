@@ -70,8 +70,8 @@ function MapsForm({ initial }: { initial: MapSettingsDto }) {
     },
   });
   const err = (k: keyof MapSettingsDto) => (errors[k] ? t(errors[k]) : null);
-  const text = (k: 'tileUrl' | 'attribution' | 'geocoderUrl', hint: string) => (
-    <FormField id={`maps-${k}`} label={t(`admin.maps.${k}`)} hint={hint} error={err(k)} required>
+  const text = (k: 'tileUrl' | 'attribution' | 'geocoderUrl' | 'suggestUrl', hint: string) => (
+    <FormField id={`maps-${k}`} label={t(`admin.maps.${k}`)} hint={hint} error={err(k)} required={k !== 'suggestUrl'}>
       {(ids) => (
         <Input
           id={ids.id}
@@ -108,6 +108,7 @@ function MapsForm({ initial }: { initial: MapSettingsDto }) {
         {text('tileUrl', t('admin.maps.tileUrlHint'))}
         {text('attribution', t('admin.maps.attributionHint'))}
         {text('geocoderUrl', t('admin.maps.geocoderUrlHint'))}
+        {text('suggestUrl', t('admin.maps.suggestUrlHint'))}
         <div className="flex min-h-11 items-center justify-between gap-4 pb-4">
           <label htmlFor={switchId} className="flex-1 cursor-pointer">
             <span className="block font-medium">{t('admin.maps.geocoding')}</span>

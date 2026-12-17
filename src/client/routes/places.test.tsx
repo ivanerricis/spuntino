@@ -490,4 +490,93 @@ describe('Find the place on OpenStreetMap', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Bar Centrale/ }));
     expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Il mio bar');
   });
+
+  it('starts with the cursor in the search box', async () => {
+    mockApi({});
+    openAt('/aggiungi');
+    expect(await screen.findByRole('searchbox', { name: 'Cerca il locale' })).toHaveFocus();
+  });
+
+  it('shows suggestions while typing, from a pause, without moving the cursor', async () => {
+    const suggest = vi.fn((_init?: RequestInit, url?: URL) =>
+      json({
+        results: [
+          {
+            label: 'Trattoria da Nennella, Napoli',
+            name: `Trattoria da Nennella (${url?.searchParams.get('q')})`,
+            kind: 'amenity:restaurant',
+            cuisine: null,
+            lat: 40.84,
+            lng: 14.25,
+            address: null,
+            city: 'Napoli',
+          },
+        ],
+      }),
+    );
+    const fetchMock = mockApi({
+      'GET /api/map/config': () =>
+        json({
+          tileUrl: 'https://tile.example/{z}/{x}/{y}.png',
+          attribution: 'OSM',
+          geocodingEnabled: true,
+          suggestEnabled: true,
+        }),
+      'GET /api/geocode/suggest': suggest,
+    });
+    openAt('/aggiungi');
+    const box = await screen.findByRole('searchbox', { name: 'Cerca il locale' });
+    await userEvent.type(box, 'ne');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(suggest).not.toHaveBeenCalled(); // fewer than 3 characters
+    await userEvent.type(box, 'nnella');
+    // one call for the whole burst of typing, with the last text
+    await userEvent.click(await screen.findByRole('button', { name: /Trattoria da Nennella \(nennella\)/ }));
+    expect(suggest).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Trattoria da Nennella (nennella)');
+    // the full search (Nominatim) is still the button's
+    expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith('/api/geocode?'))).toBe(false);
+  });
+
+  it.each([
+    ['with Nominatim', true, 'Pizzeria'],
+    // Photon alone says only "restaurant": no Pizzeria, and the test categories have no Ristorante to guess
+    ['falling back to Photon when Nominatim fails', false, 'Scegli una categoria'],
+  ])('picks the category of a suggestion %s', async (_label, nominatimUp, category) => {
+    const photon = {
+      label: 'Gino Sorbillo, Via dei Tribunali 32, Napoli',
+      name: 'Gino Sorbillo',
+      kind: 'amenity:restaurant',
+      cuisine: null,
+      lat: 40.85,
+      lng: 14.25,
+      address: 'Via dei Tribunali 32',
+      city: 'Napoli',
+      osm: 'N42',
+    };
+    const details = vi.fn((_init?: RequestInit, url?: URL) => {
+      expect(url?.searchParams.get('osm')).toBe('N42');
+      return nominatimUp
+        ? json({ result: { ...photon, label: 'Nominatim label', cuisine: 'pizza', osm: undefined } })
+        : apiError(503, 'geocoder_unavailable');
+    });
+    mockApi({
+      'GET /api/map/config': () =>
+        json({
+          tileUrl: 'https://tile.example/{z}/{x}/{y}.png',
+          attribution: 'OSM',
+          geocodingEnabled: true,
+          suggestEnabled: true,
+        }),
+      'GET /api/geocode/suggest': () => json({ results: [photon] }),
+      'GET /api/geocode/details': details,
+    });
+    openAt('/aggiungi');
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Cerca il locale' }), 'sorbillo');
+    await userEvent.click(await screen.findByRole('button', { name: /Gino Sorbillo/ }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Gino Sorbillo'));
+    expect(details).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('combobox', { name: /Categoria/ })).toHaveTextContent(category);
+    expect(screen.getByLabelText('Indirizzo')).toHaveValue('Via dei Tribunali 32');
+  });
 });
