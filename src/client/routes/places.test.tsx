@@ -579,4 +579,91 @@ describe('Find the place on OpenStreetMap', () => {
     expect(screen.getByRole('combobox', { name: /Categoria/ })).toHaveTextContent(category);
     expect(screen.getByLabelText('Indirizzo')).toHaveValue('Via dei Tribunali 32');
   });
+
+  describe('suggestions', () => {
+    const photon = {
+      label: 'Gino Sorbillo, Via dei Tribunali 32, Napoli',
+      name: 'Gino Sorbillo',
+      kind: 'amenity:restaurant',
+      cuisine: null,
+      lat: 40.85,
+      lng: 14.25,
+      address: null,
+      city: null,
+      osm: 'N42',
+    };
+    const mapConfig = () =>
+      json({
+        tileUrl: 'https://tile.example/{z}/{x}/{y}.png',
+        attribution: 'OSM',
+        geocodingEnabled: true,
+        suggestEnabled: true,
+      });
+
+    it('asks Nominatim once more after its one-second limit, and fills the gaps of Photon', async () => {
+      let calls = 0;
+      const details = vi.fn(() =>
+        ++calls === 1
+          ? json({ error: { code: 'rate_limited', message: 'x', requestId: 'r', retryAfter: 0.01 } }, 429)
+          : json({
+              result: {
+                ...photon,
+                cuisine: 'pizza',
+                address: 'Via dei Tribunali 32',
+                city: 'Napoli',
+                osm: undefined,
+              },
+            }),
+      );
+      mockApi({
+        'GET /api/map/config': mapConfig,
+        'GET /api/geocode/suggest': () => json({ results: [photon] }),
+        'GET /api/geocode/details': details,
+      });
+      openAt('/aggiungi');
+      await userEvent.type(await screen.findByRole('searchbox', { name: 'Cerca il locale' }), 'sorbillo');
+      await userEvent.click(await screen.findByRole('button', { name: /Gino Sorbillo/ }));
+      await waitFor(() => expect(screen.getByLabelText('Indirizzo')).toHaveValue('Via dei Tribunali 32'));
+      expect(details).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('combobox', { name: /Categoria/ })).toHaveTextContent('Pizzeria');
+    });
+
+    it('keeps the suggestion as it is when Nominatim does not know the place', async () => {
+      mockApi({
+        'GET /api/map/config': mapConfig,
+        'GET /api/geocode/suggest': () => json({ results: [photon] }),
+        'GET /api/geocode/details': () => json({ result: null }),
+      });
+      openAt('/aggiungi');
+      await userEvent.type(await screen.findByRole('searchbox', { name: 'Cerca il locale' }), 'sorbillo');
+      await userEvent.click(await screen.findByRole('button', { name: /Gino Sorbillo/ }));
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Gino Sorbillo'));
+      expect(screen.getByRole('combobox', { name: /Categoria/ })).toHaveTextContent('Scegli una categoria');
+    });
+
+    it('hides the suggestions with Esc or when the text gets too short, and ignores their errors', async () => {
+      let fail = false;
+      const suggest = vi.fn(() => (fail ? apiError(429, 'rate_limited') : json({ results: [photon] })));
+      mockApi({ 'GET /api/map/config': mapConfig, 'GET /api/geocode/suggest': suggest });
+      openAt('/aggiungi');
+      const box = await screen.findByRole('searchbox', { name: 'Cerca il locale' });
+      await userEvent.type(box, 'sorbillo');
+      expect(await screen.findByRole('button', { name: /Gino Sorbillo/ })).toBeInTheDocument();
+      expect(screen.getByText(/Photon/)).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('button', { name: /Gino Sorbillo/ })).not.toBeInTheDocument();
+
+      await userEvent.type(box, 'x');
+      expect(await screen.findByRole('button', { name: /Gino Sorbillo/ })).toBeInTheDocument();
+      await userEvent.clear(box);
+      await userEvent.type(box, 'so');
+      expect(screen.queryByRole('button', { name: /Gino Sorbillo/ })).not.toBeInTheDocument();
+
+      fail = true;
+      await userEvent.type(box, 'rbi');
+      await waitFor(() => expect(suggest).toHaveBeenCalledTimes(3));
+      expect(screen.queryByRole('button', { name: /Gino Sorbillo/ })).not.toBeInTheDocument();
+      expect(document.querySelector('[data-sonner-toast]')).toBeNull(); // no error toast for a suggestion
+    });
+  });
 });

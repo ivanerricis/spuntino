@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app';
 import i18n, { initI18n } from '../i18n';
-import { resetPreferences } from '../lib/preferences';
+import { getPreferences, resetPreferences } from '../lib/preferences';
 
 const ME = {
   id: 'u1',
@@ -51,6 +51,19 @@ describe('Appearance page', () => {
     expect(html.dataset.motion).toBe('reduce');
     await userEvent.click(screen.getByRole('switch', { name: /Font ad alta leggibilità/ }));
     expect(html.dataset.font).toBe('hyperlegible');
+  });
+
+  it('picks order, view and maps app from their menus', async () => {
+    render(<App />);
+    const pick = async (menu: string, option: string) => {
+      await userEvent.click(await screen.findByRole('combobox', { name: menu }));
+      await userEvent.click(await screen.findByRole('option', { name: option }));
+    };
+    await pick("Ordine dell'elenco", 'Nome (A-Z)');
+    await pick("Vista dell'elenco", '2 colonne');
+    await pick('App di mappe', 'Waze');
+    expect(getPreferences()).toMatchObject({ sort: 'name', listView: '2', maps: 'waze' });
+    expect(screen.getByRole('combobox', { name: 'App di mappe' })).toHaveTextContent('Waze');
   });
 
   it('restores the defaults and says so', async () => {
