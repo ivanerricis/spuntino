@@ -22,6 +22,7 @@ import type {
   BackupSettingsRequest,
   RestoreStatus,
 } from '@shared/backup';
+import type { UpdateOverview, UpdateSettingsRequest } from '@shared/updates';
 import { apiFetch, apiSend, errorFrom } from './api';
 
 export const ADMIN_KEY = ['admin'] as const;
@@ -33,6 +34,7 @@ export const adminKeys = {
   audit: (q: Omit<AuditQuery, 'before'>) => [...ADMIN_KEY, 'audit', q] as const,
   maps: [...ADMIN_KEY, 'maps'] as const,
   backups: [...ADMIN_KEY, 'backups'] as const,
+  updates: [...ADMIN_KEY, 'updates'] as const,
 };
 
 /** Query string from defined, non-empty values only. */
@@ -63,6 +65,10 @@ export const adminApi = {
   saveBackupSettings: (body: BackupSettingsRequest) =>
     apiSend<BackupOverview>('PUT', '/api/admin/backups/settings', body),
   runBackup: () => apiSend<{ runId: string }>('POST', '/api/admin/backups/run'),
+  updates: () => apiFetch<UpdateOverview>('/api/admin/updates'),
+  runUpdate: () => apiSend<UpdateOverview>('POST', '/api/admin/updates/run'),
+  saveUpdateSettings: (body: UpdateSettingsRequest) =>
+    apiSend<UpdateOverview>('PUT', '/api/admin/updates/settings', body),
   createDestination: (body: BackupDestinationRequest) =>
     apiSend<BackupDestinationDto>('POST', '/api/admin/backups/destinations', body),
   updateDestination: (id: string, body: BackupDestinationRequest) =>

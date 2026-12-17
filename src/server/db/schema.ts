@@ -464,6 +464,36 @@ export const backupCopies = pgTable(
   ],
 );
 
+/**
+ * Single row (id = 1): update from the admin panel. The schedule only decides when the app leaves a request for
+ * the root unit; the last_* columns keep scheduling and the audit log from repeating themselves.
+ */
+export const updateSettings = pgTable(
+  'update_settings',
+  {
+    id: smallint('id').primaryKey().default(1),
+    enabled: boolean('enabled').notNull().default(false),
+    frequency: backupFrequency('frequency').notNull().default('weekly'),
+    /** HH:MM in the server's local time zone. Default away from the backups' 03:30. */
+    timeLocal: varchar('time_local', { length: 5 }).notNull().default('04:30'),
+    /** 1 = Monday … 7 = Sunday; only for weekly. */
+    weekday: smallint('weekday').default(7),
+    /** Last scheduled slot that was handled (requested or skipped because nothing was newer). */
+    lastScheduledAt: tz('last_scheduled_at'),
+    /** Last request, and who made it (null for scheduled). No FK: history outlives users. */
+    lastRequestedAt: tz('last_requested_at'),
+    lastRequestedBy: uuid('last_requested_by'),
+    /** finishedAt of the last run already written to the audit log. */
+    lastReportedAt: tz('last_reported_at'),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('update_settings_single', sql`${t.id} = 1`),
+    check('update_settings_time', sql`${t.timeLocal} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+    check('update_settings_weekday', sql`${t.weekday} IS NULL OR ${t.weekday} BETWEEN 1 AND 7`),
+  ],
+);
+
 // ─── Instance settings & metadata ───────────────────────────────────────────
 /** Single row (id = 1): settings an admin changes from the UI. The public domain is NOT here (env only). */
 export const appSettings = pgTable(

@@ -72,6 +72,7 @@ function pages(): string[] {
     '/impostazioni/amministrazione/registro',
     '/impostazioni/amministrazione/mappe',
     '/impostazioni/amministrazione/backup',
+    '/impostazioni/amministrazione/aggiornamenti',
     '/pagina-che-non-esiste',
   ];
 }

@@ -4,6 +4,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.2.0] - 2026-12-17
+Aggiornamento di Spuntino dal pannello di amministrazione, subito o programmato.
+
+### Aggiunto
+- **Aggiornamento dal pannello:** in Impostazioni → Amministrazione → Aggiornamenti un admin vede la versione installata, quella nuova e com'è andato l'ultimo aggiornamento. **Aggiorna ora** installa l'ultima versione pubblicata, dopo una conferma e la riautenticazione. L'app non diventa mai root: crea solo una richiesta vuota, e un servizio di systemd separato (`spuntino-update.path` e `spuntino-update.service`) lancia `update.sh`, con checksum, backup `pre_update` e rollback automatico come dal terminale. La pagina segue l'aggiornamento anche mentre il server si riavvia e propone di ricaricare l'app.
+- **Aggiornamento programmato:** ogni giorno o una volta a settimana, all'orario scelto, Spuntino controlla se c'è una versione nuova e la installa. Aspetta se è in corso un backup o un ripristino. Spento di default.
+- **Schermata "Aggiornamento in corso" per tutti:** quando un aggiornamento sta per partire, chi usa l'app vede l'avviso "Spuntino si sta aggiornando" (salva quello che stai scrivendo). Mentre il server è fermo, al posto di "server non raggiungibile" compare "Aggiornamento in corso", che riprova da sola e riporta all'app quando il server torna.
+- Nel registro attività, il nuovo gruppo "Aggiornamenti": richiesta (manuale o programmata), esito e modifiche della programmazione.
+
+### Cambiato
+- L'avviso "Aggiornamento disponibile" nel Riepilogo porta alla pagina Aggiornamenti invece di mostrare il comando.
+
+### Note di migrazione
+- Migrazione `0007_update_settings`: aggiunge la tabella della programmazione degli aggiornamenti. Si applica da sola all'avvio.
+- **Da 1.1.x o precedenti:** il vecchio `update.sh` installa la 1.2 ma non il servizio dell'aggiornamento dal pannello. Dopo l'aggiornamento lancia una seconda volta `sudo /opt/spuntino/current/deploy/update.sh`: trova la versione già installata e aggiunge il servizio. Finché non lo fai, la pagina Aggiornamenti mostra il comando da terminale.
+- Per non avere l'aggiornamento dal pannello: `sudo touch /etc/spuntino/no-panel-update` prima di lanciare `update.sh`.
+
 ## [1.1.0] - 2026-12-17
 Ricerca dei locali mentre scrivi, pulsanti più leggibili e ritocchi su telefono.
 

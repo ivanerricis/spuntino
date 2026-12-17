@@ -42,6 +42,7 @@ import { adminApi, adminKeys, downloadUrl, formatBytes, useDateFormat } from '@/
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { startRestoreWatch } from '@/lib/restore-watch';
+import { useWeekdays } from '@/lib/weekdays';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
 import { cn } from '@/lib/utils';
 import { DestinationsCard } from './backup-destinations';
@@ -160,13 +161,6 @@ function RunCard({ data }: { data: BackupOverview }) {
       <ReauthDialog {...dialogProps} />
     </Card>
   );
-}
-
-/** ISO weekday names in the interface language (1 = Monday). 1 January 2024 was a Monday. */
-function useWeekdays(): { value: number; label: string }[] {
-  const { i18n } = useTranslation();
-  const fmt = new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, { weekday: 'long' });
-  return [1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: d, label: fmt.format(new Date(2024, 0, d)) }));
 }
 
 function ScheduleCard({ data }: { data: BackupOverview }) {

@@ -120,9 +120,13 @@ function Summary() {
                 <span className="sr-only">{t('common.newTab')}</span>
               </a>
             </p>
-            <p className="text-muted-foreground">
-              {t('admin.summary.updateHowTo')}{' '}
-              <code className="font-mono break-all text-foreground">sudo /opt/spuntino/current/deploy/update.sh</code>
+            <p>
+              <Link
+                to={`${ADMIN_PATH}/aggiornamenti`}
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                {t('admin.summary.updateOpen')}
+              </Link>
             </p>
           </div>
         </section>

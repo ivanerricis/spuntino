@@ -147,5 +147,12 @@
     "installed": "Spuntino è installata.",
     "iosStep1": "In Safari tocca <icon /> <strong>Condividi</strong>.",
     "iosStep2": "Scegli <icon /> <strong>Aggiungi alla schermata Home</strong>."
+  },
+  "serverUpdate": {
+    "announceTitle": "Spuntino si sta aggiornando",
+    "announceText": "Tra poco non risponderà per qualche minuto: salva quello che stai scrivendo.",
+    "title": "Aggiornamento in corso",
+    "text": "Spuntino torna disponibile tra qualche minuto. Questa pagina riprova da sola: non serve fare nulla.",
+    "retry": "Riprova ora"
   }
 }

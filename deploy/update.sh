@@ -40,6 +40,8 @@ else
   [ -n "$target" ] || target="$(latest_version)"
   valid_version "$target" || die "versione non valida: $target (esempio: v1.2.0)"
   if [ "$target" = "$from" ]; then
+    # Also installs what a newer update.sh brings (e.g. the update from the admin panel after 1.1 -> 1.2).
+    install_system_files "$from"
     say "Spuntino è già alla versione $from"
     exit 0
   fi
@@ -49,6 +51,7 @@ fi
 
 to="$(extract_release "$archive")"
 [ "$to" != "$from" ] || {
+  install_system_files "$from"
   say "Spuntino è già alla versione $from"
   exit 0
 }
@@ -67,9 +70,7 @@ backup="$(printf '%s\n' "$out" | sed -n 's/^Backup creato: //p' | tail -n 1)"
 [ -n "$backup" ] || die "percorso del backup non trovato nell'output della CLI"
 printf '%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$from" "$to" "$backup" >>"$HISTORY"
 
-install -m 0644 "$RELEASES/$to/deploy/spuntino.service" /etc/systemd/system/spuntino.service
-install -m 0755 "$RELEASES/$to/deploy/spuntino-cli" /usr/local/bin/spuntino
-systemctl daemon-reload
+install_system_files "$to"
 switch_to "$to"
 systemctl start "$SERVICE"
 
@@ -82,9 +83,7 @@ fi
 warn "la $to non risponde su /readyz: torno alla $from"
 journalctl -u "$SERVICE" -n 30 --no-pager >&2 || true
 systemctl stop "$SERVICE"
-install -m 0644 "$RELEASES/$from/deploy/spuntino.service" /etc/systemd/system/spuntino.service
-install -m 0755 "$RELEASES/$from/deploy/spuntino-cli" /usr/local/bin/spuntino
-systemctl daemon-reload
+install_system_files "$from"
 switch_to "$from"
 if [ "$(migration_count "$to")" -gt "$(migration_count "$from")" ]; then
   say "La $to ha modificato il database: ripristino il backup di prima dell'aggiornamento"

@@ -5,7 +5,9 @@
     "self_action": "You can't do this to your own account from here.",
     "maintenance": "Maintenance in progress. Try again in a few minutes.",
     "backup_busy": "A backup or restore is already running.",
-    "backup_failed": "Backup operation failed."
+    "backup_failed": "Backup operation failed.",
+    "update_busy": "An update is already running.",
+    "update_unavailable": "The update from the admin panel is not installed on this server."
   },
   "admin": {
     "group": "Administration",
@@ -23,7 +25,9 @@
       "maps": "Maps",
       "mapsHint": "Map server and address search",
       "backup": "Backups",
-      "backupHint": "Encrypted copies, schedule and restore"
+      "backupHint": "Encrypted copies, schedule and restore",
+      "updates": "Updates",
+      "updatesHint": "Version, update and schedule"
     },
     "summary": {
       "title": "Overview",
@@ -45,8 +49,8 @@
       "updateLabel": "Update available",
       "updateAvailable": "Version {{version}} is available.",
       "updateNotes": "What's new",
-      "updateHowTo": "To update, on the server:",
-      "copyFailed": "The last backup was not copied to the NAS."
+      "copyFailed": "The last backup was not copied to the NAS.",
+      "updateOpen": "Open updates"
     },
     "users": {
       "title": "Users",
@@ -134,7 +138,8 @@
         "category": "Categories",
         "maps": "Maps",
         "places": "Views",
-        "backup": "Backups"
+        "backup": "Backups",
+        "update": "Updates"
       },
       "result": {
         "ok": "Succeeded",
@@ -199,6 +204,12 @@
           "destination_changed": "NAS destination changed",
           "destination_deleted": "NAS destination deleted",
           "destination_tested": "NAS connection tested"
+        },
+        "update": {
+          "requested": "Update requested",
+          "completed": "Update finished",
+          "failed": "Update failed",
+          "settings_changed": "Update schedule changed"
         }
       }
     },
@@ -366,6 +377,44 @@
           "passwordKeep": "Leave empty to keep the stored one."
         }
       }
+    },
+    "updates": {
+      "title": "Updates",
+      "intro": "The version of Spuntino on this server, and its update.",
+      "current": "Installed version: {{version}}",
+      "available": "Version {{version}} is available.",
+      "notes": "What's new",
+      "upToDate": "Spuntino is up to date.",
+      "checkOff": "The check for new versions is off (UPDATE_CHECK_REPO=off).",
+      "runNow": "Update now",
+      "runHint": "Spuntino makes a backup before updating. The app does not answer for a few minutes; if the new version does not start, it goes back to the previous one by itself.",
+      "confirmTitle": "Update to version {{version}}?",
+      "confirmBody": "Spuntino stops for a few minutes, for every user. A backup with the current version comes first.",
+      "confirm": "Update",
+      "requested": "Update requested: the server starts it in a few seconds.",
+      "pending": "Waiting for the server to start the update…",
+      "running": "Update in progress: the app will be back shortly.",
+      "offline": "The server is restarting…",
+      "manualTitle": "Update from the terminal",
+      "manualBody": "The update from the admin panel is not installed on this server yet. Update from the terminal: the same command installs it, so next time you can do it from here.",
+      "last": "Last update",
+      "state": {
+        "succeeded": "Done: from {{from}} to {{to}}",
+        "up_to_date": "Nothing new: already on {{from}}",
+        "failed": "Failed: still on {{from}}",
+        "interrupted": "Interrupted: check the server"
+      },
+      "startedAt": "Started {{date}}",
+      "finishedAt": "Finished {{date}}",
+      "log": "Details",
+      "reload": "Reload the app",
+      "reloadHint": "The server runs version {{version}}: reload to use it here too.",
+      "schedule": "Scheduled update",
+      "enabledHint": "On the chosen day and time, if a new version is out, Spuntino updates itself. Pick a time when nobody uses it, away from the backups.",
+      "scheduleNeedsCheck": "It will not run now: the check for new versions is off (UPDATE_CHECK_REPO=off).",
+      "scheduleNeedsRunner": "Works once the update from the admin panel is installed.",
+      "nextRun": "Next check: {{date}}",
+      "saved": "Schedule saved"
     }
   },
   "account": {

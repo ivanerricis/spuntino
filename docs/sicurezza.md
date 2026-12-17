@@ -62,6 +62,7 @@ Come Spuntino protegge account, dati e backup, e quali limiti restano. Per segna
 - Il servizio gira con un utente dedicato, in una sandbox systemd: file di sistema in sola lettura, scrittura solo su uploads e backup, nessun privilegio aggiuntivo, chiamate di sistema filtrate.
 - Il database è raggiungibile solo dal socket locale, senza password e senza porte aperte.
 - Le release hanno checksum SHA-256 e un'attestazione di provenienza di GitHub; `update.sh` verifica il checksum prima di installare. Il Node.js incluso è il binario ufficiale, verificato con le firme del progetto Node.js.
+- Aggiornamento dal pannello: l'app non diventa mai root. Crea solo un file vuoto; un servizio di systemd separato lo cancella senza leggerlo e lancia `update.sh` sull'ultima release pubblicata. Un'app compromessa può quindi al massimo far installare l'ultima release ufficiale, non una versione o un archivio scelti da lei. L'esito sta in una cartella di root che il servizio può solo leggere. Si spegne con `/etc/spuntino/no-panel-update`.
 - In CI: lint, controllo dei tipi, test, `pnpm audit`; Dependabot aggiorna le dipendenze.
 - Il controllo degli aggiornamenti chiede solo l'ultima release a GitHub, senza dominio, versione o cookie dell'istanza.
 
@@ -69,7 +70,7 @@ Come Spuntino protegge account, dati e backup, e quali limiti restano. Per segna
 - **`APP_SECRET_KEY` è sul server.** Chi ottiene accesso root può leggere la chiave, e quindi decifrare backup, segreti 2FA e password dei NAS. Proteggi il server (vedi [installazione.md](installazione.md#8-sicurezza-della-macchina)) e tieni una copia della chiave nel password manager.
 - **Non c'è una procedura per cambiare `APP_SECRET_KEY`.** Se la chiave viene esposta, la strada più sicura è una nuova installazione: nuovo server con una chiave nuova, account ricreati e 2FA riconfigurate.
 - **Un amministratore ha molto potere.** Può reimpostare password e 2FA di chiunque e ripristinare backup: affida il ruolo solo a persone fidate e controlla il registro.
-- **Nessun recupero via email.** Se un utente perde password, telefono e codici di recupero, serve un amministratore; se è l'ultimo admin, serve l'accesso al server ([admin.md](admin.md#11-situazioni-di-emergenza)).
+- **Nessun recupero via email.** Se un utente perde password, telefono e codici di recupero, serve un amministratore; se è l'ultimo admin, serve l'accesso al server ([admin.md](admin.md#12-situazioni-di-emergenza)).
 - **Niente passkey (WebAuthn)** in questa versione.
 - **Tessere e ricerca indirizzi** arrivano da servizi esterni configurabili: per default OpenStreetMap, che vede l'IP di chi guarda la mappa (tessere) o del server (ricerca).
 - Le contromisure sono pensate per una piccola istanza privata, non per un servizio pubblico con migliaia di utenti.

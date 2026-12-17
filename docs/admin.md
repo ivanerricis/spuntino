@@ -12,15 +12,17 @@ Questa guida spiega le schermate di **Impostazioni → Amministrazione** e cosa 
 7. [Backup](#7-backup)
 8. [Copie sul NAS](#8-copie-sul-nas)
 9. [Ripristino](#9-ripristino)
-10. [Dal server: i comandi `spuntino`](#10-dal-server-i-comandi-spuntino)
-11. [Situazioni di emergenza](#11-situazioni-di-emergenza)
-12. [Controlli periodici consigliati](#12-controlli-periodici-consigliati)
+10. [Aggiornamenti](#10-aggiornamenti)
+11. [Dal server: i comandi `spuntino`](#11-dal-server-i-comandi-spuntino)
+12. [Situazioni di emergenza](#12-situazioni-di-emergenza)
+13. [Controlli periodici consigliati](#13-controlli-periodici-consigliati)
 
 ## 1. Cosa può fare un amministratore
 - Creare account, cambiare ruoli, disattivare, reimpostare password e 2FA, eliminare account.
 - Gestire le categorie comuni.
 - Consultare in sola lettura i luoghi di un utente (ogni consultazione resta nel registro).
 - Leggere il registro attività, configurare mappe e backup, ripristinare un backup.
+- Aggiornare Spuntino all'ultima versione pubblicata, subito o a un orario programmato.
 
 Cosa **non** può fare:
 - leggere le password degli utenti: sono salvate solo come hash Argon2id;
@@ -30,7 +32,7 @@ Cosa **non** può fare:
 
 **Regole per gli amministratori:**
 - la **verifica in due passaggi è obbligatoria** e non si può disattivare;
-- le azioni delicate (ruoli, reset, eliminazioni, backup, ripristino, NAS) chiedono di confermare di nuovo password e codice; la conferma vale 10 minuti;
+- le azioni delicate (ruoli, reset, eliminazioni, backup, ripristino, NAS, aggiornamento) chiedono di confermare di nuovo password e codice; la conferma vale 10 minuti;
 - deve restare **almeno un amministratore attivo**: non si può togliere il ruolo, disattivare o eliminare l'ultimo;
 - il tuo account lo gestisci da **Impostazioni → Sicurezza**, non dalla pagina Utenti.
 
@@ -46,10 +48,7 @@ Lo stato dell'istanza in breve:
 
 Qui compaiono anche gli avvisi:
 - **l'ultimo backup non è riuscito**, oppure non è stato copiato sul NAS: apri **Backup** e leggi il motivo;
-- **aggiornamento disponibile**: c'è una nuova versione su GitHub. Il link **Novità** apre le note di rilascio; per aggiornare, sul server:
-  ```bash
-  sudo /opt/spuntino/current/deploy/update.sh
-  ```
+- **aggiornamento disponibile**: c'è una nuova versione su GitHub. Il link **Novità** apre le note di rilascio, **Apri gli aggiornamenti** porta alla pagina per installarla ([§ 10](#10-aggiornamenti)).
   Il controllo legge solo l'ultima release pubblicata su GitHub, una volta al giorno, senza mandare dati dell'istanza. Si spegne con `UPDATE_CHECK_REPO=off` in `/etc/spuntino/app.env`.
 
 ## 3. Utenti
@@ -172,7 +171,24 @@ Per confermare scrivi **RIPRISTINA**. Se il ripristino non riesce, il database n
 
 **Prova di ripristino:** ogni tanto, per esempio due volte l'anno, ripristina un backup recente su una macchina di prova. È l'unico modo per essere sicuri che i backup servano davvero.
 
-## 10. Dal server: i comandi `spuntino`
+## 10. Aggiornamenti
+La pagina mostra la versione installata, l'eventuale versione nuova con le sue note e com'è andato l'ultimo aggiornamento, con i dettagli dello script.
+
+**Aggiorna ora** installa l'ultima versione pubblicata su GitHub. Chiede una conferma, poi password e codice. Il pulsante non installa codice suo: scrive soltanto una richiesta vuota, e sul server un servizio di sistema separato lancia lo stesso `update.sh` che useresti dal terminale. Quindi:
+1. scarica l'archivio e verifica il checksum `SHA256SUMS`;
+2. fa un backup `pre_update` con la versione ancora installata;
+3. passa alla nuova versione e controlla che risponda;
+4. se non parte, torna da solo alla precedente.
+
+Per qualche minuto l'app non risponde, per tutti. Chi la sta usando vede prima l'avviso "Spuntino si sta aggiornando", poi la schermata "Aggiornamento in corso", che torna all'app da sola. Chi la apre proprio in quei minuti vede "server non raggiungibile" e può riprovare. La pagina resta aperta e aspetta: quando il server torna, mostra l'esito e, se la versione è cambiata, il pulsante **Ricarica l'app**.
+
+**Aggiornamento programmato**: scegli se ogni giorno o una volta a settimana, e l'orario (del server). A quell'ora Spuntino controlla se c'è una versione nuova e, se c'è, si aggiorna come col pulsante. Serve il controllo delle nuove versioni: con `UPDATE_CHECK_REPO=off` la programmazione non parte. Se in quel momento è in corso un backup o un ripristino, aspetta che finisca. Scegli un orario in cui nessuno lo usa e lontano da quello dei backup automatici.
+
+Nel registro attività finiscono la richiesta (con chi l'ha fatta, o "programmato"), l'esito e ogni modifica della programmazione.
+
+Se la pagina dice **Aggiornamento dal terminale**, sul server manca il servizio che esegue le richieste: succede dopo un aggiornamento dalla 1.1 o da prima. Lancia una volta il comando che vedi nella pagina ([installazione.md](installazione.md#5-aggiornare)): anche se Spuntino è già all'ultima versione, installa il servizio.
+
+## 11. Dal server: i comandi `spuntino`
 Sul server, con `sudo`:
 
 | Comando | A cosa serve |
@@ -190,7 +206,7 @@ Sul server, con `sudo`:
 
 Le operazioni fatte da qui finiscono nel registro attività come **Sistema**.
 
-## 11. Situazioni di emergenza
+## 12. Situazioni di emergenza
 **Un utente ha perso il telefono e i codici di recupero.**
 Verifica che sia davvero lui, poi **Utenti → l'utente → Reimposta 2FA**, con un motivo.
 
@@ -216,7 +232,7 @@ Poi, se non ti serve più, elimina l'account `soccorso` o toglili il ruolo. Cons
 **L'app non risponde.**
 Sul server: `sudo spuntino doctor`, `systemctl status spuntino`, `journalctl -u spuntino -n 100`. Altri casi in [installazione.md](installazione.md#9-problemi-comuni).
 
-## 12. Controlli periodici consigliati
+## 13. Controlli periodici consigliati
 - **Ogni settimana:** il Riepilogo non mostra avvisi sui backup; gli utenti senza 2FA sono quelli che ti aspetti.
 - **Ogni mese:** dai un'occhiata al Registro attività; scarica un backup e conservalo fuori casa; installa gli aggiornamenti di Spuntino.
 - **Due volte l'anno:** prova di ripristino su una macchina di prova; controlla che `APP_SECRET_KEY` salvata nel password manager sia ancora quella giusta (confrontala con `/etc/spuntino/app.env`).

@@ -5,7 +5,9 @@
     "self_action": "Non puoi farlo sul tuo account da qui.",
     "maintenance": "Manutenzione in corso. Riprova tra qualche minuto.",
     "backup_busy": "È già in corso un backup o un ripristino.",
-    "backup_failed": "Operazione di backup non riuscita."
+    "backup_failed": "Operazione di backup non riuscita.",
+    "update_busy": "È già in corso un aggiornamento.",
+    "update_unavailable": "L'aggiornamento dal pannello non è installato su questo server."
   },
   "admin": {
     "group": "Amministrazione",
@@ -23,7 +25,9 @@
       "maps": "Mappe",
       "mapsHint": "Server delle mappe e ricerca indirizzi",
       "backup": "Backup",
-      "backupHint": "Copie cifrate, pianificazione e ripristino"
+      "backupHint": "Copie cifrate, pianificazione e ripristino",
+      "updates": "Aggiornamenti",
+      "updatesHint": "Versione, aggiornamento e programmazione"
     },
     "summary": {
       "title": "Riepilogo",
@@ -45,8 +49,8 @@
       "updateLabel": "Aggiornamento disponibile",
       "updateAvailable": "È disponibile la versione {{version}}.",
       "updateNotes": "Novità",
-      "updateHowTo": "Per aggiornare, sul server:",
-      "copyFailed": "L’ultimo backup non è stato copiato sul NAS."
+      "copyFailed": "L’ultimo backup non è stato copiato sul NAS.",
+      "updateOpen": "Apri gli aggiornamenti"
     },
     "users": {
       "title": "Utenti",
@@ -134,7 +138,8 @@
         "category": "Categorie",
         "maps": "Mappe",
         "places": "Consultazioni",
-        "backup": "Backup"
+        "backup": "Backup",
+        "update": "Aggiornamenti"
       },
       "result": {
         "ok": "Riuscito",
@@ -199,6 +204,12 @@
           "destination_changed": "Destinazione NAS modificata",
           "destination_deleted": "Destinazione NAS eliminata",
           "destination_tested": "Connessione al NAS provata"
+        },
+        "update": {
+          "requested": "Aggiornamento richiesto",
+          "completed": "Aggiornamento concluso",
+          "failed": "Aggiornamento non riuscito",
+          "settings_changed": "Programmazione degli aggiornamenti cambiata"
         }
       }
     },
@@ -366,6 +377,44 @@
           "passwordKeep": "Lascia vuoto per tenere quella salvata."
         }
       }
+    },
+    "updates": {
+      "title": "Aggiornamenti",
+      "intro": "La versione di Spuntino su questo server e il suo aggiornamento.",
+      "current": "Versione installata: {{version}}",
+      "available": "È disponibile la versione {{version}}.",
+      "notes": "Novità",
+      "upToDate": "Spuntino è aggiornato.",
+      "checkOff": "Il controllo delle nuove versioni è spento (UPDATE_CHECK_REPO=off).",
+      "runNow": "Aggiorna ora",
+      "runHint": "Prima dell'aggiornamento Spuntino fa un backup. Per qualche minuto l'app non risponde; se la nuova versione non parte, torna da sola a quella di prima.",
+      "confirmTitle": "Aggiornare alla versione {{version}}?",
+      "confirmBody": "Spuntino si ferma per qualche minuto, per tutti gli utenti. Prima viene fatto un backup con la versione attuale.",
+      "confirm": "Aggiorna",
+      "requested": "Aggiornamento richiesto: il server lo avvia tra pochi secondi.",
+      "pending": "In attesa che il server avvii l'aggiornamento…",
+      "running": "Aggiornamento in corso: l'app torna disponibile tra poco.",
+      "offline": "Il server si sta riavviando…",
+      "manualTitle": "Aggiornamento dal terminale",
+      "manualBody": "Su questo server l’aggiornamento dal pannello non è ancora installato. Aggiorna dal terminale: lo stesso comando lo installa, così le prossime volte puoi farlo da qui.",
+      "last": "Ultimo aggiornamento",
+      "state": {
+        "succeeded": "Riuscito: da {{from}} a {{to}}",
+        "up_to_date": "Nessuna novità: già alla {{from}}",
+        "failed": "Non riuscito: è rimasta la {{from}}",
+        "interrupted": "Interrotto: controlla il server"
+      },
+      "startedAt": "Iniziato {{date}}",
+      "finishedAt": "Finito {{date}}",
+      "log": "Dettagli",
+      "reload": "Ricarica l'app",
+      "reloadHint": "Il server è alla versione {{version}}: ricarica per usarla anche qui.",
+      "schedule": "Aggiornamento programmato",
+      "enabledHint": "Nel giorno e all’ora scelti, se è uscita una nuova versione, Spuntino si aggiorna da solo. Scegli un orario in cui nessuno lo usa, lontano da quello dei backup.",
+      "scheduleNeedsCheck": "Ora non parte: il controllo delle nuove versioni è spento (UPDATE_CHECK_REPO=off).",
+      "scheduleNeedsRunner": "Funziona quando l’aggiornamento dal pannello è installato.",
+      "nextRun": "Prossimo controllo: {{date}}",
+      "saved": "Programmazione salvata"
     }
   },
   "account": {

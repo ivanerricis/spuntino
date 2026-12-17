@@ -1,6 +1,7 @@
 import type { ApiError } from '@shared/api-types';
-import { REQUEST_ID_HEADER, VERSION_HEADER } from '@shared/constants';
+import { REQUEST_ID_HEADER, UPDATE_HEADER, VERSION_HEADER } from '@shared/constants';
 import { noteServerVersion } from './pwa';
+import { noteServerAnswer, noteServerUnreachable } from './server-update';
 
 /** Error thrown by apiFetch; carries the request id to show in error toasts. */
 export class ApiRequestError extends Error {
@@ -40,16 +41,26 @@ export async function errorFrom(res: Response): Promise<ApiRequestError> {
 
 /** Same-origin JSON fetch. Relative URLs only: the client never knows or hardcodes the domain. */
 export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
-  });
-  noteServerVersion(res.headers.get(VERSION_HEADER));
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      credentials: 'same-origin',
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
+        ...init.headers,
+      },
+    });
+  } catch (err) {
+    if (navigator.onLine !== false) noteServerUnreachable();
+    throw err;
+  }
+  const version = res.headers.get(VERSION_HEADER);
+  // Spuntino always sends its version; without it the answer comes from the proxy in front.
+  if (version) noteServerAnswer(res.headers.get(UPDATE_HEADER));
+  else if (res.status >= 502 && res.status <= 504) noteServerUnreachable();
+  noteServerVersion(version);
   if (!res.ok) throw await errorFrom(res);
   // 204 No Content (logout, revoke…): nothing to parse.
   if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;

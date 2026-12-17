@@ -1,5 +1,6 @@
 import {
   Archive,
+  ArrowCircleUp,
   CaretRight,
   ChartBar,
   MapTrifold,
@@ -99,6 +100,12 @@ export function SettingsPage() {
                 icon={Archive}
                 title={t('admin.nav.backup')}
                 hint={t('admin.nav.backupHint')}
+              />
+              <SettingsLink
+                to={`${ADMIN_PATH}/aggiornamenti`}
+                icon={ArrowCircleUp}
+                title={t('admin.nav.updates')}
+                hint={t('admin.nav.updatesHint')}
               />
               <SettingsLink
                 to="/impostazioni/categorie-comuni"

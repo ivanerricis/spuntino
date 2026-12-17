@@ -1,0 +1,14 @@
+# Spuntino: installed by deploy/lib.sh (install_system_files) as /etc/systemd/system/spuntino-update.service.
+# Started by spuntino-update.path. Runs as root because update.sh replaces the release and restarts the service;
+# it never reads what is inside the request file. Local changes go in a drop-in (systemctl edit spuntino-update).
+[Unit]
+Description=Spuntino: aggiornamento all'ultima release pubblicata
+Documentation=https://github.com/ivanerricis/spuntino/blob/main/docs/installazione.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/spuntino/current/deploy/update-runner.sh
+# Download, backup, migrations and the readiness wait can take a while on a slow machine.
+TimeoutStartSec=45min

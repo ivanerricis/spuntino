@@ -50,6 +50,13 @@
       "when": 1797495628055,
       "tag": "0006_suggest_url",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797505452416,
+      "tag": "0007_update_settings",
+      "breakpoints": true
     }
   ]
 }

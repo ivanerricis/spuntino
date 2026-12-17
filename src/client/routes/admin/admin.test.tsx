@@ -96,7 +96,10 @@ describe('admin pages', () => {
     expect(await screen.findByText('42')).toBeInTheDocument();
     const update = screen.getByRole('region', { name: 'Aggiornamento disponibile' });
     expect(update).toHaveTextContent('È disponibile la versione 1.2.0');
-    expect(update).toHaveTextContent('sudo /opt/spuntino/current/deploy/update.sh');
+    expect(within(update).getByRole('link', { name: 'Apri gli aggiornamenti' })).toHaveAttribute(
+      'href',
+      '/impostazioni/amministrazione/aggiornamenti',
+    );
     expect(within(update).getByRole('link', { name: /Novità/ })).toHaveAttribute(
       'href',
       'https://github.example/spuntino/releases/tag/v1.2.0',
