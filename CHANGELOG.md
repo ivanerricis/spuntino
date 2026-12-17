@@ -4,8 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.1.0] - 2026-12-17
+Ricerca dei locali mentre scrivi, pulsanti più leggibili e ritocchi su telefono.
+
 ### Note di migrazione
-- Migrazione `0006_suggest_url`: aggiunge l'impostazione del servizio di suggerimenti (predefinito: Photon pubblico). Si applica da sola all'avvio.
+- Migrazione `0006_suggest_url`: aggiunge l'impostazione del servizio di suggerimenti (predefinito: Photon pubblico). Si applica da sola all'avvio, nessuna variabile nuova.
+- I suggerimenti inviano a Photon (komoot) il testo che scrivi in "Cerca il locale", dal server e senza dati dell'utente. Se preferisci non usarlo, svuota "Servizio di suggerimenti" in Admin → Mappe dopo l'aggiornamento.
 
 ### Aggiunto
 
