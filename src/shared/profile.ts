@@ -48,6 +48,8 @@ export const avatarRequest = z.discriminatedUnion('kind', [
 ]);
 /** GET /api/geocode?q=: address search through the server (Nominatim policy: 1 request/s, real User-Agent). */
 export const geocodeQuery = z.strictObject({ q: z.string().trim().min(3).max(200) });
+/** GET /api/geocode/details: one OpenStreetMap object (node, way, relation), as Photon names it. */
+export const osmDetailsQuery = z.strictObject({ osm: z.string().regex(/^[NWR][1-9]\d{0,18}$/) });
 /** GET /api/geocode/reverse: the point tapped on the map. */
 export const reverseGeocodeQuery = z.strictObject({
   lat: z.coerce.number().min(-90).max(90),
@@ -89,9 +91,11 @@ export interface MapConfig {
   tileUrl: string;
   attribution: string;
   geocodingEnabled: boolean;
+  /** Results while typing (GET /api/geocode/suggest) are available. */
+  suggestEnabled: boolean;
 }
 
-/** GET /api/geocode and /api/geocode/reverse */
+/** GET /api/geocode, /api/geocode/suggest and /api/geocode/reverse */
 export interface GeocodeResult {
   label: string;
   /** Name of the place when the result is a venue (e.g. "Pizzeria Sorbillo"), null for plain addresses. */
@@ -104,11 +108,13 @@ export interface GeocodeResult {
   lng: number;
   city: string | null;
   address: string | null;
+  /** OpenStreetMap object ("N123", "W45", "R6"), from Photon: GET /api/geocode/details reads its tags. */
+  osm?: string;
 }
 export interface GeocodeResponse {
   results: GeocodeResult[];
 }
-/** GET /api/geocode/reverse: the address at a point, null when the geocoder knows nothing there. */
+/** GET /api/geocode/reverse and /api/geocode/details: one result, null when the geocoder knows nothing. */
 export interface ReverseGeocodeResponse {
   result: GeocodeResult | null;
 }

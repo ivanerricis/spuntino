@@ -99,9 +99,10 @@ Da dove arrivano le immagini della mappa e la ricerca degli indirizzi. Il valore
 - **Indirizzo delle tessere:** un indirizzo https con `{z}`, `{x}` e `{y}` (e `{s}` per i sottodomini). Il browser degli utenti carica le tessere direttamente da lì.
 - **Attribuzione:** il testo mostrato sulla mappa. Rispetta la licenza del fornitore che scegli.
 - **Servizio di ricerca indirizzi:** compatibile con Nominatim. Le ricerche passano dal server di Spuntino, che ne manda al massimo una al secondo e ricorda i risultati per un giorno.
+- **Servizio di suggerimenti:** compatibile con Photon, per i risultati che compaiono mentre si scrive in "Cerca il locale" (Nominatim non permette la ricerca mentre si digita). Passa anch'esso dal server, al massimo 4 richieste al secondo e 60 al minuto per utente, con la stessa cache. Lascialo vuoto per spegnere i suggerimenti: il tasto Cerca continua a funzionare. Il predefinito è il server pubblico `https://photon.komoot.io`.
 - **Ricerca indirizzi attiva:** spenta, niente ricerca e niente compilazione automatica dal punto sulla mappa.
 
-Le tessere e la ricerca pubbliche di OpenStreetMap hanno regole d'uso pensate per un traffico modesto: per un'istanza con molti utenti valuta un fornitore dedicato o un tuo server Nominatim. Non serve nessuna chiave di Google: "Apri in Google Maps" è un semplice link.
+Le tessere e la ricerca pubbliche di OpenStreetMap hanno regole d'uso pensate per un traffico modesto: per un'istanza con molti utenti valuta un fornitore dedicato o un tuo server Nominatim e Photon. Non serve nessuna chiave di Google: "Apri in Google Maps" è un semplice link.
 
 ## 7. Backup
 Un backup è un unico file cifrato (`.tar.age`) con il database e tutte le foto. È cifrato con una chiave ricavata da `APP_SECRET_KEY`.

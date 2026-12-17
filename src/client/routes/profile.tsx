@@ -59,8 +59,9 @@ export function ProfilePage() {
       ) : profile.isError ? (
         <p>{errorText(t, profile.error)}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">
+          {/* Su mobile l'ordine è profilo, numeri, dati, account; su desktop i dati stanno a destra. */}
+          <div className="space-y-4 lg:col-start-1">
             <Card className="flex-row items-center gap-4 px-5 py-5">
               <button
                 type="button"
@@ -88,9 +89,13 @@ export function ProfilePage() {
               </div>
             </Card>
             <Stats profile={profile.data} />
+          </div>
+          <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+            <ProfileForm profile={profile.data} />
+          </div>
+          <div className="lg:col-start-1">
             <AccountSection username={profile.data.username} />
           </div>
-          <ProfileForm profile={profile.data} />
         </div>
       )}
       {avatarOpen && profile.data ? <AvatarDialog profile={profile.data} onClose={() => setAvatarOpen(false)} /> : null}

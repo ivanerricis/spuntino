@@ -28,6 +28,10 @@ export function useProfile() {
 export const mapApi = {
   config: () => apiFetch<MapConfig>('/api/map/config'),
   geocode: (q: string) => apiFetch<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(q)}`),
+  suggest: (q: string, signal?: AbortSignal) =>
+    apiFetch<GeocodeResponse>(`/api/geocode/suggest?q=${encodeURIComponent(q)}`, signal ? { signal } : {}),
+  details: (osm: string, signal?: AbortSignal) =>
+    apiFetch<ReverseGeocodeResponse>(`/api/geocode/details?osm=${encodeURIComponent(osm)}`, signal ? { signal } : {}),
   reverse: (lat: number, lng: number) => apiFetch<ReverseGeocodeResponse>(`/api/geocode/reverse?lat=${lat}&lng=${lng}`),
 };
 

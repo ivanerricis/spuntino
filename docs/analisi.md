@@ -869,7 +869,8 @@ Esempio, **T3 Auth backend**:
   Un admin compromesso può al massimo installare una release ufficiale, non codice arbitrario. La procedura da CLI (§ 11.5) resta disponibile.
 - **Mappe:**
   - Leaflet con le tile OSM, attribuzione obbligatoria;
-  - Nominatim, nel rispetto della sua policy d'uso (massimo 1 richiesta al secondo, User-Agent identificativo; nessun autocompletamento continuo, solo il pulsante "Trova coordinate");
+  - Nominatim, nel rispetto della sua policy d'uso (massimo 1 richiesta al secondo, User-Agent identificativo; nessun autocompletamento continuo, solo il pulsante "Trova coordinate" e il tasto Cerca);
+  - Photon per i suggerimenti mentre si scrive in "Cerca il locale", perché è fatto per l'autocompletamento e Nominatim lo vieta;
   - dall'admin si possono cambiare il server delle tile e di geocoding, ad esempio verso un servizio a pagamento in futuro;
   - un'eventuale chiave Google verrebbe salvata cifrata nel DB.
 - **Personalizzazione** (§ 5.7):
@@ -963,6 +964,7 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 ### 22.10 Luoghi, mappa e profilo (15/12/2026)
 - **Mappa:** Leaflet con le tile OpenStreetMap (URL e attribuzione in `app_settings`, configurabili dall'admin). Nessuna chiave Google: il link "Apri in Google Maps" resta un semplice URL pubblico.
 - **Ricerca degli indirizzi:** Nominatim tramite un proxy del server, mai direttamente dal browser. Limiti: 1 richiesta al secondo verso Nominatim per tutta l'app, 20 al minuto per utente, cache di 24 ore, timeout di 5 secondi, User-Agent `Spuntino/<versione> (+origine)`. Disattivabile dall'admin.
+- **Suggerimenti mentre si scrive:** Photon (`GET /api/geocode/suggest`), dallo stesso proxy, dopo 350 ms di pausa e da 3 caratteri. Limiti propri: una richiesta ogni 250 ms per tutta l'app, 60 al minuto per utente, stessa cache. Senza `lang` Photon dà i nomi locali (italiano in Italia); per l'inglese si chiede `lang=en`. L'admin può spegnerli lasciando vuoto il servizio. Il Photon pubblico non ha il tag `cuisine`: alla scelta di un suggerimento il client chiede `GET /api/geocode/details?osm=N123`, cioè Nominatim `/lookup` sullo stesso oggetto OSM (una richiesta, dentro il limite di 1 al secondo, con un secondo tentativo dopo un 429), e ne prende tipo e cucina per la categoria. Nome, posizione e indirizzo restano quelli di Photon. Se Nominatim non risponde entro 3 secondi si usano solo i dati di Photon.
 - **Aggiungere un luogo dalla mappa:** due modi, entrambi facoltativi. "Cerca il locale" (nome e città) e "Scegli sulla mappa" (tocco sul punto, con ricerca inversa dell'indirizzo). Si compilano nome, indirizzo, città, posizione e categoria. Il nome solo se il punto è davvero un locale (classi OSM `amenity`, `shop`, `tourism`, `leisure`, `craft`, `historic`) e se l'utente non l'ha scritto a mano. La categoria si deduce dai tag OSM (tipo e cucina) solo se non è già scelta.
 - **Primo accesso:** dopo password e 2FA un passo facoltativo, mostrato una volta, propone avatar, nome visualizzato e città di casa, con "Salta per ora" sempre visibile.
 - **Condivisione:** il pulsante Condividi usa la Web Share API con nome, categoria, voto, indirizzo e link a Google Maps; senza Web Share copia il testo. Nessun link pubblico: il luogo resta privato.
@@ -977,7 +979,7 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Cancellazione:** l'account viene disattivato subito e cancellato dopo 30 giorni dalla manutenzione automatica, con luoghi, foto, categorie personali, avatar e immagine del voto. Fino ad allora un admin può annullare.
 - **Luoghi degli utenti:** l'admin li vede in sola lettura solo premendo "Vedi i luoghi"; ogni consultazione va nel registro (`places.admin_view`).
 - **Registro attività:** ultimi 90 giorni, dal più recente, filtri per utente (autore o destinatario), tipo ed esito, 50 voci per pagina.
-- **Mappe:** URL delle tessere (https con `{z}/{x}/{y}`), attribuzione, servizio Nominatim e interruttore della ricerca indirizzi. L'origine delle tessere entra nella CSP `img-src` entro un minuto.
+- **Mappe:** URL delle tessere (https con `{z}/{x}/{y}`), attribuzione, servizio Nominatim, servizio Photon dei suggerimenti (vuoto = spento) e interruttore della ricerca indirizzi. L'origine delle tessere entra nella CSP `img-src` entro un minuto.
 - **Riepilogo:** utenti attivi (admin, disattivati, in cancellazione), utenti senza 2FA, luoghi, foto e spazio occupato, accessi falliti nelle ultime 24 ore, voci del registro. Niente grafici.
 - **Il proprio account (Profilo → Il tuo account):** "Esporta i miei dati" scarica un file JSON (profilo, preferenze, luoghi con recensioni, categorie personali, traguardi; le foto sono elencate ma non incluse). "Elimina il mio account" chiede di riscrivere il nome utente e di riconfermare l'identità; la cancellazione segue le stesse regole dei 30 giorni.
 

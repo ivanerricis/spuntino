@@ -242,7 +242,12 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
       <form onSubmit={(e) => void submit(e)} noValidate className="max-w-2xl space-y-2">
         {!editing && mapConfig.data?.geocodingEnabled ? (
           <div className="mb-4 rounded-2xl border bg-card p-4">
-            <PlaceLookup label={t('map.lookupLabel')} hint={t('map.lookupHint')} onPick={(r) => fillFrom(r)} />
+            <PlaceLookup
+              label={t('map.lookupLabel')}
+              hint={t('map.lookupHint')}
+              onPick={(r) => fillFrom(r)}
+              autoFocus
+            />
           </div>
         ) : null}
         <p className="pb-2 text-sm text-muted-foreground">{t('common.requiredLegend')}</p>
@@ -259,7 +264,8 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
               className="h-11 text-base"
               maxLength={120}
               autoComplete="off"
-              autoFocus={!editing}
+              // With the lookup box on screen the focus goes there instead.
+              autoFocus={!editing && !mapConfig.data?.geocodingEnabled}
               value={draft.name}
               onChange={(e) => set('name', e.target.value)}
               aria-required={required}

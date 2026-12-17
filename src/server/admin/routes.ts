@@ -362,6 +362,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
       tileUrl: s.mapTileUrl,
       attribution: s.mapAttribution,
       geocoderUrl: s.geocoderUrl,
+      suggestUrl: s.suggestUrl,
       geocodingEnabled: s.geocodingEnabled,
     };
   };
@@ -383,6 +384,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
         mapTileUrl: body.tileUrl,
         mapAttribution: body.attribution,
         geocoderUrl: body.geocoderUrl.replace(/\/+$/, ''),
+        suggestUrl: body.suggestUrl.replace(/\/+$/, ''),
         geocodingEnabled: body.geocodingEnabled,
       })
       .where(eq(appSettings.id, 1));

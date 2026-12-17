@@ -1,8 +1,8 @@
 /**
  * Free accent colour → two accessible primaries (design system §2), no dependencies.
  * Keeps the user's hue and chroma, and moves only the OKLCH lightness:
- *  - light theme: the LIGHTEST shade with ≥ 4.6:1 against white text;
- *  - dark theme: the DARKEST shade with ≥ 4.6:1 against Cioccolato text and ≥ 3:1 on the dark background.
+ *  - light theme: the LIGHTEST shade with ≥ 5.5:1 against white text;
+ *  - dark theme: the DARKEST shade with ≥ 5.5:1 against Cioccolato text and ≥ 3:1 on the dark background.
  * Chroma is reduced only when the shade falls outside the sRGB gamut.
  */
 type Rgb = [number, number, number]; // linear sRGB, 0..1
@@ -15,7 +15,8 @@ export interface Oklch {
 export const WHITE: Rgb = [1, 1, 1];
 export const CIOCCOLATO = hexToLinear('#2A1A14');
 export const DARK_BG = hexToLinear('#1C1410');
-export const MIN_TEXT_CONTRAST = 4.6;
+/** 5.5:1, above the 4.5 AA floor: at the bare minimum the label on a filled button looked washed out. */
+export const MIN_TEXT_CONTRAST = 5.5;
 export const MIN_SURFACE_CONTRAST = 3;
 
 function toLinear(v: number) {

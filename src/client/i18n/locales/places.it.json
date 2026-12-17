@@ -194,6 +194,8 @@
     "dragHint": "Tocca la mappa o trascina il segnaposto per correggere la posizione.",
     "viewLabel": "Mappa con la posizione di {{name}}",
     "osmCredit": "Ricerca indirizzi con OpenStreetMap Nominatim.",
+    "filling": "Compilo i dati del locale…",
+    "photonCredit": "Suggerimenti con Photon, dati OpenStreetMap. Premi Cerca per la ricerca completa.",
     "openGoogle": "Apri in Google Maps",
     "openLink": "Apri il link della mappa",
     "lookupLabel": "Cerca il locale",

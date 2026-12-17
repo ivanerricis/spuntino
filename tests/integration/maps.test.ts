@@ -4,7 +4,7 @@ import type { GeocodeResponse, MapConfig, ReverseGeocodeResponse } from '@shared
 import type { FetchLike } from '../../src/server/auth/hibp';
 import { appSettings } from '../../src/server/db/schema';
 import { tileOrigin } from '../../src/server/maps/csp';
-import { mapNominatim } from '../../src/server/maps/routes';
+import { mapNominatim, mapPhoton, SUGGEST_USER_LIMIT } from '../../src/server/maps/routes';
 import { APP_VERSION } from '../../src/server/version';
 import { makeTestApp } from './helpers/auth';
 import { loginUser, setupApi, type ApiFixture } from './helpers/api';
@@ -27,6 +27,70 @@ const NOMINATIM = [
   { display_name: 'Broken coords', lat: 'x', lon: '4' },
   { lat: '1', lon: '2' },
 ];
+
+const PHOTON = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      geometry: { type: 'Point', coordinates: [14.2552, 40.8509] },
+      properties: {
+        name: 'Pizzeria Sorbillo',
+        osm_key: 'amenity',
+        osm_value: 'restaurant',
+        street: 'Via dei Tribunali',
+        housenumber: '32',
+        postcode: '80138',
+        city: 'Napoli',
+        state: 'Campania',
+        country: 'Italia',
+        extra: { cuisine: 'pizza;italian' },
+        osm_type: 'N',
+        osm_id: 1234567,
+      },
+    },
+    {
+      geometry: { coordinates: [9.19, 45.4642] },
+      // a malformed OSM reference is dropped, the rest of the result stays
+      properties: { name: 'Milano', city: 'Milano', country: 'Italia', osm_type: 'X', osm_id: '0' },
+    },
+    { geometry: { coordinates: ['x', 1] }, properties: { name: 'Broken' } },
+    { geometry: { coordinates: [0, 95] }, properties: { name: 'Off the globe' } },
+    { geometry: { coordinates: [1, 2] }, properties: {} },
+    { properties: { name: 'No geometry' } },
+  ],
+};
+
+describe('mapPhoton', () => {
+  it('maps the GeoJSON features to the Nominatim shape and skips broken ones', () => {
+    expect(mapPhoton(PHOTON)).toEqual([
+      {
+        label: 'Pizzeria Sorbillo, Via dei Tribunali 32, 80138 Napoli, Campania, Italia',
+        name: 'Pizzeria Sorbillo',
+        kind: 'amenity:restaurant',
+        cuisine: 'pizza',
+        lat: 40.8509,
+        lng: 14.2552,
+        city: 'Napoli',
+        address: 'Via dei Tribunali 32',
+        osm: 'N1234567',
+      },
+      // name and town are the same word: written once
+      {
+        label: 'Milano, Italia',
+        name: 'Milano',
+        kind: null,
+        cuisine: null,
+        lat: 45.4642,
+        lng: 9.19,
+        city: 'Milano',
+        address: null,
+      },
+    ]);
+    expect(mapPhoton([])).toEqual([]);
+    expect(mapPhoton(null)).toEqual([]);
+    expect(mapPhoton({ features: 'nope' })).toEqual([]);
+  });
+});
 
 describe('mapNominatim / tileOrigin', () => {
   it('maps the useful fields and skips broken items', () => {
@@ -91,6 +155,7 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
     if (behaviour === 'status') return { ok: false, text: async () => '[]' };
     if (behaviour === 'garbage') return { ok: true, text: async () => '<html>nope' };
     if (url.includes('/reverse?')) return { ok: true, text: async () => JSON.stringify(NOMINATIM[0]) };
+    if (url.includes('/api/?')) return { ok: true, text: async () => JSON.stringify(PHOTON) };
     return { ok: true, text: async () => JSON.stringify(NOMINATIM) };
   };
 
@@ -269,6 +334,121 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
     } finally {
       await setSettings({ geocoderUrl: 'https://nominatim.openstreetmap.org' });
     }
+  });
+
+  describe('GET /api/geocode/suggest (Photon, while typing)', () => {
+    it('proxies to Photon with the limit and the language, mapping the result', async () => {
+      reset();
+      expect((await fx.t.agent().get('/api/geocode/suggest?q=sorbillo')).status).toBe(401);
+      const { agent } = await loginUser(fx.t);
+      expect((await agent.get<MapConfig>('/api/map/config')).body.suggestEnabled).toBe(true);
+      const res = await agent.get<GeocodeResponse>('/api/geocode/suggest?q=Sorbillo%20Napoli');
+      expect(res.status).toBe(200);
+      expect(res.body.results.map((r) => r.name)).toEqual(['Pizzeria Sorbillo', 'Milano']);
+      expect(calls).toHaveLength(1);
+      const url = new URL(calls[0]!.url);
+      expect(url.origin + url.pathname).toBe('https://photon.komoot.io/api/');
+      // Italian: no lang, so Photon gives the local names
+      expect(Object.fromEntries(url.searchParams)).toEqual({ limit: '6', q: 'Sorbillo Napoli' });
+      expect(calls[0]!.headers['User-Agent']).toBe(`Spuntino/${APP_VERSION} (+https://spuntino.test)`);
+
+      reset();
+      const en = await loginUser(fx.t);
+      await en.agent.put('/api/auth/locale', { locale: 'en' });
+      await en.agent.get('/api/geocode/suggest?q=Sorbillo%20Napoli');
+      expect(new URL(calls[0]!.url).searchParams.get('lang')).toBe('en');
+    });
+
+    it('has its own limits: not blocked by the 1 s Nominatim window, 60 calls a minute per user', async () => {
+      reset();
+      const { agent } = await loginUser(fx.t);
+      expect((await agent.get('/api/geocode?q=prima%20ricerca')).status).toBe(200);
+      // right after a Nominatim call: Photon is a different service
+      expect((await agent.get('/api/geocode/suggest?q=pizzeria%20uno')).status).toBe(200);
+      // but two Photon calls closer than 250 ms are one too many
+      const quick = await agent.get('/api/geocode/suggest?q=pizzeria%20due');
+      expect([quick.status, quick.body.error?.code]).toEqual([429, 'rate_limited']);
+      reset();
+      const other = await loginUser(fx.t);
+      for (let i = 0; i < SUGGEST_USER_LIMIT; i++) {
+        fx.t.clock.advance(300);
+        expect((await other.agent.get(`/api/geocode/suggest?q=bar%20numero%20${i}`)).status, String(i)).toBe(200);
+      }
+      fx.t.clock.advance(300);
+      expect((await other.agent.get('/api/geocode/suggest?q=bar%20di%20troppo')).status).toBe(429);
+    });
+
+    it('caches apart from the Nominatim search', async () => {
+      reset();
+      const { agent } = await loginUser(fx.t);
+      await agent.get('/api/geocode/suggest?q=trattoria%20cache');
+      fx.t.clock.advance(1100);
+      await agent.get('/api/geocode?q=trattoria%20cache');
+      expect(calls.map((c) => new URL(c.url).hostname)).toEqual(['photon.komoot.io', 'nominatim.openstreetmap.org']);
+      fx.t.clock.advance(1100);
+      await agent.get('/api/geocode/suggest?q=Trattoria%20Cache');
+      expect(calls).toHaveLength(2);
+    });
+
+    it('answers 404 when the service is empty or geocoding is off, and 503 on errors', async () => {
+      reset();
+      const { agent } = await loginUser(fx.t);
+      await setSettings({ suggestUrl: '' });
+      try {
+        expect((await agent.get('/api/geocode/suggest?q=locale%20spento')).status).toBe(404);
+        expect((await agent.get<MapConfig>('/api/map/config')).body).toMatchObject({
+          geocodingEnabled: true,
+          suggestEnabled: false,
+        });
+      } finally {
+        await setSettings({ suggestUrl: 'https://photon.komoot.io' });
+      }
+      await setSettings({ geocodingEnabled: false });
+      try {
+        expect((await agent.get('/api/geocode/suggest?q=locale%20spento')).status).toBe(404);
+        expect((await agent.get<MapConfig>('/api/map/config')).body.suggestEnabled).toBe(false);
+      } finally {
+        await setSettings({ geocodingEnabled: true });
+      }
+      expect(calls).toHaveLength(0);
+      behaviour = 'garbage';
+      const res = await agent.get('/api/geocode/suggest?q=errore%20photon');
+      expect([res.status, res.body.error?.code]).toEqual([503, 'geocoder_unavailable']);
+      expect((await agent.get('/api/geocode/suggest?q=ab')).status).toBe(400);
+    });
+  });
+
+  it('GET /api/geocode/details reads one OSM object from Nominatim (the cuisine Photon lacks)', async () => {
+    reset();
+    expect((await fx.t.agent().get('/api/geocode/details?osm=N1')).status).toBe(401);
+    const { agent } = await loginUser(fx.t);
+    for (const bad of [
+      '',
+      '?osm=1234',
+      '?osm=X12',
+      '?osm=N0',
+      '?osm=N12;W3',
+      `?osm=N${'9'.repeat(20)}`,
+      '?osm=N1&x=1',
+    ]) {
+      expect((await agent.get(`/api/geocode/details${bad}`)).status, bad).toBe(400);
+    }
+    expect(calls).toHaveLength(0);
+    const res = await agent.get<ReverseGeocodeResponse>('/api/geocode/details?osm=W4567');
+    expect(res.status).toBe(200);
+    expect(res.body.result).toMatchObject({ name: 'Caffè Pedrocchi', kind: 'amenity:cafe', cuisine: 'coffee_shop' });
+    const url = new URL(calls[0]!.url);
+    expect(url.origin + url.pathname).toBe('https://nominatim.openstreetmap.org/lookup');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      format: 'jsonv2',
+      addressdetails: '1',
+      extratags: '1',
+      osm_ids: 'W4567',
+    });
+    // cached, and bound by the 1 request a second of Nominatim
+    expect((await agent.get('/api/geocode/details?osm=W4567')).status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect((await agent.get('/api/geocode/details?osm=R89')).status).toBe(429);
   });
 
   describe('CSP img-src follows the configured tile server', () => {

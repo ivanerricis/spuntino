@@ -135,6 +135,7 @@ export const MAP_DEFAULTS = {
   tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   attribution: '© OpenStreetMap contributors',
   geocoderUrl: 'https://nominatim.openstreetmap.org',
+  suggestUrl: 'https://photon.komoot.io',
 } as const;
 
 const httpsUrl = z
@@ -153,6 +154,8 @@ export const mapSettingsRequest = z.strictObject({
   tileUrl: httpsUrl.refine((v) => ['{z}', '{x}', '{y}'].every((p) => v.includes(p)), 'admin.errors.tile_placeholders'),
   attribution: z.string().trim().min(1, 'auth.errors.required').max(300),
   geocoderUrl: httpsUrl,
+  /** Empty turns off the results while typing; searching with the button keeps working. */
+  suggestUrl: z.union([z.literal(''), httpsUrl]),
   geocodingEnabled: z.boolean(),
 });
 export type MapSettingsRequest = z.input<typeof mapSettingsRequest>;
