@@ -11,8 +11,9 @@ import { appSettings, backupRuns, updateSettings } from './db/schema';
 import type { UpdateChecker } from './updates';
 import { APP_VERSION } from './version';
 
-/** A run still "running" after this long never finished (reboot, killed unit): shown as interrupted. */
+/** How long the X-App-Update answer is reused. */
 const ANNOUNCE_CACHE_MS = 3000;
+/** A run still "running" after this long never finished (reboot, killed unit): shown as interrupted. */
 export const RUN_STALE_MS = 60 * 60 * 1000;
 const LOG_MAX_BYTES = 32 * 1024;
 

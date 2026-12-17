@@ -2,11 +2,11 @@ import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateOverview } from '@shared/updates';
-import { auditLog, updateSettings } from '../../src/server/db/schema';
+import { auditLog, backupRuns, updateSettings } from '../../src/server/db/schema';
 import { createLogger } from '../../src/server/logger';
-import { UpdateService } from '../../src/server/updater';
+import { startUpdateScheduler, UpdateService } from '../../src/server/updater';
 import type { UpdateChecker } from '../../src/server/updates';
 import { APP_VERSION } from '../../src/server/version';
 import { HOUR, MIN } from './helpers/auth';
@@ -292,5 +292,58 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
       fx.t.clock.advance(1440 * MIN);
       expect(await s.tick()).toBeNull();
     });
+
+    it('at the slot, a request already waiting for root is not doubled', async () => {
+      await writeFile(path.join(stateDir, 'runner'), 'v1.2.0\n');
+      const s = service();
+      const slot = new Date(fx.t.clock.now().getTime() + 5 * MIN);
+      const hhmm = `${String(slot.getHours()).padStart(2, '0')}:${String(slot.getMinutes()).padStart(2, '0')}`;
+      await s.saveSettings({ enabled: true, frequency: 'daily', timeLocal: hhmm, weekday: null });
+      fx.t.clock.advance(6 * MIN);
+      await writeFile(path.join(requestDir, 'request'), '');
+      expect(await s.tick()).toBeNull();
+      expect(checks).toBe(1);
+    });
+
+    it('without an injected check, waits for a real running backup', async () => {
+      const s = new UpdateService({ db: fx.t.db, requestDir, stateDir, logger: createLogger('silent') });
+      const busy = () => (s as unknown as { busy: () => Promise<boolean> }).busy();
+      const [run] = await fx.t.db
+        .insert(backupRuns)
+        .values({ trigger: 'manual', appVersion: '1.2.0', schemaVersion: '0007_update_settings' })
+        .returning();
+      try {
+        expect(await busy()).toBe(true);
+      } finally {
+        await fx.t.db.delete(backupRuns).where(eq(backupRuns.id, run!.id));
+      }
+    });
+  });
+
+  it('shows only the end of a very long log', async () => {
+    await writeFile(path.join(stateDir, 'last.log'), `${'x'.repeat(40 * 1024)}FINE`);
+    const s = new UpdateService({ db: fx.t.db, requestDir, stateDir, logger: createLogger('silent') });
+    const log = await s.log();
+    expect(log).toHaveLength(32 * 1024);
+    expect(log!.endsWith('FINE')).toBe(true);
+  });
+
+  it('the scheduler ticks after the first delay, survives an error and stops', async () => {
+    const tick = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(null);
+    const error = vi.fn();
+    const stop = startUpdateScheduler(
+      { tick } as unknown as UpdateService,
+      { error },
+      {
+        firstDelayMs: 1,
+        intervalMs: 5,
+      },
+    );
+    await vi.waitFor(() => expect(tick.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(error).toHaveBeenCalledTimes(1);
+    stop();
+    const calls = tick.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(tick.mock.calls.length).toBe(calls);
   });
 });
