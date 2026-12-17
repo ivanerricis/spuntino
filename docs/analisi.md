@@ -540,6 +540,7 @@ La PWA e i cookie `Secure` richiedono HTTPS anche in LAN. Ci sono due opzioni:
   6. avvia il servizio, che applica le migrazioni;
   7. controlla `/readyz`;
   8. se il controllo fallisce, fa il **rollback automatico** del symlink e, se la nuova release ha più migrazioni, ripristina il backup del punto 4.
+- **Dal pannello (dalla 1.2):** la pagina Aggiornamenti dell'admin, o la sua programmazione, crea una richiesta che `spuntino-update.service` (root) esegue con `update.sh` senza argomenti; vedi § sicurezza, "Aggiornamento dalla UI". Durante l'aggiornamento le risposte API portano `X-App-Update: running`: i client che l'hanno visto mostrano "Aggiornamento in corso" invece di "server non raggiungibile".
 - **Rollback manuale:** `deploy/rollback.sh [vX.Y.W]` sposta il symlink sulla release precedente. Se la release attuale ha più migrazioni, ripristina anche il backup `pre_update` fatto prima di arrivarci (lo storico è in `/opt/spuntino/update-history.tsv`). Le note di rilascio dicono sempre se una migrazione è reversibile.
 - Le migrazioni vanno solo in avanti e quando possibile sono "expand/contract", cioè compatibili con la release precedente.
 
@@ -859,14 +860,14 @@ Esempio, **T3 Auth backend**:
   - card fissa nel profilo;
   - toast dopo il login, al massimo una volta ogni 7 giorni, finché l'utente non attiva la 2FA.
 - **Aggiornamento dalla UI.** Hai scelto di poter avviare l'update dall'interfaccia. Per rispettare il vincolo "il frontend non modifica il codice in produzione", il processo web **non** tocca mai i file:
-  1. l'admin preme "Aggiorna a vX.Y.Z" e si riautentica;
-  2. l'app scrive soltanto una richiesta (`/var/lib/spuntino/update/request.json`) e la annota nell'audit log;
-  3. un'unità systemd `spuntino-updater.path` rileva la richiesta e avvia `spuntino-updater.service`, un servizio separato, con permessi su `/opt/spuntino`;
-  4. l'updater installa **solo** release del repository configurato in `/etc/spuntino/app.env` (non modificabile dalla UI);
-  5. verifica checksum e attestazione GitHub dell'artefatto, esegue il backup, applica l'aggiornamento, controlla `/readyz` e fa il **rollback automatico** se qualcosa fallisce;
-  6. la UI mostra l'avanzamento leggendo un file di stato.
+  1. l'admin preme "Aggiorna ora" e si riautentica, oppure arriva l'orario dell'aggiornamento programmato (impostazione nel database, controllata dall'app come i backup);
+  2. l'app crea soltanto un file vuoto (`/var/lib/spuntino/update/request`) e lo annota nell'audit log;
+  3. un'unità systemd `spuntino-update.path` rileva la richiesta e avvia `spuntino-update.service`, un servizio separato che gira come root;
+  4. il servizio (`deploy/update-runner.sh`) cancella la richiesta **senza leggerla** e lancia `update.sh` senza argomenti: installa **solo** l'ultima release del repository configurato in `/etc/spuntino/app.env` (non modificabile dalla UI);
+  5. `update.sh` verifica il checksum `SHA256SUMS` dell'artefatto (l'attestazione di GitHub non viene controllata dallo script), esegue il backup, applica l'aggiornamento, controlla `/readyz` e fa il **rollback automatico** se qualcosa fallisce;
+  6. l'esito e le ultime righe dell'output finiscono in `/var/lib/spuntino-update/`, una cartella di root leggibile dal gruppo `spuntino`: la UI li legge da lì e registra l'esito nell'audit log.
 
-  Un admin compromesso può al massimo installare una release ufficiale, non codice arbitrario. La procedura da CLI (§ 11.5) resta disponibile.
+  Un admin compromesso può al massimo far installare l'ultima release ufficiale, non codice arbitrario né una versione scelta da lui. La procedura da CLI (§ 11.5) resta disponibile.
 - **Mappe:**
   - Leaflet con le tile OSM, attribuzione obbligatoria;
   - Nominatim, nel rispetto della sua policy d'uso (massimo 1 richiesta al secondo, User-Agent identificativo; nessun autocompletamento continuo, solo il pulsante "Trova coordinate" e il tasto Cerca);
@@ -1023,4 +1024,4 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Aggiornamento:** ordine stop → backup `pre_update` con la release vecchia → symlink → start → `/readyz`; se non risponde, rollback automatico con ripristino del database quando il numero di migrazioni è cresciuto. Si tengono le ultime tre release.
 - **Proxy:** Caddy inoltra `Host` e `Origin` invariati e imposta `X-Forwarded-For` (con `TRUST_PROXY=loopback` vale l'ultimo hop). Esempi per Nginx (sostituire, non accodare `X-Forwarded-For`), Cloudflare Tunnel e LAN (DNS-01 o `tls internal`).
 - **Test del deploy in CI** (`tests/deploy/ci-deploy.sh`, job `deploy`): installazione vera su una macchina con systemd, login HTTPS tramite Caddy, rifiuto di un'`Origin` estranea, IP del client letto da `X-Forwarded-For`, backup e `smbclient` dentro la stessa sandbox del servizio, aggiornamento con una migrazione nuova, rollback con ripristino, rollback automatico di una release che non parte, checksum errato. `shellcheck` su tutti gli script.
-- **Avviso di nuova versione:** `UpdateChecker` chiede una volta al giorno `api.github.com/repos/<UPDATE_CHECK_REPO>/releases/latest` (primo controllo un minuto dopo l'avvio) con un `User-Agent` generico: nessun dominio, versione o cookie. Attivo di default solo in produzione, `off` lo disattiva. Gli admin vedono "È disponibile la versione X.Y.Z" nel Riepilogo con il link alle note e il comando da lanciare; in Impostazioni → Informazioni tutti hanno il link alle novità della versione installata.
+- **Avviso di nuova versione:** `UpdateChecker` chiede una volta al giorno `api.github.com/repos/<UPDATE_CHECK_REPO>/releases/latest` (primo controllo un minuto dopo l'avvio) con un `User-Agent` generico: nessun dominio, versione o cookie. Attivo di default solo in produzione, `off` lo disattiva. Gli admin vedono "È disponibile la versione X.Y.Z" nel Riepilogo con il link alle note e quello alla pagina Aggiornamenti; in Impostazioni → Informazioni tutti hanno il link alle novità della versione installata.

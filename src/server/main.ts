@@ -7,6 +7,7 @@ import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
 import { createLogger } from './logger';
 import { startMaintenance } from './maintenance';
+import { startUpdateScheduler, UpdateService } from './updater';
 import { UpdateChecker } from './updates';
 import { APP_VERSION } from './version';
 
@@ -55,12 +56,22 @@ async function start() {
     ? new UpdateChecker({ repo: config.updateRepo, currentVersion: APP_VERSION, logger })
     : undefined;
   const stopUpdates = updates ? updates.start() : () => {};
+  const updater = database
+    ? new UpdateService({
+        db: database.db,
+        logger,
+        requestDir: config.updateRequestDir,
+        stateDir: config.updateStateDir,
+        updates,
+      })
+    : undefined;
 
   const app = createApp({
     config,
     logger,
     ...(backup ? { backup } : {}),
     ...(updates ? { updates } : {}),
+    ...(updater ? { updater } : {}),
     ...(database ? { db: database.db } : {}),
     readinessChecks: database ? { database: database.ping } : {},
   });
@@ -76,6 +87,8 @@ async function start() {
       .catch((err: unknown) => logger.error({ err }, 'pulizia dei backup interrotti non riuscita'));
   // Scheduled backups: checked once a minute inside the server (the CLI `backup tick` does the same check).
   const stopBackups = backup ? startBackupScheduler(backup, logger) : () => {};
+  // Update from the admin panel: reports finished runs and, at the scheduled time, asks for a newer release.
+  const stopUpdater = updater ? startUpdateScheduler(updater, logger) : () => {};
 
   const server = serve({ fetch: app.fetch, hostname: config.HOST, port: config.PORT }, (info) => {
     logger.info(
@@ -88,6 +101,7 @@ async function start() {
     logger.info({ signal }, 'arresto in corso');
     stopMaintenance();
     stopBackups();
+    stopUpdater();
     stopUpdates();
     server.close(() => {
       void (database?.close() ?? Promise.resolve()).finally(() => process.exit(0));

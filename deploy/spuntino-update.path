@@ -1,0 +1,12 @@
+# Spuntino: installed by deploy/lib.sh (install_system_files) as /etc/systemd/system/spuntino-update.path.
+# The app (unprivileged) asks for an update by creating the request file; spuntino-update.service does the rest.
+[Unit]
+Description=Spuntino: richiesta di aggiornamento dal pannello admin
+Documentation=https://github.com/ivanerricis/spuntino/blob/main/docs/installazione.md
+
+[Path]
+PathExists=/var/lib/spuntino/update/request
+Unit=spuntino-update.service
+
+[Install]
+WantedBy=paths.target

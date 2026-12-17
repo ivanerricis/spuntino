@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { OfflineArt, ServerDownArt } from '@/components/illustrations';
+import { ServerUpdatingScreen } from '@/components/server-update';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/auth';
 import { useOnline } from '@/lib/pwa';
+import { useServerUpdateNotice } from '@/lib/server-update';
 import { ChangePasswordStep, SetupTwoFactorStep } from '@/routes/auth/first-access';
 import { LoginPage } from '@/routes/auth/login';
 import { TwoFactorPage } from '@/routes/auth/two-factor';
@@ -54,6 +56,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (failed && online && !wasOnline.current) void refetch();
     wasOnline.current = online;
   }, [failed, online, refetch]);
+
+  // An announced update in progress: say so, instead of "server unreachable" or a stale page.
+  const serverUpdating = useServerUpdateNotice();
+  if (serverUpdating) return <ServerUpdatingScreen />;
 
   if (me.isPending) {
     return (

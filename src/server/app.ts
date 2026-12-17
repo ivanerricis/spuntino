@@ -8,7 +8,7 @@ import { Hono } from 'hono';
 import { requestId } from 'hono/request-id';
 import { secureHeaders } from 'hono/secure-headers';
 import type { Logger } from 'pino';
-import { REQUEST_ID_HEADER, VERSION_HEADER } from '@shared/constants';
+import { REQUEST_ID_HEADER, UPDATE_HEADER, VERSION_HEADER } from '@shared/constants';
 import type { HealthInfo, VersionInfo } from '@shared/api-types';
 import type { FetchLike } from './auth/hibp';
 import type { AuthDeps } from './auth/context';
@@ -27,6 +27,8 @@ import type { Database } from './db/client';
 import type { AppEnv } from './http/env';
 import { ApiException, apiError, dbErrorCode, exceptionResponse } from './http/errors';
 import { apiBodyLimit, jsonOnly, originCheck } from './http/origin';
+import { createUpdateRoutes } from './admin/update-routes';
+import { UpdateService } from './updater';
 import { releaseUrl, type UpdateChecker } from './updates';
 import { APP_VERSION } from './version';
 
@@ -47,6 +49,8 @@ export interface AppDeps {
   backup?: BackupService;
   /** Daily check for a newer release (main.ts starts it); none when UPDATE_CHECK_REPO is off. */
   updates?: UpdateChecker;
+  /** Update from the admin panel (shared with its scheduler in main.ts); created from the config when omitted. */
+  updater?: UpdateService;
 }
 
 export function createApp({
@@ -59,6 +63,7 @@ export function createApp({
   geocodeFetch,
   backup: backupService,
   updates,
+  updater: updaterService,
 }: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -110,9 +115,13 @@ export function createApp({
   });
 
   const api = new Hono<AppEnv>();
+  // Set below, with the database: the header middleware only reads it.
+  let updater: UpdateService | undefined;
   api.use(async (c, next) => {
     await next();
     c.header(VERSION_HEADER, APP_VERSION);
+    // Every client hears that an update is coming, and can tell the users why the server goes away.
+    if (updater && (await updater.announced())) c.header(UPDATE_HEADER, 'running');
     // Handlers that serve immutable files (photos) set their own Cache-Control.
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
@@ -156,6 +165,17 @@ export function createApp({
     api.route('/admin/categories', categoryRoutes.admin);
     api.route('/profile', createProfileRoutes(deps));
     if (backup) api.route('/admin/backups', createBackupRoutes(deps, backup));
+    updater =
+      updaterService ??
+      new UpdateService({
+        db,
+        logger,
+        requestDir: config.updateRequestDir,
+        stateDir: config.updateStateDir,
+        updates,
+        now,
+      });
+    api.route('/admin/updates', createUpdateRoutes(deps, updater));
     api.route('/admin', createAdminRoutes(deps, updates));
     api.route('/', createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike) }));
   }

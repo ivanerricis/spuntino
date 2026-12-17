@@ -44,9 +44,7 @@ fi
 
 say "Rollback $from -> $target"
 systemctl stop "$SERVICE"
-install -m 0644 "$RELEASES/$target/deploy/spuntino.service" /etc/systemd/system/spuntino.service
-install -m 0755 "$RELEASES/$target/deploy/spuntino-cli" /usr/local/bin/spuntino
-systemctl daemon-reload
+install_system_files "$target"
 switch_to "$target"
 if [ -n "$restore" ]; then
   cli_of "$target" backup restore "$restore" || die "ripristino non riuscito: il servizio è fermo, vedi docs/installazione.md"

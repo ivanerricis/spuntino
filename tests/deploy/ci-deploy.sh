@@ -37,6 +37,12 @@ sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no
 password="$(sed -n 's/^Password temporanea: //p' "$work/install.log")"
 [ -n "$password" ] || fail "password temporanea non stampata"
 sudo systemd-analyze verify /etc/systemd/system/spuntino.service || fail "unit non valida"
+sudo systemd-analyze verify /etc/systemd/system/spuntino-update.service /etc/systemd/system/spuntino-update.path ||
+  fail "unit dell'aggiornamento non valide"
+[ "$(systemctl is-enabled spuntino-update.path)" = enabled ] || fail "spuntino-update.path non abilitato"
+[ "$(sudo stat -c '%U:%G %a' /var/lib/spuntino-update)" = "root:spuntino 750" ] || fail "permessi di /var/lib/spuntino-update"
+[ "$(sudo stat -c '%U:%G %a' /var/lib/spuntino/update)" = "spuntino:spuntino 750" ] || fail "permessi di /var/lib/spuntino/update"
+[ "$(sudo cat /var/lib/spuntino-update/runner)" = "$version" ] || fail "marcatore dell'aggiornamento dal pannello"
 sudo systemd-analyze security spuntino --no-pager | tail -n 1
 
 step "Seconda esecuzione: non deve rompere nulla né cambiare la chiave"
@@ -158,5 +164,49 @@ out="$(sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v0.99.
 printf '%s\n' "$out"
 grep -q 'checksum errato' <<<"$out" || fail "messaggio del checksum errato"
 [ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "release cambiata con checksum errato"
+
+step "Aggiornamento dal pannello: la richiesta parte dalla sandbox del servizio, root aggiorna"
+make_release 0.99.3 'CREATE TABLE "ci_panel_probe" ("id" integer);'
+# Only a root-owned drop-in can point the updater at a local archive (in production it takes the latest release).
+sudo mkdir -p /etc/systemd/system/spuntino-update.service.d
+printf '[Service]\nEnvironment="SPUNTINO_UPDATE_ARGS=--file %s --sums %s"\n' \
+  "$work/spuntino-v0.99.3-linux-x64.tar.gz" "$work/SHA256SUMS-0.99.3" |
+  sudo tee /etc/systemd/system/spuntino-update.service.d/ci.conf >/dev/null
+{
+  sed -e 's/^Type=simple/Type=oneshot/' -e '/^Restart/d' -e '/^ExecStart=/d' -e '/^\[Install\]/,$d' \
+    /etc/systemd/system/spuntino.service
+  # What the app writes; the content must be ignored by root.
+  echo "ExecStart=/bin/sh -c 'echo \"v9.9.9 --file /tmp/evil\" > /var/lib/spuntino/update/request'"
+} | sudo tee /etc/systemd/system/spuntino-request-test.service >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl start spuntino-request-test || fail "la sandbox del servizio non può scrivere la richiesta"
+for _ in $(seq 1 240); do
+  sudo grep -q '"finishedAt":"2' /var/lib/spuntino-update/status.json 2>/dev/null && break
+  sleep 1
+done
+sudo cat /var/lib/spuntino-update/status.json
+sudo journalctl -u spuntino-update --no-pager | tail -n 20
+sudo grep -q '"state":"succeeded","from":"'"$version"'","to":"v0.99.3"' /var/lib/spuntino-update/status.json ||
+  fail "stato dell'aggiornamento dal pannello"
+[ "$(readlink -f /opt/spuntino/current)" = /opt/spuntino/releases/v0.99.3 ] || fail "release dopo l'aggiornamento dal pannello"
+[ ! -e /var/lib/spuntino/update/request ] || fail "la richiesta non è stata rimossa"
+sudo grep -q 'è attivo' /var/lib/spuntino-update/last.log || fail "registro dell'aggiornamento"
+[ "$(sudo stat -c '%U:%G %a' /var/lib/spuntino-update/status.json)" = "root:spuntino 640" ] || fail "permessi dello stato"
+# The app (service user) can read the outcome.
+sudo -u spuntino cat /var/lib/spuntino-update/status.json >/dev/null || fail "lo stato non è leggibile dal servizio"
+https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo l'aggiornamento dal pannello"
+sudo rm -rf /etc/systemd/system/spuntino-update.service.d /etc/systemd/system/spuntino-request-test.service
+sudo systemctl daemon-reload
+
+step "Aggiornamento dal pannello spento dall'admin, anche dopo update.sh"
+same=(--file "$work/spuntino-v0.99.3-linux-x64.tar.gz" --sums "$work/SHA256SUMS-0.99.3")
+sudo touch /etc/spuntino/no-panel-update
+sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
+[ ! -e /etc/systemd/system/spuntino-update.path ] || fail "unità ancora installata con no-panel-update"
+[ ! -e /var/lib/spuntino-update/runner ] || fail "marcatore ancora presente con no-panel-update"
+sudo rm /etc/spuntino/no-panel-update
+sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
+[ "$(systemctl is-enabled spuntino-update.path)" = enabled ] || fail "spuntino-update.path non riattivato"
+[ "$(sudo cat /var/lib/spuntino-update/runner)" = v0.99.3 ] || fail "marcatore non ripristinato"
 
 step "Tutto a posto"

@@ -37,7 +37,9 @@ export type HttpErrorCode =
   | 'self_action'
   | 'maintenance'
   | 'backup_busy'
-  | 'backup_failed';
+  | 'backup_failed'
+  | 'update_busy'
+  | 'update_unavailable';
 
 const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   'auth.invalid_credentials': 'Credenziali non valide.',
@@ -69,6 +71,8 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   maintenance: 'Manutenzione in corso. Riprova tra qualche minuto.',
   backup_busy: 'È già in corso un backup o un ripristino.',
   backup_failed: 'Operazione di backup non riuscita.',
+  update_busy: 'È già in corso un aggiornamento.',
+  update_unavailable: "L'aggiornamento dal pannello non è installato su questo server.",
 };
 
 /** Thrown from handlers and middleware; app.onError turns it into the JSON error envelope. */

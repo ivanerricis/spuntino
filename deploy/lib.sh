@@ -11,6 +11,12 @@ ENV_FILE=/etc/spuntino/app.env
 SERVICE=spuntino
 SERVICE_USER=spuntino
 DEFAULT_REPO=ivanerricis/spuntino
+# Update from the admin panel: the app creates the request (its own folder), root writes the state (root's folder).
+UPDATE_REQUEST_DIR=/var/lib/spuntino/update
+UPDATE_REQUEST="$UPDATE_REQUEST_DIR/request"
+UPDATE_STATE=/var/lib/spuntino-update
+# Its presence keeps the update from the admin panel off across updates.
+NO_PANEL_UPDATE=/etc/spuntino/no-panel-update
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mAttenzione:\033[0m %s\n' "$*" >&2; }
@@ -118,6 +124,48 @@ cli_of() {
   shift
   runuser -u "$SERVICE_USER" -- "$RELEASES/$version/node/bin/node" --env-file="$ENV_FILE" \
     "$RELEASES/$version/dist/server/cli.js" "$@"
+}
+
+# install_system_files <version>: the systemd units and the CLI wrapper of that release, plus the folders of the
+# update from the admin panel. Releases older than 1.2 have no updater: it is switched off with them, as it is when the
+# admin created $NO_PANEL_UPDATE.
+install_system_files() {
+  local dir="$RELEASES/$1/deploy"
+  install -m 0644 "$dir/spuntino.service" /etc/systemd/system/spuntino.service
+  install -m 0755 "$dir/spuntino-cli" /usr/local/bin/spuntino
+  if [ ! -e "$NO_PANEL_UPDATE" ] && [ -f "$dir/spuntino-update.path" ] && [ -f "$dir/update-runner.sh" ]; then
+    # The request folder is the service user's: never follow a link it may have put in its place.
+    [ -L "$UPDATE_REQUEST_DIR" ] && rm -f -- "$UPDATE_REQUEST_DIR"
+    install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_USER" "$UPDATE_REQUEST_DIR"
+    install -d -m 0750 -o root -g "$SERVICE_USER" "$UPDATE_STATE"
+    install -m 0644 "$dir/spuntino-update.service" "$dir/spuntino-update.path" /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now spuntino-update.path >/dev/null 2>&1 ||
+      warn "spuntino-update.path non attivato: l'aggiornamento dal pannello non funzionerà"
+    # Tells the app that the updater is installed (and which release installed it).
+    printf '%s\n' "$1" >"$UPDATE_STATE/runner"
+    chown root:"$SERVICE_USER" "$UPDATE_STATE/runner"
+    chmod 0640 "$UPDATE_STATE/runner"
+  else
+    systemctl disable --now spuntino-update.path >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/spuntino-update.path /etc/systemd/system/spuntino-update.service "$UPDATE_STATE/runner"
+    systemctl daemon-reload
+  fi
+}
+
+# write_update_status <state> <from> <to> <started> <finished> <exit code>: atomic, in root's folder.
+# Every value is a checked version, an ISO time, a number or a fixed word, so the JSON needs no escaping.
+write_update_status() {
+  local state="$1" from="$2" to="$3" started="$4" finished="$5" code="$6" tmp
+  valid_version "$from" || from=""
+  valid_version "$to" || to=""
+  [[ "$code" =~ ^[0-9]+$ ]] || code=null
+  tmp="$(mktemp "$UPDATE_STATE/.status.XXXXXX")"
+  printf '{"state":"%s","from":"%s","to":"%s","startedAt":"%s","finishedAt":"%s","exitCode":%s}\n' \
+    "$state" "$from" "$to" "$started" "$finished" "$code" >"$tmp"
+  chown root:"$SERVICE_USER" "$tmp"
+  chmod 0640 "$tmp"
+  mv -f "$tmp" "$UPDATE_STATE/status.json"
 }
 
 # Keeps the current release, the one before it and one more; older ones are removed.

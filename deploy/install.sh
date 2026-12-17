@@ -203,10 +203,8 @@ else
 fi
 
 # --- Service and CLI ---------------------------------------------------------------------------------
-install -m 0644 "$RELEASES/$version/deploy/spuntino.service" /etc/systemd/system/spuntino.service
-install -m 0755 "$RELEASES/$version/deploy/spuntino-cli" /usr/local/bin/spuntino
+install_system_files "$version"
 switch_to "$version"
-systemctl daemon-reload
 systemctl enable "$SERVICE" >/dev/null
 systemctl restart "$SERVICE"
 say "Avvio Spuntino $version (prima applica le migrazioni)"

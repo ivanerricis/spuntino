@@ -54,6 +54,12 @@ const envSchema = z
         message: 'UPDATE_CHECK_REPO: usa proprietario/repository (es. ivanerricis/spuntino) oppure off',
       })
       .optional(),
+    /**
+     * Update from the admin panel: the folder where the app leaves its request (the service's own) and the
+     * root-owned folder where deploy/update-runner.sh writes the outcome. Defaults follow deploy/lib.sh.
+     */
+    UPDATE_REQUEST_DIR: z.string().min(1).optional(),
+    UPDATE_STATE_DIR: z.string().min(1).optional(),
     /** Development only: run smbclient inside this Docker container (the dev Samba, e.g. spuntino-samba-1). */
     SMB_TOOLS_DOCKER: z
       .string()
@@ -113,6 +119,9 @@ export type AppConfig = Readonly<
     backupDir: string;
     /** Repository for the update check, or null when it is off. */
     updateRepo: string | null;
+    /** Absolute paths of UPDATE_REQUEST_DIR and UPDATE_STATE_DIR. */
+    updateRequestDir: string;
+    updateStateDir: string;
   }
 >;
 
@@ -147,6 +156,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         : ['', 'off'].includes(data.UPDATE_CHECK_REPO)
           ? null
           : data.UPDATE_CHECK_REPO,
+    updateRequestDir: path.resolve(
+      data.UPDATE_REQUEST_DIR ?? (data.NODE_ENV === 'production' ? '/var/lib/spuntino/update' : 'data/update'),
+    ),
+    updateStateDir: path.resolve(
+      data.UPDATE_STATE_DIR ?? (data.NODE_ENV === 'production' ? '/var/lib/spuntino-update' : 'data/update-state'),
+    ),
   });
 }
 

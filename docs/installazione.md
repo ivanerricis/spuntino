@@ -97,7 +97,7 @@ Lo script chiede quello che manca (come si raggiunge l'app, dominio, firewall) e
 2. Crea il database `spuntino` in PostgreSQL. L'app ci accede dal socket locale con autenticazione *peer*: **nessuna password** del database esiste da nessuna parte.
 3. Copia la release in `/opt/spuntino/releases/vX.Y.Z` (di proprietà di root: il servizio non può modificare il proprio codice) e punta lì il collegamento `current`.
 4. Scrive `/etc/spuntino/app.env` con una `APP_SECRET_KEY` casuale.
-5. Installa e avvia il servizio `spuntino` (systemd, con sandbox), che al primo avvio crea le tabelle.
+5. Installa e avvia il servizio `spuntino` (systemd, con sandbox), che al primo avvio crea le tabelle, e le unità dell'aggiornamento dal pannello (`spuntino-update.path` e `spuntino-update.service`, vedi § 5.1).
 6. Configura Caddy per il tuo dominio.
 7. Se lo accetti: firewall `ufw` (in ingresso solo SSH dalla tua rete e 80/443 per Caddy), orologio sincronizzato (**indispensabile per la verifica in due passaggi**) e aggiornamenti di sicurezza automatici di Debian.
 8. Crea il primo amministratore e ne mostra **una sola volta** la password temporanea.
@@ -137,6 +137,9 @@ Il firewall consente sempre SSH dall'indirizzo da cui stai lanciando lo script, 
 | `/etc/spuntino/app.env` | Configurazione (root:spuntino, 0640). Tutte le variabili sono descritte in `.env.example` |
 | `/var/lib/spuntino/uploads` | Foto dei luoghi e immagini del profilo |
 | `/var/backups/spuntino` | Backup locali cifrati |
+| `/var/lib/spuntino/update` | Dove l'app lascia la richiesta di aggiornamento (del servizio, 0750) |
+| `/var/lib/spuntino-update` | Esito e log dell'ultimo aggiornamento dal pannello (root:spuntino, 0750) |
+| `/etc/spuntino/no-panel-update` | Se esiste, l'aggiornamento dal pannello resta spento (§ 5.1) |
 | `/usr/local/bin/spuntino` | La CLI: gira sempre come utente `spuntino`, con la stessa configurazione del servizio |
 
 Comandi utili:
@@ -156,7 +159,11 @@ Dopo una modifica di `app.env`: `sudo systemctl restart spuntino`.
 
 Quando esce una versione nuova, gli amministratori vedono **"È disponibile la versione X.Y.Z"** nel Riepilogo dell'amministrazione, con il link alle novità. Il server controlla una volta al giorno le release su GitHub, senza inviare nulla che riguardi l'installazione. Si disattiva con `UPDATE_CHECK_REPO=off` in `app.env`.
 
-L'app non si aggiorna mai da sola, e l'interfaccia non può aggiornare il server. Per aggiornare:
+Si aggiorna in due modi:
+- **dal pannello**: Impostazioni → Amministrazione → Aggiornamenti, con **Aggiorna ora** o con l'aggiornamento programmato (vedi [admin.md](admin.md#10-aggiornamenti));
+- **dal terminale**, con lo script.
+
+In entrambi i casi gira lo stesso `update.sh`. Il pannello installa sempre l'ultima versione pubblicata; una versione precisa si sceglie solo dal terminale:
 
 ```sh
 sudo /opt/spuntino/current/deploy/update.sh            # ultima versione
@@ -171,6 +178,23 @@ Cosa succede:
 5. **se la nuova versione non parte, torna da sola alla precedente**. Se nel frattempo aveva modificato il database, ripristina il backup del punto 2.
 
 Le note di ogni release dicono se le migrazioni sono compatibili con la versione precedente.
+
+### 5.1 Come funziona l'aggiornamento dal pannello
+L'app gira come utente `spuntino` e non può diventare root. Il pulsante crea solo un file vuoto, `/var/lib/spuntino/update/request`. Un'unità di systemd, `spuntino-update.path`, lo vede e avvia `spuntino-update.service`, che gira come root e lancia `deploy/update-runner.sh`:
+1. cancella la richiesta e ne ignora il contenuto;
+2. lancia `update.sh` senza argomenti, cioè l'ultima release pubblicata;
+3. scrive l'esito e le ultime righe dell'output in `/var/lib/spuntino-update/` (di root, leggibile dal gruppo `spuntino`), dove la pagina li legge.
+
+Le unità le installano `install.sh` e `update.sh`. Chi aggiorna dalla 1.1 o da prima lo fa con il vecchio `update.sh`, che non le conosce: dopo l'aggiornamento lancia di nuovo `sudo /opt/spuntino/current/deploy/update.sh`. Trova la versione già installata e aggiunge il servizio.
+
+Per spegnere l'aggiornamento dal pannello, anche per gli aggiornamenti successivi (attenzione: `update.sh` installa anche l'eventuale versione nuova):
+
+```sh
+sudo touch /etc/spuntino/no-panel-update
+sudo /opt/spuntino/current/deploy/update.sh
+```
+
+La pagina Aggiornamenti torna a mostrare il comando da terminale. Per riaccenderlo cancella il file e lancia di nuovo `update.sh`.
 
 ## 6. Rollback
 

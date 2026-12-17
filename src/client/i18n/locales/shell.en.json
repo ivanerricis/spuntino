@@ -147,5 +147,12 @@
     "installed": "Spuntino is installed.",
     "iosStep1": "In Safari, tap <icon /> <strong>Share</strong>.",
     "iosStep2": "Choose <icon /> <strong>Add to Home Screen</strong>."
+  },
+  "serverUpdate": {
+    "announceTitle": "Spuntino is updating",
+    "announceText": "Soon it will not answer for a few minutes: save what you are writing.",
+    "title": "Update in progress",
+    "text": "Spuntino will be back in a few minutes. This page tries again by itself: nothing to do.",
+    "retry": "Try again now"
   }
 }
