@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import {
   geocodeQuery,
@@ -9,12 +9,15 @@ import {
   type MapConfig,
   type ReverseGeocodeResponse,
 } from '@shared/profile';
+import { ITALIAN_REGIONS } from '@shared/overture';
 import { requireAuth } from '../authz/middleware';
 import type { AuthDeps } from '../auth/context';
 import type { FetchLike } from '../auth/hibp';
-import { appSettings, userPreferences } from '../db/schema';
+import type { Database } from '../db/client';
+import { appSettings, overturePlaces, userPreferences } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
+import type { OvertureService } from '../overture/service';
 import { parseQuery } from '../http/validate';
 import { normalizeForSearch } from '../text';
 import { APP_VERSION } from '../version';
@@ -33,6 +36,8 @@ export const SUGGEST_LIMIT = 6;
 export interface MapsDeps extends AuthDeps {
   /** HTTP client for the geocoder, injectable for tests. */
   geocodeFetch: FetchLike;
+  /** Extra venues from Overture Maps, merged into the suggestions; none when the feature is not wired. */
+  overture?: OvertureService | undefined;
 }
 
 interface NominatimItem {
@@ -120,6 +125,68 @@ export function mapPhoton(raw: unknown): GeocodeResult[] {
   return out;
 }
 
+export const OVERTURE_LIMIT = 6;
+export const MERGED_LIMIT = 8;
+/** An Overture venue this close to an OpenStreetMap one with a matching name is the same place. */
+export const DUPLICATE_DISTANCE_M = 150;
+
+/** Great-circle distance in metres. */
+export function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+const resultName = (r: GeocodeResult) => normalizeForSearch(r.name ?? r.label.split(',')[0] ?? '');
+
+function sameVenue(a: GeocodeResult, b: GeocodeResult): boolean {
+  if (haversineMeters(a, b) > DUPLICATE_DISTANCE_M) return false;
+  const x = resultName(a);
+  const y = resultName(b);
+  return x !== '' && y !== '' && (x === y || x.includes(y) || y.includes(x));
+}
+
+/** OpenStreetMap results first, then the Overture ones that are not the same venue, up to `limit` in all. */
+export function mergeResults(osm: GeocodeResult[], overture: GeocodeResult[], limit = MERGED_LIMIT): GeocodeResult[] {
+  const out = osm.slice(0, limit);
+  for (const o of overture) {
+    if (out.length >= limit) break;
+    if (!osm.some((x) => sameVenue(o, x))) out.push(o);
+  }
+  return out;
+}
+
+/** Overture venues whose name and town contain every word of the query, the closest match first. */
+export async function searchOverture(db: Database, q: string): Promise<GeocodeResult[]> {
+  const normalized = normalizeForSearch(q);
+  const tokens = [...new Set(normalized.split(' ').filter((t) => t.length >= 2))].slice(0, 8);
+  if (tokens.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(overturePlaces)
+    .where(and(...tokens.map((t) => like(overturePlaces.searchText, `%${t.replace(/[\\%_]/g, '\\$&')}%`))))
+    .orderBy(desc(sql`word_similarity(${normalized}, ${overturePlaces.searchText})`), overturePlaces.name)
+    .limit(OVERTURE_LIMIT);
+  return rows.map((p) => {
+    const place = [p.postcode, p.city].filter(Boolean).join(' ') || null;
+    const region = ITALIAN_REGIONS.find((x) => x.code === p.region)?.name ?? null;
+    const parts = [p.name, p.address, place, region, 'Italia'].filter((v): v is string => !!v);
+    return {
+      label: [...new Set(parts)].join(', '),
+      name: p.name,
+      kind: p.kind,
+      cuisine: p.cuisine,
+      lat: p.lat,
+      lng: p.lng,
+      city: p.city,
+      address: p.address,
+      source: 'overture' as const,
+    };
+  });
+}
+
 interface Upstream {
   /** Base URL from app_settings. */
   base: string;
@@ -133,7 +200,7 @@ interface Upstream {
 }
 
 export function createMapRoutes(deps: MapsDeps) {
-  const { db, now, config, geocodeFetch } = deps;
+  const { db, now, config, geocodeFetch, overture } = deps;
   const r = new Hono<AppEnv>();
 
   const settings = async () => {
@@ -211,6 +278,36 @@ export function createMapRoutes(deps: MapsDeps) {
     return results;
   };
 
+  /**
+   * Venues of the Overture extract for a query, run next to the upstream call. Never throws and never counts
+   * against the upstream limits; skipped when nothing has been imported.
+   */
+  const overtureFor = async (q: string): Promise<GeocodeResult[]> => {
+    try {
+      return overture && (await overture.hasData()) ? await searchOverture(db, q) : [];
+    } catch {
+      return [];
+    }
+  };
+  /**
+   * The upstream results (cached on their own) merged with the Overture ones, which are never cached with
+   * them. If the geocoder is down but Overture knows something, that is the answer.
+   */
+  const withOverture = async (q: string, upstream: Promise<GeocodeResult[]>): Promise<GeocodeResult[]> => {
+    const extra = overtureFor(q);
+    let osm: GeocodeResult[];
+    try {
+      osm = await upstream;
+    } catch (err) {
+      if (err instanceof ApiException && err.code === 'geocoder_unavailable') {
+        const found = await extra;
+        if (found.length) return found;
+      }
+      throw err;
+    }
+    return mergeResults(osm, await extra);
+  };
+
   /** Nominatim: searching with the button, and the point tapped on the map. */
   const nominatim = async (path: string): Promise<Upstream> => {
     const s = await settings();
@@ -226,11 +323,10 @@ export function createMapRoutes(deps: MapsDeps) {
 
   r.get('/geocode', requireAuth, async (c) => {
     const { q } = parseQuery(c, geocodeQuery);
-    const results = await lookup(
-      c.get('auth')!.user.id,
-      `q|${normalizeForSearch(q)}`,
-      await nominatim(`/search?format=jsonv2&addressdetails=1&extratags=1&limit=5&q=${encodeURIComponent(q)}`),
+    const upstream = await nominatim(
+      `/search?format=jsonv2&addressdetails=1&extratags=1&limit=5&q=${encodeURIComponent(q)}`,
     );
+    const results = await withOverture(q, lookup(c.get('auth')!.user.id, `q|${normalizeForSearch(q)}`, upstream));
     return c.json<GeocodeResponse>({ results });
   });
 
@@ -239,14 +335,17 @@ export function createMapRoutes(deps: MapsDeps) {
     const { q } = parseQuery(c, geocodeQuery);
     const s = await settings();
     if (!s?.geocodingEnabled || !s.suggestUrl) throw new ApiException(404, 'not_found');
-    const results = await lookup(c.get('auth')!.user.id, `s|${normalizeForSearch(q)}`, {
-      base: s.suggestUrl,
-      // Without lang Photon gives the local names, Italian in Italy; English is asked for explicitly.
-      path: (lang) => `/api/?limit=${SUGGEST_LIMIT}&q=${encodeURIComponent(q)}${lang === 'en' ? '&lang=en' : ''}`,
-      map: mapPhoton,
-      globalIntervalMs: SUGGEST_GLOBAL_INTERVAL_MS,
-      userLimit: SUGGEST_USER_LIMIT,
-    });
+    const results = await withOverture(
+      q,
+      lookup(c.get('auth')!.user.id, `s|${normalizeForSearch(q)}`, {
+        base: s.suggestUrl,
+        // Without lang Photon gives the local names, Italian in Italy; English is asked for explicitly.
+        path: (lang) => `/api/?limit=${SUGGEST_LIMIT}&q=${encodeURIComponent(q)}${lang === 'en' ? '&lang=en' : ''}`,
+        map: mapPhoton,
+        globalIntervalMs: SUGGEST_GLOBAL_INTERVAL_MS,
+        userLimit: SUGGEST_USER_LIMIT,
+      }),
+    );
     return c.json<GeocodeResponse>({ results });
   });
 

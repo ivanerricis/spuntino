@@ -7,6 +7,7 @@ import type { CategoryDto } from '@shared/categories';
 import type { PlaceDto } from '@shared/places';
 import { categories } from '../../../src/server/db/schema';
 import type { FetchLike } from '../../../src/server/auth/hibp';
+import type { OvertureService } from '../../../src/server/overture/service';
 import { codeFor, createUser, enableTotp, makeTestApp, type Agent, type TestApp } from './auth';
 import { setupAuthDatabase } from './db';
 
@@ -19,13 +20,14 @@ export interface ApiFixture {
 
 /** Real database + app with a temporary uploads directory. */
 export async function setupApi(
-  opts: { geocodeFetch?: FetchLike; env?: Record<string, string> } = {},
+  opts: { geocodeFetch?: FetchLike; env?: Record<string, string>; overture?: OvertureService } = {},
 ): Promise<ApiFixture> {
   const database = await setupAuthDatabase();
   const uploadsDir = await mkdtemp(path.join(tmpdir(), 'spuntino-uploads-'));
   const t = makeTestApp(database.db, {
     env: { UPLOADS_DIR: uploadsDir, ...opts.env },
     ...(opts.geocodeFetch ? { geocodeFetch: opts.geocodeFetch } : {}),
+    ...(opts.overture ? { overture: opts.overture } : {}),
   });
   return {
     database,

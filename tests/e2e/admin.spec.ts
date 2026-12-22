@@ -91,10 +91,10 @@ test.describe('administration (admin)', () => {
     const tiles = page.getByRole('textbox', { name: 'Indirizzo delle tessere' });
     await expect(tiles).toHaveValue(/\{z\}\/\{x\}\/\{y\}/);
     await tiles.fill('http://non-sicuro.invalid/{z}/{x}/{y}.png');
-    await page.getByRole('button', { name: 'Salva' }).click();
+    await page.getByRole('button', { name: 'Salva', exact: true }).click();
     await expect(page.getByText('Serve un indirizzo https valido.')).toBeVisible();
     await page.getByRole('button', { name: 'Ripristina OpenStreetMap' }).click();
-    await page.getByRole('button', { name: 'Salva' }).click();
+    await page.getByRole('button', { name: 'Salva', exact: true }).click();
     await expect(page.getByText('Impostazioni delle mappe salvate')).toBeVisible();
   });
 

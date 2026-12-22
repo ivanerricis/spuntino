@@ -16,7 +16,7 @@ import { errorText } from '@/lib/auth';
 import { useDebounced } from '@/lib/use-debounced';
 import { AdminOnly, BackLink } from './shared';
 
-const GROUPS = ['auth', 'user', 'places', 'maps', 'category', 'backup', 'update'] as const;
+const GROUPS = ['auth', 'user', 'places', 'maps', 'category', 'backup', 'update', 'overture'] as const;
 const RESULTS = ['ok', 'denied', 'error'] as const;
 const ANY = 'any';
 

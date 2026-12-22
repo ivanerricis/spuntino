@@ -9,13 +9,14 @@ Questa guida spiega le schermate di **Impostazioni → Amministrazione** e cosa 
 4. [Categorie comuni](#4-categorie-comuni)
 5. [Registro attività](#5-registro-attività)
 6. [Mappe](#6-mappe)
-7. [Backup](#7-backup)
-8. [Copie sul NAS](#8-copie-sul-nas)
-9. [Ripristino](#9-ripristino)
-10. [Aggiornamenti](#10-aggiornamenti)
-11. [Dal server: i comandi `spuntino`](#11-dal-server-i-comandi-spuntino)
-12. [Situazioni di emergenza](#12-situazioni-di-emergenza)
-13. [Controlli periodici consigliati](#13-controlli-periodici-consigliati)
+7. [Locali in più (Overture)](#7-locali-in-più-overture)
+8. [Backup](#8-backup)
+9. [Copie sul NAS](#9-copie-sul-nas)
+10. [Ripristino](#10-ripristino)
+11. [Aggiornamenti](#11-aggiornamenti)
+12. [Dal server: i comandi `spuntino`](#12-dal-server-i-comandi-spuntino)
+13. [Situazioni di emergenza](#13-situazioni-di-emergenza)
+14. [Controlli periodici consigliati](#14-controlli-periodici-consigliati)
 
 ## 1. Cosa può fare un amministratore
 - Creare account, cambiare ruoli, disattivare, reimpostare password e 2FA, eliminare account.
@@ -48,7 +49,7 @@ Lo stato dell'istanza in breve:
 
 Qui compaiono anche gli avvisi:
 - **l'ultimo backup non è riuscito**, oppure non è stato copiato sul NAS: apri **Backup** e leggi il motivo;
-- **aggiornamento disponibile**: c'è una nuova versione su GitHub. Il link **Novità** apre le note di rilascio, **Apri gli aggiornamenti** porta alla pagina per installarla ([§ 10](#10-aggiornamenti)).
+- **aggiornamento disponibile**: c'è una nuova versione su GitHub. Il link **Novità** apre le note di rilascio, **Apri gli aggiornamenti** porta alla pagina per installarla ([§ 11](#11-aggiornamenti)).
   Il controllo legge solo l'ultima release pubblicata su GitHub, una volta al giorno, senza mandare dati dell'istanza. Si spegne con `UPDATE_CHECK_REPO=off` in `/etc/spuntino/app.env`.
 
 ## 3. Utenti
@@ -103,7 +104,36 @@ Da dove arrivano le immagini della mappa e la ricerca degli indirizzi. Il valore
 
 Le tessere e la ricerca pubbliche di OpenStreetMap hanno regole d'uso pensate per un traffico modesto: per un'istanza con molti utenti valuta un fornitore dedicato o un tuo server Nominatim e Photon. Non serve nessuna chiave di Google: "Apri in Google Maps" è un semplice link.
 
-## 7. Backup
+## 7. Locali in più (Overture)
+OpenStreetMap non conosce tutti i locali. Da **Impostazioni → Amministrazione → Mappe**, nella scheda **Locali in più**, puoi aggiungere quelli del dataset dei luoghi di [Overture Maps Foundation](https://overturemaps.org). Spenta di default: finché non scegli una regione non cambia nulla.
+
+**Quali locali.** Solo quelli con una fonte Meta e una confidenza di almeno 0,7. In Campania sono circa 15.700 locali che OpenStreetMap non ha, contro i 9.854 che ha.
+
+**Come arrivano.** Un'azione GitHub del repository (`.github/workflows/overture-data.yml`, script `scripts/overture/extract.ts`, comando `pnpm overture:extract`) gira una volta al mese:
+- legge l'ultima versione di Overture e tiene solo i locali per mangiare e bere: ristoranti di ogni tipo, pizzerie, bar, caffè, gelaterie, panifici, pasticcerie, pub, enoteche, birrerie e simili;
+- li divide per le 20 regioni italiane;
+- pubblica una release `overture-<versione Overture>` con un file `overture-IT-xx.ndjson.gz` per regione, `SHA256SUMS`, `manifest.json` e le attestazioni di build.
+
+La release dei dati non è mai segnata come "ultima": gli aggiornamenti dell'app e `get.sh` la ignorano. Le ultime 2 restano, le altre si cancellano. L'azione si ferma se una regione è vuota o se il totale cala di oltre il 30%.
+
+**Scegliere le regioni.** Nella scheda scegli le regioni (serve la riautenticazione con password e codice). Per ogni regione vedi lo stato, il numero di locali, la data dei dati e, se è fallita, il motivo. **Aggiorna ora** scarica subito i dati più recenti. Togliere una regione cancella i suoi locali.
+
+**Aggiornamento automatico.** Il server controlla una volta al giorno (la prima volta circa 2 minuti dopo l'avvio) le release del repository, lo stesso del controllo delle nuove versioni e con la stessa impostazione `UPDATE_CHECK_REPO`. Se c'è una release di dati più recente, riscarica in background le regioni scelte.
+- Il server controlla l'impronta SHA-256 di ogni file con `SHA256SUMS`. Non controlla le attestazioni: se vuoi farlo a mano, `gh attestation verify <file> --repo <proprietario>/<repository>`.
+- Limiti: 30 MB per file e 300.000 locali.
+- La richiesta non invia nulla dell'installazione.
+- Se lo scarico fallisce restano i dati di prima, e la regione mostra il motivo.
+- Con `UPDATE_CHECK_REPO=off` non parte nessun controllo né scarico.
+
+**Dove compaiono.** Mentre si scrive in "Cerca il locale" e con il tasto Cerca, i risultati si uniscono: prima OpenStreetMap, poi i locali di Overture che non sono doppioni (nome uguale o simile entro 150 m), al massimo 8. Se Photon o Nominatim non rispondono, quelli di Overture compaiono lo stesso. Sotto l'elenco, quando c'è un locale di Overture, il credito cita Overture Maps Foundation. La categoria si propone dalla categoria di Overture, come per OpenStreetMap.
+
+**Spazio e backup.** Nel file ogni locale pesa circa 90 byte; una regione come la Campania occupa pochi MB nel database. I locali di Overture **non entrano nei backup**: si possono riscaricare. Dopo un ripristino il server riscarica da solo le regioni scelte.
+
+**Licenze.** I luoghi di Overture sono con licenza CDLA-Permissive-2.0, con parti sotto Apache-2.0 (Foursquare) e CC0. L'attribuzione è "© OpenStreetMap contributors, Overture Maps Foundation".
+
+Serve l'accesso in uscita in HTTPS a github.com e ai server da cui GitHub distribuisce i file, come per il controllo delle nuove versioni.
+
+## 8. Backup
 Un backup è un unico file cifrato (`.tar.age`) con il database e tutte le foto. È cifrato con una chiave ricavata da `APP_SECRET_KEY`.
 
 > **Conserva `APP_SECRET_KEY` fuori dal server**, per esempio nel password manager. Senza quella chiave i backup non si possono aprire, e 2FA e password dei NAS diventano illeggibili.
@@ -129,7 +159,7 @@ shred -u chiave.txt
 ```
 Dentro trovi `manifest.json`, `db.dump` (formato di `pg_dump`) e la cartella `uploads/`.
 
-## 8. Copie sul NAS
+## 9. Copie sul NAS
 Ogni backup può essere copiato, e riletto per controllo, su uno o più NAS con una cartella condivisa SMB (Synology, QNAP, TrueNAS, Windows…). Così resta una copia fuori dal server.
 
 **Aggiungere un NAS** (**Aggiungi un NAS**):
@@ -149,7 +179,7 @@ La password viene salvata cifrata (AES-256-GCM) e non viene mai mostrata. Se cam
 
 Eliminare un NAS ferma le copie future; i file già sul NAS restano dove sono.
 
-## 9. Ripristino
+## 10. Ripristino
 **Ripristina** riporta database e foto **com'erano al momento del backup**.
 
 Prima di confermare, sappi che:
@@ -171,7 +201,7 @@ Per confermare scrivi **RIPRISTINA**. Se il ripristino non riesce, il database n
 
 **Prova di ripristino:** ogni tanto, per esempio due volte l'anno, ripristina un backup recente su una macchina di prova. È l'unico modo per essere sicuri che i backup servano davvero.
 
-## 10. Aggiornamenti
+## 11. Aggiornamenti
 La pagina mostra la versione installata, l'eventuale versione nuova con le sue note e com'è andato l'ultimo aggiornamento, con i dettagli dello script.
 
 **Aggiorna ora** installa l'ultima versione pubblicata su GitHub. Chiede una conferma, poi password e codice. Il pulsante non installa codice suo: scrive soltanto una richiesta vuota, e sul server un servizio di sistema separato lancia lo stesso `update.sh` che useresti dal terminale. Quindi:
@@ -188,7 +218,7 @@ Nel registro attività finiscono la richiesta (con chi l'ha fatta, o "programmat
 
 Se la pagina dice **Aggiornamento dal terminale**, sul server manca il servizio che esegue le richieste: succede dopo un aggiornamento dalla 1.1 o da prima. Lancia una volta il comando che vedi nella pagina ([installazione.md](installazione.md#5-aggiornare)): anche se Spuntino è già all'ultima versione, installa il servizio.
 
-## 11. Dal server: i comandi `spuntino`
+## 12. Dal server: i comandi `spuntino`
 Sul server, con `sudo`:
 
 | Comando | A cosa serve |
@@ -206,7 +236,7 @@ Sul server, con `sudo`:
 
 Le operazioni fatte da qui finiscono nel registro attività come **Sistema**.
 
-## 12. Situazioni di emergenza
+## 13. Situazioni di emergenza
 **Un utente ha perso il telefono e i codici di recupero.**
 Verifica che sia davvero lui, poi **Utenti → l'utente → Reimposta 2FA**, con un motivo.
 
@@ -232,7 +262,7 @@ Poi, se non ti serve più, elimina l'account `soccorso` o toglili il ruolo. Cons
 **L'app non risponde.**
 Sul server: `sudo spuntino doctor`, `systemctl status spuntino`, `journalctl -u spuntino -n 100`. Altri casi in [installazione.md](installazione.md#9-problemi-comuni).
 
-## 13. Controlli periodici consigliati
+## 14. Controlli periodici consigliati
 - **Ogni settimana:** il Riepilogo non mostra avvisi sui backup; gli utenti senza 2FA sono quelli che ti aspetti.
 - **Ogni mese:** dai un'occhiata al Registro attività; scarica un backup e conservalo fuori casa; installa gli aggiornamenti di Spuntino.
 - **Due volte l'anno:** prova di ripristino su una macchina di prova; controlla che `APP_SECRET_KEY` salvata nel password manager sia ancora quella giusta (confrontala con `/etc/spuntino/app.env`).

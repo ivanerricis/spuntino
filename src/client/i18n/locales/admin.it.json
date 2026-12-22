@@ -139,7 +139,8 @@
         "maps": "Mappe",
         "places": "Consultazioni",
         "backup": "Backup",
-        "update": "Aggiornamenti"
+        "update": "Aggiornamenti",
+        "overture": "Locali in più"
       },
       "result": {
         "ok": "Riuscito",
@@ -210,6 +211,10 @@
           "completed": "Aggiornamento concluso",
           "failed": "Aggiornamento non riuscito",
           "settings_changed": "Programmazione degli aggiornamenti cambiata"
+        },
+        "overture": {
+          "regions_changed": "Regioni dei locali in più cambiate",
+          "refresh_requested": "Aggiornamento dei locali in più richiesto"
         }
       }
     },
@@ -415,6 +420,63 @@
       "scheduleNeedsRunner": "Funziona quando l’aggiornamento dal pannello è installato.",
       "nextRun": "Prossimo controllo: {{date}}",
       "saved": "Programmazione salvata"
+    },
+    "overture": {
+      "title": "Locali in più",
+      "intro": "Aggiunge i locali che OpenStreetMap non conosce, presi da Overture Maps (dati Meta). Spuntino li scarica ogni mese per le regioni che scegli.",
+      "regionsLegend": "Regioni da includere",
+      "listLabel": "Stato delle regioni",
+      "saved": "Regioni salvate",
+      "refresh": "Aggiorna ora",
+      "save": "Salva le regioni",
+      "refreshStarted": "Aggiornamento avviato",
+      "summaryWorking_one": "Sto scaricando {{count}} regione…",
+      "summaryWorking_other": "Sto scaricando {{count}} regioni…",
+      "summaryFailed_one": "{{count}} regione non è riuscita.",
+      "summaryFailed_other": "{{count}} regioni non sono riuscite.",
+      "summaryOk": "Tutte le regioni sono aggiornate.",
+      "summaryOff": "Nessuna regione scelta: i locali in più sono spenti.",
+      "latest": "Dati più recenti disponibili: {{date}}",
+      "venues_one": "{{formatted}} locale",
+      "venues_other": "{{formatted}} locali",
+      "dataOf": "dati del {{date}}",
+      "status": {
+        "pending": "In attesa",
+        "importing": "In download",
+        "ok": "Aggiornata",
+        "failed": "Non riuscita"
+      },
+      "errors": {
+        "network": "Non riesco a raggiungere GitHub. Riprova più tardi.",
+        "not_found": "I dati di questa regione non sono ancora stati pubblicati.",
+        "checksum": "Il file scaricato è danneggiato.",
+        "format": "Il file non ha il formato atteso.",
+        "too_large": "Il file è troppo grande.",
+        "unknown": "Qualcosa è andato storto."
+      },
+      "attribution": "Dati © OpenStreetMap contributors, Overture Maps Foundation. Licenze CDLA-Permissive-2.0, Apache-2.0, CC0.",
+      "regions": {
+        "IT-65": "Abruzzo",
+        "IT-77": "Basilicata",
+        "IT-78": "Calabria",
+        "IT-72": "Campania",
+        "IT-45": "Emilia-Romagna",
+        "IT-36": "Friuli-Venezia Giulia",
+        "IT-62": "Lazio",
+        "IT-42": "Liguria",
+        "IT-25": "Lombardia",
+        "IT-57": "Marche",
+        "IT-67": "Molise",
+        "IT-21": "Piemonte",
+        "IT-75": "Puglia",
+        "IT-88": "Sardegna",
+        "IT-82": "Sicilia",
+        "IT-52": "Toscana",
+        "IT-32": "Trentino-Alto Adige",
+        "IT-55": "Umbria",
+        "IT-23": "Valle d'Aosta",
+        "IT-34": "Veneto"
+      }
     }
   },
   "account": {

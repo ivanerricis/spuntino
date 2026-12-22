@@ -57,6 +57,13 @@
       "when": 1797505452416,
       "tag": "0007_update_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797925461433,
+      "tag": "0008_overture",
+      "breakpoints": true
     }
   ]
 }

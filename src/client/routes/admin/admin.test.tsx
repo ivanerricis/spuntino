@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AdminSummary, AdminUserDto, AuditEntryDto, MapSettingsDto } from '@shared/admin';
 import type { Me } from '@shared/auth';
+import type { OvertureRegionDto, OvertureStatusDto } from '@shared/overture';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app';
 import { initI18n } from '../../i18n';
@@ -330,5 +331,122 @@ describe('admin pages', () => {
         geocodingEnabled: false,
       }),
     );
+  });
+
+  describe('overture card', () => {
+    const MAPS = {
+      tileUrl: 'https://tiles.example/{z}/{x}/{y}.png',
+      attribution: 'x',
+      geocoderUrl: 'https://geo.example',
+      suggestUrl: '',
+      geocodingEnabled: true,
+    };
+    const region = (over: Partial<OvertureRegionDto>): OvertureRegionDto => ({
+      code: 'IT-62',
+      status: 'ok',
+      release: '2026-12-16.0',
+      count: 12345,
+      importedAt: now,
+      errorCode: null,
+      ...over,
+    });
+    const status = (regions: OvertureRegionDto[]): OvertureStatusDto => ({
+      regions,
+      latestRelease: '2026-12-16.0',
+      checkedAt: now,
+    });
+    const PAGE = '/impostazioni/amministrazione/mappe';
+    const base = { 'GET /api/admin/settings/maps': () => json(MAPS) };
+
+    it('shows statuses, venues, data date and the reason of a failure', async () => {
+      open(PAGE, {
+        ...base,
+        'GET /api/admin/overture': () =>
+          json(
+            status([
+              region({}),
+              region({ code: 'IT-25', status: 'failed', errorCode: 'checksum', release: null, count: 0 }),
+              region({ code: 'IT-52', status: 'pending', release: null, count: 0 }),
+            ]),
+          ),
+      });
+      const list = await screen.findByRole('list', { name: 'Stato delle regioni' });
+      const [lazio, lombardia, toscana] = within(list).getAllByRole('listitem');
+      expect(lazio).toHaveTextContent('Lazio');
+      expect(lazio).toHaveTextContent('Aggiornata');
+      expect(lazio).toHaveTextContent('12.345 locali');
+      expect(lazio).toHaveTextContent('16 dicembre 2026');
+      expect(lombardia).toHaveTextContent('Non riuscita');
+      expect(lombardia).toHaveTextContent('Il file scaricato è danneggiato.');
+      expect(toscana).toHaveTextContent('In attesa');
+      expect(screen.getByRole('checkbox', { name: 'Lazio' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Veneto' })).not.toBeChecked();
+      expect(screen.getByText(/Overture Maps Foundation/)).toBeInTheDocument();
+      const card = within(screen.getByRole('region', { name: 'Locali in più' }));
+      expect(card.getByRole('status')).toHaveTextContent('Sto scaricando 1 regione');
+    });
+
+    it('saves the picked regions after re-authentication, and refreshes', async () => {
+      let first = true;
+      let current = status([region({})]);
+      const fetchMock = open(PAGE, {
+        ...base,
+        'GET /api/admin/overture': () => json(current),
+        'PUT /api/admin/overture/regions': () => {
+          if (first) {
+            first = false;
+            return err(403, 'auth.reauth_required');
+          }
+          current = status([region({}), region({ code: 'IT-34', status: 'ok', count: 7 })]);
+          return json(current);
+        },
+        'POST /api/admin/overture/refresh': () => json(current),
+        'POST /api/auth/reauth': () => json(ADMIN),
+      });
+      const card = () => within(screen.getByRole('region', { name: 'Locali in più' }));
+      const save = () => card().getByRole('button', { name: 'Salva le regioni' });
+      await screen.findByRole('list', { name: 'Stato delle regioni' });
+      expect(save()).toBeDisabled();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Veneto' }));
+      expect(screen.getByRole('button', { name: 'Aggiorna ora' })).toBeDisabled();
+      await userEvent.click(save());
+      const reauth = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+      await userEvent.type(within(reauth).getByLabelText('Password'), 'la mia password lunga');
+      await userEvent.type(within(reauth).getAllByRole('textbox')[0]!, '123456');
+      await userEvent.click(within(reauth).getByRole('button', { name: 'Conferma' }));
+      await waitFor(() =>
+        expect(bodyOf(fetchMock, 'PUT /api/admin/overture/regions')).toEqual({ regions: ['IT-62', 'IT-34'] }),
+      );
+      expect(await screen.findByText('Regioni salvate')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Aggiorna ora' }));
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.some(([u, i]) => u === '/api/admin/overture/refresh' && i?.method === 'POST')).toBe(
+          true,
+        ),
+      );
+      expect(await screen.findByText('Aggiornamento avviato')).toBeInTheDocument();
+    });
+
+    it('polls every 3 seconds while a region is busy, then stops', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        let calls = 0;
+        const fetchMock = open(PAGE, {
+          ...base,
+          'GET /api/admin/overture': () =>
+            json(status([region(++calls === 1 ? { status: 'importing', release: null, count: 0 } : {})])),
+        });
+        const hits = () => fetchMock.mock.calls.filter(([u]) => u === '/api/admin/overture').length;
+        expect(await screen.findByText('In download')).toBeInTheDocument();
+        expect(hits()).toBe(1);
+        await vi.advanceTimersByTimeAsync(3100);
+        expect(await screen.findByText('Aggiornata')).toBeInTheDocument();
+        expect(hits()).toBe(2);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(hits()).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

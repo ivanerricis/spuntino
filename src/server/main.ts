@@ -7,6 +7,8 @@ import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
 import { createLogger } from './logger';
 import { startMaintenance } from './maintenance';
+import { startOvertureScheduler } from './overture/scheduler';
+import { OvertureService } from './overture/service';
 import { startUpdateScheduler, UpdateService } from './updater';
 import { UpdateChecker } from './updates';
 import { APP_VERSION } from './version';
@@ -38,6 +40,7 @@ async function start() {
     logger.warn('DATABASE_URL non impostata: avvio senza database (solo sviluppo)');
   }
 
+  const overture = database ? new OvertureService({ db: database.db, logger, repo: config.updateRepo }) : undefined;
   const backup =
     database && config.DATABASE_URL && config.APP_SECRET_KEY
       ? new BackupService({
@@ -49,6 +52,7 @@ async function start() {
           uploadsDir: config.uploadsDir,
           dockerContainer: config.PG_TOOLS_DOCKER,
           smbDockerContainer: config.SMB_TOOLS_DOCKER,
+          ...(overture ? { overture } : {}),
         })
       : undefined;
 
@@ -72,6 +76,7 @@ async function start() {
     ...(backup ? { backup } : {}),
     ...(updates ? { updates } : {}),
     ...(updater ? { updater } : {}),
+    ...(overture ? { overture } : {}),
     ...(database ? { db: database.db } : {}),
     readinessChecks: database ? { database: database.ping } : {},
   });
@@ -89,6 +94,8 @@ async function start() {
   const stopBackups = backup ? startBackupScheduler(backup, logger) : () => {};
   // Update from the admin panel: reports finished runs and, at the scheduled time, asks for a newer release.
   const stopUpdater = updater ? startUpdateScheduler(updater, logger) : () => {};
+  // Extra venues from Overture Maps: looks for a new monthly release once a day and imports the picked regions.
+  const stopOverture = overture ? startOvertureScheduler(overture, logger) : () => {};
 
   const server = serve({ fetch: app.fetch, hostname: config.HOST, port: config.PORT }, (info) => {
     logger.info(
@@ -102,6 +109,7 @@ async function start() {
     stopMaintenance();
     stopBackups();
     stopUpdater();
+    stopOverture();
     stopUpdates();
     server.close(() => {
       void (database?.close() ?? Promise.resolve()).finally(() => process.exit(0));

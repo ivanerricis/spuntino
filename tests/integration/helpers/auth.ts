@@ -13,6 +13,7 @@ import { totpCode } from '../../../src/server/auth/totp';
 import { loadConfig } from '../../../src/server/config';
 import type { Database } from '../../../src/server/db/client';
 import { users } from '../../../src/server/db/schema';
+import type { OvertureService } from '../../../src/server/overture/service';
 import { createLogger } from '../../../src/server/logger';
 
 export const SECRET_KEY = randomBytes(32).toString('base64');
@@ -44,7 +45,12 @@ export interface TestApp {
 
 export function makeTestApp(
   db: Database,
-  opts: { env?: Record<string, string>; hibpFetch?: FetchLike | null; geocodeFetch?: FetchLike } = {},
+  opts: {
+    env?: Record<string, string>;
+    hibpFetch?: FetchLike | null;
+    geocodeFetch?: FetchLike;
+    overture?: OvertureService;
+  } = {},
 ): TestApp {
   const staticDir = mkdtempSync(path.join(tmpdir(), 'spuntino-static-'));
   writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><title>t</title>');
@@ -71,6 +77,7 @@ export function makeTestApp(
     now: clock.now,
     hibpFetch: opts.hibpFetch ?? null,
     ...(opts.geocodeFetch ? { geocodeFetch: opts.geocodeFetch } : {}),
+    ...(opts.overture ? { overture: opts.overture } : {}),
   });
   const agent = (o: { ip?: string } = {}) => new Agent(app, config.origin, clock, o.ip);
   return { app, db, clock, config, logLines, agent };

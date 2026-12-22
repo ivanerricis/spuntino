@@ -47,6 +47,14 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 | `backup_runs` | Cronologia: tipo (manuale, pianificato, prima del ripristino, prima dell'aggiornamento), esito, file, dimensione, SHA-256, versioni, errore classificato | |
 | `app_settings` | Riga unica: server delle tile e del geocoding, controllo aggiornamenti, ultima release vista, modalità manutenzione | Il **dominio non sta qui**: solo in env |
 
+### Locali in più (Overture)
+Dalla migrazione `0008_overture`.
+
+| Tabella | Contenuto | Note |
+|---|---|---|
+| `overture_places` | ID GERS di Overture, regione, nome, tipo, cucina, coordinate, indirizzo, città, CAP, testo di ricerca | Dati comuni a tutti, senza proprietario. Indice GIN trigram su `search_text` e indice su `region`. **I dati non entrano nei backup**: si riscaricano. Una regione come la Campania pesa pochi MB |
+| `overture_regions` | Regione, release Overture, numero di locali, data dell'importazione, stato (`pending`/`importing`/`ok`/`failed`), codice dell'errore | Le regioni scelte dall'admin. Questa tabella entra nel backup: dopo un ripristino il server riscarica da sola le regioni scelte |
+
 ## Cancellazioni
 - **Luogo:** finisce nel **cestino** (`deleted_at`) e si può recuperare per 30 giorni. Poi un job giornaliero lo cancella definitivamente, insieme alle sue foto.
 - **Account:** cancellato definitivamente 30 giorni dopo la richiesta. Si cancellano a cascata sessioni, 2FA, preferenze, badge, luoghi, foto e sottocategorie personali. L'audit log resta, con l'ID pseudonimo, fino alla scadenza dei 90 giorni.
