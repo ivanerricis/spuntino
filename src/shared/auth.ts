@@ -45,7 +45,20 @@ export const recoveryCodeSchema = z
   .pipe(z.string().regex(/^[A-Z0-9]{10}$/, 'auth.errors.recovery_format'));
 
 // ─── Requests ───────────────────────────────────────────────────────────────
-export const loginRequest = z.strictObject({ username: z.string().min(1).max(64), password: currentPasswordSchema });
+/** Email addresses: NFKC, trimmed, lowercase; at most 254 characters. */
+export const EMAIL_MAX = 254;
+export function normalizeEmail(raw: string): string {
+  return raw.normalize('NFKC').trim().toLowerCase();
+}
+export const emailSchema = z
+  .string()
+  .transform(normalizeEmail)
+  .pipe(z.email('auth.errors.email_format').max(EMAIL_MAX, 'auth.errors.email_format'));
+/** What the login and "password dimenticata" forms accept: a username, or an email when it contains "@". */
+export const identifierSchema = z.string().trim().min(1, 'auth.errors.required').max(EMAIL_MAX);
+export const isEmailIdentifier = (identifier: string): boolean => identifier.includes('@');
+
+export const loginRequest = z.strictObject({ identifier: identifierSchema, password: currentPasswordSchema });
 /** Second step of login: exactly one of code / recoveryCode. */
 export const twoFactorRequest = z.union([
   z.strictObject({ code: totpCodeSchema }),
@@ -63,19 +76,45 @@ export const ACCOUNT_LOCALES = ['it', 'en'] as const;
 export type AccountLocale = (typeof ACCOUNT_LOCALES)[number];
 export const localeRequest = z.strictObject({ locale: z.enum(ACCOUNT_LOCALES) });
 
+/**
+ * POST /api/auth/email: the add_email step and the profile. With SMTP configured the address waits as
+ * pendingEmail until its link is opened; without SMTP it is saved at once, unverified. From the profile
+ * (an email already set) the session must be elevated (re-authentication).
+ */
+export const addEmailRequest = z.strictObject({ email: emailSchema });
+/** POST /api/auth/forgot-password (public): always 200, same body, whether or not the account exists. */
+export const forgotPasswordRequest = z.strictObject({ identifier: identifierSchema });
+/** Tokens travel in the request body (the link carries them in the URL hash, never in a path or query). */
+export const emailTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, 'auth.errors.token_invalid');
+/** POST /api/auth/reset-password (public): sets the password, signs out everywhere; 2FA is still asked at login. */
+export const resetPasswordRequest = z.strictObject({ token: emailTokenSchema, newPassword: newPasswordSchema });
+/** POST /api/auth/verify-email (public): confirms the pending address. */
+export const verifyEmailRequest = z.strictObject({ token: emailTokenSchema });
+
 export type LoginRequest = z.input<typeof loginRequest>;
 export type TwoFactorRequest = z.input<typeof twoFactorRequest>;
 export type ChangePasswordRequest = z.input<typeof changePasswordRequest>;
 export type ReauthRequest = z.input<typeof reauthRequest>;
 export type ConfirmTotpRequest = z.input<typeof confirmTotpRequest>;
 export type LocaleRequest = z.input<typeof localeRequest>;
+export type AddEmailRequest = z.input<typeof addEmailRequest>;
+export type ForgotPasswordRequest = z.input<typeof forgotPasswordRequest>;
+export type ResetPasswordRequest = z.input<typeof resetPasswordRequest>;
+export type VerifyEmailRequest = z.input<typeof verifyEmailRequest>;
+
+/** Lifetimes of the links sent by email. */
+export const VERIFY_EMAIL_TTL_HOURS = 24;
+export const RESET_PASSWORD_TTL_MINUTES = 30;
+/** Client pages opened from the emails; the token follows in the hash: /reimposta-password#token=… */
+export const RESET_PASSWORD_PATH = '/reimposta-password';
+export const VERIFY_EMAIL_PATH = '/conferma-email';
 
 // ─── Responses ──────────────────────────────────────────────────────────────
 /**
  * What the signed-in client must do next. The server enforces it: until it is 'done',
  * every other authenticated route answers 403 { code: 'auth.step_required' }.
  */
-export type AuthStep = 'totp' | 'change_password' | 'setup_2fa' | 'done';
+export type AuthStep = 'totp' | 'change_password' | 'add_email' | 'setup_2fa' | 'done';
 
 export interface Me {
   id: string;
@@ -92,6 +131,26 @@ export interface Me {
   /** Optional profile name, shown instead of the username when set. */
   displayName: string | null;
   avatar: AvatarDto;
+  /** Confirmed (or, without SMTP, saved) address; null until one is set. */
+  email: string | null;
+  emailVerified: boolean;
+  /** New address waiting for its confirmation link (the old one keeps working meanwhile). */
+  pendingEmail: string | null;
+  /** SMTP is configured: confirmation links and "password dimenticata" work. */
+  emailEnabled: boolean;
+}
+
+/** GET /api/auth/config (public): what the sign-in page may offer before anyone is signed in. */
+export interface PublicAuthConfig {
+  /** Show "Password dimenticata?" with the email link (SMTP configured). */
+  passwordResetByEmail: boolean;
+}
+
+/** POST /api/auth/email and POST /api/auth/email/resend */
+export interface AddEmailResponse {
+  /** 'sent': a link went to the address (pendingEmail); 'saved': no SMTP, the address is saved unverified. */
+  outcome: 'sent' | 'saved';
+  me: Me;
 }
 
 /** POST /api/auth/login, POST /api/auth/2fa, POST /api/auth/password → the session state. */

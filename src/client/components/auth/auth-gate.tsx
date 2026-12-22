@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { OfflineArt, ServerDownArt } from '@/components/illustrations';
 import { ServerUpdatingScreen } from '@/components/server-update';
 import { SpuntinoLoader } from '@/components/spuntino-loader';
 import { Button } from '@/components/ui/button';
+import { RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH } from '@shared/auth';
 import { useMe } from '@/lib/auth';
 import { useOnline } from '@/lib/pwa';
 import { useServerUpdateNotice } from '@/lib/server-update';
+import { AddEmailStep } from '@/routes/auth/add-email';
 import { ChangePasswordStep, SetupTwoFactorStep } from '@/routes/auth/first-access';
+import { ForgotPasswordPage } from '@/routes/auth/forgot-password';
+import { ResetPasswordPage } from '@/routes/auth/reset-password';
+import { VerifyEmailPage } from '@/routes/auth/verify-email';
 import { LoginPage } from '@/routes/auth/login';
 import { TwoFactorPage } from '@/routes/auth/two-factor';
 import { WelcomeStep } from '@/routes/auth/welcome';
@@ -17,6 +22,7 @@ import { WelcomeStep } from '@/routes/auth/welcome';
 /**
  * Shows the app only to a fully signed-in user; otherwise the screen of the current step.
  * The URL stays as it is, so after signing in the user lands where they wanted to go.
+ * The pages reached from emails (and "password dimenticata") are public: signed in or not.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -24,11 +30,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const online = useOnline();
   const [notice, setNotice] = useState<string>();
   const navigate = useNavigate();
+  const path = useLocation().pathname.replace(/\/+$/, '');
   const reminded = useRef(false);
   // First access seen in this visit (new password / 2FA setup): when it ends, offer the welcome step once.
   const [welcome, setWelcome] = useState<'no' | 'pending' | 'done'>('no');
   const step = me.data?.step;
   if (welcome === 'no' && (step === 'change_password' || step === 'setup_2fa')) setWelcome('pending');
+
+  // A sign-in screen message is old news once someone is in.
+  if (step === 'done' && notice) setNotice(undefined);
 
   // The account language applies on every device (also when the session was already open).
   const locale = me.data?.locale;
@@ -60,6 +70,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // An announced update in progress: say so, instead of "server unreachable" or a stale page.
   const serverUpdating = useServerUpdateNotice();
   if (serverUpdating) return <ServerUpdatingScreen />;
+
+  // One place for the public pages, before any sign-in state: they keep their token while /me loads.
+  if (path === '/password-dimenticata') return <ForgotPasswordPage />;
+  if (path === RESET_PASSWORD_PATH) return <ResetPasswordPage onDone={setNotice} />;
+  if (path === VERIFY_EMAIL_PATH) return <VerifyEmailPage />;
 
   if (me.isPending) {
     return (
@@ -98,6 +113,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return <TwoFactorPage onExpired={setNotice} />;
     case 'change_password':
       return <ChangePasswordStep me={me.data} />;
+    case 'add_email':
+      return <AddEmailStep me={me.data} />;
     case 'setup_2fa':
       return <SetupTwoFactorStep />;
     default:

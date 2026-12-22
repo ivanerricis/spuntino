@@ -5,6 +5,7 @@ import { TRASH_DAYS } from '@shared/places';
 import { audit, purgeAuditOlderThan } from './audit/audit';
 import { purgeExpiredSessions } from './auth/sessions';
 import { purgeThrottle } from './auth/throttle';
+import { purgeEmailTokens } from './email/tokens';
 import type { Database } from './db/client';
 import { categories, places, users } from './db/schema';
 import { removePlaceFiles, removeUserFiles } from './media/storage';
@@ -21,6 +22,7 @@ export interface MaintenanceResult {
   audit: number;
   places: number;
   users: number;
+  emailTokens: number;
 }
 
 /** Same default as config.uploadsDir, for callers that do not pass it. */
@@ -76,7 +78,8 @@ export async function runMaintenance(
   const auditRemoved = await purgeAuditOlderThan(db, AUDIT_RETENTION_DAYS, now);
   const trashed = await purgeTrashedPlaces(db, uploadsDir, now);
   const purgedUsers = await purgeDeletedUsers(db, uploadsDir, now);
-  return { sessions, throttle, audit: auditRemoved, places: trashed, users: purgedUsers };
+  const emailTokens = await purgeEmailTokens(db, now);
+  return { sessions, throttle, audit: auditRemoved, places: trashed, users: purgedUsers, emailTokens };
 }
 
 /**

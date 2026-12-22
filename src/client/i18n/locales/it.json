@@ -42,7 +42,11 @@
       "totp_format": "Inserisci le 6 cifre del codice.",
       "recovery_format": "Il codice di recupero ha 10 caratteri.",
       "invalid": "Valore non valido.",
-      "password_rules": "Non rispetta ancora tutti i requisiti."
+      "password_rules": "Non rispetta ancora tutti i requisiti.",
+      "email_format": "Scrivi un indirizzo email valido.",
+      "email_taken": "Email già usata da un altro account.",
+      "token_invalid": "Il link non è valido.",
+      "token_expired": "Il link è scaduto."
     },
     "ui": {
       "loginTitle": "Bentornato!",
@@ -148,7 +152,56 @@
       "ruleServer": "non essere facile da indovinare né essere già comparsa in una fuga di dati: lo controlliamo quando salvi",
       "ruleTip": "Consiglio: una frase di parole a caso è facile da ricordare e difficile da indovinare. Spazi, accenti ed emoji vanno bene.",
       "ruleMet": "fatto",
-      "ruleNotMet": "non ancora"
+      "ruleNotMet": "non ancora",
+      "identifier": "Nome utente o email",
+      "forgotLink": "Password dimenticata?"
+    },
+    "recovery": {
+      "forgotTitle": "Password dimenticata?",
+      "forgotIntro": "Scrivi il tuo nome utente o la tua email: ti mandiamo un link per sceglierne una nuova.",
+      "send": "Mandami il link",
+      "sent": "Se esiste un account con questi dati e un'email confermata, ti abbiamo mandato un link. Controlla anche lo spam.",
+      "resetTitle": "Scegli una nuova password",
+      "resetIntro": "Dopo averla salvata accedi di nuovo su tutti i dispositivi.",
+      "repeat": "Ripeti la nuova password",
+      "mismatch": "Le due password non sono uguali.",
+      "done": "Password cambiata. Ora accedi.",
+      "invalidTitle": "Link non più valido",
+      "invalidText": "Il link è scaduto, già usato o incompleto. Chiedine uno nuovo.",
+      "askNew": "Chiedi un nuovo link"
+    },
+    "email": {
+      "addTitle": "Aggiungi la tua email",
+      "addIntro": "Serve per recuperare la password se la dimentichi.",
+      "label": "Email",
+      "submit": "Aggiungi email",
+      "sentTo": "Ti abbiamo mandato un link a {{email}}. Aprilo per confermare.",
+      "resend": "Rimanda il link",
+      "resendIn": "Rimanda il link (tra {{count}} s)",
+      "resent": "Link rimandato.",
+      "wrong": "Ho sbagliato indirizzo",
+      "saved": "Email salvata.",
+      "section": "Email",
+      "none": "Nessuna email.",
+      "change": "Cambia email",
+      "banner": "Conferma la tua email: ti abbiamo mandato un link a {{email}}.",
+      "dismiss": "Chiudi l'avviso sull'email",
+      "state": {
+        "pending": "Da confermare",
+        "confirmed": "Confermata",
+        "unconfirmed": "Non confermata"
+      },
+      "verifyTitle": "Conferma email",
+      "verifying": "Controllo il link…",
+      "okTitle": "Email confermata",
+      "okText": "Fatto: ora puoi usarla per accedere e per recuperare la password.",
+      "invalidTitle": "Link non valido",
+      "invalidText": "Il link è incompleto o già usato. Puoi chiederne uno nuovo dal tuo profilo.",
+      "expiredTitle": "Link scaduto",
+      "expiredText": "Entra in Spuntino e dal tuo profilo tocca «Rimanda il link».",
+      "takenTitle": "Email già in uso",
+      "takenText": "Questo indirizzo è già di un altro account. Scegline un altro dal tuo profilo.",
+      "toApp": "Vai a Spuntino"
     }
   },
   "status": {

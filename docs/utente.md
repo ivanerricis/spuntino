@@ -17,7 +17,7 @@ Spuntino è un'app per salvare i posti da provare e quelli già provati: ristora
 12. [Domande frequenti](#12-domande-frequenti)
 
 ## 1. Il primo accesso
-Non c'è una registrazione pubblica: l'account lo crea un amministratore, che ti dà il **nome utente** e una **password temporanea**.
+Non c'è una registrazione pubblica: l'account lo crea un amministratore, che ti dà il **nome utente** e una **password temporanea**. Serve anche un tuo indirizzo email.
 
 1. Apri l'indirizzo di Spuntino che ti ha dato l'amministratore e accedi.
 2. Scegli la lingua (italiano o inglese).
@@ -27,8 +27,9 @@ Non c'è una registrazione pubblica: l'account lo crea un amministratore, che ti
    - non è facile da indovinare e non è già comparsa in una fuga di dati (lo controlliamo quando salvi).
 
    Consiglio: una frase di parole a caso è facile da ricordare e difficile da indovinare. Spazi, accenti ed emoji vanno bene. Un gestore di password è ancora meglio.
-4. Attiva la verifica in due passaggi (vedi sotto). Per gli utenti normali è consigliata; per gli amministratori è obbligatoria.
-5. Se vuoi, scegli un'immagine del profilo. Puoi saltare questo passo.
+4. **Aggiungi la tua email.** È obbligatoria e il passo non si può saltare. L'indirizzo è tuo soltanto: due account non possono usare lo stesso. Se l'amministratore ha attivato l'invio delle email, ricevi un link di conferma, valido 24 ore: aprilo per confermare l'indirizzo. Puoi entrare subito nell'app, ma finché non lo confermi l'indirizzo non vale né per accedere né per reimpostare la password; se il link non arriva, dal profilo puoi farlo rimandare o cambiare indirizzo. Se l'invio non è attivo, l'indirizzo viene salvato senza conferma e puoi già usarlo per accedere; per la password dimenticata, invece, resta da chiedere all'amministratore. Questo passo compare al prossimo accesso anche a chi usava già Spuntino.
+5. Attiva la verifica in due passaggi (vedi sotto). Per gli utenti normali è consigliata; per gli amministratori è obbligatoria.
+6. Se vuoi, scegli un'immagine del profilo. Puoi saltare questo passo.
 
 ## 2. La verifica in due passaggi
 Con la verifica in due passaggi (2FA), per entrare servono la password **e** un codice a 6 cifre dal telefono, che cambia ogni 30 secondi. Chi scopre la tua password non può entrare comunque.
@@ -45,11 +46,16 @@ Con la verifica in due passaggi (2FA), per entrare servono la password **e** un 
 Se finisci i codici, o pensi che qualcuno li abbia visti, creane di nuovi da **Impostazioni → Sicurezza → 2FA → Nuovi codici di recupero**: quelli vecchi smettono di funzionare.
 
 ## 3. Accedere di nuovo
-- Scrivi nome utente e password. Se hai la 2FA, scrivi il codice dell'app: si invia da solo appena è completo.
+- Scrivi nome utente **o email** e password. Se hai la 2FA, scrivi il codice dell'app: si invia da solo appena è completo.
 - **Non hai il telefono?** Tocca **Usa un codice di recupero** e scrivine uno dei tuoi.
 - **Quanto resti dentro:** la sessione dura 14 giorni dall'ultimo uso, e al massimo 30 giorni. Poi ti chiediamo di accedere di nuovo.
 - **Troppi tentativi:** dopo 5 tentativi sbagliati in 10 minuti l'accesso si blocca per qualche minuto. Il messaggio ti dice quanto aspettare.
-- **Password dimenticata:** chiedi all'amministratore di reimpostarla. Riceverai una nuova password temporanea.
+- **Password dimenticata, con le email attive:**
+  1. tocca **Password dimenticata?** nella pagina di accesso;
+  2. scrivi il nome utente o l'email. Il messaggio è sempre lo stesso, che l'account esista o no;
+  3. apri il link che ricevi: vale **30 minuti** e **una volta sola**. Una nuova richiesta annulla il link precedente;
+  4. scegli la nuova password. Tutti i tuoi dispositivi vengono scollegati. Se hai la 2FA, al prossimo accesso ti chiediamo comunque il codice.
+- **Password dimenticata, senza email attive** (o senza un indirizzo confermato): chiedi all'amministratore di reimpostarla. Riceverai una nuova password temporanea.
 
 Alcune operazioni delicate (per esempio disattivare la 2FA o eliminare l'account) chiedono di confermare di nuovo password e codice. La conferma vale 10 minuti.
 
@@ -103,7 +109,7 @@ Un luogo eliminato finisce nel **cestino** per **30 giorni**: da lì puoi ripris
 Il cestino è in **Impostazioni → Cestino**.
 
 ## 8. Profilo e aspetto
-**Profilo:** immagine (un'illustrazione, una tua foto ritagliata a quadrato, oppure le iniziali), nome da mostrare, nome e cognome, città di casa (la proponiamo quando aggiungi un luogo). È tutto facoltativo, e lo vedete solo tu e gli amministratori. Qui trovi anche qualche statistica sui tuoi luoghi.
+**Profilo:** immagine (un'illustrazione, una tua foto ritagliata a quadrato, oppure le iniziali), nome da mostrare, nome e cognome, città di casa (la proponiamo quando aggiungi un luogo). Questi dati sono tutti facoltativi, e li vedete solo tu e gli amministratori. Qui trovi anche qualche statistica sui tuoi luoghi.
 
 **Impostazioni → Aspetto** (le scelte restano su questo dispositivo):
 - **temi pronti** (Classico, Trattoria, Gelateria, Orto, Enoteca, Notte): un tocco cambia fondo, colore principale e forma del voto;
@@ -121,11 +127,13 @@ In **Impostazioni → Sicurezza** trovi:
 - **Password:** cambiarla. Gli altri dispositivi vengono scollegati;
 - **Dispositivi collegati:** dove sei entrato e quando hai usato Spuntino l'ultima volta. Puoi chiudere una sessione oppure **Esci da tutti gli altri dispositivi**.
 
+**L'email** si cambia dal tuo profilo: ti chiediamo di confermare di nuovo password e codice. Con le email attive il nuovo indirizzo vale solo dopo che hai aperto il link di conferma; nel frattempo continua a funzionare quello vecchio.
+
 Se vedi un dispositivo che non riconosci, chiudi la sessione e cambia subito la password.
 
 ## 10. I tuoi dati
 In **Impostazioni → Il tuo account**:
-- **Esporta i miei dati:** scarichi un file JSON con profilo, luoghi, visite (con voti, recensioni e spese) e categorie.
+- **Esporta i miei dati:** scarichi un file JSON con profilo, email, luoghi, visite (con voti, recensioni e spese) e categorie.
 - **Elimina il mio account:** esci subito da tutti i dispositivi. Dopo 30 giorni l'account viene cancellato con luoghi, visite, foto e scontrini. Per annullare prima, chiedi a un amministratore.
 
 Gli amministratori non possono leggere la tua password: è salvata solo in forma non reversibile.
@@ -149,7 +157,10 @@ Quasi sempre l'orologio del telefono è sbagliato di qualche minuto. Attiva data
 Accedi con un codice di recupero, poi disattiva e riattiva la 2FA dal nuovo telefono. Se non hai più nemmeno i codici di recupero, chiedi all'amministratore di reimpostare la tua 2FA: al prossimo accesso la configurerai di nuovo.
 
 **"Troppi tentativi. Riprova tra qualche minuto."**
-Dopo 5 tentativi sbagliati l'accesso si blocca per circa 10 minuti. Aspetta e riprova con calma. Se non ricordi la password, chiedi all'amministratore.
+Dopo 5 tentativi sbagliati l'accesso si blocca per circa 10 minuti. Aspetta e riprova con calma. Se non ricordi la password, usa **Password dimenticata?** oppure chiedi all'amministratore.
+
+**Non mi arriva l'email.**
+Controlla la cartella dello spam e che l'indirizzo sia scritto giusto. Il link per la password arriva solo a un indirizzo confermato. Se non arriva ancora, chiedi all'amministratore.
 
 **Il mio account è disattivato.**
 Lo può riattivare solo un amministratore.

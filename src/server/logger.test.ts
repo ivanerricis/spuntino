@@ -22,6 +22,9 @@ describe('logger redaction', () => {
         body: { totp: '123456', totpCode: '999111', recoveryCode: 'ABCD-EFGH', smbPassword: 'nas-pass' },
         req: { headers: { cookie: '__Host-session=abc', authorization: 'Bearer xyz' } },
         token: 'tok-123',
+        pass: 'smtp-top',
+        auth: { pass: 'smtp-auth' },
+        options: { auth: { pass: 'smtp-nested' } },
       },
       'test',
     );
@@ -34,6 +37,9 @@ describe('logger redaction', () => {
       '__Host-session=abc',
       'Bearer xyz',
       'tok-123',
+      'smtp-top',
+      'smtp-auth',
+      'smtp-nested',
     ]) {
       expect(out).not.toContain(secret);
     }

@@ -6,8 +6,10 @@ import { z } from 'zod';
 import {
   changePasswordRequest,
   confirmTotpRequest,
+  isEmailIdentifier,
   localeRequest,
   loginRequest,
+  normalizeEmail,
   normalizeUsername,
   reauthRequest,
   recoveryCodeSchema,
@@ -21,26 +23,28 @@ import {
 import { audit, type AuditAction } from '../audit/audit';
 import { assertElevated } from '../authz/middleware';
 import { recoveryCodes, sessions, totpCredentials, userPreferences, users } from '../db/schema';
+import type { EmailService } from '../email/service';
+import { invalidateTokens } from '../email/tokens';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
 import { base32Decode, base32Encode, groupBy4 } from './base32';
-import { ELEVATION_MS, MAX_TOTP_ATTEMPTS_PER_CHALLENGE, REMINDER_INTERVAL_MS } from './constants';
+import { ELEVATION_MS, MAX_TOTP_ATTEMPTS_PER_CHALLENGE } from './constants';
 import { clearSessionCookie, readToken, requestInfo, writeSessionCookie, type AuthDeps } from './context';
 import { checkPasswordPolicy } from './password-policy';
 import { hashPassword, needsRehash, verifyDummy, verifyPassword } from './password';
+import { buildMe } from './me';
 import { consumeRecoveryCode, replaceRecoveryCodes } from './recovery-codes';
 import { decrypt, encrypt } from './secret-box';
 import { createSession, deleteOtherSessions, deleteSession, hashToken, loadSession, rotateSession } from './sessions';
 import { firstLock, keys, recordFailure, resetKey } from './throttle';
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp';
 import type { AuthState } from './types';
-import { avatarDto } from '../profile/avatar';
 
 const twoFactorCode = z.strictObject({ code: totpCodeSchema });
 const twoFactorRecovery = z.strictObject({ recoveryCode: recoveryCodeSchema });
 
-export function createAuthRoutes(deps: AuthDeps) {
+export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
   const { db, config, now, secretKey } = deps;
   const r = new Hono<AppEnv>();
 
@@ -53,45 +57,11 @@ export function createAuthRoutes(deps: AuthDeps) {
   async function stateResponse(token: string, reminder = false): Promise<AuthStateResponse> {
     const state = await loadSession(db, token, now());
     if (!state) throw new ApiException(401, 'auth.unauthenticated');
-    return { step: state.step, me: await buildMe(state, reminder) };
+    return { step: state.step, me: await me(state, reminder) };
   }
 
-  async function buildMe(state: AuthState, reminder: boolean): Promise<Me> {
-    const t = now();
-    const { user } = state;
-    let show2faReminder = false;
-    if (
-      reminder &&
-      state.step === 'done' &&
-      user.role === 'user' &&
-      !state.totpConfirmed &&
-      (!user.last2faReminderAt || t.getTime() - user.last2faReminderAt.getTime() > REMINDER_INTERVAL_MS)
-    ) {
-      show2faReminder = true;
-      await db.update(users).set({ last2faReminderAt: t }).where(eq(users.id, user.id));
-    }
-    const until = state.session.elevatedUntil;
-    const [[prefs], [profile]] = await Promise.all([
-      db.select({ locale: userPreferences.locale }).from(userPreferences).where(eq(userPreferences.userId, user.id)),
-      db
-        .select({ displayName: users.displayName, avatarKind: users.avatarKind, avatarKey: users.avatarKey })
-        .from(users)
-        .where(eq(users.id, user.id)),
-    ]);
-    const locale = prefs?.locale === 'it' || prefs?.locale === 'en' ? prefs.locale : null;
-    return {
-      id: user.id,
-      username: user.username,
-      role: user.role,
-      twoFactorEnabled: state.totpConfirmed,
-      show2faReminder,
-      elevatedUntil: until && until > t ? until.toISOString() : null,
-      locale,
-      step: state.step,
-      displayName: profile?.displayName ?? null,
-      avatar: avatarDto(profile?.avatarKind ?? 'initials', profile?.avatarKey ?? null),
-    };
-  }
+  const me = async (state: AuthState, reminder: boolean): Promise<Me> =>
+    buildMe(db, state, { now: now(), reminder, emailEnabled: await mail.enabled() });
 
   async function lockOut(lockKeys: string[], actorId: string | null, prefix: string | null, scope: string) {
     const wait = await firstLock(db, lockKeys, now());
@@ -147,14 +117,20 @@ export function createAuthRoutes(deps: AuthDeps) {
   // ─── POST /login ──────────────────────────────────────────────────────────
   r.post('/login', async (c) => {
     const body = await parseBody(c, loginRequest);
-    const username = normalizeUsername(body.username);
+    const byEmail = isEmailIdentifier(body.identifier);
+    const identifier = byEmail ? normalizeEmail(body.identifier) : normalizeUsername(body.identifier);
     const info = requestInfo(c, config);
-    const userKey = keys.loginUser(username);
+    // A pending (unconfirmed) address is not an identifier: only users.email is matched.
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(byEmail ? users.email : users.username, identifier));
+    // One counter per account, whichever way it is named; unknown identifiers get their own.
+    const userKey = user ? keys.loginUser(user.id) : keys.loginUnknown(identifier);
     const failKeys = info.prefix ? [userKey, keys.loginIp(info.prefix)] : [userKey];
     // Locked requests never reach the password check.
     await lockOut(failKeys, null, info.prefix, 'login');
 
-    const [user] = await db.select().from(users).where(eq(users.username, username));
     // Unknown users cost the same hashing time as wrong passwords.
     let valid = false;
     if (user) valid = await verifyPassword(user.passwordHash, body.password);
@@ -246,7 +222,7 @@ export function createAuthRoutes(deps: AuthDeps) {
     });
     writeSessionCookie(c, config, issued.token, issued.expiresAt, t);
     await db.update(users).set({ lastLoginAt: t }).where(eq(users.id, auth.user.id));
-    await log(c, auth.user.id, 'auth.login', { metadata: { method: 'recovery' in body ? 'recovery' : 'totp' } });
+    await log(c, auth.user.id, 'auth.login', { metadata: { method: 'recoveryCode' in body ? 'recovery' : 'totp' } });
     if ('recoveryCode' in body) await log(c, auth.user.id, 'auth.recovery_code_used');
     return c.json(await stateResponse(issued.token));
   });
@@ -279,6 +255,7 @@ export function createAuthRoutes(deps: AuthDeps) {
       .update(users)
       .set({ passwordHash, mustChangePassword: false, passwordChangedAt: t })
       .where(eq(users.id, user.id));
+    await invalidateTokens(db, user.id, 'reset_password', t);
     const revoked = await deleteOtherSessions(db, user.id, auth.sessionId);
     await resetKey(db, limitKey);
     const issued = await rotateSession(db, auth, {
@@ -294,7 +271,7 @@ export function createAuthRoutes(deps: AuthDeps) {
   });
 
   // ─── GET /me, POST /logout, POST /logout-others ───────────────────────────
-  r.get('/me', async (c) => c.json(await buildMe(need(c.get('auth')), true)));
+  r.get('/me', async (c) => c.json(await me(need(c.get('auth')), true)));
 
   // Reachable at every step: the first access starts by choosing the language.
   r.put('/locale', async (c) => {
@@ -352,7 +329,7 @@ export function createAuthRoutes(deps: AuthDeps) {
     writeSessionCookie(c, config, issued.token, issued.expiresAt, t);
     await log(c, user.id, 'auth.reauth');
     const state = await loadSession(db, issued.token, t);
-    return c.json(await buildMe(need(state), false));
+    return c.json(await me(need(state), false));
   });
 
   // ─── 2FA management ───────────────────────────────────────────────────────

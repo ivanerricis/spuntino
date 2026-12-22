@@ -73,6 +73,8 @@ async function prepareDatabase() {
     await db.insert(users).values({
       id,
       username: `stress${u}`,
+      email: `stress${u}@example.test`,
+      emailVerifiedAt: new Date(),
       passwordHash: hash,
       role: u === 0 ? 'admin' : 'user',
       mustChangePassword: false,
@@ -182,7 +184,7 @@ async function json(path: string, body: unknown, session?: Session, method = 'PO
   });
 }
 async function login(username: string, secret?: Buffer): Promise<Session> {
-  const res = await json('/api/auth/login', { username, password: PASSWORD });
+  const res = await json('/api/auth/login', { identifier: username, password: PASSWORD });
   const cookie = res.headers.get('set-cookie')!.split(';')[0]!;
   const session = { cookie };
   if (secret) {
@@ -329,7 +331,7 @@ async function main() {
       [
         'login (Argon2id)',
         [1, 5, 20],
-        (i) => json('/api/auth/login', { username: `stress${(i % 18) + 2}`, password: PASSWORD }),
+        (i) => json('/api/auth/login', { identifier: `stress${(i % 18) + 2}`, password: PASSWORD }),
       ],
     ];
     for (const [name, levels, fn] of scenarios) {

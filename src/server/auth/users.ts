@@ -4,6 +4,7 @@ import { RECOVERY_CODE_ALPHABET, usernameSchema } from '@shared/auth';
 import { audit } from '../audit/audit';
 import type { Database } from '../db/client';
 import { users } from '../db/schema';
+import { invalidateTokens } from '../email/tokens';
 import { hashPassword } from './password';
 import { deleteAllSessions } from './sessions';
 import { keys, resetKey } from './throttle';
@@ -67,8 +68,9 @@ export async function resetPassword(db: Database, rawUsername: string, now: Date
       .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now })
       .where(eq(users.id, user.id));
     await deleteAllSessions(tx, user.id);
+    await invalidateTokens(tx, user.id, 'reset_password', now);
   });
-  await resetKey(db, keys.loginUser(username.data));
+  await resetKey(db, keys.loginUser(user.id));
   await audit(db, {
     actorId: null,
     action: 'auth.password_reset',

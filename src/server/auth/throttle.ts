@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import { eq, like, lt, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { authThrottle } from '../db/schema';
 import { THROTTLE_MAX_FAILURES, THROTTLE_RETENTION_MS, THROTTLE_WINDOW_MS } from './constants';
+
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 /** Seconds to wait when the key is locked, else null. Does not modify anything. */
 export async function lockedFor(db: Database, key: string, now: Date): Promise<number | null> {
@@ -65,9 +68,14 @@ export async function purgeThrottle(db: Database, now: Date): Promise<number> {
 }
 
 export const keys = {
-  loginUser: (username: string) => `login:user:${username}`,
+  loginUser: (userId: string) => `login:user:${userId}`,
+  /** Identifiers of nobody: hashed, an email address can be longer than the key column. */
+  loginUnknown: (identifier: string) => `login:unknown:${sha256(identifier)}`,
   loginIp: (ipPrefix: string) => `login:ip:${ipPrefix}`,
   twoFaUser: (userId: string) => `2fa:user:${userId}`,
   twoFaSession: (sessionId: string) => `2fa:session:${sessionId}`,
   reauthUser: (userId: string) => `reauth:user:${userId}`,
+  forgotIp: (ipPrefix: string) => `forgot:ip:${ipPrefix}`,
+  forgotIdentifier: (identifier: string) => `forgot:id:${sha256(identifier)}`,
+  emailSend: (userId: string) => `email:user:${userId}`,
 };

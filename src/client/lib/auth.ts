@@ -1,6 +1,12 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   AccountLocale,
+  AddEmailRequest,
+  AddEmailResponse,
+  ForgotPasswordRequest,
+  PublicAuthConfig,
+  ResetPasswordRequest,
+  VerifyEmailRequest,
   AuthStateResponse,
   ChangePasswordRequest,
   LoginRequest,
@@ -16,6 +22,7 @@ import { ApiRequestError, apiFetch, apiSend } from './api';
 
 export const ME_KEY = ['auth', 'me'] as const;
 export const SESSIONS_KEY = ['auth', 'sessions'] as const;
+export const AUTH_CONFIG_KEY = ['auth', 'config'] as const;
 
 /** GET /me: null when signed out (401 is a state, not an error). */
 export async function fetchMe(): Promise<Me | null> {
@@ -32,6 +39,13 @@ export function useMe() {
 }
 
 export const authApi = {
+  /** Public: what the sign-in screen may offer. */
+  config: () => apiFetch<PublicAuthConfig>('/api/auth/config'),
+  addEmail: (body: AddEmailRequest) => apiSend<AddEmailResponse>('POST', '/api/auth/email', body),
+  resendEmail: () => apiSend<AddEmailResponse>('POST', '/api/auth/email/resend'),
+  verifyEmail: (body: VerifyEmailRequest) => apiSend<{ ok: true; me?: Me }>('POST', '/api/auth/verify-email', body),
+  forgotPassword: (body: ForgotPasswordRequest) => apiSend<{ ok: true }>('POST', '/api/auth/forgot-password', body),
+  resetPassword: (body: ResetPasswordRequest) => apiSend<{ ok: true }>('POST', '/api/auth/reset-password', body),
   login: (body: LoginRequest) => apiSend<AuthStateResponse>('POST', '/api/auth/login', body),
   twoFactor: (body: TwoFactorRequest) => apiSend<AuthStateResponse>('POST', '/api/auth/2fa', body),
   changePassword: (body: ChangePasswordRequest) => apiSend<AuthStateResponse>('POST', '/api/auth/password', body),

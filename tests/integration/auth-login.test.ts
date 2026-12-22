@@ -64,10 +64,10 @@ describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout
 
   it('validates the body and rejects unknown fields', async () => {
     const a = t.agent();
-    const empty = await a.post('/api/auth/login', { username: '', password: 'x' });
+    const empty = await a.post('/api/auth/login', { identifier: '', password: 'x' });
     expect(empty.status).toBe(400);
-    expect(empty.body.error).toMatchObject({ code: 'validation', fields: { username: 'auth.errors.required' } });
-    expect((await a.post('/api/auth/login', { username: 'abc', password: 'x', extra: 1 })).status).toBe(400);
+    expect(empty.body.error).toMatchObject({ code: 'validation', fields: { identifier: 'auth.errors.required' } });
+    expect((await a.post('/api/auth/login', { identifier: 'abc', password: 'x', extra: 1 })).status).toBe(400);
     expect((await a.send('POST', '/api/auth/login', undefined, { raw: '{not json' })).status).toBe(400);
   });
 

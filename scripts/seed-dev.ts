@@ -105,6 +105,8 @@ try {
       .insert(users)
       .values({
         username: fake.username,
+        email: `${fake.username}@example.test`,
+        emailVerifiedAt: daysAgo(30),
         // Random and thrown away: an admin resets it to sign in as this user.
         passwordHash: await hashPassword(randomBytes(24).toString('base64url')),
         role: 'user',

@@ -20,6 +20,8 @@ export interface ApiError {
     requestId?: string;
     /** Per-field validation errors (field path → message key), shown under the inputs. */
     fields?: Record<string, string>;
+    /** Short, safe reason shown to admins (e.g. why the SMTP test email failed). */
+    detail?: string;
     /** Seconds to wait, for 429 responses (also in the Retry-After header). */
     retryAfter?: number;
   };

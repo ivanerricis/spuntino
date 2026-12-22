@@ -34,6 +34,10 @@ const USER: Me = {
   step: 'done',
   displayName: null,
   avatar: { kind: 'initials', illustration: null, photoUrl: null },
+  email: 'mario@example.com',
+  emailVerified: true,
+  pendingEmail: null,
+  emailEnabled: true,
 };
 
 /** An answer from Spuntino itself: it always carries its version, and the update header when one is coming. */

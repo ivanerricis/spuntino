@@ -131,6 +131,14 @@ function UserDetail({ id }: { id: string }) {
           </p>
           <UserBadges user={u} />
           <div className="space-y-1 text-sm text-muted-foreground">
+            {u.email ? (
+              <p className="break-all">
+                {t('admin.users.email', { email: u.email })} ·{' '}
+                {t(u.emailVerified ? 'auth.email.state.confirmed' : 'auth.email.state.unconfirmed')}
+              </p>
+            ) : (
+              <p>{t('admin.users.noEmail')}</p>
+            )}
             <p>{t('admin.users.placesCount', { count: u.places })}</p>
             <p>
               {u.lastLoginAt

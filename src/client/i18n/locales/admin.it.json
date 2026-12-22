@@ -7,7 +7,11 @@
     "backup_busy": "È già in corso un backup o un ripristino.",
     "backup_failed": "Operazione di backup non riuscita.",
     "update_busy": "È già in corso un aggiornamento.",
-    "update_unavailable": "L'aggiornamento dal pannello non è installato su questo server."
+    "update_unavailable": "L'aggiornamento dal pannello non è installato su questo server.",
+    "email": {
+      "send_failed": "Invio non riuscito. Controlla le impostazioni dell'email.",
+      "not_configured": "L'invio delle email non è configurato."
+    }
   },
   "admin": {
     "group": "Amministrazione",
@@ -27,7 +31,9 @@
       "backup": "Backup",
       "backupHint": "Copie cifrate, pianificazione e ripristino",
       "updates": "Aggiornamenti",
-      "updatesHint": "Versione, aggiornamento e programmazione"
+      "updatesHint": "Versione, aggiornamento e programmazione",
+      "email": "Email",
+      "emailHint": "Server di posta (SMTP) e email di prova"
     },
     "summary": {
       "title": "Riepilogo",
@@ -122,7 +128,11 @@
       "noPlaces": "Nessun luogo salvato.",
       "photos_one": "{{count}} foto",
       "photos_other": "{{count}} foto",
-      "filterStatus": "Stato"
+      "filterStatus": "Stato",
+      "emailOptional": "Email (facoltativa)",
+      "emailHint": "Se la lasci vuota la chiede l'app al primo accesso.",
+      "email": "Email: {{email}}",
+      "noEmail": "Nessuna email"
     },
     "audit": {
       "title": "Registro attività",
@@ -140,7 +150,8 @@
         "places": "Consultazioni",
         "backup": "Backup",
         "update": "Aggiornamenti",
-        "overture": "Locali in più"
+        "overture": "Locali in più",
+        "email": "Email"
       },
       "result": {
         "ok": "Riuscito",
@@ -164,7 +175,11 @@
           "password_changed": "Password cambiata",
           "password_reset": "Password reimpostata",
           "reauth": "Conferma identità",
-          "sessions_revoked": "Dispositivi disconnessi"
+          "sessions_revoked": "Dispositivi disconnessi",
+          "email_added": "Email aggiunta",
+          "email_verified": "Email confermata",
+          "password_reset_requested": "Recupero password richiesto",
+          "password_reset_email": "Password reimpostata via email"
         },
         "user": {
           "create": "Utente creato",
@@ -215,6 +230,10 @@
         "overture": {
           "regions_changed": "Regioni dei locali in più cambiate",
           "refresh_requested": "Aggiornamento dei locali in più richiesto"
+        },
+        "email": {
+          "configured": "Email configurata",
+          "test_sent": "Email di prova inviata"
         }
       }
     },
@@ -476,6 +495,51 @@
         "IT-55": "Umbria",
         "IT-23": "Valle d'Aosta",
         "IT-34": "Veneto"
+      }
+    },
+    "email": {
+      "title": "Email",
+      "intro": "Il server di posta (SMTP) con cui Spuntino manda i link di conferma e di recupero password.",
+      "enabled": "Invio email attivo",
+      "enabledHint": "Se lo spegni, niente link di conferma né recupero della password.",
+      "host": "Server",
+      "port": "Porta",
+      "security": "Sicurezza",
+      "securityOptions": {
+        "starttls": "STARTTLS",
+        "tls": "TLS",
+        "none": "Nessuna"
+      },
+      "securityHints": {
+        "starttls": "La connessione parte in chiaro e poi si cifra. Di solito porta 587.",
+        "tls": "Cifrata fin dall'inizio. Di solito porta 465.",
+        "none": "Senza cifratura: solo per un server sulla tua rete."
+      },
+      "username": "Utente",
+      "password": "Password",
+      "passwordSaved": "Salvata: lasciala vuota per non cambiarla",
+      "removePassword": "Rimuovi password",
+      "keepPassword": "Tieni la password",
+      "passwordRemoved": "La password verrà rimossa al salvataggio.",
+      "fromAddress": "Indirizzo mittente",
+      "fromAddressHint": "Deve essere un indirizzo che il server ti permette di usare.",
+      "fromName": "Nome mittente",
+      "saved": "Impostazioni dell'email salvate",
+      "testTitle": "Email di prova",
+      "testIntro": "Manda un messaggio con le impostazioni salvate.",
+      "testNeedsSave": "Salva le modifiche per provarle.",
+      "testNeedsConfig": "Attiva l'invio e salva per mandare una prova.",
+      "testTo": "Manda a",
+      "testSend": "Manda email di prova",
+      "testSending": "Invio in corso…",
+      "testOk": "Email di prova inviata a {{email}}. Controlla anche lo spam.",
+      "errors": {
+        "host_required": "Scrivi il nome del server.",
+        "host_invalid": "Nome del server non valido.",
+        "port_invalid": "La porta va da 1 a 65535.",
+        "username_invalid": "Al massimo 254 caratteri.",
+        "password_invalid": "Al massimo 512 caratteri.",
+        "from_name_invalid": "Al massimo 80 caratteri."
       }
     }
   },

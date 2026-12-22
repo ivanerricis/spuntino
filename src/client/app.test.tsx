@@ -19,6 +19,10 @@ const ME: Me = {
   step: 'done',
   displayName: null,
   avatar: { kind: 'initials', illustration: null, photoUrl: null },
+  email: 'mario@example.com',
+  emailVerified: true,
+  pendingEmail: null,
+  emailEnabled: true,
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -104,7 +108,7 @@ describe('AuthGate', () => {
     window.history.pushState({}, '', '/impostazioni');
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Bentornato!' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Nome utente')).toHaveAttribute('autocomplete', 'username');
+    expect(screen.getByLabelText('Nome utente o email')).toHaveAttribute('autocomplete', 'username');
     expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password');
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
@@ -116,7 +120,7 @@ describe('AuthGate', () => {
         json({ error: { code: 'auth.invalid_credentials', message: 'x', requestId: 'r' } }, 401),
     });
     render(<App />);
-    await userEvent.type(await screen.findByLabelText('Nome utente'), 'mario');
+    await userEvent.type(await screen.findByLabelText('Nome utente o email'), 'mario');
     await userEvent.type(screen.getByLabelText('Password'), 'sbagliata');
     await userEvent.click(screen.getByRole('button', { name: 'Accedi' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Nome utente o password non corretti.');

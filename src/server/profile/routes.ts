@@ -241,6 +241,8 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
       app: { name: 'spuntino', version: APP_VERSION },
       account: {
         username: u.username,
+        email: u.email,
+        emailVerified: u.emailVerifiedAt !== null,
         role: u.role,
         createdAt: iso(u.createdAt),
         displayName: u.displayName,

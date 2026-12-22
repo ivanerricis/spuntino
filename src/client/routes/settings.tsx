@@ -3,6 +3,7 @@ import {
   ArrowCircleUp,
   CaretRight,
   ChartBar,
+  EnvelopeSimple,
   MapTrifold,
   Notebook,
   Users,
@@ -94,6 +95,12 @@ export function SettingsPage() {
                 icon={MapTrifold}
                 title={t('admin.nav.maps')}
                 hint={t('admin.nav.mapsHint')}
+              />
+              <SettingsLink
+                to={`${ADMIN_PATH}/email`}
+                icon={EnvelopeSimple}
+                title={t('admin.nav.email')}
+                hint={t('admin.nav.emailHint')}
               />
               <SettingsLink
                 to={`${ADMIN_PATH}/backup`}

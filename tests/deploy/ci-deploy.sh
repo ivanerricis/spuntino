@@ -57,7 +57,7 @@ headers="$(https -D - -o /dev/null "https://$DOMAIN/")"
 grep -qi '^strict-transport-security: max-age=' <<<"$headers" || fail "HSTS mancante"
 grep -qi '^content-security-policy:' <<<"$headers" || fail "CSP mancante"
 grep -qi '^cache-control: no-cache' <<<"$headers" || fail "index.html deve essere no-cache"
-body="$(jq -nc --arg u ciadmin --arg p "$password" '{username: $u, password: $p}')"
+body="$(jq -nc --arg u ciadmin --arg p "$password" '{identifier: $u, password: $p}')"
 login="$(https -D - -o "$work/login.json" -H "Origin: https://$DOMAIN" -H 'Content-Type: application/json' \
   --data "$body" "https://$DOMAIN/api/auth/login")" || fail "login tramite il proxy"
 grep -qi '^set-cookie: __Host-' <<<"$login" || fail "cookie __Host- mancante"
@@ -71,7 +71,7 @@ code="$(curl -s -k -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0
 # The client address comes from Caddy's X-Forwarded-For: connect through the machine's own LAN address,
 # so a wrong password is recorded with that address, not with the proxy's 127.0.0.1.
 lan_ip="$(hostname -I | awk '{ print $1 }')"
-bad="$(jq -nc '{username: "ciadmin", password: "wrong password for the test"}')"
+bad="$(jq -nc '{identifier: "ciadmin", password: "wrong password for the test"}')"
 curl -s -k -o /dev/null --resolve "$DOMAIN:443:$lan_ip" -H "Origin: https://$DOMAIN" -H 'Content-Type: application/json' \
   --data "$bad" "https://$DOMAIN/api/auth/login"
 recorded="$(psql_app "select ip_prefix from audit_log where action = 'auth.login' and result = 'denied' order by at desc limit 1")"

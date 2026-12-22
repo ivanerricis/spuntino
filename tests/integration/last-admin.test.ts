@@ -36,27 +36,32 @@ describe.skipIf(!testDatabaseUrl)('last active admin', () => {
     await admin.end();
   });
 
-  it('the only active admin cannot delete their own account; with a second admin they can', async () => {
-    const first = await loginAdmin(t);
-    await elevate(first.agent, first.password, first.secret);
-    const refused = await first.agent.post('/api/profile/delete-account', { username: first.username });
-    expect(refused.status).toBe(409);
-    expect(refused.body.error?.code).toBe('last_admin');
-    expect((await getUser(t.db, first.id)).status).toBe('active');
+  // Many Argon2 hashes and verifications: slow when every suite runs at once.
+  it(
+    'the only active admin cannot delete their own account; with a second admin they can',
+    { timeout: 20_000 },
+    async () => {
+      const first = await loginAdmin(t);
+      await elevate(first.agent, first.password, first.secret);
+      const refused = await first.agent.post('/api/profile/delete-account', { username: first.username });
+      expect(refused.status).toBe(409);
+      expect(refused.body.error?.code).toBe('last_admin');
+      expect((await getUser(t.db, first.id)).status).toBe('active');
 
-    // A second admin who is disabled does not count.
-    const second = await loginAdmin(t);
-    await elevate(second.agent, second.password, second.secret);
-    await elevate(first.agent, first.password, first.secret);
-    expect((await first.agent.patch(`/api/admin/users/${second.id}`, { status: 'disabled' })).status).toBe(200);
-    const stillRefused = await first.agent.post('/api/profile/delete-account', { username: first.username });
-    expect(stillRefused.body.error?.code).toBe('last_admin');
+      // A second admin who is disabled does not count.
+      const second = await loginAdmin(t);
+      await elevate(second.agent, second.password, second.secret);
+      await elevate(first.agent, first.password, first.secret);
+      expect((await first.agent.patch(`/api/admin/users/${second.id}`, { status: 'disabled' })).status).toBe(200);
+      const stillRefused = await first.agent.post('/api/profile/delete-account', { username: first.username });
+      expect(stillRefused.body.error?.code).toBe('last_admin');
 
-    expect((await first.agent.patch(`/api/admin/users/${second.id}`, { status: 'active' })).status).toBe(200);
-    const ok = await first.agent.post('/api/profile/delete-account', { username: first.username });
-    expect(ok.status).toBe(200);
-    expect((await getUser(t.db, first.id)).status).toBe('pending_deletion');
-  });
+      expect((await first.agent.patch(`/api/admin/users/${second.id}`, { status: 'active' })).status).toBe(200);
+      const ok = await first.agent.post('/api/profile/delete-account', { username: first.username });
+      expect(ok.status).toBe(200);
+      expect((await getUser(t.db, first.id)).status).toBe('pending_deletion');
+    },
+  );
 
   it('an admin cannot demote, disable or delete themselves from the Users page', async () => {
     const a = await loginAdmin(t);

@@ -13,6 +13,7 @@ import { totpCode } from '../../../src/server/auth/totp';
 import { loadConfig } from '../../../src/server/config';
 import type { Database } from '../../../src/server/db/client';
 import { users } from '../../../src/server/db/schema';
+import type { MailTransportFactory } from '../../../src/server/email/mailer';
 import type { OvertureService } from '../../../src/server/overture/service';
 import { createLogger } from '../../../src/server/logger';
 
@@ -50,6 +51,8 @@ export function makeTestApp(
     hibpFetch?: FetchLike | null;
     geocodeFetch?: FetchLike;
     overture?: OvertureService;
+    mailTransport?: MailTransportFactory;
+    onBackgroundMail?: (task: Promise<void>) => void;
   } = {},
 ): TestApp {
   const staticDir = mkdtempSync(path.join(tmpdir(), 'spuntino-static-'));
@@ -78,6 +81,8 @@ export function makeTestApp(
     hibpFetch: opts.hibpFetch ?? null,
     ...(opts.geocodeFetch ? { geocodeFetch: opts.geocodeFetch } : {}),
     ...(opts.overture ? { overture: opts.overture } : {}),
+    ...(opts.mailTransport ? { mailTransport: opts.mailTransport } : {}),
+    ...(opts.onBackgroundMail ? { onBackgroundMail: opts.onBackgroundMail } : {}),
   });
   const agent = (o: { ip?: string } = {}) => new Agent(app, config.origin, clock, o.ip);
   return { app, db, clock, config, logLines, agent };
@@ -208,8 +213,9 @@ export class Agent {
   del = <T = Body>(url: string) => this.send<T>('DELETE', url);
   put = <T = Body>(url: string, body?: unknown) => this.send<T>('PUT', url, body);
 
-  login(username: string, password = STRONG_PASSWORD) {
-    return this.post('/api/auth/login', { username, password });
+  /** `identifier`: username or email address. */
+  login(identifier: string, password = STRONG_PASSWORD) {
+    return this.post('/api/auth/login', { identifier, password });
   }
 }
 
@@ -222,14 +228,20 @@ export async function createUser(
     status: 'active' | 'disabled';
     mustChangePassword: boolean;
     mustSetup2fa: boolean;
+    /** Default `<username>@example.test`; null = an account that still has to add one. */
+    email: string | null;
+    emailVerified: boolean;
   }> = {},
 ) {
   const username = o.username ?? uniqueName();
   const password = o.password ?? STRONG_PASSWORD;
+  const email = o.email === undefined ? `${username}@example.test` : o.email;
   const [row] = await db
     .insert(users)
     .values({
       username,
+      email,
+      emailVerifiedAt: email !== null && (o.emailVerified ?? true) ? new Date() : null,
       passwordHash: await hashPassword(password),
       role: o.role ?? 'user',
       status: o.status ?? 'active',
@@ -237,7 +249,7 @@ export async function createUser(
       mustSetup2fa: o.mustSetup2fa ?? false,
     })
     .returning();
-  return { id: row!.id, username, password };
+  return { id: row!.id, username, password, email };
 }
 
 export const getUser = async (db: Database, id: string) => (await db.select().from(users).where(eq(users.id, id)))[0]!;

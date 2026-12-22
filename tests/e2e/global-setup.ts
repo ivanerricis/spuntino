@@ -9,15 +9,22 @@ import { encrypt, keyFromBase64 } from '../../src/server/auth/secret-box';
 import { totpCode } from '../../src/server/auth/totp';
 import { createDatabase } from '../../src/server/db/client';
 import { uuidv7 } from '../../src/server/db/ids';
-import { authThrottle, sessions, totpCredentials, users } from '../../src/server/db/schema';
+import { authThrottle, emailSettings, sessions, totpCredentials, users } from '../../src/server/db/schema';
 import {
   ADMIN_STORAGE_STATE,
   E2E_ADMIN,
+  E2E_ADMIN_EMAIL,
   E2E_ADMIN_PASSWORD,
   E2E_BASE_URL,
+  E2E_EMAIL,
+  E2E_MAIL_FROM,
+  E2E_NOEMAIL_PASSWORD,
+  E2E_NOEMAIL_USERS,
   E2E_PASSWORD,
   E2E_SECRET_KEY,
   E2E_USER,
+  MAILPIT_HOST,
+  MAILPIT_SMTP_PORT,
   STORAGE_STATE,
   e2eDatabaseUrl,
 } from './e2e-env';
@@ -37,6 +44,8 @@ export default async function globalSetup() {
     await db.insert(users).values({
       id: uuidv7(),
       username: E2E_USER,
+      email: E2E_EMAIL,
+      emailVerifiedAt: new Date(),
       passwordHash: await hashPassword(E2E_PASSWORD),
       role: 'user',
       mustChangePassword: false,
@@ -47,11 +56,39 @@ export default async function globalSetup() {
     await db.insert(users).values({
       id: adminId,
       username: E2E_ADMIN,
+      email: E2E_ADMIN_EMAIL,
+      emailVerifiedAt: new Date(),
       passwordHash: await hashPassword(E2E_ADMIN_PASSWORD),
       role: 'admin',
       mustChangePassword: false,
       mustSetup2fa: false,
     });
+    for (const username of Object.values(E2E_NOEMAIL_USERS)) {
+      await db.delete(users).where(eq(users.username, username));
+      await db.insert(users).values({
+        id: uuidv7(),
+        username,
+        passwordHash: await hashPassword(E2E_NOEMAIL_PASSWORD),
+        role: 'user',
+        mustChangePassword: false,
+        mustSetup2fa: false,
+      });
+    }
+    // Email on, through the local Mailpit (no TLS, no credentials).
+    const smtp = {
+      enabled: true,
+      host: MAILPIT_HOST,
+      port: MAILPIT_SMTP_PORT,
+      security: 'none' as const,
+      username: null,
+      passwordEnc: null,
+      fromAddress: E2E_MAIL_FROM,
+      fromName: 'Spuntino',
+    };
+    await db
+      .insert(emailSettings)
+      .values({ id: 1, ...smtp })
+      .onConflictDoUpdate({ target: emailSettings.id, set: smtp });
     const secret = randomBytes(20);
     await db.insert(totpCredentials).values({
       userId: adminId,
@@ -72,7 +109,7 @@ export default async function globalSetup() {
 
 async function signIn(username: string, password: string, statePath: string, totpSecret?: Buffer) {
   const ctx = await request.newContext({ baseURL: E2E_BASE_URL, extraHTTPHeaders: { Origin: E2E_BASE_URL } });
-  const res = await ctx.post('/api/auth/login', { data: { username, password } });
+  const res = await ctx.post('/api/auth/login', { data: { identifier: username, password } });
   if (!res.ok()) throw new Error(`e2e login failed: ${res.status()} ${await res.text()}`);
   if (totpSecret) {
     const code = await ctx.post('/api/auth/2fa', { data: { code: totpCode(totpSecret, new Date()) } });

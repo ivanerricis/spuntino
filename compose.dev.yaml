@@ -6,13 +6,22 @@ services:
       POSTGRES_USER: spuntino
       POSTGRES_PASSWORD: spuntino-dev-only
       POSTGRES_DB: spuntino
-    command: ['postgres', '-c', 'shared_buffers=64MB', '-c', 'max_connections=20', '-c', 'work_mem=4MB']
+    command: ['postgres', '-c', 'shared_buffers=64MB', '-c', 'max_connections=40', '-c', 'work_mem=4MB']
     ports: ['127.0.0.1:5434:5432']
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/dev-db-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U spuntino -d spuntino']
+      interval: 2s
+      retries: 30
+  # Test mail server: SMTP on 127.0.0.1:1026 (no TLS, no login), web UI and API on http://127.0.0.1:8026.
+  # 1025 and 8025 are left free for other projects' Mailpit.
+  mailpit:
+    image: axllent/mailpit:v1.33.0
+    ports: ['127.0.0.1:1026:1025', '127.0.0.1:8026:8025']
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
       interval: 2s
       retries: 30
   # Test NAS for the SMB backup destinations (phase 6b): `pnpm nas:up`. Development and tests only.

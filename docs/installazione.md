@@ -123,9 +123,10 @@ Il firewall consente sempre SSH dall'indirizzo da cui stai lanciando lo script, 
 
 ### 3.3 Subito dopo
 
-1. **Salva una copia di `APP_SECRET_KEY`** in un password manager: `sudo grep APP_SECRET_KEY /etc/spuntino/app.env`. Cifra la verifica in due passaggi, le password dei NAS e **tutti i backup**: senza, un backup non si può aprire, nemmeno su un server nuovo.
-2. Apri `https://il-tuo-dominio`, accedi con l'amministratore e la password temporanea: ti verrà chiesto di cambiarla e di attivare la verifica in due passaggi.
+1. **Salva una copia di `APP_SECRET_KEY`** in un password manager: `sudo grep APP_SECRET_KEY /etc/spuntino/app.env`. Cifra la verifica in due passaggi, le password dei NAS e del server SMTP e **tutti i backup**: senza, un backup non si può aprire, nemmeno su un server nuovo.
+2. Apri `https://il-tuo-dominio`, accedi con l'amministratore e la password temporanea: ti verrà chiesto di cambiarla, di aggiungere la tua email e di attivare la verifica in due passaggi.
 3. In **Impostazioni → Amministrazione → Backup** controlla l'orario dei backup e aggiungi un NAS per la seconda copia.
+4. Se vuoi conferme degli indirizzi e **Password dimenticata?**, configura l'SMTP in **Impostazioni → Amministrazione → Email** ([admin.md](admin.md#8-email-smtp)).
 
 ## 4. File e percorsi
 
@@ -160,7 +161,7 @@ Dopo una modifica di `app.env`: `sudo systemctl restart spuntino`.
 Quando esce una versione nuova, gli amministratori vedono **"È disponibile la versione X.Y.Z"** nel Riepilogo dell'amministrazione, con il link alle novità. Il server controlla una volta al giorno le release su GitHub, senza inviare nulla che riguardi l'installazione. Si disattiva con `UPDATE_CHECK_REPO=off` in `app.env`.
 
 Si aggiorna in due modi:
-- **dal pannello**: Impostazioni → Amministrazione → Aggiornamenti, con **Aggiorna ora** o con l'aggiornamento programmato (vedi [admin.md](admin.md#10-aggiornamenti));
+- **dal pannello**: Impostazioni → Amministrazione → Aggiornamenti, con **Aggiorna ora** o con l'aggiornamento programmato (vedi [admin.md](admin.md#12-aggiornamenti));
 - **dal terminale**, con lo script.
 
 In entrambi i casi gira lo stesso `update.sh`. Il pannello installa sempre l'ultima versione pubblicata; una versione precisa si sceglie solo dal terminale:

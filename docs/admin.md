@@ -10,30 +10,31 @@ Questa guida spiega le schermate di **Impostazioni → Amministrazione** e cosa 
 5. [Registro attività](#5-registro-attività)
 6. [Mappe](#6-mappe)
 7. [Locali in più (Overture)](#7-locali-in-più-overture)
-8. [Backup](#8-backup)
-9. [Copie sul NAS](#9-copie-sul-nas)
-10. [Ripristino](#10-ripristino)
-11. [Aggiornamenti](#11-aggiornamenti)
-12. [Dal server: i comandi `spuntino`](#12-dal-server-i-comandi-spuntino)
-13. [Situazioni di emergenza](#13-situazioni-di-emergenza)
-14. [Controlli periodici consigliati](#14-controlli-periodici-consigliati)
+8. [Email (SMTP)](#8-email-smtp)
+9. [Backup](#9-backup)
+10. [Copie sul NAS](#10-copie-sul-nas)
+11. [Ripristino](#11-ripristino)
+12. [Aggiornamenti](#12-aggiornamenti)
+13. [Dal server: i comandi `spuntino`](#13-dal-server-i-comandi-spuntino)
+14. [Situazioni di emergenza](#14-situazioni-di-emergenza)
+15. [Controlli periodici consigliati](#15-controlli-periodici-consigliati)
 
 ## 1. Cosa può fare un amministratore
 - Creare account, cambiare ruoli, disattivare, reimpostare password e 2FA, eliminare account.
 - Gestire le categorie comuni.
 - Consultare in sola lettura i luoghi di un utente (ogni consultazione resta nel registro).
-- Leggere il registro attività, configurare mappe e backup, ripristinare un backup.
+- Leggere il registro attività, configurare mappe, email e backup, ripristinare un backup.
 - Aggiornare Spuntino all'ultima versione pubblicata, subito o a un orario programmato.
 
 Cosa **non** può fare:
 - leggere le password degli utenti: sono salvate solo come hash Argon2id;
-- leggere le password dei NAS dopo averle salvate: sono cifrate e non tornano mai al browser;
+- leggere le password dei NAS e del server SMTP dopo averle salvate: sono cifrate e non tornano mai al browser;
 - entrare nell'account di un altro utente: non esiste l'impersonazione;
 - modificare i luoghi degli altri.
 
 **Regole per gli amministratori:**
 - la **verifica in due passaggi è obbligatoria** e non si può disattivare;
-- le azioni delicate (ruoli, reset, eliminazioni, backup, ripristino, NAS, aggiornamento) chiedono di confermare di nuovo password e codice; la conferma vale 10 minuti;
+- le azioni delicate (ruoli, reset, eliminazioni, backup, ripristino, NAS, email, aggiornamento) chiedono di confermare di nuovo password e codice; la conferma vale 10 minuti;
 - deve restare **almeno un amministratore attivo**: non si può togliere il ruolo, disattivare o eliminare l'ultimo;
 - il tuo account lo gestisci da **Impostazioni → Sicurezza**, non dalla pagina Utenti.
 
@@ -49,16 +50,16 @@ Lo stato dell'istanza in breve:
 
 Qui compaiono anche gli avvisi:
 - **l'ultimo backup non è riuscito**, oppure non è stato copiato sul NAS: apri **Backup** e leggi il motivo;
-- **aggiornamento disponibile**: c'è una nuova versione su GitHub. Il link **Novità** apre le note di rilascio, **Apri gli aggiornamenti** porta alla pagina per installarla ([§ 11](#11-aggiornamenti)).
+- **aggiornamento disponibile**: c'è una nuova versione su GitHub. Il link **Novità** apre le note di rilascio, **Apri gli aggiornamenti** porta alla pagina per installarla ([§ 12](#12-aggiornamenti)).
   Il controllo legge solo l'ultima release pubblicata su GitHub, una volta al giorno, senza mandare dati dell'istanza. Si spegne con `UPDATE_CHECK_REPO=off` in `/etc/spuntino/app.env`.
 
 ## 3. Utenti
 Non c'è registrazione pubblica: gli account si creano solo qui.
 
 **Creare un utente** (**Nuovo utente**):
-1. scegli il nome utente (3-32 caratteri: lettere minuscole, numeri, punto, trattino, trattino basso) e il ruolo;
+1. scegli il nome utente (3-32 caratteri: lettere minuscole, numeri, punto, trattino, trattino basso) e il ruolo. Puoi aggiungere anche la sua email (facoltativa): viene salvata senza conferma;
 2. Spuntino mostra una **password temporanea una sola volta**: comunicala all'utente in modo sicuro (di persona, o con un messaggio che poi cancelli), mai insieme al nome utente nello stesso canale pubblico;
-3. al primo accesso l'utente sceglie la sua password; gli amministratori devono anche attivare la 2FA.
+3. al primo accesso l'utente sceglie la sua password e, se non l'hai scritta tu, aggiunge la sua email; gli amministratori devono anche attivare la 2FA.
 
 **Azioni su un account:**
 | Azione | Cosa succede |
@@ -71,6 +72,8 @@ Non c'è registrazione pubblica: gli account si creano solo qui.
 | **Vedi i luoghi** | Sola lettura; ogni consultazione resta nel registro attività |
 
 **Prima di reimpostare password o 2FA**, accertati che a chiederlo sia davvero l'utente: chi ruba un account di solito prova proprio da qui.
+
+**Password dimenticata.** Con le email attive ([§ 8](#8-email-smtp)) l'utente può reimpostarla da solo. Tu puoi sempre farlo con **Reimposta password**.
 
 ## 4. Categorie comuni
 In **Impostazioni → Categorie comuni** gestisci le categorie che vedono tutti:
@@ -89,7 +92,8 @@ Accessi e operazioni sensibili degli ultimi **90 giorni**: chi, cosa, su chi, qu
 - Puoi filtrare per utente, tipo (accessi e sicurezza, gestione utenti, categorie, mappe, consultazioni, backup) ed esito (riuscito, negato, errore).
 - La **rete** è l'indirizzo IP accorciato (per esempio `203.0.113.0/24`): basta a riconoscere tentativi ripetuti senza conservare l'IP esatto.
 - Le operazioni fatte dal server (comandi `spuntino`, backup automatici) compaiono come **Sistema**.
-- Il registro non contiene mai password, codici 2FA, token o password dei NAS.
+- Per le email il registro annota: email aggiunta, email confermata, richiesta di reset, password reimpostata via email, impostazioni email cambiate, email di prova.
+- Il registro non contiene mai password, codici 2FA, token, password dei NAS o del server SMTP.
 
 Cosa guardare: molti **Accesso bloccato** o **Codice 2FA errato** sullo stesso utente, **2FA reimpostata** o **Password reimpostata** che non ricordi di aver fatto, **Luoghi consultati da un admin** inattesi.
 
@@ -133,10 +137,48 @@ La release dei dati non è mai segnata come "ultima": gli aggiornamenti dell'app
 
 Serve l'accesso in uscita in HTTPS a github.com e ai server da cui GitHub distribuisce i file, come per il controllo delle nuove versioni.
 
-## 8. Backup
+## 8. Email (SMTP)
+Spuntino usa le email per confermare gli indirizzi e per **Password dimenticata?**. Non ha un server di posta suo: si appoggia a un servizio SMTP che scegli tu. Va bene qualunque servizio SMTP.
+
+**Senza SMTP** l'app funziona lo stesso: gli utenti salvano l'email senza conferma e, se dimenticano la password, chiedono all'amministratore.
+
+**Configurare** (**Impostazioni → Amministrazione → Email**):
+- **Attivo:** accende o spegne l'invio. Spento, i valori restano salvati;
+- **Server:** il nome del server SMTP;
+- **Sicurezza** e **Porta:** STARTTLS (587), TLS (465) oppure nessuna. Senza cifratura utente, password e link viaggiano in chiaro: usala solo su una rete locale fidata;
+- **Utente** e **Password:** quelli del servizio SMTP. La password viene salvata cifrata (AES-256-GCM) e non viene mai mostrata. Lascia il campo vuoto per tenere quella salvata;
+- **Mittente:** indirizzo e nome che vedono i destinatari.
+
+Salvare e mandare l'email di prova chiedono di confermare di nuovo password e codice.
+
+Gli indirizzi salvati prima di attivare l'SMTP, o scritti da te creando l'utente, restano non confermati: finché l'utente non li conferma, il reset via email per lui non funziona.
+
+**Manda email di prova:** salva prima le impostazioni, poi scrivi un indirizzo e invia. La prova usa i valori salvati. Se non riesce, leggi il messaggio di errore. Se dice che è partita ma non la vedi, controlla lo spam.
+
+I link nelle email usano l'indirizzo pubblico di Spuntino (`APP_BASE_URL`): controlla che sia quello giusto.
+
+**Perché le email non finiscano nello spam:**
+- usa un mittente su un tuo dominio, per esempio `noreply@<dominio>`;
+- aggiungi nel DNS del dominio i record **SPF** e **DKIM** indicati dal servizio;
+- non installare un server di posta tuo a casa: gli indirizzi IP residenziali finiscono quasi sempre nello spam.
+
+**Esempi di servizi gratuiti** (limiti e condizioni cambiano: controllali sul sito del fornitore):
+- **Brevo:**
+  - server `smtp-relay.brevo.com`, porta 587, STARTTLS;
+  - utente: il login SMTP mostrato da Brevo;
+  - password: una chiave SMTP creata in **SMTP e API**;
+  - verifica il tuo dominio con i record DNS che ti dà Brevo (per esempio su Cloudflare, con il proxy spento);
+  - crea un mittente, per esempio `noreply@<dominio>`.
+- **Gmail:**
+  - server `smtp.gmail.com`, porta 587, STARTTLS;
+  - utente: il tuo indirizzo Gmail;
+  - password: una **password per le app** (serve la verifica in due passaggi sull'account Google), non quella dell'account.
+- **La tua casella di posta:** usa i dati SMTP indicati dal tuo fornitore.
+
+## 9. Backup
 Un backup è un unico file cifrato (`.tar.age`) con il database e tutte le foto. È cifrato con una chiave ricavata da `APP_SECRET_KEY`.
 
-> **Conserva `APP_SECRET_KEY` fuori dal server**, per esempio nel password manager. Senza quella chiave i backup non si possono aprire, e 2FA e password dei NAS diventano illeggibili.
+> **Conserva `APP_SECRET_KEY` fuori dal server**, per esempio nel password manager. Senza quella chiave i backup non si possono aprire, e 2FA e password dei NAS e del server SMTP diventano illeggibili.
 
 **Backup adesso:** crea subito un backup. Uno solo per volta: se ne sta già girando uno, o un ripristino, Spuntino te lo dice.
 
@@ -159,7 +201,7 @@ shred -u chiave.txt
 ```
 Dentro trovi `manifest.json`, `db.dump` (formato di `pg_dump`) e la cartella `uploads/`.
 
-## 9. Copie sul NAS
+## 10. Copie sul NAS
 Ogni backup può essere copiato, e riletto per controllo, su uno o più NAS con una cartella condivisa SMB (Synology, QNAP, TrueNAS, Windows…). Così resta una copia fuori dal server.
 
 **Aggiungere un NAS** (**Aggiungi un NAS**):
@@ -179,7 +221,7 @@ La password viene salvata cifrata (AES-256-GCM) e non viene mai mostrata. Se cam
 
 Eliminare un NAS ferma le copie future; i file già sul NAS restano dove sono.
 
-## 10. Ripristino
+## 11. Ripristino
 **Ripristina** riporta database e foto **com'erano al momento del backup**.
 
 Prima di confermare, sappi che:
@@ -201,7 +243,7 @@ Per confermare scrivi **RIPRISTINA**. Se il ripristino non riesce, il database n
 
 **Prova di ripristino:** ogni tanto, per esempio due volte l'anno, ripristina un backup recente su una macchina di prova. È l'unico modo per essere sicuri che i backup servano davvero.
 
-## 11. Aggiornamenti
+## 12. Aggiornamenti
 La pagina mostra la versione installata, l'eventuale versione nuova con le sue note e com'è andato l'ultimo aggiornamento, con i dettagli dello script.
 
 **Aggiorna ora** installa l'ultima versione pubblicata su GitHub. Chiede una conferma, poi password e codice. Il pulsante non installa codice suo: scrive soltanto una richiesta vuota, e sul server un servizio di sistema separato lancia lo stesso `update.sh` che useresti dal terminale. Quindi:
@@ -218,7 +260,7 @@ Nel registro attività finiscono la richiesta (con chi l'ha fatta, o "programmat
 
 Se la pagina dice **Aggiornamento dal terminale**, sul server manca il servizio che esegue le richieste: succede dopo un aggiornamento dalla 1.1 o da prima. Lancia una volta il comando che vedi nella pagina ([installazione.md](installazione.md#5-aggiornare)): anche se Spuntino è già all'ultima versione, installa il servizio.
 
-## 12. Dal server: i comandi `spuntino`
+## 13. Dal server: i comandi `spuntino`
 Sul server, con `sudo`:
 
 | Comando | A cosa serve |
@@ -236,12 +278,12 @@ Sul server, con `sudo`:
 
 Le operazioni fatte da qui finiscono nel registro attività come **Sistema**.
 
-## 13. Situazioni di emergenza
+## 14. Situazioni di emergenza
 **Un utente ha perso il telefono e i codici di recupero.**
 Verifica che sia davvero lui, poi **Utenti → l'utente → Reimposta 2FA**, con un motivo.
 
 **Hai dimenticato la tua password.**
-Se c'è un altro amministratore, chiedigli di reimpostarla. Altrimenti, sul server:
+Con le email attive e un indirizzo confermato usa **Password dimenticata?**. Altrimenti, se c'è un altro amministratore, chiedigli di reimpostarla. Se sei solo, sul server:
 ```bash
 sudo spuntino admin reset-password <il-tuo-utente>
 ```
@@ -262,7 +304,7 @@ Poi, se non ti serve più, elimina l'account `soccorso` o toglili il ruolo. Cons
 **L'app non risponde.**
 Sul server: `sudo spuntino doctor`, `systemctl status spuntino`, `journalctl -u spuntino -n 100`. Altri casi in [installazione.md](installazione.md#9-problemi-comuni).
 
-## 14. Controlli periodici consigliati
+## 15. Controlli periodici consigliati
 - **Ogni settimana:** il Riepilogo non mostra avvisi sui backup; gli utenti senza 2FA sono quelli che ti aspetti.
 - **Ogni mese:** dai un'occhiata al Registro attività; scarica un backup e conservalo fuori casa; installa gli aggiornamenti di Spuntino.
 - **Due volte l'anno:** prova di ripristino su una macchina di prova; controlla che `APP_SECRET_KEY` salvata nel password manager sia ancora quella giusta (confrontala con `/etc/spuntino/app.env`).

@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Email per ogni utente:** chi non ce l'ha la aggiunge al prossimo accesso. Con l'SMTP configurato si conferma con un link valido 24 ore. L'admin può scriverla quando crea un utente; l'esportazione dei dati la include.
+- **Accesso con email:** oltre al nome utente.
+- **Password dimenticata via email:** con l'SMTP configurato, un link valido 30 minuti e monouso. La risposta non rivela se l'account esiste, tutte le sessioni vengono chiuse e la 2FA resta.
+- **Pannello Email:** in Impostazioni → Amministrazione → Email l'admin configura un qualunque servizio SMTP (password salvata cifrata) e manda un'email di prova. Gli eventi finiscono nel registro attività.
 - **Visite multiple:** un luogo si può visitare più volte. Ogni visita ha un voto da 0,5 a 5 stelle (obbligatorio), il giorno (facoltativo), la recensione e fino a 10 foto. Dal luogo: **Aggiungi visita**, modifica ed elimina. "Com'è andata?" chiede voto e giorno quando spunti un luogo dall'elenco; **Aggiungi dettagli** apre recensione, foto, spesa e scontrino. Il luogo mostra la media dei voti arrotondata alla mezza stella, "N visite", il giorno dell'ultima visita e la spesa media per valuta. Eliminando l'ultima visita il luogo torna "Da visitare"; "Non ci sono ancora stato" elimina tutte le visite, dopo una conferma che dice quante sono.
 - **Mezze stelle:** i voti vanno da 0,5 a 5 e il filtro del voto minimo accetta le mezze stelle.
 - **I tuoi top 3:** in cima a "I tuoi luoghi", senza filtri attivi, i 3 luoghi più visitati (almeno 2 visite), poi per media dei voti e ultima visita. Nuovo ordinamento "Più visitati".
@@ -15,6 +19,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Dati di terzi:** i luoghi di Overture sono con licenza CDLA-Permissive-2.0, con parti Apache-2.0 e CC0. Attribuzione: "© OpenStreetMap contributors, Overture Maps Foundation".
 
 ### Note di migrazione
+- Migrazione `0010_email`: aggiunge l'email agli utenti e le tabelle `email_tokens` ed `email_settings`. Si applica da sola all'avvio.
+- Al prossimo accesso ogni utente deve inserire la sua email.
+- Per le conferme e il reset via email l'admin configura l'SMTP in Amministrazione → Email.
+- **API:** `POST /api/auth/login` ora vuole `identifier` (nome utente o email) invece di `username`.
 - Migrazione `0009_visits`: crea la tabella `place_visits`, rinomina `places.review` in `notes` e aggiunge `places.visit_count` e `place_photos.visit_id`. Converte da sola i dati esistenti: ogni luogo visitato diventa un luogo con una visita (voto per 2, recensione, giorno e tutte le foto); i luoghi da visitare tengono la recensione come note. Si applica da sola all'avvio. Per l'admin non c'è niente da fare.
 - **API:** chi usa le API direttamente deve aggiornarsi. `PATCH /api/places/:id/status` non esiste più: si usano le rotte delle visite (`POST /api/places/:id/visits`, `PUT` e `DELETE /api/visits/:id`, `DELETE /api/places/:id/visits`). Il campo `review` del luogo è `notes` e i voti sono da 0,5 a 5.
 - Migrazione `0008_overture`: aggiunge le tabelle `overture_places` e `overture_regions`. Si applica da sola all'avvio.
@@ -23,6 +31,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - I locali di Overture non entrano nei backup: dopo un ripristino il server riscarica da solo le regioni scelte.
 
 ### Modificato
+- **Accesso:** il campo accetta nome utente o email.
 - **Recensione del luogo → Note:** quella che era la recensione del luogo ora è "Note" (cosa provare, chi te l'ha consigliato) e vale per ogni stato. La recensione è delle singole visite.
 - **Voto del luogo:** è la media dei voti delle visite, arrotondata alla mezza stella.
 - **Foto:** fino a 10 per luogo, prima erano 5.

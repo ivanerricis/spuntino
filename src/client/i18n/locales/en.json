@@ -42,7 +42,11 @@
       "totp_format": "Enter the 6 digits of the code.",
       "recovery_format": "The recovery code has 10 characters.",
       "invalid": "Invalid value.",
-      "password_rules": "Doesn't meet all the rules yet."
+      "password_rules": "Doesn't meet all the rules yet.",
+      "email_format": "Enter a valid email address.",
+      "email_taken": "Email already used by another account.",
+      "token_invalid": "The link is not valid.",
+      "token_expired": "The link has expired."
     },
     "ui": {
       "loginTitle": "Welcome back!",
@@ -148,7 +152,56 @@
       "ruleServer": "not be easy to guess or already exposed in a data breach: we check this when you save",
       "ruleTip": "Tip: a phrase of random words is easy to remember and hard to guess. Spaces, accents and emoji are fine.",
       "ruleMet": "done",
-      "ruleNotMet": "not yet"
+      "ruleNotMet": "not yet",
+      "identifier": "Username or email",
+      "forgotLink": "Forgot your password?"
+    },
+    "recovery": {
+      "forgotTitle": "Forgot your password?",
+      "forgotIntro": "Enter your username or email: we will send you a link to choose a new one.",
+      "send": "Send me the link",
+      "sent": "If an account with these details and a confirmed email exists, we have sent you a link. Check your spam folder too.",
+      "resetTitle": "Choose a new password",
+      "resetIntro": "After saving it, sign in again on all your devices.",
+      "repeat": "Repeat the new password",
+      "mismatch": "The two passwords do not match.",
+      "done": "Password changed. Now sign in.",
+      "invalidTitle": "This link no longer works",
+      "invalidText": "The link has expired, was already used or is incomplete. Ask for a new one.",
+      "askNew": "Ask for a new link"
+    },
+    "email": {
+      "addTitle": "Add your email",
+      "addIntro": "It lets you recover your password if you forget it.",
+      "label": "Email",
+      "submit": "Add email",
+      "sentTo": "We sent a link to {{email}}. Open it to confirm.",
+      "resend": "Send the link again",
+      "resendIn": "Send the link again (in {{count}} s)",
+      "resent": "Link sent again.",
+      "wrong": "I typed the wrong address",
+      "saved": "Email saved.",
+      "section": "Email",
+      "none": "No email.",
+      "change": "Change email",
+      "banner": "Confirm your email: we sent a link to {{email}}.",
+      "dismiss": "Close the email notice",
+      "state": {
+        "pending": "To be confirmed",
+        "confirmed": "Confirmed",
+        "unconfirmed": "Not confirmed"
+      },
+      "verifyTitle": "Email confirmation",
+      "verifying": "Checking the link…",
+      "okTitle": "Email confirmed",
+      "okText": "Done: you can now use it to sign in and to recover your password.",
+      "invalidTitle": "Invalid link",
+      "invalidText": "The link is incomplete or already used. You can ask for a new one from your profile.",
+      "expiredTitle": "Link expired",
+      "expiredText": "Sign in to Spuntino and tap “Send the link again” in your profile.",
+      "takenTitle": "Email already in use",
+      "takenText": "This address belongs to another account. Choose a different one from your profile.",
+      "toApp": "Go to Spuntino"
     }
   },
   "status": {

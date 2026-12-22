@@ -57,7 +57,9 @@ describe.skipIf(!testDatabaseUrl)('auth: 2FA, recovery codes, reauth, admin boot
       currentPassword: created.temporaryPassword,
       newPassword: NEW_STRONG_PASSWORD,
     });
-    expect(changed.body.step).toBe('setup_2fa');
+    expect(changed.body.step).toBe('add_email');
+    const added = await a.post('/api/auth/email', { email: `${name}@example.test` });
+    expect(added.body).toMatchObject({ outcome: 'saved', me: { step: 'setup_2fa' } });
     // Only setup routes (and me/logout) are open now.
     const blocked = await a.get('/api/auth/sessions');
     expect(blocked.status).toBe(403);
@@ -188,7 +190,7 @@ describe.skipIf(!testDatabaseUrl)('auth: 2FA, recovery codes, reauth, admin boot
   });
 
   it('recovery codes work once, in any letter case or with the dash, and are audited', async () => {
-    const { u, recoveryCodes: codes } = await userWith2fa();
+    const { u, secret, recoveryCodes: codes } = await userWith2fa();
     const first = await challenge(u);
     const res = await first.post('/api/auth/2fa', { recoveryCode: codes[0]!.toLowerCase() });
     expect(res.status).toBe(200);
@@ -202,6 +204,16 @@ describe.skipIf(!testDatabaseUrl)('auth: 2FA, recovery codes, reauth, admin boot
     expect(used.filter((r) => r.usedAt !== null)).toHaveLength(2);
     const audit = await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id));
     expect(audit.filter((r) => r.action === 'auth.recovery_code_used')).toHaveLength(2);
+    // The login records which second factor was used.
+    const methods = async () =>
+      (await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id)))
+        .filter((r) => r.action === 'auth.login')
+        .map((r) => (r.metadata as { method?: string } | null)?.method);
+    expect((await methods()).filter((m) => m === 'recovery')).toHaveLength(2);
+    expect(await methods()).not.toContain('totp');
+    const third = await challenge(u);
+    expect((await third.post('/api/auth/2fa', { code: codeFor(secret, t.clock.now()) })).status).toBe(200);
+    expect(await methods()).toContain('totp');
   });
 
   it('reauth needs password and code, elevates for 10 minutes and rotates the token', async () => {

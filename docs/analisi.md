@@ -29,7 +29,7 @@ Un'applicazione web self-hosted, mobile-first e installabile come PWA, per racco
 | A3 | Runtime **Node.js 24 LTS**, package manager **pnpm** | LTS attivo a dicembre 2026; pnpm è veloce e ha lockfile deterministico |
 | A4 | Debian 13 "trixie" sulla VM, architettura x86_64 | Stabile corrente; i moduli nativi (es. `better-sqlite3`) vengono compilati per linux-x64 |
 | A5 | Interfaccia **solo in italiano** nella v1, con i testi già raccolti in un file per una futura traduzione | Da confermare (D-X9) |
-| A6 | **Nessun servizio email** nella v1: "recupero password" = reset fatto dall'admin con procedura tracciata | Nessun SMTP è stato indicato; da confermare (D-V3) |
+| A6 | **Nessun servizio email** nella v1: "recupero password" = reset fatto dall'admin con procedura tracciata | Nessun SMTP è stato indicato; da confermare (D-V3). Superata: vedi § 22.10c |
 | A7 | Il primo admin si crea **da riga di comando sul server** (`app admin:create`), mai con credenziali predefinite | Elimina il rischio delle credenziali di default |
 | A8 | Il repository GitHub sarà tuo; non creo repository né pubblico nulla senza conferma | Azione esterna |
 | A9 | Agenti Sonnet disponibili: **sì**, lo strumento Agent di questo ambiente permette `model: "sonnet"` | Verificato sulle capacità dell'ambiente |
@@ -50,7 +50,7 @@ Le domande sono numerate per area. Te le pongo con il questionario, quattro alla
 **Visibilità e registrazione**
 - D-V1 Modello dei luoghi: catalogo condiviso con schede personali (A) o liste private per utente (B)? → vedi § 6
 - D-V2 Registrazione: aperta, su invito dell'admin, o aperta con approvazione?
-- D-V3 Recupero password: solo reset dall'admin, o via email (SMTP)?
+- D-V3 Recupero password: solo reset dall'admin, o via email (SMTP)? **Chiusa:** vedi § 22.10c
 - D-V4 Il visitatore non autenticato vede qualcosa?
 
 **Permessi** (le 16 domande obbligatorie) → § 4
@@ -585,7 +585,7 @@ I test automatici relativi sono descritti al § 18.
 
 ## 13. Privacy e ciclo di vita dei dati
 - **Minimizzazione:**
-  - non si raccolgono email (salvo scelta diversa in D-V3), nome reale o IP completi;
+  - non si raccolgono nome reale (se non facoltativo) o IP completi; l'email si raccoglie dalla 1.3 (D-V3, § 22.10c);
   - gli IP si salvano troncati: /24 per IPv4, /48 per IPv6;
   - lo user agent si salva abbreviato;
   - nessun cookie di tracciamento, nessuna analytics di terze parti.
@@ -755,7 +755,7 @@ Esempio, **T3 Auth backend**:
 ## 20. Rischi e punti da chiarire
 1. **Perimetro molto ampio** per un'app personale. Rischio di non chiudere mai la v1: propongo un MVP stretto (§ 21) e il resto nelle release 1.x.
 2. **Registrazione aperta su Internet** = spam e bot. Raccomando l'invito dell'admin (D-V2).
-3. **Recupero password senza email:** se l'admin perde password **e** 2FA **e** codici di recupero, resta solo la CLI sul server (`app admin:reset`). Va documentato.
+3. **Recupero password senza email:** se l'admin perde password **e** 2FA **e** codici di recupero, resta solo la CLI sul server (`app admin:reset`). Va documentato. Dalla 1.3 la password si può reimpostare via email (§ 22.10c).
 4. **Orologio della VM** sbagliato = TOTP rifiutati. Servono timesyncd e un controllo in `app doctor`.
 5. **CGNAT o IP dinamico** nella modalità senza Cloudflare.
 6. **Ripristino** = ritorno a uno stato passato: le recensioni scritte dopo il backup si perdono. Lo dice il dialog di conferma.
@@ -804,7 +804,7 @@ Esempio, **T3 Auth backend**:
 | App desktop nativa | No, solo PWA |
 | Modello dei luoghi | **Liste private per utente**: voto, recensione e stato stanno sul luogo stesso |
 | Account | Creati **dall'admin** con password temporanea; **cambio password obbligatorio al primo login** |
-| Password dimenticata | Reset dall'admin con nuova password temporanea. Nessuna email raccolta |
+| Password dimenticata | Reset dall'admin con nuova password temporanea. Dalla 1.3 anche via email, se l'SMTP è configurato (D-V3, § 22.10c) |
 | 2FA | **Obbligatoria per gli admin**; facoltativa per gli utenti, con **promemoria** finché non la attivano |
 | Sessioni | Utente: 14 giorni di inattività, massimo 30. Admin: uguale (era 30 minuti, massimo 12 ore; confermato per la v1.0). Riautenticazione valida 10 minuti |
 | Admin e dati degli utenti | **Sola lettura** dei luoghi altrui, con audit di ogni accesso. Nessuna modifica, nessuna impersonazione |
@@ -989,6 +989,16 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Valuta per visita:** la spesa si registra per visita, in euro di partenza e con qualsiasi valuta ISO 4217 per i viaggi. Non si convertono mai le valute: la media è per valuta.
 - **Top 3 e "Più visitati":** i luoghi con più visite (almeno 2), poi la media dei voti, poi l'ultima visita.
 - **Migrazione `0009_visits`:** ogni luogo visitato diventa un luogo con una visita (voto per 2, recensione, giorno e foto). Niente da fare per l'admin.
+
+### 22.10c Email e reset della password (release 1.3, chiude D-V3)
+- **Email per tutti:** ogni utente deve avere un indirizzo, unico. Chi non ce l'ha lo aggiunge al prossimo accesso, in una pagina che non si può saltare (dopo il cambio della password temporanea, prima della 2FA). L'admin può scriverlo quando crea l'utente (salvato senza conferma).
+- **Accesso:** con nome utente o email.
+- **SMTP generico:** lo configura l'admin in Amministrazione → Email, con email di prova. Nessun fornitore fisso e nessun server di posta incluso. La password è cifrata come quelle dei NAS.
+- **Con l'SMTP:** un indirizzo nuovo si conferma con un link valido 24 ore; finché non è confermato non vale per accesso e reset, e l'indirizzo vecchio continua a funzionare.
+- **Senza SMTP:** l'indirizzo si salva senza conferma e per la password si chiede all'amministratore.
+- **Reset:** risposta sempre uguale (non rivela se l'account esiste), link di 30 minuti e monouso, una nuova richiesta annulla il precedente, limite di frequenza, tutte le sessioni chiuse. La **2FA resta**: l'email da sola non basta per gli account che la usano.
+- **Token:** salvati solo come hash; nel link stanno nel frammento (`#token=…`), così non finiscono nei log.
+- **Resto:** l'admin può sempre reimpostare le password; eventi nel registro attività; l'email è nell'esportazione dei dati. Migrazione `0010_email` (schema-db.md).
 
 ### 22.11 Amministrazione e account (15/12/2026)
 - **Dove:** gruppo "Amministrazione" in Impostazioni, visibile solo agli admin, con Riepilogo, Utenti, Registro attività, Mappe e Categorie comuni (`/impostazioni/amministrazione/…`). Le API sono sotto `/api/admin/*`: leggere richiede il ruolo admin, ogni modifica anche una riautenticazione recente (password + codice, 10 minuti) e finisce nel registro.

@@ -44,8 +44,9 @@ import {
   totpCredentials,
   users,
 } from '../db/schema';
+import { invalidateTokens } from '../email/tokens';
 import type { AppEnv } from '../http/env';
-import { ApiException } from '../http/errors';
+import { ApiException, dbErrorCode } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
 import { tileOrigin } from '../maps/csp';
 import type { UpdateChecker } from '../updates';
@@ -100,6 +101,8 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
       status: u.status,
       displayName: u.displayName,
       has2fa: !!has2fa,
+      email: u.email,
+      emailVerified: u.emailVerifiedAt !== null,
       mustChangePassword: u.mustChangePassword,
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       createdAt: u.createdAt.toISOString(),
@@ -146,19 +149,31 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   r.post('/users', async (c) => {
     allow(c, 'user.create');
     const body = await parseBody(c, createUserRequest);
+    const email = body.email ?? null;
+    const emailTaken = () =>
+      new ApiException(409, 'auth.email_taken', { fields: { email: 'auth.errors.email_taken' } });
+    if (email !== null) {
+      const [other] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+      if (other) throw emailTaken();
+    }
     const temporaryPassword = generateTemporaryPassword();
     const [row] = await db
       .insert(users)
       .values({
         username: body.username,
+        email,
         passwordHash: await hashPassword(temporaryPassword),
         role: body.role,
         mustChangePassword: true,
         // Admins must set up 2FA at their first login; users get the reminder instead.
         mustSetup2fa: body.role === 'admin',
       })
-      .onConflictDoNothing()
-      .returning({ id: users.id });
+      // Only the username: a clash on the address (a race with the check above) is a different error.
+      .onConflictDoNothing({ target: users.username })
+      .returning({ id: users.id })
+      .catch((err: unknown) => {
+        throw dbErrorCode(err) === '23505' ? emailTaken() : err;
+      });
     if (!row) throw new ApiException(409, 'user_exists', { fields: { username: 'admin.errors.username_taken' } });
     await log(c, 'user.create', row.id, { role: body.role });
     return c.json<TemporaryPasswordResponse>({ user: await oneUser(row.id, me(c).user.id), temporaryPassword }, 201);
@@ -197,7 +212,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   r.post('/users/:id/reset-password', async (c) => {
     allow(c, 'user.reset_password');
     const id = c.req.param('id');
-    const target = await oneUser(id, me(c).user.id);
+    await oneUser(id, me(c).user.id); // 404 for an unknown id
     notSelf(c, id); // own password: Settings → Security
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await hashPassword(temporaryPassword);
@@ -207,8 +222,9 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
         .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now() })
         .where(eq(users.id, id));
       await deleteAllSessions(tx, id);
+      await invalidateTokens(tx, id, 'reset_password', now());
     });
-    await resetKey(db, keys.loginUser(target.username));
+    await resetKey(db, keys.loginUser(id));
     await log(c, 'auth.password_reset', id, { via: 'admin' });
     return c.json<TemporaryPasswordResponse>({ user: await oneUser(id, me(c).user.id), temporaryPassword });
   });

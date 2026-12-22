@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { usernameSchema } from './auth';
+import { usernameSchema, emailSchema } from './auth';
 import type { PlaceStatus } from './places';
 
 /** Contracts of the administration area (docs/analisi.md §7): users, audit log, maps, summary. */
@@ -19,6 +19,8 @@ export interface AdminUserDto {
   status: UserStatus;
   displayName: string | null;
   has2fa: boolean;
+  email: string | null;
+  emailVerified: boolean;
   /** Still on the temporary password set by an admin. */
   mustChangePassword: boolean;
   lastLoginAt: string | null;
@@ -44,6 +46,8 @@ export interface AdminUserList {
 export const createUserRequest = z.strictObject({
   username: usernameSchema,
   role: z.enum(USER_ROLES),
+  /** Optional: saved unverified; without it the user adds one at first access (add_email step). */
+  email: emailSchema.nullable().optional(),
 });
 export type CreateUserRequest = z.input<typeof createUserRequest>;
 

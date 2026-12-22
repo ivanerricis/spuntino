@@ -10,16 +10,17 @@ if (process.env.CI && !testDatabaseUrl) throw new Error('TEST_DATABASE_URL is re
  * which drops the schema of TEST_DATABASE_URL while Vitest runs the files in parallel.
  * Nothing is ever wiped here: every test creates users with random names.
  */
-export function authDatabaseUrl(url: string): string {
+export function authDatabaseUrl(url: string, suffix = 'auth'): string {
   const u = new URL(url);
   const name = u.pathname.slice(1);
   if (!name.endsWith('_test')) throw new Error(`Refusing to use "${name}": name must end in _test`);
-  u.pathname = `/${name.slice(0, -'_test'.length)}_auth_test`;
+  u.pathname = `/${name.slice(0, -'_test'.length)}_${suffix}_test`;
   return u.toString();
 }
 
-export async function setupAuthDatabase(max = 3) {
-  const target = authDatabaseUrl(testDatabaseUrl!);
+/** `suffix`: suites that change global rows (the SMTP settings) get a database of their own. */
+export async function setupAuthDatabase(max = 3, suffix = 'auth') {
+  const target = authDatabaseUrl(testDatabaseUrl!, suffix);
   const dbName = new URL(target).pathname.slice(1);
   const admin = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
   try {

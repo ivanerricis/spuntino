@@ -10,6 +10,7 @@ const FIELD_KEYS = [
   'password_pwned',
   'password_same',
   'username_format',
+  'email_format',
   'password_too_short',
   'password_too_long',
   'required',

@@ -23,7 +23,15 @@ export const sessionMiddleware =
 const ALLOWED: Record<Exclude<AuthStep, 'done'>, readonly string[]> = {
   totp: ['POST /api/auth/2fa'],
   change_password: ['POST /api/auth/password'],
-  setup_2fa: ['POST /api/auth/2fa/setup', 'POST /api/auth/2fa/confirm'],
+  add_email: ['POST /api/auth/email', 'POST /api/auth/email/resend'],
+  // The email routes too: an admin lands here right after the first address and may have mistyped it.
+  // An address that is already set still needs re-authentication, which is not possible at this step.
+  setup_2fa: [
+    'POST /api/auth/2fa/setup',
+    'POST /api/auth/2fa/confirm',
+    'POST /api/auth/email',
+    'POST /api/auth/email/resend',
+  ],
 };
 const ALWAYS = [
   'POST /api/auth/logout',
@@ -31,6 +39,11 @@ const ALWAYS = [
   'PUT /api/auth/locale',
   'POST /api/auth/login',
   'GET /api/version',
+  // Public: the links of the emails may be opened while a half-finished session is still around.
+  'GET /api/auth/config',
+  'POST /api/auth/verify-email',
+  'POST /api/auth/forgot-password',
+  'POST /api/auth/reset-password',
 ];
 
 export const stepGuard: MiddlewareHandler<AppEnv> = async (c, next) => {

@@ -16,9 +16,12 @@ export function computeStep(s: {
   role: Role;
   mustChangePassword: boolean;
   mustSetup2fa: boolean;
+  /** An address is set, confirmed or waiting for its link. */
+  hasEmail: boolean;
 }): AuthStep {
   if (s.partial && s.totpConfirmed) return 'totp';
   if (s.mustChangePassword) return 'change_password';
+  if (!s.hasEmail) return 'add_email';
   // Without a confirmed TOTP: admins always, users when an admin reset their 2FA.
   if (!s.totpConfirmed && (s.role === 'admin' || s.mustSetup2fa)) return 'setup_2fa';
   return 'done';
@@ -126,6 +129,7 @@ export async function loadSession(db: Database, token: string, now: Date): Promi
       role: u.role,
       mustChangePassword: u.mustChangePassword,
       mustSetup2fa: u.mustSetup2fa,
+      hasEmail: u.email !== null || u.pendingEmail !== null,
     }),
   };
 }

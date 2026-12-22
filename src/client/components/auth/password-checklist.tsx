@@ -16,14 +16,15 @@ export function PasswordChecklist({
 }: {
   id: string;
   password: string;
-  username: string;
+  /** Unknown (password reset from a link): the username rule is left to the server. */
+  username?: string | undefined;
   current?: string | undefined;
 }) {
   const { t } = useTranslation();
-  const r = passwordRules(password, username, current);
+  const r = passwordRules(password, username ?? '', current);
   const items: { ok: boolean; text: string }[] = [
     { ok: r.longEnough, text: t('auth.ui.ruleLength', { min: PASSWORD_MIN, count: r.length }) },
-    { ok: r.noUsername, text: t('auth.ui.ruleNoUsername') },
+    ...(username === undefined ? [] : [{ ok: r.noUsername, text: t('auth.ui.ruleNoUsername') }]),
     ...(current === undefined ? [] : [{ ok: r.differs, text: t('auth.ui.ruleDiffers') }]),
   ];
   return (
