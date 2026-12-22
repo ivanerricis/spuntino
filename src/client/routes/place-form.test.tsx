@@ -149,9 +149,12 @@ describe('Place form: visited places and visits', () => {
     await user.click(screen.getByRole('radio', { name: 'Visitato' }));
     screen.getByRole('slider').focus();
     await user.keyboard('{End}{ArrowLeft}');
-    await user.type(screen.getByLabelText('Importo speso'), '12,50');
+    // Pasted, not typed: every keystroke re-renders the whole form, too slow under coverage.
+    await user.click(screen.getByLabelText('Importo speso'));
+    await user.paste('12,50');
     expect(screen.getByRole('combobox', { name: 'Valuta' })).toHaveTextContent('EUR');
-    await user.type(screen.getByLabelText('Note'), 'Tornare per il tiramisù');
+    await user.click(screen.getByLabelText('Note'));
+    await user.paste('Tornare per il tiramisù');
     await user.upload(screen.getByLabelText('Aggiungi foto'), image('a.jpg'));
     await user.click(screen.getByRole('button', { name: 'Salva il luogo' }));
 

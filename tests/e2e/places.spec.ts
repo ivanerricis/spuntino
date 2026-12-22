@@ -104,7 +104,8 @@ test.describe('places', () => {
     await page.keyboard.press('ArrowLeft');
     await dialog.getByRole('button', { name: 'Aggiungi dettagli' }).click();
     await dialog.getByLabel('Importo speso').fill('30');
-    await dialog.getByRole('button', { name: 'Spunta!' }).click();
+    // The place is already visited: the button saves one more visit.
+    await dialog.getByRole('button', { name: 'Salva la visita' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('2 visite').first()).toBeVisible();
     await expect(page.getByText(/Spesa media: 26,75/)).toBeVisible();
