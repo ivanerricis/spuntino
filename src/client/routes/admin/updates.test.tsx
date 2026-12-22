@@ -93,11 +93,28 @@ describe('updates page', () => {
     expect(screen.queryByRole('button', { name: 'Aggiorna ora' })).toBeNull();
   });
 
+  it('checks on request: shows the new version, or says GitHub did not answer', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    open({
+      'GET /api/admin/updates': () => json(overview({ available: null })),
+      'POST /api/admin/updates/check': () => (fail ? err(503, 'update_check_failed') : json(overview())),
+    });
+    const button = await screen.findByRole('button', { name: 'Controlla ora' });
+    await user.click(button);
+    expect(await screen.findByText('GitHub non risponde: riprova tra poco.')).toBeInTheDocument();
+    fail = false;
+    await user.click(button);
+    expect(await screen.findByRole('button', { name: 'Aggiorna ora' })).toBeInTheDocument();
+    expect(screen.getAllByText('È disponibile la versione 1.2.0.').length).toBeGreaterThan(0);
+  });
+
   it('shows the check is off', async () => {
     open({ 'GET /api/admin/updates': () => json(overview({ available: null, checkEnabled: false })) });
     expect(
       await screen.findByText('Il controllo delle nuove versioni è spento (UPDATE_CHECK_REPO=off).'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Controlla ora' })).toBeNull();
     // The schedule cannot run without it, and says so.
     expect(screen.getByText(/Ora non parte: il controllo delle nuove versioni è spento/)).toBeInTheDocument();
   });

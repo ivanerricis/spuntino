@@ -66,6 +66,21 @@ describe('UpdateChecker', () => {
     expect(log.warn).toHaveBeenCalledTimes(3);
   });
 
+  it('says whether the check worked; one asked again within 30 seconds reuses the answer', async () => {
+    vi.useFakeTimers();
+    let answer: UpdateFetch = reply(500, {});
+    const f = vi.fn<UpdateFetch>((u, i) => answer(u, i));
+    const checker = new UpdateChecker({ repo: 'o/a', currentVersion: '1.0.0', logger: logger(), fetch: f });
+    expect(await checker.refresh()).toBe(false);
+    answer = reply(200, { tag_name: 'v1.1.0' });
+    expect(await checker.refresh()).toBe(false);
+    expect(f).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(30_000);
+    expect(await Promise.all([checker.refresh(), checker.refresh()])).toEqual([true, true]);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(checker.available()?.version).toBe('1.1.0');
+  });
+
   it('checks a minute after start, then once a day, and stops', async () => {
     vi.useFakeTimers();
     const f = vi.fn(reply(200, { tag_name: 'v1.0.0' }));

@@ -9,6 +9,8 @@ import type { Logger } from 'pino';
 export const DEFAULT_UPDATE_REPO = 'ivanerricis/spuntino';
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const FIRST_CHECK_DELAY_MS = 60_000;
+/** A check asked from the panel this soon after another reuses its answer. */
+export const UPDATE_RECHECK_MS = 30_000;
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 
 export type UpdateFetch = (
@@ -43,6 +45,7 @@ export function releaseUrl(repo: string, version: string): string {
 
 export class UpdateChecker {
   private latest: string | null = null;
+  private last: { at: number; ok: Promise<boolean> } | null = null;
 
   constructor(
     private readonly deps: {
@@ -60,7 +63,20 @@ export class UpdateChecker {
     return cmp !== null && cmp > 0 ? { version: this.latest, url: releaseUrl(this.deps.repo, this.latest) } : null;
   }
 
-  async check(): Promise<void> {
+  /** The check an admin asks for: at most one request to GitHub every 30 seconds, whoever clicks. */
+  refresh(): Promise<boolean> {
+    if (!this.last || Date.now() - this.last.at >= UPDATE_RECHECK_MS) void this.check();
+    return this.last!.ok;
+  }
+
+  /** Asks GitHub now. False when it did not answer properly: the last known answer stays. */
+  check(): Promise<boolean> {
+    const ok = this.ask();
+    this.last = { at: Date.now(), ok };
+    return ok;
+  }
+
+  private async ask(): Promise<boolean> {
     const f = this.deps.fetch ?? (fetch as unknown as UpdateFetch);
     try {
       const res = await f(`https://api.github.com/repos/${this.deps.repo}/releases/latest`, {
@@ -75,18 +91,20 @@ export class UpdateChecker {
       // No published release yet.
       if (res.status === 404) {
         this.latest = null;
-        return;
+        return true;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = JSON.parse(await res.text()) as { tag_name?: unknown };
       if (typeof body.tag_name !== 'string' || !VERSION.test(body.tag_name)) throw new Error('tag non valido');
       this.latest = body.tag_name.replace(/^v/, '');
+      return true;
     } catch (err) {
       // Kept as the last known answer; the next check retries.
       this.deps.logger.warn(
         { reason: err instanceof Error ? err.message : 'errore' },
         'controllo aggiornamenti non riuscito',
       );
+      return false;
     }
   }
 

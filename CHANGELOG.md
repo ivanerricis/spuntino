@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Controlla ora:** in Amministrazione → Aggiornamenti un pulsante cerca subito una versione nuova, senza aspettare il controllo automatico, che avviene una volta al giorno. Se GitHub non risponde, lo dice.
+
 ## [1.3.0] - 2026-12-22
 Visite multiple, email e recupero della password, locali in più da Overture e copie dei backup sul cloud.
 

@@ -16,6 +16,7 @@ import { users } from '../../../src/server/db/schema';
 import type { MailTransportFactory } from '../../../src/server/email/mailer';
 import type { OvertureService } from '../../../src/server/overture/service';
 import { createLogger } from '../../../src/server/logger';
+import type { UpdateChecker } from '../../../src/server/updates';
 
 export const SECRET_KEY = randomBytes(32).toString('base64');
 export const STRONG_PASSWORD = 'vQ7#mZk2-pL9x!wRt';
@@ -51,6 +52,7 @@ export function makeTestApp(
     hibpFetch?: FetchLike | null;
     geocodeFetch?: FetchLike;
     overture?: OvertureService;
+    updates?: UpdateChecker;
     mailTransport?: MailTransportFactory;
     onBackgroundMail?: (task: Promise<void>) => void;
   } = {},
@@ -81,6 +83,7 @@ export function makeTestApp(
     hibpFetch: opts.hibpFetch ?? null,
     ...(opts.geocodeFetch ? { geocodeFetch: opts.geocodeFetch } : {}),
     ...(opts.overture ? { overture: opts.overture } : {}),
+    ...(opts.updates ? { updates: opts.updates } : {}),
     ...(opts.mailTransport ? { mailTransport: opts.mailTransport } : {}),
     ...(opts.onBackgroundMail ? { onBackgroundMail: opts.onBackgroundMail } : {}),
   });

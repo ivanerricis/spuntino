@@ -389,6 +389,8 @@ Per confermare scrivi **RIPRISTINA**. Se il ripristino non riesce, il database n
 ## 13. Aggiornamenti
 La pagina mostra la versione installata, l'eventuale versione nuova con le sue note e com'è andato l'ultimo aggiornamento, con i dettagli dello script.
 
+**Controlla ora** cerca subito una versione nuova su GitHub. Senza premerlo, Spuntino controlla da solo un minuto dopo l'avvio e poi ogni 24 ore: per questo una versione appena uscita può non comparire subito. Se GitHub non risponde, la pagina lo dice.
+
 **Aggiorna ora** installa l'ultima versione pubblicata su GitHub. Chiede una conferma, poi password e codice. Il pulsante non installa codice suo: scrive soltanto una richiesta vuota, e sul server un servizio di sistema separato lancia lo stesso `update.sh` che useresti dal terminale. Quindi:
 1. scarica l'archivio e verifica il checksum `SHA256SUMS`;
 2. fa un backup `pre_update` con la versione ancora installata;

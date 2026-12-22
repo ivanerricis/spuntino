@@ -1,6 +1,7 @@
 import {
   ArrowCircleUp,
   ArrowClockwise,
+  ArrowsClockwise,
   CheckCircle,
   CircleNotch,
   Terminal,
@@ -180,6 +181,18 @@ function VersionCard({
       toast.error(errorText(t, err));
     },
   });
+  const check = useMutation({
+    mutationFn: () => adminApi.checkUpdates(),
+    onSuccess: (overview) => {
+      qc.setQueryData(adminKeys.updates, overview);
+      toast.success(
+        overview.available
+          ? t('admin.updates.available', { version: overview.available.version })
+          : t('admin.updates.upToDate'),
+      );
+    },
+    onError: (err) => toast.error(errorText(t, err)),
+  });
   const s = data.status;
   const statusLine = following
     ? offline
@@ -215,6 +228,22 @@ function VersionCard({
           )}
         </div>
       </div>
+
+      {data.checkEnabled ? (
+        <Button
+          variant="outline"
+          className="h-11 w-full sm:w-auto sm:self-start"
+          disabled={following || check.isPending}
+          onClick={() => check.mutate()}
+        >
+          {check.isPending ? (
+            <CircleNotch aria-hidden className="size-5 motion-safe:animate-spin" />
+          ) : (
+            <ArrowsClockwise aria-hidden weight="bold" className="size-5" />
+          )}
+          {t('admin.updates.checkNow')}
+        </Button>
+      ) : null}
 
       {newVersion ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm">
