@@ -164,8 +164,10 @@ describe('Admin: email', () => {
 
     answer = 'ok';
     await save();
-    expect(await screen.findByText("Impostazioni dell'email salvate")).toBeInTheDocument();
-    expect(calls(fetchMock, 'PUT', URL)).toHaveLength(3);
+    // Toasts of earlier tests may still be on screen: check what the save changed instead.
+    await waitFor(() => expect(calls(fetchMock, 'PUT', URL)).toHaveLength(3));
+    await waitFor(() => expect(screen.queryByText('Nome del server non valido.')).not.toBeInTheDocument());
+    expect(screen.getByRole('switch', { name: /Invio email attivo/ })).not.toBeChecked();
   });
 
   it('maps limits without their own message, and an empty port', async () => {
