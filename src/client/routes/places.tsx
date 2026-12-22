@@ -148,7 +148,6 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const ownTotal = counts ? (mode === 'to_visit' ? counts.toVisit : counts.toVisit + counts.visited) : 0;
   const filtered = Boolean(q || categoryId || city || minRating || (mode === 'all' && status));
   const activeFilters = [categoryId, city, minRating].filter(Boolean).length;
-  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const title = mode === 'to_visit' ? t('pages.toVisit.title') : t('pages.places.title');
 
@@ -202,26 +201,27 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             />
           </div>
           <ViewMenu value={prefs.listView} onChange={(listView) => setPreferences({ listView })} />
-          <Button
-            type="button"
-            variant="outline"
-            className="relative h-11 shrink-0"
-            onClick={() => setFiltersOpen(true)}
-            aria-label={
-              activeFilters ? t('places.filters.openActive', { count: activeFilters }) : t('places.filters.open')
+          <Filters
+            activeCount={activeFilters}
+            showRating={status !== 'to_visit'}
+            values={{ categoryId, city, minRating, sort }}
+            defaultSort={prefs.sort}
+            onApply={(v) =>
+              setParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  const set = (k: string, val: string | undefined) => (val ? next.set(k, val) : next.delete(k));
+                  set('categoria', v.categoryId);
+                  set('citta', v.city);
+                  set('voto', v.minRating ? String(v.minRating) : undefined);
+                  // The device's default order needs no parameter; any other is kept in the URL.
+                  set('ordine', v.sort === prefs.sort ? undefined : v.sort);
+                  return next;
+                },
+                { replace: true },
+              )
             }
-          >
-            <FunnelSimple aria-hidden weight="duotone" className="size-5" />
-            <span className="hidden sm:inline">{t('places.filters.title')}</span>
-            {activeFilters ? (
-              <span
-                aria-hidden
-                className="grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground"
-              >
-                {activeFilters}
-              </span>
-            ) : null}
-          </Button>
+          />
         </div>
 
         {mode === 'all' ? (
@@ -361,28 +361,54 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
           ) : null}
         </>
       )}
+    </>
+  );
+}
 
+/**
+ * The "Filtri" button and its sheet. The open state lives here, not in the page: opening the sheet must not
+ * re-render the whole list of places, which made the sheet stutter on phones.
+ */
+function Filters({
+  activeCount,
+  onApply,
+  ...sheet
+}: {
+  activeCount: number;
+  values: FilterValues;
+  onApply: (values: FilterValues) => void;
+  showRating: boolean;
+  defaultSort: PlaceSort;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="relative h-11 shrink-0"
+        onClick={() => setOpen(true)}
+        aria-label={activeCount ? t('places.filters.openActive', { count: activeCount }) : t('places.filters.open')}
+      >
+        <FunnelSimple aria-hidden weight="duotone" className="size-5" />
+        <span className="hidden sm:inline">{t('places.filters.title')}</span>
+        {activeCount ? (
+          <span
+            aria-hidden
+            className="grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground"
+          >
+            {activeCount}
+          </span>
+        ) : null}
+      </Button>
       <FiltersSheet
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        showRating={status !== 'to_visit'}
-        values={{ categoryId, city, minRating, sort }}
-        defaultSort={prefs.sort}
+        {...sheet}
+        open={open}
+        onOpenChange={setOpen}
         onApply={(v) => {
-          setParams(
-            (prev) => {
-              const next = new URLSearchParams(prev);
-              const set = (k: string, val: string | undefined) => (val ? next.set(k, val) : next.delete(k));
-              set('categoria', v.categoryId);
-              set('citta', v.city);
-              set('voto', v.minRating ? String(v.minRating) : undefined);
-              // The device's default order needs no parameter; any other is kept in the URL.
-              set('ordine', v.sort === prefs.sort ? undefined : v.sort);
-              return next;
-            },
-            { replace: true },
-          );
-          setFiltersOpen(false);
+          onApply(v);
+          setOpen(false);
         }}
       />
     </>
@@ -432,7 +458,9 @@ function FiltersSheet({
   const { t } = useTranslation();
   const uid = useId();
   const { tree, nameOf } = useCategoryTree();
-  const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, enabled: open });
+  // Loaded with the page, not when the sheet opens: an answer arriving mid-slide re-rendered the sheet.
+  // Changes to places invalidate it (PLACES_KEY), so a long staleTime is safe.
+  const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, staleTime: 5 * 60_000 });
   const [draft, setDraft] = useState(values);
   // Reset the draft each time the sheet opens (state adjusted during render, no effect).
   const [wasOpen, setWasOpen] = useState(open);
@@ -443,7 +471,11 @@ function FiltersSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl sm:mx-auto sm:max-w-lg">
+      {/* Short transform-only slide on its own layer (see sheet-up in index.css): the 500 ms default stuttered on Android. */}
+      <SheetContent
+        side="bottom"
+        className="max-h-[85dvh] overflow-y-auto rounded-t-3xl will-change-transform data-[state=open]:animate-[sheet-up_300ms_cubic-bezier(0.32,0.72,0,1)] sm:mx-auto sm:max-w-lg"
+      >
         <SheetHeader>
           <SheetTitle>{t('places.filters.title')}</SheetTitle>
           <SheetDescription>{t('places.filters.description')}</SheetDescription>

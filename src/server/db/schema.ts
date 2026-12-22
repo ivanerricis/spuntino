@@ -285,7 +285,7 @@ export const placePhotos = pgTable(
     sortOrder: smallint('sort_order').notNull().default(0),
     createdAt: createdAt(),
   },
-  // Max 5 photos per place: enforced in the app inside the insert transaction.
+  // Max PLACE_PHOTOS_MAX (10) photos per place: enforced in the app inside the insert transaction.
   (t) => [index('place_photos_place_idx').on(t.placeId), uniqueIndex('place_photos_file_uq').on(t.fileKey)],
 );
 

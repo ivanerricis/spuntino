@@ -101,18 +101,19 @@ describe('Place form: photos of a new place', () => {
 
     await user.upload(input, [image('a.jpg'), image('b.png', 'image/png'), image('c.gif', 'image/gif')]);
     expect(await screen.findByText('Formato non supportato: usa una foto JPEG, PNG o WebP.')).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: /^Foto \d$/ })).toHaveLength(2);
+    expect(screen.getAllByRole('img', { name: /^Foto \d+$/ })).toHaveLength(2);
 
     await user.upload(
       input,
-      [1, 2, 3, 4].map((n) => image(`more-${n}.jpg`)),
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => image(`more-${n}.jpg`)),
     );
-    expect(await screen.findByText('Puoi aggiungere al massimo 5 foto per luogo.')).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: /^Foto \d$/ })).toHaveLength(5);
+    expect(await screen.findByText('Puoi aggiungere al massimo 10 foto per luogo.')).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: /^Foto \d+$/ })).toHaveLength(10);
     expect(screen.queryByLabelText('Aggiungi foto')).not.toBeInTheDocument();
 
-    for (const n of [5, 4, 3]) await user.click(screen.getByRole('button', { name: `Elimina la foto ${n}` }));
-    expect(screen.getAllByRole('img', { name: /^Foto \d$/ })).toHaveLength(2);
+    for (const n of [10, 9, 8, 7, 6, 5, 4, 3])
+      await user.click(screen.getByRole('button', { name: `Elimina la foto ${n}` }));
+    expect(screen.getAllByRole('img', { name: /^Foto \d+$/ })).toHaveLength(2);
 
     await user.click(screen.getByRole('button', { name: 'Salva il luogo' }));
     await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));

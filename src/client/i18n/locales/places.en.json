@@ -10,7 +10,7 @@
     "requiredLegend": "Fields marked * are required."
   },
   "apiErrors": {
-    "photos_limit": "You can add up to 5 photos per place.",
+    "photos_limit": "You can add up to 10 photos per place.",
     "payload_too_large": "The photo is too large: the limit is 10 MB.",
     "unsupported_media_type": "Unsupported format: use a JPEG, PNG or WebP photo.",
     "category_in_use": "The category still has places: move them before deleting it.",
@@ -154,7 +154,7 @@
   },
   "photos": {
     "title": "Photos",
-    "hint": "Up to 5 photos, JPEG, PNG or WebP up to 10 MB. We remove location and camera data.",
+    "hint": "Up to 10 photos, JPEG, PNG or WebP up to 10 MB. We remove location and camera data.",
     "add": "Add photos",
     "count": "{{count}} of {{max}}",
     "uploading": "Uploading photo…",

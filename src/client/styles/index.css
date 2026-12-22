@@ -243,6 +243,79 @@ input[type='range'].rating {
   animation: none;
 }
 
+/*
+ * Bottom sheet opening (filters on "Luoghi"): transform only, so the slide stays on the compositor even when the
+ * main thread is busy rendering the sheet. tw-animate's `enter` keyframes also animate `filter`, which we don't need.
+ * Used as data-[state=open]:animate-[sheet-up_…] so tailwind-merge replaces animate-in. With reduced motion
+ * ([data-motion='reduce'] or the system setting) the sheet simply appears.
+ */
+/*
+ * Full-page loader (components/spuntino-loader.tsx): the pin falls, squashes on landing and rises again.
+ * Transform and opacity only. It fades in after 300 ms (fill-mode backwards: with animations off it is simply
+ * visible). The bounce runs only without a reduced-motion preference; [data-motion='reduce'] stops everything.
+ */
+.spuntino-loader {
+  overflow: visible;
+  animation: spuntino-loader-appear 200ms ease-out 300ms backwards;
+}
+@keyframes spuntino-loader-appear {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spuntino-loader__pin,
+  .spuntino-loader__shadow {
+    transform-box: view-box;
+  }
+  .spuntino-loader__pin {
+    transform-origin: 128px 244px;
+    animation: spuntino-loader-bounce 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .spuntino-loader__shadow {
+    transform-origin: 128px 252px;
+    animation: spuntino-loader-shadow 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+}
+.spuntino-loader__shadow {
+  opacity: 0.3;
+}
+@keyframes spuntino-loader-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.12, 0.86);
+  }
+  12%,
+  88% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-46px) scale(0.96, 1.04);
+  }
+}
+@keyframes spuntino-loader-shadow {
+  0%,
+  100% {
+    transform: scale(1.15);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(0.55);
+    opacity: 0.15;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='sheet-content'] {
+    animation: none !important;
+  }
+}
+
 /* Leaflet pin (components/places/place-map.tsx): a CSS drop in the main colour, no image requests. */
 .map-pin {
   background: none;

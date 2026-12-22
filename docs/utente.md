@@ -62,7 +62,7 @@ I tuoi luoghi li vedi solo tu. Gli amministratori possono consultarli in sola le
 - **Dove si trova:** indirizzo, città, **Trova coordinate**, **Usa la mia posizione**, oppure **Scegli sulla mappa** e tocca il punto esatto.
 - **Link alla mappa:** puoi incollare il link di Google Maps, Apple Mappe o del sito del locale.
 - **Note:** chi te l'ha consigliato, cosa vuoi provare.
-- **Foto:** fino a 5 per luogo (JPEG, PNG o WebP, al massimo 10 MB ciascuna). Togliamo posizione e dati della fotocamera prima di salvarle.
+- **Foto:** fino a 10 per luogo (JPEG, PNG o WebP, al massimo 10 MB ciascuna). Togliamo posizione e dati della fotocamera prima di salvarle.
 
 Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comunque.
 

@@ -188,6 +188,26 @@ describe('PostgreSQL tools', () => {
       { input: 'ciao', timeoutMs: 5000 },
     );
     expect(out).toBe('CIAO');
+    // The step that fails first is the cause, even when its 'close' comes last: here a grandchild keeps the first
+    // step's stderr open, as can happen with age, and the second step fails only because its input ended.
+    const holdStderr =
+      "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 800)'], " +
+      "{ stdio: ['ignore', 'ignore', 'inherit'] }); process.exit(3)";
+    await expect(
+      runPipeline(
+        [
+          { step: { command: process.execPath, args: ['-e', holdStderr] }, failCode: 'encrypt' },
+          {
+            step: {
+              command: process.execPath,
+              args: ['-e', "process.stdin.resume().on('end', () => process.exit(4))"],
+            },
+            failCode: 'invalid_archive',
+          },
+        ],
+        { timeoutMs: 10_000 },
+      ),
+    ).rejects.toMatchObject({ code: 'encrypt' });
     expect(classifyError(Object.assign(new Error('x'), { code: 'ENOSPC' })).code).toBe('disk_full');
     expect(classifyError(Object.assign(new Error('x'), { code: 'EACCES' })).code).toBe('permission');
     expect(classifyError(new BackupError('busy')).code).toBe('busy');

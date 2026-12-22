@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Modificato
+- **Foto:** fino a 10 per luogo, prima erano 5.
+- **Attese a tutta pagina:** all'avvio dell'app e durante un aggiornamento c'è il segnaposto di Spuntino che rimbalza,
+  al posto della rotellina generica. Compare solo se l'attesa supera 300 ms; con "Riduci animazioni" resta fermo.
+
+### Corretto
+- **Filtri dei luoghi:** il pannello si apre in modo più fluido sui telefoni. Aprirlo non ridisegna più tutta la lista; l'elenco delle città arriva con la pagina e non durante l'apertura; l'animazione è più breve e muove solo il pannello. Con "Riduci animazioni" il pannello appare senza scorrere.
+
 ## [1.2.0] - 2026-12-17
 Aggiornamento di Spuntino dal pannello di amministrazione, subito o programmato.
 

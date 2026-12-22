@@ -17,7 +17,7 @@ export function checkImageFile(file: File): 'unsupported_media_type' | 'payload_
 }
 
 /**
- * Photos of a saved place: add (up to 5), remove, move left/right. Every tile has a fixed square size,
+ * Photos of a saved place: add (up to PLACE_PHOTOS_MAX), remove, move left/right. Every tile has a fixed square size,
  * uploads in progress keep their slot with a spinner: nothing jumps while photos arrive.
  * `accept` lists only JPEG/PNG/WebP so iPhones convert HEIC on upload.
  */

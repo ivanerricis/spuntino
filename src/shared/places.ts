@@ -11,7 +11,7 @@ export const PLACE_REVIEW_MAX = 5000;
 export const PLACE_ADDRESS_MAX = 200;
 export const PLACE_CITY_MAX = 100;
 export const PLACE_MAP_URL_MAX = 2048;
-export const PLACE_PHOTOS_MAX = 5;
+export const PLACE_PHOTOS_MAX = 10;
 /** Bytes accepted for one uploaded image (photo or avatar) before resizing. */
 export const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 /** Accepted upload types, sniffed from the bytes on the server. HEIC is not supported (iOS converts on upload). */
