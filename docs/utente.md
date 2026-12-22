@@ -61,28 +61,36 @@ I tuoi luoghi li vedi solo tu. Gli amministratori possono consultarli in sola le
 - **Cerca il locale:** scrivi nome e città, per esempio "Sorbillo Napoli", e scegli il risultato giusto: compiliamo noi nome, indirizzo e posizione. I suggerimenti compaiono mentre scrivi; se il locale non c'è, premi **Cerca** per la ricerca completa. I dati vengono da OpenStreetMap: un locale che nessuno ha ancora mappato lì non si trova, ma puoi sempre scriverlo a mano. Se l'amministratore l'ha attivato, tra i risultati ci sono anche locali del dataset di Overture Maps Foundation, dopo quelli di OpenStreetMap.
 - **Dove si trova:** indirizzo, città, **Trova coordinate**, **Usa la mia posizione**, oppure **Scegli sulla mappa** e tocca il punto esatto.
 - **Link alla mappa:** puoi incollare il link di Google Maps, Apple Mappe o del sito del locale.
-- **Note:** chi te l'ha consigliato, cosa vuoi provare.
+- **Note:** chi te l'ha consigliato, cosa vuoi provare. Valgono per ogni luogo, anche dopo le visite.
 - **Foto:** fino a 10 per luogo (JPEG, PNG o WebP, al massimo 10 MB ciascuna). Togliamo posizione e dati della fotocamera prima di salvarle.
 
 Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comunque.
 
-**Stati e voti:**
+**Stati, visite e voti:**
 - Un luogo nuovo è **Da visitare**: lo trovi anche nella scheda **Da visitare**.
-- Quando ci sei stato, tocca **Segna come visitato**, dai un voto da 1 a 5 e conferma con **Spunta!**. Puoi aggiungere la data della visita e una recensione.
-- Il voto si può cambiare quando vuoi. Con **Rimetti tra i da visitare** tornano indietro voto e data; la recensione resta come nota.
+- Quando ci sei stato, tocca **Segna come visitato**: Spuntino ti chiede **Com'è andata?**, cioè il voto e il giorno. Il voto va da 0,5 a 5 stelle, a mezze stelle, ed è obbligatorio; il giorno è facoltativo. Conferma con **Spunta!**.
+- Con **Aggiungi dettagli** aggiungi anche la recensione, fino a 10 foto della visita, quanto hai speso e lo scontrino.
+- **Spesa:** scrivi l'importo. La valuta di partenza è l'euro; per un viaggio scegli un'altra valuta dall'elenco. La valuta si sceglie per ogni visita.
+- **Scontrino:** una foto facoltativa, privata come le altre. Anche qui togliamo posizione e dati della fotocamera.
+- **Più visite:** un luogo si può visitare quante volte vuoi. Dalla scheda del luogo tocca **Aggiungi visita**; ogni visita si può modificare o eliminare, con le sue foto.
+- **Cosa mostra il luogo:** la media dei voti delle visite, arrotondata alla mezza stella; "N visite"; il giorno dell'ultima visita; la spesa media per ogni valuta (valute diverse non si sommano).
+- **Se elimini l'ultima visita** il luogo torna **Da visitare**. **Non ci sono ancora stato** elimina tutte le visite: prima ti chiede conferma e ti dice quante sono.
+- Le foto aggiunte quando il luogo era ancora da visitare restano del luogo (al massimo 10); le foto delle visite sono al massimo 10 per visita.
 
-**Altre azioni nella scheda del luogo:** **Modifica**, **Condividi** (manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo; recensione e note restano private), **Apri in Google Maps** (o nell'app di mappe scelta in **Aspetto**), **Sposta nel cestino**. Le foto si sfogliano una alla volta: scorri col dito, usa le frecce o tocca i pallini sotto la foto. Tocca una foto per vederla a schermo intero.
+**Altre azioni nella scheda del luogo:** **Modifica**, **Condividi** (manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo; recensioni, note, spese e scontrini restano privati), **Apri in Google Maps** (o nell'app di mappe scelta in **Aspetto**), **Sposta nel cestino**. Le foto si sfogliano una alla volta: scorri col dito, usa le frecce o tocca i pallini sotto la foto. Tocca una foto per vederla a schermo intero.
 
-**Scorciatoie sul telefono:** nell'elenco dei luoghi trascina una riga verso destra per spuntarla (si apre il voto), verso sinistra per spostarla nel cestino (con **Annulla**). Nel cestino, verso destra la ripristini. Sono solo scorciatoie: gli stessi comandi ci sono anche come pulsanti.
+**Scorciatoie sul telefono:** nell'elenco dei luoghi trascina una riga verso destra per spuntarla (si apre **Com'è andata?**), verso sinistra per spostarla nel cestino (con **Annulla**). Nel cestino, verso destra la ripristini. Sono solo scorciatoie: gli stessi comandi ci sono anche come pulsanti.
 
 ## 5. Cercare, filtrare, ordinare
 Nella pagina **Luoghi**:
-- **Cerca** per nome, città o testo della recensione;
-- **Filtri:** stato, categoria, città, voto minimo;
-- **Ordina per:** più recenti, nome, voto più alto, visita più recente;
+- **Cerca** per nome, città, note o testo delle recensioni delle visite;
+- **Filtri:** stato, categoria, città, voto minimo (anche a mezze stelle, sulla media del luogo);
+- **Ordina per:** più recenti, nome, voto più alto, visita più recente, **più visitati**;
 - **Vista:** elenco o griglia da 2, 3 o 4 colonne (sul telefono al massimo 2, sul tablet 3).
 
 I filtri attivi compaiono sopra l'elenco: toccane uno per toglierlo, oppure usa **Azzera i filtri**.
+
+**I tuoi top 3:** in cima a **I tuoi luoghi**, quando non c'è nessun filtro attivo, compaiono i 3 luoghi che hai visitato di più (almeno 2 visite). A parità, vince la media dei voti più alta, poi la visita più recente.
 
 ## 6. Categorie
 - Le **categorie comuni** (Ristorante, Pizzeria, Pub…) sono uguali per tutti e le gestiscono gli amministratori.
@@ -90,7 +98,7 @@ I filtri attivi compaiono sopra l'elenco: toccane uno per toglierlo, oppure usa 
 - Una categoria che contiene ancora dei luoghi non si può eliminare: prima sposta i luoghi con **Sposta i luoghi**, oppure **archiviala** (resta sui luoghi che ce l'hanno, ma non si sceglie più per quelli nuovi).
 
 ## 7. Cestino
-Un luogo eliminato finisce nel **cestino** per **30 giorni**: da lì puoi ripristinarlo o eliminarlo per sempre. Dopo 30 giorni sparisce da solo, con le sue foto. Subito dopo l'eliminazione compare anche il pulsante **Annulla**.
+Un luogo eliminato finisce nel **cestino** per **30 giorni**: da lì puoi ripristinarlo o eliminarlo per sempre. Dopo 30 giorni sparisce da solo, con visite, foto e scontrini. Subito dopo l'eliminazione compare anche il pulsante **Annulla**.
 
 Il cestino è in **Impostazioni → Cestino**.
 
@@ -117,8 +125,8 @@ Se vedi un dispositivo che non riconosci, chiudi la sessione e cambia subito la 
 
 ## 10. I tuoi dati
 In **Impostazioni → Il tuo account**:
-- **Esporta i miei dati:** scarichi un file JSON con profilo, luoghi, recensioni e categorie.
-- **Elimina il mio account:** esci subito da tutti i dispositivi. Dopo 30 giorni l'account viene cancellato con luoghi, foto e recensioni. Per annullare prima, chiedi a un amministratore.
+- **Esporta i miei dati:** scarichi un file JSON con profilo, luoghi, visite (con voti, recensioni e spese) e categorie.
+- **Elimina il mio account:** esci subito da tutti i dispositivi. Dopo 30 giorni l'account viene cancellato con luoghi, visite, foto e scontrini. Per annullare prima, chiedi a un amministratore.
 
 Gli amministratori non possono leggere la tua password: è salvata solo in forma non reversibile.
 
@@ -150,4 +158,10 @@ Lo può riattivare solo un amministratore.
 Un amministratore sta ripristinando un backup. Riprova tra qualche minuto; poi dovrai accedere di nuovo.
 
 **Le foto perdono la posizione GPS?**
-Sì, apposta: togliamo posizione e dati della fotocamera da ogni foto che carichi.
+Sì, apposta: togliamo posizione e dati della fotocamera da ogni foto che carichi, scontrini compresi.
+
+**Ho già dei luoghi visitati: cosa cambia?**
+Niente da fare. Ogni luogo visitato diventa un luogo con una visita, con lo stesso voto, giorno, recensione e foto. Il voto vecchio, da 1 a 5, resta uguale. La recensione di un luogo ancora da visitare diventa la sua nota.
+
+**Posso dare 0,5 stelle?**
+Sì: i voti vanno da 0,5 a 5, a mezze stelle.

@@ -1,13 +1,18 @@
 /**
  * Place contracts shared by client and server. Only `zod` here.
- * Lists are private: every place belongs to one user. Rules mirror the DB CHECKs (docs/schema-db.md):
- * a rating 1-5 is required when visited and forbidden when still to visit; visitedOn only when visited.
+ * Lists are private: every place belongs to one user. A place is visited when it has at least one visit
+ * (src/shared/visits.ts); its rating is the average of the visits and visitedOn the day of the last one.
  * Error messages are i18n keys (places.errors.*).
  */
 import { z } from 'zod';
+import { longText, visitInput, type SpendingDto, type VisitDto } from './visits';
+
+export { ratingSchema, visitedOnSchema } from './visits';
 
 export const PLACE_NAME_MAX = 120;
-export const PLACE_REVIEW_MAX = 5000;
+export { REVIEW_MAX as PLACE_REVIEW_MAX } from './visits';
+/** Notes of a place (any status): what to try, who suggested it… */
+export const PLACE_NOTES_MAX = 5000;
 export const PLACE_ADDRESS_MAX = 200;
 export const PLACE_CITY_MAX = 100;
 export const PLACE_MAP_URL_MAX = 2048;
@@ -38,16 +43,6 @@ export const placeNameSchema = z
   .transform(clean)
   .pipe(z.string().min(1, 'places.errors.name_required').max(PLACE_NAME_MAX, 'places.errors.name_too_long'));
 
-/** Review keeps line breaks (only trimmed); empty → null. */
-const reviewSchema = z
-  .string()
-  .transform((v) => v.normalize('NFC').replace(/\r\n?/g, '\n').trim())
-  .pipe(z.string().max(PLACE_REVIEW_MAX, 'places.errors.review_too_long'))
-  .transform((v) => (v === '' ? null : v))
-  .nullable()
-  .optional()
-  .transform((v) => v ?? null);
-
 /** Only http(s) links; anything else (javascript:, data:, …) is refused. */
 const mapUrlSchema = z
   .string()
@@ -67,14 +62,6 @@ const mapUrlSchema = z
   .optional()
   .transform((v) => v ?? null);
 
-/** ISO date (YYYY-MM-DD), a real calendar day, not after tomorrow (time zones). */
-export const visitedOnSchema = z.iso.date('places.errors.date_invalid').refine((v) => {
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  return v <= tomorrow;
-}, 'places.errors.date_future');
-
-export const ratingSchema = z.int('places.errors.rating_required').min(1).max(5);
-
 const coordsSchema = z
   .strictObject({
     lat: z.number().min(-90).max(90),
@@ -87,7 +74,7 @@ const coordsSchema = z
 const baseFields = {
   name: placeNameSchema,
   categoryId: z.uuid('places.errors.category_required'),
-  review: reviewSchema,
+  notes: longText(PLACE_NOTES_MAX, 'places.errors.notes_too_long'),
   address: optionalText(PLACE_ADDRESS_MAX, 'places.errors.address_too_long'),
   city: optionalText(PLACE_CITY_MAX, 'places.errors.city_too_long'),
   mapUrl: mapUrlSchema,
@@ -95,47 +82,42 @@ const baseFields = {
   coords: coordsSchema,
 };
 
-/** POST /api/places and PUT /api/places/:id (full replacement; photos are managed separately). */
-export const placeInput = z.discriminatedUnion('status', [
+/**
+ * POST /api/places: a place still to visit, or one already visited with its first visit.
+ * Photos and receipts are uploaded afterwards (to the place, or to the visit).
+ */
+export const placeCreateInput = z.discriminatedUnion('status', [
   z.strictObject({ ...baseFields, status: z.literal('to_visit') }),
-  z.strictObject({
-    ...baseFields,
-    status: z.literal('visited'),
-    rating: ratingSchema,
-    visitedOn: visitedOnSchema
-      .nullable()
-      .optional()
-      .transform((v) => v ?? null),
-  }),
+  z.strictObject({ ...baseFields, status: z.literal('visited'), firstVisit: visitInput }),
 ]);
 
-/** PATCH /api/places/:id/status: the quick "spunta" (or undo) from the list, keeping every other field. */
-export const placeStatusRequest = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('to_visit') }),
-  z.strictObject({
-    status: z.literal('visited'),
-    rating: ratingSchema,
-    visitedOn: visitedOnSchema
-      .nullable()
-      .optional()
-      .transform((v) => v ?? null),
-  }),
-]);
+/** PUT /api/places/:id: the place's own fields (full replacement); visits are changed through their routes. */
+export const placeUpdateInput = z.strictObject(baseFields);
 
-export const PLACE_SORTS = ['recent', 'name', 'rating', 'visited'] as const;
+/**
+ * Most visited first (visit count, then average rating, then last visit). Visits are added with
+ * POST /api/places/:id/visits; DELETE /api/places/:id/visits brings a place back to "to visit".
+ */
+export const PLACE_SORTS = ['recent', 'name', 'rating', 'visited', 'visits'] as const;
 export type PlaceSort = (typeof PLACE_SORTS)[number];
 
 /**
  * GET /api/places query string. All filters combine with AND.
- * `q` matches name, city and review ("contains", accents and case ignored).
+ * `q` matches name, city, notes and the reviews of every visit ("contains", accents and case ignored).
  * `categoryId` may be a macro-category: then every subcategory under it matches.
+ * `minRating` compares with the place's average (0.5-5 in steps of 0.5).
  */
 export const placeListQuery = z.strictObject({
   q: z.string().trim().max(100).optional(),
   status: z.enum(PLACE_STATUSES).optional(),
   categoryId: z.uuid().optional(),
   city: z.string().trim().max(PLACE_CITY_MAX).optional(),
-  minRating: z.coerce.number().int().min(1).max(5).optional(),
+  minRating: z.coerce
+    .number()
+    .min(0.5)
+    .max(5)
+    .refine((v) => Number.isInteger(v * 2))
+    .optional(),
   sort: z.enum(PLACE_SORTS).default('recent'),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(30),
@@ -149,11 +131,11 @@ export const similarPlacesQuery = z.strictObject({
   excludeId: z.uuid().optional(),
 });
 
-/** PUT /api/places/:id/photos/order */
+/** PUT /api/places/:id/photos/order (photos of the place itself, not of a visit). */
 export const photoOrderRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).max(PLACE_PHOTOS_MAX) });
 
-export type PlaceInput = z.input<typeof placeInput>;
-export type PlaceStatusRequest = z.input<typeof placeStatusRequest>;
+export type PlaceCreateInput = z.input<typeof placeCreateInput>;
+export type PlaceUpdateInput = z.input<typeof placeUpdateInput>;
 export type PlaceListQuery = z.input<typeof placeListQuery>;
 export type SimilarPlacesQuery = z.input<typeof similarPlacesQuery>;
 export type PhotoOrderRequest = z.input<typeof photoOrderRequest>;
@@ -174,10 +156,13 @@ export interface PlaceSummary {
   name: string;
   categoryId: string;
   status: PlaceStatus;
+  /** Average of the visits, 0.5-5 in steps of 0.5; null while still to visit. */
   rating: number | null;
+  visitCount: number;
   city: string | null;
-  visitedOn: string | null;
-  /** First photo, if any. */
+  /** Day of the most recent visit. */
+  lastVisitedOn: string | null;
+  /** First photo (most recent visit first, then the place's own), if any. */
   cover: PhotoDto | null;
   hasCoords: boolean;
   createdAt: string;
@@ -190,13 +175,18 @@ export interface PlaceDto {
   categoryId: string;
   status: PlaceStatus;
   rating: number | null;
-  review: string | null;
-  visitedOn: string | null;
+  visitCount: number;
+  lastVisitedOn: string | null;
+  notes: string | null;
   address: string | null;
   city: string | null;
   mapUrl: string | null;
   coords: { lat: number; lng: number } | null;
+  /** Photos of the place itself (added while still to visit), managed with /api/places/:id/photos. */
   photos: PhotoDto[];
+  /** Newest first (visitedOn desc, then createdAt desc), each with its own photos and receipt. */
+  visits: VisitDto[];
+  spending: SpendingDto[];
   createdAt: string;
   updatedAt: string;
   /** Set only for places in the trash (GET /api/places/trash and detail of a trashed place). */
@@ -215,6 +205,11 @@ export interface PlaceListResponse {
 /** GET /api/places/similar */
 export interface SimilarPlacesResponse {
   items: Pick<PlaceSummary, 'id' | 'name' | 'city' | 'status' | 'categoryId'>[];
+}
+
+/** GET /api/places/top: up to 3 places visited at least twice (visits, then rating, then last visit). */
+export interface TopPlacesResponse {
+  items: PlaceSummary[];
 }
 
 /** GET /api/places/cities: distinct cities of the caller's places, for the filter. */

@@ -1,25 +1,27 @@
-import { Camera, Crosshair, MagnifyingGlass, MapPinArea, MapTrifold, Trash, Warning, X } from '@phosphor-icons/react';
+import { Crosshair, MagnifyingGlass, MapPinArea, MapTrifold, Warning, X } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import {
   PLACE_NAME_MAX,
+  PLACE_NOTES_MAX,
   PLACE_PHOTOS_MAX,
-  PLACE_REVIEW_MAX,
-  UPLOAD_ACCEPT,
-  placeInput,
+  placeCreateInput,
+  placeUpdateInput,
   type PlaceDto,
   type PlaceStatus,
 } from '@shared/places';
+import { DEFAULT_CURRENCY, REVIEW_MAX, VISIT_PHOTOS_MAX } from '@shared/visits';
 import type { GeocodeResult } from '@shared/profile';
 import { FormField, issuesToFields } from '@/components/form-field';
 import { PageHeader } from '@/components/page-header';
 import { CategorySelect } from '@/components/places/category-select';
 import { MapPickerDialog } from '@/components/places/map-picker';
-import { checkImageFile, PhotoManager } from '@/components/places/photo-manager';
+import { PhotoManager, QueuedPhotoGrid, useQueuedPhotos } from '@/components/places/photo-manager';
 import { PlaceLookup } from '@/components/places/place-lookup';
+import { SpentFields } from '@/components/places/spent-fields';
 import { StarRatingInput } from '@/components/places/star-rating';
 import { todayIso } from '@/components/places/visit-dialog';
 import { Button } from '@/components/ui/button';
@@ -31,8 +33,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
+import { parseAmount } from '@/lib/format';
 import { guessCategory, isVenue } from '@/lib/osm-category';
-import { invalidatePlaces, placesApi, usePlace } from '@/lib/places';
+import { invalidatePlaces, placesApi, uploadAll, usePlace } from '@/lib/places';
 import { mapApi, useMapConfig, useProfile } from '@/lib/profile';
 import { useDebounced } from '@/lib/use-debounced';
 
@@ -42,9 +45,13 @@ interface Draft {
   name: string;
   categoryId: string;
   status: PlaceStatus;
+  notes: string;
+  /** First visit (only when creating a place that is already visited). */
   rating: number | null;
   visitedOn: string;
   review: string;
+  spent: string;
+  currency: string;
   address: string;
   city: string;
   mapUrl: string;
@@ -56,9 +63,12 @@ function draftFrom(place: PlaceDto | undefined, homeCity: string | null): Draft 
     name: place?.name ?? '',
     categoryId: place?.categoryId ?? '',
     status: place?.status ?? 'to_visit',
-    rating: place?.rating ?? null,
-    visitedOn: place?.visitedOn ?? '',
-    review: place?.review ?? '',
+    notes: place?.notes ?? '',
+    rating: null,
+    visitedOn: '',
+    review: '',
+    spent: '',
+    currency: DEFAULT_CURRENCY,
     address: place?.address ?? '',
     city: place?.city ?? homeCity ?? '',
     mapUrl: place?.mapUrl ?? '',
@@ -66,25 +76,54 @@ function draftFrom(place: PlaceDto | undefined, homeCity: string | null): Draft 
   };
 }
 
-/** The request body sent to the API (also validated on the client with the same contract). */
-function toInput(d: Draft) {
-  const base = {
+/** The place's own fields, as sent to the API. */
+function placeFields(d: Draft) {
+  return {
     name: d.name,
     categoryId: d.categoryId,
-    review: d.review,
+    notes: d.notes,
     address: d.address,
     city: d.city,
     mapUrl: d.mapUrl,
     coords: d.coords,
   };
-  return d.status === 'visited'
-    ? { ...base, status: 'visited' as const, rating: d.rating ?? Number.NaN, visitedOn: d.visitedOn || null }
-    : { ...base, status: 'to_visit' as const };
+}
+
+/** The request body to create a place (also validated on the client with the same contract). */
+function toCreateInput(d: Draft) {
+  if (d.status === 'to_visit') return { ...placeFields(d), status: 'to_visit' as const };
+  const spent = d.spent.trim() === '' ? null : (parseAmount(d.spent) ?? Number.NaN);
+  return {
+    ...placeFields(d),
+    status: 'visited' as const,
+    firstVisit: {
+      rating: d.rating ?? Number.NaN,
+      visitedOn: d.visitedOn || null,
+      review: d.review,
+      spent,
+      currency: spent === null ? null : d.currency,
+    },
+  };
 }
 
 /** Order used to focus the first invalid field. */
-const FIELD_ORDER = ['name', 'categoryId', 'rating', 'visitedOn', 'review', 'address', 'city', 'mapUrl'];
+const FIELD_ORDER = [
+  'name',
+  'categoryId',
+  'rating',
+  'visitedOn',
+  'review',
+  'spent',
+  'currency',
+  'notes',
+  'address',
+  'city',
+  'mapUrl',
+];
 
+/** Errors about the first visit come as "firstVisit.rating": the form knows them by their plain name. */
+const plainFields = (fields: Record<string, string>) =>
+  Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.replace(/^firstVisit\./, ''), v]));
 export function AddPlacePage() {
   const profile = useProfile();
   // The lookup box at the top depends on the map settings: waiting for them keeps it from pushing the form down.
@@ -141,9 +180,11 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
   const [fields, setFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [queued, setQueued] = useState<{ file: File; url: string }[]>([]);
-
-  useEffect(() => () => queued.forEach((q) => URL.revokeObjectURL(q.url)), [queued]);
+  // Photos picked before saving: they go to the place itself, or to the first visit when the place is visited.
+  const queue = useQueuedPhotos(
+    draft.status === 'visited' ? VISIT_PHOTOS_MAX : PLACE_PHOTOS_MAX,
+    draft.status === 'visited' ? 'apiErrors.visit_photos_limit' : 'apiErrors.photos_limit',
+  );
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -175,7 +216,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
     toast.success(r && isVenue(r) ? t('map.filledFrom', { name: r.name }) : t('map.positionSet'));
   };
 
-  const err = (key: string) => (fields[key] ? t(fields[key], { max: PLACE_REVIEW_MAX }) : null);
+  const err = (key: string) => (fields[key] ? t(fields[key], { max: REVIEW_MAX }) : null);
   const fid = (key: string) => `${uid}-${key}`;
 
   const focusFirst = (f: Record<string, string>) => {
@@ -186,52 +227,48 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(null);
-    const parsed = placeInput.safeParse(toInput(draft));
-    if (!parsed.success) {
-      const next = issuesToFields(parsed.error.issues);
+    const spentBad =
+      draft.status === 'visited' && !editing && draft.spent.trim() !== '' && parseAmount(draft.spent) === null;
+    const parsed = place
+      ? placeUpdateInput.safeParse(placeFields(draft))
+      : placeCreateInput.safeParse(toCreateInput(draft));
+    if (!parsed.success || spentBad) {
+      const next = plainFields(parsed.success ? {} : issuesToFields(parsed.error.issues));
       if (next.rating) next.rating = 'places.errors.rating_required';
+      if (spentBad) next.spent = 'places.errors.spent_invalid';
       setFields(next);
       focusFirst(next);
       return;
     }
     setSaving(true);
     try {
-      const saved = place ? await placesApi.update(place.id, parsed.data) : await placesApi.create(parsed.data);
+      const saved = place
+        ? await placesApi.update(place.id, placeFields(draft))
+        : await placesApi.create(toCreateInput(draft));
       let failed = 0;
-      for (const q of queued) {
-        try {
-          await placesApi.uploadPhoto(saved.id, q.file);
-        } catch {
-          failed += 1;
-        }
+      const files = queue.queued.map((q) => q.file);
+      const firstVisit = saved.visits[0];
+      if (files.length && !place) {
+        failed = await uploadAll(files, (file) =>
+          firstVisit ? placesApi.uploadVisitPhoto(firstVisit.id, file) : placesApi.uploadPhoto(saved.id, file),
+        );
       }
       await invalidatePlaces(qc, saved);
-      if (queued.length) await qc.invalidateQueries({ queryKey: ['places', 'detail', saved.id] });
+      if (files.length) await qc.invalidateQueries({ queryKey: ['places', 'detail', saved.id] });
       if (failed) toast.error(t('photos.someFailed', { count: failed }));
       toast.success(t(place ? 'places.form.saved' : 'places.form.created', { name: saved.name }));
       navigate(`/luoghi/${saved.id}`, { replace: !place });
     } catch (e) {
       if (e instanceof ApiRequestError && Object.keys(e.fields).length) {
-        setFields(e.fields);
-        focusFirst(e.fields);
+        const fields = plainFields(e.fields);
+        setFields(fields);
+        focusFirst(fields);
       } else {
         setFormError(errorText(t, e));
       }
     } finally {
       setSaving(false);
     }
-  };
-
-  const queuePhotos = (files: FileList | null) => {
-    if (!files) return;
-    const room = PLACE_PHOTOS_MAX - queued.length;
-    const next = [...files].slice(0, room).filter((file) => {
-      const problem = checkImageFile(file);
-      if (problem) toast.error(t(`apiErrors.${problem}`));
-      return !problem;
-    });
-    if (files.length > room) toast.error(t('apiErrors.photos_limit'));
-    setQueued((q) => [...q, ...next.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
   };
 
   return (
@@ -288,28 +325,37 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
           )}
         </FormField>
 
-        <div className="space-y-2 pb-5">
-          <span id={fid('status')} className="block text-base font-medium">
-            {t('places.fields.status')}
-          </span>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            aria-labelledby={fid('status')}
-            className="grid w-full grid-cols-2 sm:max-w-md"
-            value={draft.status}
-            onValueChange={(v) => v && set('status', v as PlaceStatus)}
-          >
-            <ToggleGroupItem value="to_visit" className="h-11 w-full text-base">
-              {t('places.status.to_visit')}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="visited" className="h-11 w-full text-base">
-              {t('places.status.visited')}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
+        {editing && place ? (
+          <p className="pb-4 text-sm text-muted-foreground">
+            {t('places.form.visitsHint')}{' '}
+            <Link to={`/luoghi/${place.id}`} className="text-foreground underline underline-offset-2">
+              {t('places.form.visitsLink')}
+            </Link>
+          </p>
+        ) : (
+          <div className="space-y-2 pb-5">
+            <span id={fid('status')} className="block text-base font-medium">
+              {t('places.fields.status')}
+            </span>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              aria-labelledby={fid('status')}
+              className="grid w-full grid-cols-2 sm:max-w-md"
+              value={draft.status}
+              onValueChange={(v) => v && set('status', v as PlaceStatus)}
+            >
+              <ToggleGroupItem value="to_visit" className="h-11 w-full text-base">
+                {t('places.status.to_visit')}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="visited" className="h-11 w-full text-base">
+                {t('places.status.visited')}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        )}
 
-        {draft.status === 'visited' ? (
+        {draft.status === 'visited' && !editing ? (
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-[auto_minmax(0,1fr)]">
             <FormField id={fid('rating')} label={t('places.fields.rating')} error={err('rating')} required>
               {({ id, describedBy, invalid, required }) => (
@@ -352,26 +398,64 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
           </div>
         ) : null}
 
+        {draft.status === 'visited' && !editing ? (
+          <>
+            <FormField
+              id={fid('review')}
+              label={t('places.fields.review')}
+              hint={t('places.form.reviewHint')}
+              error={err('review')}
+            >
+              {({ id, describedBy, invalid }) => (
+                <>
+                  <Textarea
+                    id={id}
+                    rows={3}
+                    maxLength={REVIEW_MAX}
+                    className="field-sizing-content min-h-24 text-base"
+                    value={draft.review}
+                    onChange={(e) => set('review', e.target.value)}
+                    aria-invalid={invalid}
+                    aria-describedby={[describedBy, `${id}-count`].filter(Boolean).join(' ')}
+                  />
+                  <p id={`${id}-count`} className="text-right text-xs text-muted-foreground">
+                    {t('places.form.charCount', { count: draft.review.length, max: REVIEW_MAX })}
+                  </p>
+                </>
+              )}
+            </FormField>
+            <SpentFields
+              idPrefix={uid}
+              spent={draft.spent}
+              onSpent={(v) => set('spent', v)}
+              currency={draft.currency}
+              onCurrency={(v) => set('currency', v)}
+              spentError={err('spent')}
+              currencyError={err('currency')}
+            />
+          </>
+        ) : null}
+
         <FormField
-          id={fid('review')}
-          label={draft.status === 'visited' ? t('places.fields.review') : t('places.fields.notes')}
-          hint={draft.status === 'visited' ? t('places.form.reviewHint') : t('places.form.notesHint')}
-          error={err('review')}
+          id={fid('notes')}
+          label={t('places.fields.notes')}
+          hint={t('places.form.notesHint')}
+          error={err('notes')}
         >
           {({ id, describedBy, invalid }) => (
             <>
               <Textarea
                 id={id}
                 rows={4}
-                maxLength={PLACE_REVIEW_MAX}
+                maxLength={PLACE_NOTES_MAX}
                 className="field-sizing-content min-h-28 text-base"
-                value={draft.review}
-                onChange={(e) => set('review', e.target.value)}
+                value={draft.notes}
+                onChange={(e) => set('notes', e.target.value)}
                 aria-invalid={invalid}
                 aria-describedby={[describedBy, `${id}-count`].filter(Boolean).join(' ')}
               />
               <p id={`${id}-count`} className="text-right text-xs text-muted-foreground">
-                {t('places.form.charCount', { count: draft.review.length, max: PLACE_REVIEW_MAX })}
+                {t('places.form.charCount', { count: draft.notes.length, max: PLACE_NOTES_MAX })}
               </p>
             </>
           )}
@@ -384,53 +468,13 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
             <PhotoManager placeId={place.id} photos={place.photos} />
           </div>
         ) : (
-          <section className="space-y-3 py-3" aria-labelledby={`${uid}-photos`}>
-            <h2 id={`${uid}-photos`} className="text-lg font-semibold">
-              {t('photos.title')}
-            </h2>
-            <p className="text-sm text-muted-foreground">{t('photos.hint')}</p>
-            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {queued.map((q, i) => (
-                <li key={q.url} className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-                  <img src={q.url} alt={t('photos.alt', { n: i + 1 })} className="size-full object-cover" />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="secondary"
-                    className="absolute right-1 bottom-1 size-8 rounded-full bg-background/90 shadow"
-                    aria-label={t('photos.remove', { n: i + 1 })}
-                    onClick={() => setQueued((list) => list.filter((x) => x !== q))}
-                  >
-                    <Trash aria-hidden weight="bold" className="size-4" />
-                  </Button>
-                </li>
-              ))}
-              {queued.length < PLACE_PHOTOS_MAX ? (
-                <li className="aspect-square">
-                  <input
-                    id={`${uid}-file`}
-                    type="file"
-                    accept={UPLOAD_ACCEPT.join(',')}
-                    multiple
-                    className="peer sr-only"
-                    onChange={(e) => {
-                      queuePhotos(e.currentTarget.files);
-                      e.currentTarget.value = '';
-                    }}
-                  />
-                  <label
-                    htmlFor={`${uid}-file`}
-                    className="flex size-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-sm font-medium text-muted-foreground transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/60 hover:bg-accent/60 hover:text-foreground"
-                  >
-                    <Camera aria-hidden weight="duotone" className="size-7" />
-                    {t('photos.add')}
-                  </label>
-                </li>
-              ) : null}
-            </ul>
-          </section>
+          <div className="py-3">
+            <QueuedPhotoGrid queue={queue} max={draft.status === 'visited' ? VISIT_PHOTOS_MAX : PLACE_PHOTOS_MAX} />
+            {draft.status === 'visited' ? (
+              <p className="pt-2 text-sm text-muted-foreground">{t('photos.toFirstVisit')}</p>
+            ) : null}
+          </div>
         )}
-
         <p role="alert" className="line-clamp-2 h-10 text-sm text-destructive">
           {formError ?? ''}
         </p>

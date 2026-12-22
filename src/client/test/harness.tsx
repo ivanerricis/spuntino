@@ -3,6 +3,7 @@ import type { Me } from '@shared/auth';
 import type { CategoryDto } from '@shared/categories';
 import type { PlaceDto, PlaceSummary } from '@shared/places';
 import type { ProfileDto } from '@shared/profile';
+import type { VisitDto } from '@shared/visits';
 import { vi } from 'vitest';
 import { App } from '../app';
 
@@ -72,25 +73,56 @@ export const PLACE: PlaceDto = {
   categoryId: '0193a000-0000-7000-8000-000000000002',
   status: 'to_visit',
   rating: null,
-  review: null,
-  visitedOn: null,
+  visitCount: 0,
+  lastVisitedOn: null,
+  notes: null,
   address: 'Via Cesare Sersale 1',
   city: 'Napoli',
   mapUrl: null,
   coords: null,
   photos: [],
+  visits: [],
+  spending: [],
   createdAt: NOW,
   updatedAt: NOW,
   deletedAt: null,
 };
+
+/** A saved visit, for places that were visited. */
+export const VISIT: VisitDto = {
+  id: 'v1',
+  placeId: 'p1',
+  visitedOn: '2026-12-01',
+  rating: 4,
+  review: null,
+  spent: null,
+  currency: null,
+  photos: [],
+  receipt: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+/** The place as the server sends it once it has these visits (newest first). */
+export function visitedPlace(visits: VisitDto[], base: PlaceDto = PLACE): PlaceDto {
+  const rating = visits.length ? Math.round((visits.reduce((n, v) => n + v.rating, 0) / visits.length) * 2) / 2 : null;
+  return {
+    ...base,
+    status: visits.length ? 'visited' : 'to_visit',
+    rating,
+    visitCount: visits.length,
+    lastVisitedOn: visits[0]?.visitedOn ?? null,
+    visits,
+  };
+}
 export const summary = (p: PlaceDto): PlaceSummary => ({
   id: p.id,
   name: p.name,
   categoryId: p.categoryId,
   status: p.status,
   rating: p.rating,
+  visitCount: p.visitCount,
   city: p.city,
-  visitedOn: p.visitedOn,
+  lastVisitedOn: p.lastVisitedOn,
   cover: p.photos[0] ?? null,
   hasCoords: p.coords !== null,
   createdAt: p.createdAt,
@@ -127,6 +159,7 @@ export function mockApi(routes: Record<string, Handler>, me: Me = ME) {
         suggestEnabled: false,
       }),
     'GET /api/places/cities': () => json({ cities: ['Napoli'] }),
+    'GET /api/places/top': () => json({ items: [] }),
     'GET /api/places/similar': () => json({ items: [] }),
     ...routes,
   };

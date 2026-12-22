@@ -1,26 +1,29 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import {
-  placeInput,
+  placeCreateInput,
   placeListQuery,
-  placeStatusRequest,
+  placeUpdateInput,
   similarPlacesQuery,
   type CitiesResponse,
   type PlaceDto,
   type PlaceListResponse,
   type SimilarPlacesResponse,
+  type TopPlacesResponse,
   type TrashResponse,
 } from '@shared/places';
+import { toCents, toHalves } from '@shared/visits';
 import { requireCan } from '../authz/middleware';
 import { requireAuth } from '../authz/middleware';
 import type { AuthDeps } from '../auth/context';
-import { categories, places } from '../db/schema';
+import { categories, placeVisits, places } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
 import { removePlaceFiles } from '../media/storage';
-import { normalizeForSearch, placeSearchText } from '../text';
-import { coversOf, idParam, photosOf, placeDtoOf, purgeAtOf, summaryOf, type PlaceRow } from './dto';
+import { normalizeForSearch } from '../text';
+import { coversOf, idParam, purgeAtOf, summaryOf, type PlaceRow } from './dto';
+import { placeDetail, recomputePlace } from './visits';
 
 type Scope = 'active' | 'trashed';
 
@@ -62,15 +65,12 @@ export function createPlaceRoutes(deps: AuthDeps) {
     if (!parent || parent.archivedAt) throw INVALID_CATEGORY();
   }
 
-  const fieldsOf = (body: ReturnType<typeof placeInput.parse>) => ({
+  /** The place's own fields; rating, status, visit count and search text are derived by recomputePlace. */
+  const fieldsOf = (body: ReturnType<typeof placeUpdateInput.parse>) => ({
     name: body.name,
     nameNormalized: normalizeForSearch(body.name),
-    searchText: placeSearchText({ name: body.name, city: body.city, review: body.review }),
     categoryId: body.categoryId,
-    status: body.status,
-    rating: body.status === 'visited' ? body.rating : null,
-    visitedOn: body.status === 'visited' ? body.visitedOn : null,
-    review: body.review,
+    notes: body.notes,
     address: body.address,
     city: body.city,
     mapUrl: body.mapUrl,
@@ -78,7 +78,15 @@ export function createPlaceRoutes(deps: AuthDeps) {
     lng: body.coords?.lng ?? null,
   });
 
-  const detail = async (row: PlaceRow): Promise<PlaceDto> => placeDtoOf(row, await photosOf(db, row.id));
+  const detail = (row: PlaceRow): Promise<PlaceDto> => placeDetail(db, row);
+
+  /** Most visited first; used by the "visits" sort and the top places. */
+  const mostVisited = [
+    desc(places.visitCount),
+    sql`${places.rating} desc nulls last`,
+    sql`${places.visitedOn} desc nulls last`,
+    asc(places.id),
+  ];
 
   // ─── List ─────────────────────────────────────────────────────────────────
   r.get('/', async (c) => {
@@ -86,7 +94,7 @@ export function createPlaceRoutes(deps: AuthDeps) {
     const q = parseQuery(c, placeListQuery);
     const conds: SQL[] = [eq(places.userId, userId), isNull(places.deletedAt)];
     if (q.status) conds.push(eq(places.status, q.status));
-    if (q.minRating) conds.push(sql`${places.rating} >= ${q.minRating}`);
+    if (q.minRating) conds.push(sql`${places.rating} >= ${toHalves(q.minRating)}`);
     if (q.city) conds.push(sql`lower(${places.city}) = ${q.city.toLowerCase()}`);
     if (q.q) {
       const needle = normalizeForSearch(q.q);
@@ -105,6 +113,7 @@ export function createPlaceRoutes(deps: AuthDeps) {
       name: [asc(places.nameNormalized), asc(places.id)],
       rating: [sql`${places.rating} desc nulls last`, asc(places.nameNormalized), asc(places.id)],
       visited: [sql`${places.visitedOn} desc nulls last`, desc(places.updatedAt), asc(places.id)],
+      visits: mostVisited,
     }[q.sort];
 
     // Independent queries in parallel: one round trip to the database instead of three.
@@ -144,6 +153,21 @@ export function createPlaceRoutes(deps: AuthDeps) {
       .groupBy(sql`lower(${places.city})`)
       .orderBy(sql`lower(${places.city})`);
     return c.json<CitiesResponse>({ cities: rows.map((x) => x.city) });
+  });
+
+  /** Up to 3 places visited at least twice; registered before /:id. */
+  r.get('/top', async (c) => {
+    const rows = await db
+      .select()
+      .from(places)
+      .where(and(eq(places.userId, me(c)), isNull(places.deletedAt), gte(places.visitCount, 2)))
+      .orderBy(...mostVisited)
+      .limit(3);
+    const covers = await coversOf(
+      db,
+      rows.map((p) => p.id),
+    );
+    return c.json<TopPlacesResponse>({ items: rows.map((p) => summaryOf(p, covers.get(p.id) ?? null)) });
   });
 
   r.get('/similar', async (c) => {
@@ -200,14 +224,30 @@ export function createPlaceRoutes(deps: AuthDeps) {
   // ─── CRUD ─────────────────────────────────────────────────────────────────
   r.post('/', requireCan('place.create'), async (c) => {
     const userId = me(c);
-    const body = await parseBody(c, placeInput);
+    const body = await parseBody(c, placeCreateInput);
     await assertCategory(userId, body.categoryId);
     const t = now();
-    const [row] = await db
-      .insert(places)
-      .values({ ...fieldsOf(body), userId, createdAt: t, updatedAt: t })
-      .returning();
-    return c.json<PlaceDto>(placeDtoOf(row!, []), 201);
+    const row = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(places)
+        .values({ ...fieldsOf(body), userId, createdAt: t, updatedAt: t })
+        .returning();
+      if (body.status === 'visited') {
+        const v = body.firstVisit;
+        await tx.insert(placeVisits).values({
+          placeId: created!.id,
+          visitedOn: v.visitedOn,
+          rating: toHalves(v.rating),
+          review: v.review,
+          spentCents: v.spent === null ? null : toCents(v.spent),
+          currency: v.currency,
+          createdAt: t,
+          updatedAt: t,
+        });
+      }
+      return recomputePlace(tx, created!.id, t);
+    });
+    return c.json<PlaceDto>(await detail(row), 201);
   });
 
   r.get('/:id', async (c) => {
@@ -218,33 +258,18 @@ export function createPlaceRoutes(deps: AuthDeps) {
   r.put('/:id', async (c) => {
     const userId = me(c);
     const current = await findPlace(userId, idParam(c.req.param('id')), 'active');
-    const body = await parseBody(c, placeInput);
+    // Own fields only: visits are changed through their routes.
+    const body = await parseBody(c, placeUpdateInput);
     await assertCategory(userId, body.categoryId, current.categoryId);
-    const [row] = await db
-      .update(places)
-      .set({ ...fieldsOf(body), updatedAt: now() })
-      .where(and(eq(places.id, current.id), eq(places.userId, userId)))
-      .returning();
-    return c.json<PlaceDto>(await detail(row!));
-  });
-
-  r.patch('/:id/status', async (c) => {
-    const userId = me(c);
-    const current = await findPlace(userId, idParam(c.req.param('id')), 'active');
-    const body = await parseBody(c, placeStatusRequest);
-    const [row] = await db
-      .update(places)
-      .set({
-        status: body.status,
-        rating: body.status === 'visited' ? body.rating : null,
-        visitedOn: body.status === 'visited' ? (body.visitedOn ?? current.visitedOn) : null,
-        searchText: placeSearchText(current),
-        nameNormalized: normalizeForSearch(current.name),
-        updatedAt: now(),
-      })
-      .where(and(eq(places.id, current.id), eq(places.userId, userId)))
-      .returning();
-    return c.json<PlaceDto>(await detail(row!));
+    const row = await db.transaction(async (tx) => {
+      await tx.select({ id: places.id }).from(places).where(eq(places.id, current.id)).for('update');
+      await tx
+        .update(places)
+        .set(fieldsOf(body))
+        .where(and(eq(places.id, current.id), eq(places.userId, userId)));
+      return recomputePlace(tx, current.id, now());
+    });
+    return c.json<PlaceDto>(await detail(row));
   });
 
   r.delete('/:id', async (c) => {

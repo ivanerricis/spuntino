@@ -11,6 +11,7 @@ import {
   loginAdmin,
   loginUser,
   placeBody,
+  updateBody,
   seededMacro,
   seededSub,
   setupApi,
@@ -53,9 +54,8 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
         name: '  Da   Gigi ',
         categoryId: pizzeria,
         status: 'visited',
-        rating: 4,
-        visitedOn: '2024-05-01',
-        review: 'Ottima\n\nmargherita',
+        firstVisit: { rating: 4, visitedOn: '2024-05-01', review: 'Ottima\n\nmargherita', spent: 12.5 },
+        notes: 'Da rifare',
         address: 'Via Roma 1',
         city: 'Padova',
         mapUrl: 'https://maps.example/x',
@@ -66,12 +66,25 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
         name: 'Da Gigi',
         status: 'visited',
         rating: 4,
-        visitedOn: '2024-05-01',
-        review: 'Ottima\n\nmargherita',
+        visitCount: 1,
+        lastVisitedOn: '2024-05-01',
+        notes: 'Da rifare',
         city: 'Padova',
         coords: { lat: 45.4, lng: 11.87 },
         photos: [],
+        spending: [{ currency: 'EUR', average: 12.5, count: 1 }],
         deletedAt: null,
+      });
+      expect(created.body.visits).toHaveLength(1);
+      expect(created.body.visits[0]).toMatchObject({
+        placeId: created.body.id,
+        rating: 4,
+        visitedOn: '2024-05-01',
+        review: 'Ottima\n\nmargherita',
+        spent: 12.5,
+        currency: 'EUR',
+        photos: [],
+        receipt: null,
       });
       const id = created.body.id;
       const got = await agent.get<PlaceDto>(`/api/places/${id}`);
@@ -80,22 +93,26 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       const put = await agent.put<PlaceDto>(`/api/places/${id}`, {
         name: 'Da Gigi 2',
         categoryId: gelateria,
-        status: 'to_visit',
       });
       expect(put.status).toBe(200);
+      // A full replacement of the place's own fields; the visits are not touched.
       expect(put.body).toMatchObject({
         name: 'Da Gigi 2',
         categoryId: gelateria,
-        status: 'to_visit',
-        rating: null,
-        visitedOn: null,
-        review: null,
+        status: 'visited',
+        rating: 4,
+        visitCount: 1,
+        lastVisitedOn: '2024-05-01',
+        notes: null,
         city: null,
         coords: null,
       });
+      expect(put.body.visits).toEqual(created.body.visits);
+      // PATCH /status is gone
+      expect((await agent.patch(`/api/places/${id}/status`, { status: 'to_visit' })).status).toBe(404);
 
       expect((await agent.del(`/api/places/${id}`)).status).toBe(204);
-      expect((await agent.put(`/api/places/${id}`, placeBody(pizzeria))).status).toBe(404);
+      expect((await agent.put(`/api/places/${id}`, updateBody(pizzeria))).status).toBe(404);
       const trashed = await agent.get<PlaceDto>(`/api/places/${id}`);
       expect(trashed.status).toBe(200);
       expect(trashed.body.deletedAt).toEqual(expect.any(String));
@@ -110,24 +127,36 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
         nameNormalized: 'caffe pedrocchi',
         searchText: 'caffe pedrocchi padova creme brulee',
       });
-      await agent.put(`/api/places/${p.id}`, placeBody(pizzeria, { name: 'Ôsteria Già', city: 'Vicenza' }));
+      await agent.put(`/api/places/${p.id}`, updateBody(pizzeria, { name: 'Ôsteria Già', city: 'Vicenza' }));
       expect(await read()).toMatchObject({ nameNormalized: 'osteria gia', searchText: 'osteria gia vicenza' });
-      await agent.patch(`/api/places/${p.id}/status`, { status: 'visited', rating: 3 });
-      expect((await read()).searchText).toBe('osteria gia vicenza');
+      await agent.post(`/api/places/${p.id}/visits`, { rating: 3, review: 'Ottima Carbonara' });
+      expect((await read()).searchText).toBe('osteria gia vicenza ottima carbonara');
     });
 
     it.each([
       ['rating on to_visit', { status: 'to_visit', rating: 3 }, 'body'],
-      ['visited without rating', { status: 'visited' }, 'rating'],
-      ['rating out of range', { status: 'visited', rating: 6 }, 'rating'],
-      ['visitedOn on to_visit', { status: 'to_visit', visitedOn: '2024-01-01' }, 'body'],
-      ['future visitedOn', { status: 'visited', rating: 3, visitedOn: '2999-01-01' }, 'visitedOn'],
-      ['bad date', { status: 'visited', rating: 3, visitedOn: '2024-13-45' }, 'visitedOn'],
+      ['visited without a first visit', { status: 'visited' }, 'firstVisit'],
+      ['rating out of range', { status: 'visited', firstVisit: { rating: 6 } }, 'firstVisit.rating'],
+      ['rating not a half step', { status: 'visited', firstVisit: { rating: 3.3 } }, 'firstVisit.rating'],
+      ['rating zero', { status: 'visited', firstVisit: { rating: 0 } }, 'firstVisit.rating'],
+      ['firstVisit on to_visit', { status: 'to_visit', firstVisit: { rating: 3 } }, 'body'],
+      [
+        'future visitedOn',
+        { status: 'visited', firstVisit: { rating: 3, visitedOn: '2999-01-01' } },
+        'firstVisit.visitedOn',
+      ],
+      ['bad date', { status: 'visited', firstVisit: { rating: 3, visitedOn: '2024-13-45' } }, 'firstVisit.visitedOn'],
+      [
+        'bad currency',
+        { status: 'visited', firstVisit: { rating: 3, spent: 5, currency: 'eur' } },
+        'firstVisit.currency',
+      ],
+      ['negative spent', { status: 'visited', firstVisit: { rating: 3, spent: -1 } }, 'firstVisit.spent'],
       ['javascript: mapUrl', { mapUrl: 'javascript:alert(1)' }, 'mapUrl'],
       ['data: mapUrl', { mapUrl: 'data:text/html,x' }, 'mapUrl'],
       ['lat without lng', { coords: { lat: 1 } }, 'coords.lng'],
       ['lat out of range', { coords: { lat: 91, lng: 0 } }, 'coords.lat'],
-      ['review too long', { review: 'x'.repeat(5001) }, 'review'],
+      ['notes too long', { notes: 'x'.repeat(5001) }, 'notes'],
       ['empty name', { name: '   ' }, 'name'],
       ['long name', { name: 'x'.repeat(121) }, 'name'],
       ['unknown field', { surprise: 1 }, 'body'],
@@ -139,10 +168,10 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       expect(Object.keys(res.body.error?.fields ?? {}), JSON.stringify(res.body.error)).toContain(field);
     });
 
-    it('accepts a review of exactly 5000 characters and an https mapUrl', async () => {
+    it('accepts notes of exactly 5000 characters and an https mapUrl', async () => {
       const { agent } = await loginUser(fx.t);
-      const p = await createPlace(agent, pizzeria, { review: 'x'.repeat(5000), mapUrl: 'http://maps.example/a?b=1' });
-      expect(p.review).toHaveLength(5000);
+      const p = await createPlace(agent, pizzeria, { notes: 'x'.repeat(5000), mapUrl: 'http://maps.example/a?b=1' });
+      expect(p.notes).toHaveLength(5000);
     });
 
     it('rejects a non-JSON body and unknown ids politely', async () => {
@@ -179,9 +208,9 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       const other = await createPlace(a.agent, pizzeria);
       await a.agent.patch(`/api/categories/personal/${mine.id}`, { archived: true });
       await bad(mine.id);
-      const keep = await a.agent.put(`/api/places/${keeper.id}`, placeBody(mine.id, { name: 'Resta' }));
+      const keep = await a.agent.put(`/api/places/${keeper.id}`, updateBody(mine.id, { name: 'Resta' }));
       expect(keep.status).toBe(200);
-      expect((await a.agent.put(`/api/places/${other.id}`, placeBody(mine.id))).status).toBe(400);
+      expect((await a.agent.put(`/api/places/${other.id}`, updateBody(mine.id))).status).toBe(400);
     });
 
     it('refuses subcategories whose macro is archived (and keeps existing places)', async () => {
@@ -200,7 +229,7 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       const p = await createPlace(user.agent, s.id);
       await admin.agent.patch(`/api/admin/categories/${m.id}`, { archived: true });
       expect((await user.agent.post('/api/places', placeBody(s.id))).status).toBe(400);
-      expect((await user.agent.put(`/api/places/${p.id}`, placeBody(s.id, { name: 'Ancora' }))).status).toBe(200);
+      expect((await user.agent.put(`/api/places/${p.id}`, updateBody(s.id, { name: 'Ancora' }))).status).toBe(200);
     });
   });
 
@@ -329,25 +358,6 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('status quick update', () => {
-    it('to visited sets rating and date, keeping an existing date when none is sent; back to to_visit clears them', async () => {
-      const { agent } = await loginUser(fx.t);
-      const p = await createPlace(agent, pizzeria);
-      const v = await agent.patch<PlaceDto>(`/api/places/${p.id}/status`, {
-        status: 'visited',
-        rating: 4,
-        visitedOn: '2024-02-02',
-      });
-      expect(v.body).toMatchObject({ status: 'visited', rating: 4, visitedOn: '2024-02-02' });
-      const again = await agent.patch<PlaceDto>(`/api/places/${p.id}/status`, { status: 'visited', rating: 5 });
-      expect(again.body).toMatchObject({ rating: 5, visitedOn: '2024-02-02' });
-      const undone = await agent.patch<PlaceDto>(`/api/places/${p.id}/status`, { status: 'to_visit' });
-      expect(undone.body).toMatchObject({ status: 'to_visit', rating: null, visitedOn: null });
-      expect((await agent.patch(`/api/places/${p.id}/status`, { status: 'visited' })).status).toBe(400);
-      expect((await agent.patch(`/api/places/${p.id}/status`, { status: 'to_visit', rating: 3 })).status).toBe(400);
-    });
-  });
-
   describe('trash', () => {
     it('delete, list, restore, permanent delete and empty', async () => {
       const { agent } = await loginUser(fx.t);
@@ -416,8 +426,7 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       for (const who of [intruder.agent, admin.agent]) {
         const calls: [string, string, unknown?][] = [
           ['GET', `/api/places/${p.id}`],
-          ['PUT', `/api/places/${p.id}`, placeBody(pizzeria)],
-          ['PATCH', `/api/places/${p.id}/status`, { status: 'to_visit' }],
+          ['PUT', `/api/places/${p.id}`, updateBody(pizzeria)],
           ['DELETE', `/api/places/${p.id}`],
           ['POST', `/api/places/${trashed.id}/restore`],
           ['DELETE', `/api/places/${trashed.id}/permanent`],

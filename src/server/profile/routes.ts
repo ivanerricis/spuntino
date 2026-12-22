@@ -1,13 +1,14 @@
-import { and, count, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { deleteAccountRequest } from '@shared/admin';
 import { avatarRequest, profileRequest, type ProfileDto } from '@shared/profile';
+import { fromCents, fromHalves } from '@shared/visits';
 import { scheduleAccountDeletion } from '../admin/routes';
 import { audit } from '../audit/audit';
 import { assertElevated, requireAuth, requireCan } from '../authz/middleware';
 import { clearSessionCookie, requestInfo, type AuthDeps } from '../auth/context';
 import { can } from '../authz/can';
-import { categories, placePhotos, places, userAchievements, userPreferences, users } from '../db/schema';
+import { categories, placePhotos, placeVisits, places, userAchievements, userPreferences, users } from '../db/schema';
 import { APP_VERSION } from '../version';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
@@ -216,6 +217,18 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
           )
           .orderBy(placePhotos.sortOrder)
       : [];
+    const visits = all.length
+      ? await db
+          .select()
+          .from(placeVisits)
+          .where(
+            inArray(
+              placeVisits.placeId,
+              all.map((p) => p.id),
+            ),
+          )
+          .orderBy(desc(placeVisits.visitedOn), desc(placeVisits.createdAt))
+      : [];
     const used = [...new Set(all.map((p) => p.categoryId))];
     const cats = used.length ? await db.select().from(categories).where(inArray(categories.id, used)) : [];
     const catName = new Map(cats.map((k) => [k.id, k.nameKey ?? k.name]));
@@ -262,9 +275,23 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
         category: catName.get(p.categoryId) ?? null,
         categoryId: p.categoryId,
         status: p.status,
-        rating: p.rating,
-        review: p.review,
-        visitedOn: p.visitedOn,
+        rating: p.rating === null ? null : fromHalves(p.rating),
+        visitCount: p.visitCount,
+        notes: p.notes,
+        lastVisitedOn: p.visitedOn,
+        visits: visits
+          .filter((v) => v.placeId === p.id)
+          .map((v) => ({
+            visitedOn: v.visitedOn,
+            rating: fromHalves(v.rating),
+            review: v.review,
+            spent: v.spentCents === null ? null : fromCents(v.spentCents),
+            currency: v.currency,
+            photos: photos
+              .filter((ph) => ph.visitId === v.id)
+              .map((ph) => ({ width: ph.width, height: ph.height, bytes: ph.sizeBytes })),
+            receipt: v.receiptKey ? { width: v.receiptWidth, height: v.receiptHeight, bytes: v.receiptSize } : null,
+          })),
         address: p.address,
         city: p.city,
         mapUrl: p.mapUrl,
@@ -273,7 +300,7 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
         createdAt: iso(p.createdAt),
         updatedAt: iso(p.updatedAt),
         photos: photos
-          .filter((ph) => ph.placeId === p.id)
+          .filter((ph) => ph.placeId === p.id && ph.visitId === null)
           .map((ph) => ({ width: ph.width, height: ph.height, bytes: ph.sizeBytes })),
       })),
       achievements: achievements.map((a) => ({ code: a.code, unlockedAt: iso(a.unlockedAt) })),

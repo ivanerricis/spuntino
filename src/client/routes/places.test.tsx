@@ -5,7 +5,19 @@ import type { PlaceDto } from '@shared/places';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../i18n';
 import { getPreferences, resetPreferences, setPreferences } from '../lib/preferences';
-import { PLACE, apiError, bodyOf, calls, json, mockApi, noContent, openAt, summary } from '../test/harness';
+import {
+  PLACE,
+  VISIT,
+  apiError,
+  bodyOf,
+  calls,
+  json,
+  mockApi,
+  noContent,
+  openAt,
+  summary,
+  visitedPlace,
+} from '../test/harness';
 
 beforeAll(() => {
   initI18n('it');
@@ -19,16 +31,10 @@ afterEach(async () => {
   await i18n.changeLanguage('it');
 });
 
-const VISITED: PlaceDto = {
-  ...PLACE,
-  id: 'p2',
-  name: 'Gelateria Fantasia',
-  categoryId: '0193a000-0000-7000-8000-000000000003',
-  status: 'visited',
-  rating: 4,
-  visitedOn: '2026-11-02',
-  review: 'Pistacchio top',
-};
+const VISITED: PlaceDto = visitedPlace(
+  [{ ...VISIT, id: 'v2', placeId: 'p2', visitedOn: '2026-11-02', rating: 4, review: 'Pistacchio top' }],
+  { ...PLACE, id: 'p2', name: 'Gelateria Fantasia', categoryId: '0193a000-0000-7000-8000-000000000003' },
+);
 /** A touch swipe on `el`, from x=200 by `dx` pixels (jsdom has no PointerEvent: a MouseEvent with pointerType). */
 function swipe(el: Element, dx: number) {
   const fire = (type: string, x: number) => {
@@ -85,7 +91,7 @@ describe('Swipe on touch screens', () => {
     openAt('/');
     swipe(await screen.findByText('Gelateria Fantasia'), 150);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(calls(fetchMock, 'PATCH', '/api/places/p2/status')).toHaveLength(0);
+    expect(calls(fetchMock, 'POST', '/api/places/p2/visits')).toHaveLength(0);
   });
 });
 
@@ -148,7 +154,7 @@ describe('Places list', () => {
     const card = (await screen.findByText('Da Michele')).closest('li')!;
     expect(within(card).getByText(/Pizzeria · Napoli/)).toBeInTheDocument();
     expect(screen.getByText('2 luoghi')).toBeInTheDocument();
-    expect(screen.getByRole('meter', { name: /voto/i })).toHaveAttribute('aria-valuetext', '4 stelle su 5');
+    expect(screen.getByRole('meter', { name: /voto/i })).toHaveAttribute('aria-valuetext', '4 stelle');
 
     await userEvent.type(screen.getByRole('searchbox'), 'gelat');
     await waitFor(() => expect(screen.queryByText('Da Michele')).not.toBeInTheDocument());
@@ -157,23 +163,25 @@ describe('Places list', () => {
     expect(calls(fetchMock, 'GET', '/api/places').some(([u]) => u.includes('q=gelat'))).toBe(true);
   });
 
-  it('ticks a place off from the list: rating required, then PATCH status', async () => {
+  it('ticks a place off from the list: rating required, then POST the visit', async () => {
+    const visit = { ...VISIT, rating: 5 };
     const fetchMock = mockApi({
       'GET /api/places': () => list([PLACE]),
-      'PATCH /api/places/p1/status': () => json({ ...PLACE, status: 'visited', rating: 5 }),
+      'POST /api/places/p1/visits': () => json({ place: visitedPlace([visit]), visit }, 201),
     });
     openAt('/');
     await userEvent.click(await screen.findByRole('button', { name: 'Segna Da Michele come visitato' }));
     const dialog = await screen.findByRole('dialog', { name: "Com'è andata?" });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
-    expect(await within(dialog).findByText('Dai un voto da 1 a 5 stelle.')).toBeInTheDocument();
-    expect(calls(fetchMock, 'PATCH', '/api/places/p1/status')).toHaveLength(0);
+    expect(await within(dialog).findByText('Dai un voto da 0,5 a 5 stelle.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'POST', '/api/places/p1/visits')).toHaveLength(0);
 
-    fireEvent.change(within(dialog).getByRole('slider'), { target: { value: '5' } });
+    within(dialog).getByRole('slider').focus();
+    await userEvent.keyboard('{End}');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
     expect(await screen.findByText('Da Michele spuntato!')).toBeInTheDocument();
-    const [, init] = calls(fetchMock, 'PATCH', '/api/places/p1/status')[0]!;
-    expect(bodyOf(init)).toMatchObject({ status: 'visited', rating: 5 });
+    const [, init] = calls(fetchMock, 'POST', '/api/places/p1/visits')[0]!;
+    expect(bodyOf(init)).toMatchObject({ rating: 5, review: '' });
   });
 
   it('the To visit page asks only for places to visit and shows an empty state', async () => {
@@ -241,7 +249,8 @@ describe('Places list: filters and paging', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'Pizzeria' }));
     await userEvent.click(within(sheet).getByRole('combobox', { name: 'Città' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Napoli' }));
-    await userEvent.click(within(sheet).getByRole('radio', { name: '4+ stelle' }));
+    await userEvent.click(within(sheet).getByRole('combobox', { name: 'Voto minimo' }));
+    await userEvent.click(await screen.findByRole('option', { name: '4+ stelle' }));
     await userEvent.click(within(sheet).getByRole('combobox', { name: 'Ordina per' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Nome (A-Z)' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Mostra i risultati' }));
@@ -382,14 +391,13 @@ describe('Place detail', () => {
   it('moving a visited place back to To visit asks first', async () => {
     const fetchMock = mockApi({
       'GET /api/places/p2': () => json(VISITED),
-      'PATCH /api/places/p2/status': () => json({ ...VISITED, status: 'to_visit', rating: null }),
+      'DELETE /api/places/p2/visits': () => json({ place: visitedPlace([], VISITED) }),
     });
     openAt('/luoghi/p2');
     await userEvent.click(await screen.findByRole('button', { name: 'Rimetti tra i da visitare' }));
     const confirm = await screen.findByRole('alertdialog');
     await userEvent.click(within(confirm).getByRole('button', { name: 'Rimetti tra i da visitare' }));
-    await waitFor(() => expect(calls(fetchMock, 'PATCH', '/api/places/p2/status')).toHaveLength(1));
-    expect(bodyOf(calls(fetchMock, 'PATCH', '/api/places/p2/status')[0]![1])).toEqual({ status: 'to_visit' });
+    await waitFor(() => expect(calls(fetchMock, 'DELETE', '/api/places/p2/visits')).toHaveLength(1));
   });
 
   it('an unknown place shows a way back', async () => {

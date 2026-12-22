@@ -192,14 +192,14 @@ export class Agent {
   upload(
     url: string,
     data: Uint8Array,
-    opts: { filename?: string; type?: string; headers?: Record<string, string> } = {},
+    opts: { filename?: string; type?: string; headers?: Record<string, string>; method?: string } = {},
   ): Promise<RawReply> {
     const form = new FormData();
     form.append(
       'file',
       new File([new Uint8Array(data)], opts.filename ?? 'photo.jpg', { type: opts.type ?? 'image/jpeg' }),
     );
-    return this.raw('POST', url, form, opts.headers);
+    return this.raw(opts.method ?? 'POST', url, form, opts.headers);
   }
 
   post = <T = Body>(url: string, body?: unknown) => this.send<T>('POST', url, body);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { PLACE_PHOTOS_MAX, photoOrderRequest, type PhotoDto } from '@shared/places';
 import { requireAuth } from '../authz/middleware';
 import type { AuthDeps } from '../auth/context';
-import { placePhotos, places } from '../db/schema';
+import { placePhotos, placeVisits, places } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
@@ -36,7 +36,7 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
     const [{ n } = { n: 0 }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(placePhotos)
-      .where(eq(placePhotos.placeId, placeId));
+      .where(and(eq(placePhotos.placeId, placeId), isNull(placePhotos.visitId)));
     if (n >= PLACE_PHOTOS_MAX) throw new ApiException(409, 'photos_limit');
 
     const processed = await processPhoto(await readUploadedFile(c));
@@ -56,7 +56,7 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
         const [stats] = await tx
           .select({ n: sql<number>`count(*)::int`, next: sql<number>`coalesce(max(${placePhotos.sortOrder}) + 1, 0)` })
           .from(placePhotos)
-          .where(eq(placePhotos.placeId, placeId));
+          .where(and(eq(placePhotos.placeId, placeId), isNull(placePhotos.visitId)));
         if ((stats?.n ?? 0) >= PLACE_PHOTOS_MAX) throw new ApiException(409, 'photos_limit');
         const [photo] = await tx
           .insert(placePhotos)
@@ -114,6 +114,26 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
     await db.update(places).set({ updatedAt: now() }).where(eq(places.id, placeId));
     // Files go only after the row is gone.
     const files = placePhotoFiles(config.uploadsDir, placeId, photo.fileKey);
+    await removeFiles([files.full, files.thumb]);
+    return c.body(null, 204);
+  });
+
+  /** Deletes a photo of a place or of a visit, whichever it is. */
+  r.delete('/photos/:photoId', requireAuth, async (c) => {
+    const userId = userOf(c);
+    const photoId = idParam(c.req.param('photoId'));
+    const [owned] = await db
+      .select({ placeId: placePhotos.placeId })
+      .from(placePhotos)
+      .innerJoin(places, eq(places.id, placePhotos.placeId))
+      .where(and(eq(placePhotos.id, photoId), eq(places.userId, userId), isNull(places.deletedAt)));
+    if (!owned) throw new ApiException(404, 'not_found');
+    const [photo] = await db.delete(placePhotos).where(eq(placePhotos.id, photoId)).returning();
+    if (!photo) throw new ApiException(404, 'not_found');
+    const t = now();
+    if (photo.visitId) await db.update(placeVisits).set({ updatedAt: t }).where(eq(placeVisits.id, photo.visitId));
+    await db.update(places).set({ updatedAt: t }).where(eq(places.id, photo.placeId));
+    const files = placePhotoFiles(config.uploadsDir, photo.placeId, photo.fileKey);
     await removeFiles([files.full, files.thumb]);
     return c.body(null, 204);
   });

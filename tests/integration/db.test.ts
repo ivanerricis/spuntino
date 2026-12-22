@@ -85,7 +85,15 @@ describe.skipIf(!url)('database (PostgreSQL)', () => {
     const cat = await subcategory('pizzeria');
     const base = { userId: u.id, categoryId: cat.id, name: 'Da Gino', nameNormalized: 'da gino' };
     await rejects(db.insert(places).values({ ...base, status: 'visited' }), 'places_rating_by_status');
-    await rejects(db.insert(places).values({ ...base, status: 'visited', rating: 6 }), 'places_rating_by_status');
+    await rejects(
+      db.insert(places).values({ ...base, status: 'visited', rating: 11, visitCount: 1 }),
+      'places_rating_by_status',
+    );
+    await rejects(db.insert(places).values({ ...base, status: 'visited', rating: 5 }), 'places_visit_count_status');
+    await rejects(
+      db.insert(places).values({ ...base, status: 'to_visit', visitCount: 1 }),
+      'places_visit_count_status',
+    );
     await rejects(db.insert(places).values({ ...base, status: 'to_visit', rating: 3 }), 'places_rating_by_status');
     await rejects(
       db.insert(places).values({ ...base, status: 'to_visit', visitedOn: '2026-12-01' }),
@@ -93,10 +101,10 @@ describe.skipIf(!url)('database (PostgreSQL)', () => {
     );
     await rejects(db.insert(places).values({ ...base, lat: 45 }), 'places_coords_pair');
     await rejects(db.insert(places).values({ ...base, lat: 95, lng: 9 }), 'places_coords_range');
-    await rejects(db.insert(places).values({ ...base, review: 'x'.repeat(5001) }), 'places_review_len');
+    await rejects(db.insert(places).values({ ...base, notes: 'x'.repeat(5001) }), 'places_notes_len');
     const [ok] = await db
       .insert(places)
-      .values({ ...base, status: 'visited', rating: 5, visitedOn: '2026-12-01', lat: 45.4, lng: 9.19 })
+      .values({ ...base, status: 'visited', rating: 10, visitCount: 1, visitedOn: '2026-12-01', lat: 45.4, lng: 9.19 })
       .returning();
     expect(ok!.id).toMatch(/^[0-9a-f-]{8}-[0-9a-f]{4}-7/);
   });
@@ -125,7 +133,7 @@ describe.skipIf(!url)('database (PostgreSQL)', () => {
     );
   });
 
-  it('finds places by any part of name, city or review through the trigram index', async () => {
+  it('finds places by any part of name, city or notes through the trigram index', async () => {
     const u = await mkUser('search.user');
     const cat = await subcategory('gelateria');
     const rows = [
@@ -137,8 +145,8 @@ describe.skipIf(!url)('database (PostgreSQL)', () => {
       name: f.name,
       nameNormalized: f.name.toLowerCase(),
       city: f.city,
-      review: f.review,
-      searchText: placeSearchText(f),
+      notes: f.review,
+      searchText: placeSearchText({ ...f, notes: f.review }),
     }));
     await db.insert(places).values(rows);
     const find = (q: string) =>

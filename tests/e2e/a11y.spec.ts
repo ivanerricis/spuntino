@@ -29,7 +29,7 @@ type Prefs = { theme?: 'light' | 'crema' | 'dark' | 'nero'; contrast?: 'high'; a
 let placeId = '';
 
 test.beforeAll(async ({ browser }) => {
-  // One place of the admin's own, visited, with a review: detail and edit pages need it.
+  // One place of the admin's own, visited (one visit with a review and an amount), with notes: detail and edit pages need it.
   const context = await browser.newContext({ storageState: ADMIN_STORAGE_STATE, baseURL: E2E_BASE_URL });
   const request = context.request;
   const { categories } = (await (await request.get('/api/categories')).json()) as {
@@ -42,8 +42,8 @@ test.beforeAll(async ({ browser }) => {
       name: 'Gelateria Audit',
       categoryId: category.id,
       status: 'visited',
-      rating: 4,
-      review: 'Pistacchio ottimo, coda lunga la sera.',
+      firstVisit: { rating: 4.5, review: 'Pistacchio ottimo, coda lunga la sera.', spent: 12.5, currency: 'EUR' },
+      notes: 'Provare anche la nocciola.',
       city: 'Bologna',
     },
   });

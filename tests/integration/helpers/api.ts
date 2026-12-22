@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import type { CategoryDto } from '@shared/categories';
 import type { PlaceDto } from '@shared/places';
+import type { VisitDto } from '@shared/visits';
 import { categories } from '../../../src/server/db/schema';
 import type { FetchLike } from '../../../src/server/auth/hibp';
 import type { OvertureService } from '../../../src/server/overture/service';
@@ -80,9 +81,30 @@ export async function seededMacro(t: TestApp): Promise<string> {
 }
 
 let counter = 0;
+/**
+ * Body for POST /api/places. Flat visit fields (rating, visitedOn, review, spent, currency) with
+ * status 'visited' become `firstVisit`; `review` on a place still to visit is its `notes`.
+ */
 export function placeBody(categoryId: string, over: Record<string, unknown> = {}) {
   counter += 1;
-  return { name: `Luogo ${counter}`, categoryId, status: 'to_visit', ...over };
+  const { status, rating, visitedOn, review, spent, currency, ...rest } = over;
+  const flat = { rating, visitedOn, review, spent, currency };
+  const body: Record<string, unknown> = { name: `Luogo ${counter}`, categoryId, status: status ?? 'to_visit', ...rest };
+  if (status === 'visited' && Object.values(flat).some((v) => v !== undefined)) {
+    const visit: Record<string, unknown> = { rating: rating ?? 4 };
+    for (const [k, v] of Object.entries({ visitedOn, review, spent, currency })) if (v !== undefined) visit[k] = v;
+    body.firstVisit = visit;
+  } else {
+    // Anything else is sent as is (the validation tests rely on it), except `review` which is `notes` here.
+    for (const [k, v] of Object.entries({ rating, visitedOn, spent, currency })) if (v !== undefined) body[k] = v;
+    if (review !== undefined) body.notes = review;
+  }
+  return body;
+}
+/** Body for PUT /api/places/:id: the place's own fields only (no status, no visit). */
+export function updateBody(categoryId: string, over: Record<string, unknown> = {}) {
+  const { status: _status, firstVisit: _first, ...body } = placeBody(categoryId, over);
+  return body;
 }
 
 export async function createPlace(agent: Agent, categoryId: string, over: Record<string, unknown> = {}) {
@@ -91,6 +113,15 @@ export async function createPlace(agent: Agent, categoryId: string, over: Record
   return res.body;
 }
 
+/** Adds a visit to a place; returns the updated place and the new visit. */
+export async function addVisit(agent: Agent, placeId: string, over: Record<string, unknown> = {}) {
+  const res = await agent.post<{ place: PlaceDto; visit: VisitDto }>(`/api/places/${placeId}/visits`, {
+    rating: 4,
+    ...over,
+  });
+  if (res.status !== 201) throw new Error(`add visit failed: ${JSON.stringify(res.body)}`);
+  return res.body;
+}
 export async function listCategories(agent: Agent): Promise<CategoryDto[]> {
   return (await agent.get<{ categories: CategoryDto[] }>('/api/categories')).body.categories;
 }

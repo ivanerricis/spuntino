@@ -77,8 +77,8 @@ export function apiSend<T>(
 }
 
 /** Multipart upload of one image (field "file"); the browser sets the multipart boundary. */
-export function apiUpload<T>(path: `/api/${string}`, file: Blob): Promise<T> {
+export function apiUpload<T>(path: `/api/${string}`, file: Blob, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
   const form = new FormData();
   form.append('file', file);
-  return apiFetch<T>(path, { method: 'POST', body: form });
+  return apiFetch<T>(path, { method, body: form });
 }

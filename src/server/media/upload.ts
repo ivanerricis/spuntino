@@ -6,12 +6,14 @@ import { ApiException, exceptionResponse } from '../http/errors';
 /** Multipart framing on top of the file itself. */
 export const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
-const PLACE_UPLOAD = /^\/api\/places\/[^/]+\/photos$/;
+const PHOTO_UPLOAD = /^\/api\/(places|visits)\/[^/]+\/photos$/;
+const RECEIPT_UPLOAD = /^\/api\/visits\/[^/]+\/receipt$/;
 const PROFILE_UPLOADS = new Set(['/api/profile/avatar/photo', '/api/profile/rating-image']);
 
 /** The only routes that accept multipart instead of JSON. */
 export function isUploadRoute(method: string, path: string): boolean {
-  return method === 'POST' && (PLACE_UPLOAD.test(path) || PROFILE_UPLOADS.has(path));
+  if (method === 'PUT') return RECEIPT_UPLOAD.test(path);
+  return method === 'POST' && (PHOTO_UPLOAD.test(path) || PROFILE_UPLOADS.has(path));
 }
 
 const uploadLimit = bodyLimit({

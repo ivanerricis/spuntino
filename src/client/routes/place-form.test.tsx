@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,10 +45,11 @@ describe('Place form: visit', () => {
     expect(screen.getByLabelText('Recensione')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
-    expect(await screen.findByText('Dai un voto da 1 a 5 stelle.')).toBeInTheDocument();
+    expect(await screen.findByText('Dai un voto da 0,5 a 5 stelle.')).toBeInTheDocument();
     expect(calls(fetchMock, 'POST', '/api/places')).toHaveLength(0);
 
-    fireEvent.change(screen.getByRole('slider'), { target: { value: '4' } });
+    screen.getByRole('slider').focus();
+    await userEvent.keyboard('{End}{ArrowLeft}{ArrowLeft}');
     await userEvent.click(screen.getByRole('button', { name: 'Oggi' }));
     const date = screen.getByLabelText('Data della visita');
     expect(date).not.toHaveValue('');
@@ -60,11 +61,9 @@ describe('Place form: visit', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
     expect(bodyOf(calls(fetchMock, 'POST', '/api/places')[0]![1])).toMatchObject({
       status: 'visited',
-      rating: 4,
-      visitedOn: (date as HTMLInputElement).value,
-      review: 'Ottima',
+      firstVisit: { rating: 4, visitedOn: (date as HTMLInputElement).value, review: 'Ottima', spent: null },
     });
-  });
+  }, 30_000);
 
   it('a server error that is not about a field shows under the form', async () => {
     mockApi({ 'POST /api/places': () => apiError(404, 'not_found') });
@@ -119,6 +118,75 @@ describe('Place form: photos of a new place', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
     expect(calls(fetchMock, 'POST', '/api/places/p9/photos')).toHaveLength(2);
     expect(await screen.findByText('1 foto non è stata caricata.')).toBeInTheDocument();
+  });
+});
+
+describe('Place form: visited places and visits', () => {
+  it('creating a visited place sends the first visit with the amount, and its photos go to that visit', async () => {
+    const visit = {
+      id: 'v9',
+      placeId: 'p9',
+      visitedOn: null,
+      rating: 4.5,
+      review: null,
+      spent: 12.5,
+      currency: 'EUR',
+      photos: [],
+      receipt: null,
+      createdAt: CREATED.createdAt,
+      updatedAt: CREATED.updatedAt,
+    };
+    const created = { ...CREATED, status: 'visited' as const, rating: 4.5, visitCount: 1, visits: [visit] };
+    const fetchMock = mockApi({
+      'POST /api/places': () => json(created, 201),
+      'GET /api/places/p9': () => json(created),
+      'POST /api/visits/v9/photos': () =>
+        json({ id: 'ph1', width: 8, height: 6, url: '/api/photos/ph1', thumbUrl: '/api/photos/ph1?size=thumb' }, 201),
+    });
+    const user = userEvent.setup({ applyAccept: false });
+    openAt('/aggiungi');
+    await fillRequired();
+    await user.click(screen.getByRole('radio', { name: 'Visitato' }));
+    screen.getByRole('slider').focus();
+    await user.keyboard('{End}{ArrowLeft}');
+    await user.type(screen.getByLabelText('Importo speso'), '12,50');
+    expect(screen.getByRole('combobox', { name: 'Valuta' })).toHaveTextContent('EUR');
+    await user.type(screen.getByLabelText('Note'), 'Tornare per il tiramisù');
+    await user.upload(screen.getByLabelText('Aggiungi foto'), image('a.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
+    expect(bodyOf(calls(fetchMock, 'POST', '/api/places')[0]![1])).toMatchObject({
+      status: 'visited',
+      notes: 'Tornare per il tiramisù',
+      firstVisit: { rating: 4.5, spent: 12.5, currency: 'EUR' },
+    });
+    expect(calls(fetchMock, 'POST', '/api/visits/v9/photos')).toHaveLength(1);
+    expect(calls(fetchMock, 'POST', '/api/places/p9/photos')).toHaveLength(0);
+  }, 30_000);
+
+  it('a wrong amount is reported at the field and nothing is sent', async () => {
+    const fetchMock = mockApi({});
+    openAt('/aggiungi');
+    await fillRequired();
+    await userEvent.click(screen.getByRole('radio', { name: 'Visitato' }));
+    screen.getByRole('slider').focus();
+    await userEvent.keyboard('{End}');
+    await userEvent.type(screen.getByLabelText('Importo speso'), 'tanto');
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    expect(await screen.findByText('Scrivi un importo valido, ad esempio 12,50.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'POST', '/api/places')).toHaveLength(0);
+  });
+
+  it('editing a place has the notes but no visit fields: visits are managed from its page', async () => {
+    const visited = { ...PLACE, status: 'visited' as const, rating: 4, visitCount: 1, notes: 'Una nota' };
+    mockApi({ 'GET /api/places/p1': () => json(visited) });
+    openAt('/luoghi/p1/modifica');
+    expect(await screen.findByLabelText('Note')).toHaveValue('Una nota');
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Recensione')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Visitato' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Apri la scheda' })).toHaveAttribute('href', '/luoghi/p1');
   });
 });
 

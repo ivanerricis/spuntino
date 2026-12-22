@@ -2,19 +2,31 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import type {
   CitiesResponse,
   PhotoDto,
+  PlaceCreateInput,
   PlaceDto,
-  PlaceInput,
   PlaceListQuery,
   PlaceListResponse,
-  PlaceStatusRequest,
+  PlaceUpdateInput,
   SimilarPlacesResponse,
+  TopPlacesResponse,
   TrashResponse,
 } from '@shared/places';
+import type { ReceiptDto, VisitDto, VisitInput } from '@shared/visits';
 import { apiFetch, apiSend, apiUpload } from './api';
 import type { MapsApp } from './preferences';
 
 export const PLACES_KEY = ['places'] as const;
 export const placeKey = (id: string) => ['places', 'detail', id] as const;
+
+/** What POST/PUT of a visit answer: the place in its new state, and the visit that was saved. */
+export interface VisitMutationResponse {
+  place: PlaceDto;
+  visit: VisitDto;
+}
+
+/** Same URL after a replaced image: a version in the query keeps the browser from showing the old one. */
+export const versioned = (url: string, version: string) =>
+  `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`;
 
 /** Query string without empty values, in a stable order (also used as part of the query key). */
 export function listParams(query: PlaceListQuery): string {
@@ -27,16 +39,17 @@ export function listParams(query: PlaceListQuery): string {
   return params.toString();
 }
 
+const enc = encodeURIComponent;
+
 export const placesApi = {
   list: (query: PlaceListQuery) => apiFetch<PlaceListResponse>(`/api/places?${listParams(query)}`),
-  get: (id: string) => apiFetch<PlaceDto>(`/api/places/${encodeURIComponent(id)}`),
-  create: (input: PlaceInput) => apiSend<PlaceDto>('POST', '/api/places', input),
-  update: (id: string, input: PlaceInput) => apiSend<PlaceDto>('PUT', `/api/places/${encodeURIComponent(id)}`, input),
-  setStatus: (id: string, body: PlaceStatusRequest) =>
-    apiSend<PlaceDto>('PATCH', `/api/places/${encodeURIComponent(id)}/status`, body),
-  remove: (id: string) => apiSend<void>('DELETE', `/api/places/${encodeURIComponent(id)}`),
-  restore: (id: string) => apiSend<PlaceDto>('POST', `/api/places/${encodeURIComponent(id)}/restore`),
-  removeForever: (id: string) => apiSend<void>('DELETE', `/api/places/${encodeURIComponent(id)}/permanent`),
+  get: (id: string) => apiFetch<PlaceDto>(`/api/places/${enc(id)}`),
+  create: (input: PlaceCreateInput) => apiSend<PlaceDto>('POST', '/api/places', input),
+  update: (id: string, input: PlaceUpdateInput) => apiSend<PlaceDto>('PUT', `/api/places/${enc(id)}`, input),
+  top: () => apiFetch<TopPlacesResponse>('/api/places/top'),
+  remove: (id: string) => apiSend<void>('DELETE', `/api/places/${enc(id)}`),
+  restore: (id: string) => apiSend<PlaceDto>('POST', `/api/places/${enc(id)}/restore`),
+  removeForever: (id: string) => apiSend<void>('DELETE', `/api/places/${enc(id)}/permanent`),
   emptyTrash: () => apiSend<void>('DELETE', '/api/places/trash'),
   trash: () => apiFetch<TrashResponse>('/api/places/trash'),
   cities: () => apiFetch<CitiesResponse>('/api/places/cities'),
@@ -46,11 +59,26 @@ export const placesApi = {
     if (excludeId) params.set('excludeId', excludeId);
     return apiFetch<SimilarPlacesResponse>(`/api/places/similar?${params.toString()}`);
   },
-  uploadPhoto: (id: string, file: Blob) => apiUpload<PhotoDto>(`/api/places/${encodeURIComponent(id)}/photos`, file),
+  // Photos of the place itself (added while it is still to visit).
+  uploadPhoto: (id: string, file: Blob) => apiUpload<PhotoDto>(`/api/places/${enc(id)}/photos`, file),
   removePhoto: (id: string, photoId: string) =>
-    apiSend<void>('DELETE', `/api/places/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`),
-  reorderPhotos: (id: string, ids: string[]) =>
-    apiSend<void>('PUT', `/api/places/${encodeURIComponent(id)}/photos/order`, { ids }),
+    apiSend<void>('DELETE', `/api/places/${enc(id)}/photos/${enc(photoId)}`),
+  reorderPhotos: (id: string, ids: string[]) => apiSend<void>('PUT', `/api/places/${enc(id)}/photos/order`, { ids }),
+  // Visits.
+  addVisit: (placeId: string, input: VisitInput) =>
+    apiSend<VisitMutationResponse>('POST', `/api/places/${enc(placeId)}/visits`, input),
+  updateVisit: (id: string, input: VisitInput) =>
+    apiSend<VisitMutationResponse>('PUT', `/api/visits/${enc(id)}`, input),
+  removeVisit: (id: string) => apiSend<PlaceDto>('DELETE', `/api/visits/${enc(id)}`),
+  /** Back to "to visit": every visit of the place is deleted. */
+  clearVisits: (placeId: string) => apiSend<PlaceDto>('DELETE', `/api/places/${enc(placeId)}/visits`),
+  uploadVisitPhoto: (visitId: string, file: Blob) => apiUpload<PhotoDto>(`/api/visits/${enc(visitId)}/photos`, file),
+  reorderVisitPhotos: (visitId: string, ids: string[]) =>
+    apiSend<{ photos: PhotoDto[] }>('PUT', `/api/visits/${enc(visitId)}/photos/order`, { ids }),
+  removeVisitPhoto: (photoId: string) => apiSend<void>('DELETE', `/api/photos/${enc(photoId)}`),
+  uploadReceipt: (visitId: string, file: Blob) =>
+    apiUpload<ReceiptDto>(`/api/visits/${enc(visitId)}/receipt`, file, 'PUT'),
+  removeReceipt: (visitId: string) => apiSend<void>('DELETE', `/api/visits/${enc(visitId)}/receipt`),
 };
 
 export function usePlaces(query: PlaceListQuery) {
@@ -69,7 +97,12 @@ export function usePlace(id: string | undefined) {
   });
 }
 
-/** After any write: lists, counts, cities, trash and categories' counts may have changed. */
+/** "I tuoi top 3": places visited at least twice. */
+export function useTopPlaces() {
+  return useQuery({ queryKey: [...PLACES_KEY, 'top'], queryFn: placesApi.top, staleTime: 60_000 });
+}
+
+/** After any write: lists, top, counts, cities, trash and categories' counts may have changed. */
 export async function invalidatePlaces(qc: QueryClient, place?: PlaceDto) {
   if (place) qc.setQueryData(placeKey(place.id), place);
   await Promise.all([
@@ -79,13 +112,51 @@ export async function invalidatePlaces(qc: QueryClient, place?: PlaceDto) {
   ]);
 }
 
-/** The quick "spunta" from a list or the detail page. */
-export function useSetStatus() {
+/** The quick "spunta" from a list, and "Aggiungi visita" in the detail page. */
+export function useAddVisit() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: PlaceStatusRequest }) => placesApi.setStatus(id, body),
+    mutationFn: ({ placeId, input }: { placeId: string; input: VisitInput }) => placesApi.addVisit(placeId, input),
+    onSuccess: (res) => invalidatePlaces(qc, res.place),
+  });
+}
+
+export function useUpdateVisit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: VisitInput }) => placesApi.updateVisit(id, input),
+    onSuccess: (res) => invalidatePlaces(qc, res.place),
+  });
+}
+
+export function useDeleteVisit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => placesApi.removeVisit(id),
     onSuccess: (place) => invalidatePlaces(qc, place),
   });
+}
+
+/** "Non ci sono ancora stato": deletes every visit of the place. */
+export function useClearVisits() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (placeId: string) => placesApi.clearVisits(placeId),
+    onSuccess: (place) => invalidatePlaces(qc, place),
+  });
+}
+
+/** Uploads files one by one (a failure does not stop the others); returns how many failed. */
+export async function uploadAll(files: readonly Blob[], upload: (file: Blob) => Promise<unknown>): Promise<number> {
+  let failed = 0;
+  for (const file of files) {
+    try {
+      await upload(file);
+    } catch {
+      failed += 1;
+    }
+  }
+  return failed;
 }
 
 /** Google Maps search link: coordinates when known, otherwise name + address + city. No key, no SDK. */
@@ -103,7 +174,6 @@ export function googleMapsUrl(place: Pick<PlaceDto, 'name' | 'address' | 'city' 
 export function mapsUrl(place: Pick<PlaceDto, 'name' | 'address' | 'city' | 'coords'>, app: MapsApp): string {
   const text = [place.name, place.address, place.city].filter(Boolean).join(', ');
   const c = place.coords;
-  const enc = encodeURIComponent;
   switch (app) {
     case 'apple':
       return c

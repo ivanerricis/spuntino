@@ -1,9 +1,10 @@
 import { ArrowLeft, ArrowRight, Camera, Trash } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { PLACE_PHOTOS_MAX, UPLOAD_ACCEPT, UPLOAD_MAX_BYTES, type PhotoDto } from '@shared/places';
+import { VISIT_PHOTOS_MAX } from '@shared/visits';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/lib/auth';
@@ -17,18 +18,38 @@ export function checkImageFile(file: File): 'unsupported_media_type' | 'payload_
 }
 
 /**
- * Photos of a saved place: add (up to PLACE_PHOTOS_MAX), remove, move left/right. Every tile has a fixed square size,
- * uploads in progress keep their slot with a spinner: nothing jumps while photos arrive.
- * `accept` lists only JPEG/PNG/WebP so iPhones convert HEIC on upload.
+ * Photos of a saved place, or of one of its visits (`visitId`): add (up to 10), remove, move left/right.
+ * Every tile has a fixed square size, uploads in progress keep their slot with a spinner: nothing jumps while
+ * photos arrive. `accept` lists only JPEG/PNG/WebP so iPhones convert HEIC on upload.
  */
-export function PhotoManager({ placeId, photos }: { placeId: string; photos: PhotoDto[] }) {
+export function PhotoManager({
+  placeId,
+  visitId,
+  photos,
+  headingLevel = 2,
+}: {
+  placeId: string;
+  /** Photos of this visit instead of the place's own. */
+  visitId?: string | undefined;
+  photos: PhotoDto[];
+  headingLevel?: 2 | 3;
+}) {
   const { t } = useTranslation();
   const uid = useId();
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
-  const free = PLACE_PHOTOS_MAX - photos.length - uploading;
+  const max = visitId ? VISIT_PHOTOS_MAX : PLACE_PHOTOS_MAX;
+  const free = max - photos.length - uploading;
+  const Heading = `h${headingLevel}` as const;
+
+  const upload = (file: Blob) =>
+    visitId ? placesApi.uploadVisitPhoto(visitId, file) : placesApi.uploadPhoto(placeId, file);
+  const remove = (photoId: string) =>
+    visitId ? placesApi.removeVisitPhoto(photoId) : placesApi.removePhoto(placeId, photoId);
+  const reorder = (ids: string[]) =>
+    visitId ? placesApi.reorderVisitPhotos(visitId, ids) : placesApi.reorderPhotos(placeId, ids);
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: placeKey(placeId) });
@@ -38,7 +59,7 @@ export function PhotoManager({ placeId, photos }: { placeId: string; photos: Pho
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     const list = [...files].slice(0, Math.max(0, free));
-    if (files.length > list.length) toast.error(t('apiErrors.photos_limit'));
+    if (files.length > list.length) toast.error(t(visitId ? 'apiErrors.visit_photos_limit' : 'apiErrors.photos_limit'));
     const valid = list.filter((file) => {
       const problem = checkImageFile(file);
       if (problem) toast.error(t(`apiErrors.${problem}`));
@@ -47,7 +68,7 @@ export function PhotoManager({ placeId, photos }: { placeId: string; photos: Pho
     setUploading((n) => n + valid.length);
     for (const file of valid) {
       try {
-        await placesApi.uploadPhoto(placeId, file);
+        await upload(file);
       } catch (err) {
         toast.error(errorText(t, err));
       } finally {
@@ -78,20 +99,18 @@ export function PhotoManager({ placeId, photos }: { placeId: string; photos: Pho
     const ids = photos.map((p) => p.id);
     const [moved] = ids.splice(index, 1);
     ids.splice(index + delta, 0, moved!);
-    void run(() => placesApi.reorderPhotos(placeId, ids));
+    void run(() => reorder(ids));
   };
 
   return (
     <section aria-labelledby={`${uid}-title`} className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id={`${uid}-title`} className="text-lg font-semibold">
+        <Heading id={`${uid}-title`} className="text-lg font-semibold">
           {t('photos.title')}
-        </h2>
-        <span className="text-sm text-muted-foreground">
-          {t('photos.count', { count: photos.length, max: PLACE_PHOTOS_MAX })}
-        </span>
+        </Heading>
+        <span className="text-sm text-muted-foreground">{t('photos.count', { count: photos.length, max })}</span>
       </div>
-      <p className="text-sm text-muted-foreground">{t('photos.hint')}</p>
+      <p className="text-sm text-muted-foreground">{t('photos.hint', { max })}</p>
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {photos.map((photo, index) => (
           <li key={photo.id} className="relative aspect-square overflow-hidden rounded-xl bg-muted">
@@ -127,7 +146,7 @@ export function PhotoManager({ placeId, photos }: { placeId: string; photos: Pho
               </div>
               <PhotoAction
                 label={t('photos.remove', { n: index + 1 })}
-                onClick={() => void run(() => placesApi.removePhoto(placeId, photo.id), t('photos.removed'))}
+                onClick={() => void run(() => remove(photo.id), t('photos.removed'))}
                 disabled={busy}
               >
                 <Trash aria-hidden weight="bold" className="size-4" />
@@ -151,6 +170,96 @@ export function PhotoManager({ placeId, photos }: { placeId: string; photos: Pho
               multiple
               className="peer sr-only"
               onChange={(e) => void addFiles(e.currentTarget.files)}
+            />
+            <label
+              htmlFor={`${uid}-file`}
+              className="flex size-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-sm font-medium text-muted-foreground transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/60 hover:bg-accent/60 hover:text-foreground"
+            >
+              <Camera aria-hidden weight="duotone" className="size-7" />
+              {t('photos.add')}
+            </label>
+          </li>
+        ) : null}
+      </ul>
+    </section>
+  );
+}
+
+export interface QueuedPhoto {
+  file: File;
+  url: string;
+}
+
+/** Photos chosen before the place or visit exists: kept in the browser and uploaded after saving. */
+export function useQueuedPhotos(max: number, limitMessageKey: string) {
+  const { t } = useTranslation();
+  const [queued, setQueued] = useState<QueuedPhoto[]>([]);
+  useEffect(() => () => queued.forEach((q) => URL.revokeObjectURL(q.url)), [queued]);
+  const add = (files: FileList | null) => {
+    if (!files) return;
+    const room = Math.max(0, max - queued.length);
+    const next = [...files].slice(0, room).filter((file) => {
+      const problem = checkImageFile(file);
+      if (problem) toast.error(t(`apiErrors.${problem}`));
+      return !problem;
+    });
+    if (files.length > room) toast.error(t(limitMessageKey));
+    setQueued((q) => [...q, ...next.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+  };
+  const remove = (item: QueuedPhoto) => setQueued((list) => list.filter((x) => x !== item));
+  return { queued, add, remove, clear: () => setQueued([]) };
+}
+
+/** The grid of queued photos with the "add" tile (same look as PhotoManager, without the server). */
+export function QueuedPhotoGrid({
+  queue,
+  max,
+  headingLevel = 2,
+}: {
+  queue: ReturnType<typeof useQueuedPhotos>;
+  max: number;
+  headingLevel?: 2 | 3;
+}) {
+  const { t } = useTranslation();
+  const uid = useId();
+  const Heading = `h${headingLevel}` as const;
+  return (
+    <section className="space-y-3" aria-labelledby={`${uid}-photos`}>
+      <div className="flex items-center justify-between gap-2">
+        <Heading id={`${uid}-photos`} className="text-lg font-semibold">
+          {t('photos.title')}
+        </Heading>
+        <span className="text-sm text-muted-foreground">{t('photos.count', { count: queue.queued.length, max })}</span>
+      </div>
+      <p className="text-sm text-muted-foreground">{t('photos.hint', { max })}</p>
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {queue.queued.map((q, i) => (
+          <li key={q.url} className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+            <img src={q.url} alt={t('photos.alt', { n: i + 1 })} className="size-full object-cover" />
+            <Button
+              type="button"
+              size="icon"
+              variant="secondary"
+              className="absolute right-1 bottom-1 size-8 rounded-full bg-background/90 shadow"
+              aria-label={t('photos.remove', { n: i + 1 })}
+              onClick={() => queue.remove(q)}
+            >
+              <Trash aria-hidden weight="bold" className="size-4" />
+            </Button>
+          </li>
+        ))}
+        {queue.queued.length < max ? (
+          <li className="aspect-square">
+            <input
+              id={`${uid}-file`}
+              type="file"
+              accept={UPLOAD_ACCEPT.join(',')}
+              multiple
+              className="peer sr-only"
+              onChange={(e) => {
+                queue.add(e.currentTarget.files);
+                e.currentTarget.value = '';
+              }}
             />
             <label
               htmlFor={`${uid}-file`}

@@ -43,6 +43,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ADMIN_KEY, adminApi, adminKeys, useDateFormat } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
+import { formatRating } from '@/lib/format';
 import { errorText } from '@/lib/auth';
 import { useCategoryName } from '@/lib/categories';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
@@ -388,7 +389,7 @@ function Reset2faDialog({
 
 /** Read-only places, loaded only on request: each load is written to the activity log. */
 function UserPlaces({ user }: { user: AdminUserDto }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [shown, setShown] = useState(false);
   const nameOf = useCategoryName();
   const places = useQuery({
@@ -428,7 +429,7 @@ function UserPlaces({ user }: { user: AdminUserDto }) {
                 {p.rating ? (
                   <span className="inline-flex items-center gap-0.5">
                     · <Star aria-hidden weight="fill" className="size-4 text-star" />
-                    {p.rating}
+                    {formatRating(p.rating, i18n.language)}
                   </span>
                 ) : null}
                 {p.photos ? ` · ${t('admin.users.photos', { count: p.photos })}` : ''}

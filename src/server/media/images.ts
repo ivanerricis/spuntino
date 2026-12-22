@@ -7,6 +7,8 @@ sharp.cache(false);
 
 export const FULL_MAX_PX = 1600;
 export const THUMB_MAX_PX = 480;
+/** Receipts keep more pixels than photos: small print has to stay readable. */
+export const RECEIPT_MAX_PX = 2400;
 export const AVATAR_PX = 512;
 /** Rating image: drawn at most ~48 px, 128 covers 2x screens. */
 export const RATING_IMAGE_PX = 128;
@@ -60,6 +62,24 @@ export async function processPhoto(input: Buffer): Promise<ProcessedPhoto> {
     const { data: full, info } = await open(input)
       .resize({ width: FULL_MAX_PX, height: FULL_MAX_PX, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 80 })
+      .toBuffer({ resolveWithObject: true });
+    const thumb = await sharp(full)
+      .resize({ width: THUMB_MAX_PX, height: THUMB_MAX_PX, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 75 })
+      .toBuffer();
+    return { full, thumb, width: info.width, height: info.height };
+  } catch (err) {
+    return rejectBadImage(err);
+  }
+}
+
+/** Receipt photo: full (max 2400 px) and thumbnail (max 480 px), WebP without metadata. */
+export async function processReceipt(input: Buffer): Promise<ProcessedPhoto> {
+  assertImage(input);
+  try {
+    const { data: full, info } = await open(input)
+      .resize({ width: RECEIPT_MAX_PX, height: RECEIPT_MAX_PX, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true });
     const thumb = await sharp(full)
       .resize({ width: THUMB_MAX_PX, height: THUMB_MAX_PX, fit: 'inside', withoutEnlargement: true })

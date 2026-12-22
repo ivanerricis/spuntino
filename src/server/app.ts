@@ -20,6 +20,7 @@ import { uploadAware } from './media/upload';
 import { createCspProvider } from './maps/csp';
 import { createMapRoutes } from './maps/routes';
 import { createPlaceRoutes } from './places/routes';
+import { createVisitRoutes } from './places/visit-routes';
 import { createProfileRoutes } from './profile/routes';
 import { keyFromBase64 } from './auth/secret-box';
 import type { AppConfig } from './config';
@@ -167,6 +168,7 @@ export function createApp({
     api.use(stepGuard);
     api.route('/auth', createAuthRoutes(deps));
     api.route('/places', createPlaceRoutes(deps));
+    api.route('/', createVisitRoutes(deps));
     api.route('/', createPhotoRoutes(deps));
     const categoryRoutes = createCategoryRoutes(deps);
     api.route('/categories', categoryRoutes.user);

@@ -174,46 +174,32 @@ meter.rating {
   }
 }
 
-/* min = 1, step = 1: five stars, a star-wide invisible thumb, so a tap selects the star under it. */
-input[type='range'].rating {
-  --star-size: clamp(2.5rem, 12vw, 3rem);
-  --_preview: clamp(1, round(nearest, calc(0.5 + var(--pointer-x) * var(--max)), 1), var(--max));
-  --_display-value: var(--_preview, var(--control-value));
-  appearance: none;
-  margin: 0;
-  border: 0;
+/*
+ * Rating input with half stars: a role="slider" box (it owns the focus ring, which a mask would clip) around the
+ * same masked stars the <meter> uses. The pointer position picks the value in JS (left half of a star = x.5).
+ * Vertical swipes still scroll the page.
+ */
+.rating-input {
+  --input-star-size: clamp(2.25rem, 11vw, 3rem);
+  display: block;
+  inline-size: calc(var(--input-star-size) * 5);
+  block-size: var(--input-star-size);
   border-radius: 0.5rem;
-  background: transparent;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 
   &:focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 4px;
   }
-  &::-webkit-slider-runnable-track {
-    block-size: 100%;
+  & > .rating {
+    --star-size: var(--input-star-size);
+    --_display-value: var(--control-value);
+    display: block;
     background: var(--_stars-bg);
     mask: var(--_stars-mask);
-  }
-  &::-moz-range-track {
-    block-size: 100%;
-    background: var(--_stars-bg);
-    mask: var(--_stars-mask);
-  }
-  &::-webkit-slider-thumb {
-    appearance: none;
-    inline-size: var(--star-size);
-    block-size: var(--star-size);
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  &::-moz-range-thumb {
-    inline-size: var(--star-size);
-    block-size: var(--star-size);
-    border: 0;
-    background: transparent;
   }
 }
 
