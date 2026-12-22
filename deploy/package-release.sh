@@ -25,7 +25,7 @@ mkdir -p "$stage/deploy/examples"
 
 echo "==> Codice e migrazioni"
 cp -R dist drizzle package.json pnpm-lock.yaml LICENSE README.md CHANGELOG.md .env.example "$stage/"
-cp deploy/install.sh deploy/update.sh deploy/rollback.sh deploy/lib.sh deploy/cloudflare-tunnel.sh deploy/spuntino.service deploy/spuntino-update.service deploy/spuntino-update.path deploy/update-runner.sh \
+cp deploy/install.sh deploy/update.sh deploy/rollback.sh deploy/lib.sh deploy/cloudflare-tunnel.sh deploy/spuntino.service deploy/spuntino-update.service deploy/spuntino-update.path deploy/update-runner.sh deploy/ensure-packages.sh \
   deploy/spuntino-cli "$stage/deploy/"
 cp deploy/examples/* "$stage/deploy/examples/"
 chmod 0755 "$stage"/deploy/*.sh "$stage/deploy/spuntino-cli"

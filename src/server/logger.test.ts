@@ -14,7 +14,7 @@ function capture() {
 }
 
 describe('logger redaction', () => {
-  it('never writes passwords, 2FA codes, tokens or SMB secrets', () => {
+  it('never writes passwords, 2FA codes, tokens, SMB or cloud secrets', () => {
     const { lines, logger } = capture();
     logger.info(
       {
@@ -22,6 +22,8 @@ describe('logger redaction', () => {
         body: { totp: '123456', totpCode: '999111', recoveryCode: 'ABCD-EFGH', smbPassword: 'nas-pass' },
         req: { headers: { cookie: '__Host-session=abc', authorization: 'Bearer xyz' } },
         token: 'tok-123',
+        config: '[r] token = rclone-token',
+        destination: { config: 'secret_access_key = s3-secret' },
         pass: 'smtp-top',
         auth: { pass: 'smtp-auth' },
         options: { auth: { pass: 'smtp-nested' } },
@@ -37,6 +39,8 @@ describe('logger redaction', () => {
       '__Host-session=abc',
       'Bearer xyz',
       'tok-123',
+      'rclone-token',
+      's3-secret',
       'smtp-top',
       'smtp-auth',
       'smtp-nested',

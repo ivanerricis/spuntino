@@ -31,10 +31,12 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/cli/index.ts db migrate",
     "db:up": "docker compose -f compose.dev.yaml up -d --wait",
-    "db:down": "docker compose -f compose.dev.yaml --profile nas down",
+    "db:down": "docker compose -f compose.dev.yaml --profile nas --profile cloud down",
     "dev:seed": "tsx --env-file-if-exists=.env scripts/seed-dev.ts",
     "nas:up": "docker compose -f compose.dev.yaml --profile nas up -d --wait samba",
     "nas:down": "docker compose -f compose.dev.yaml --profile nas stop samba",
+    "cloud:up": "docker compose -f compose.dev.yaml --profile cloud up -d --wait minio rclone",
+    "cloud:down": "docker compose -f compose.dev.yaml --profile cloud stop minio rclone",
     "overture:extract": "tsx scripts/overture/extract.ts"
   },
   "dependencies": {

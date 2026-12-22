@@ -120,7 +120,7 @@ fi
 # --- Packages -----------------------------------------------------------------------------------------
 say "Installo i pacchetti di sistema"
 export DEBIAN_FRONTEND=noninteractive
-packages=(postgresql postgresql-client age tar smbclient curl ca-certificates)
+packages=(postgresql postgresql-client age tar smbclient rclone curl ca-certificates)
 [ "$proxy" = caddy ] && packages+=(caddy)
 [ "$firewall" = yes ] && packages+=(ufw)
 [ "$tweaks" -eq 1 ] && packages+=(unattended-upgrades)
@@ -189,7 +189,7 @@ TRUST_PROXY=$trust
 LOG_LEVEL=info
 # L'host nella query (il socket locale) vince su localhost: autenticazione peer, nessuna password.
 DATABASE_URL=postgres://$SERVICE_USER@localhost/spuntino?host=/var/run/postgresql
-# Cifra 2FA, password dei NAS e backup. Conservane una copia fuori dal server: senza, i backup non si aprono.
+# Cifra 2FA, password dei NAS, configurazione del cloud e backup. Conservane una copia fuori dal server: senza, i backup non si aprono.
 APP_SECRET_KEY=$(head -c 32 /dev/urandom | base64)
 UPLOADS_DIR=/var/lib/spuntino/uploads
 BACKUP_DIR=/var/backups/spuntino

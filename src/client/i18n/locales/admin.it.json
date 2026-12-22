@@ -55,7 +55,7 @@
       "updateLabel": "Aggiornamento disponibile",
       "updateAvailable": "È disponibile la versione {{version}}.",
       "updateNotes": "Novità",
-      "copyFailed": "L’ultimo backup non è stato copiato sul NAS.",
+      "copyFailed": "L’ultimo backup non è stato copiato su tutte le destinazioni (NAS o cloud).",
       "updateOpen": "Apri gli aggiornamenti"
     },
     "users": {
@@ -216,10 +216,10 @@
           "downloaded": "Backup scaricato",
           "restored": "Backup ripristinato",
           "restore_failed": "Ripristino non riuscito",
-          "destination_created": "Destinazione NAS aggiunta",
-          "destination_changed": "Destinazione NAS modificata",
-          "destination_deleted": "Destinazione NAS eliminata",
-          "destination_tested": "Connessione al NAS provata"
+          "destination_created": "Destinazione di backup aggiunta",
+          "destination_changed": "Destinazione di backup modificata",
+          "destination_deleted": "Destinazione di backup eliminata",
+          "destination_tested": "Connessione alla destinazione provata"
         },
         "update": {
           "requested": "Aggiornamento richiesto",
@@ -270,7 +270,10 @@
       "smb_domain": "Solo lettere, numeri e . _ -",
       "smb_username": "Solo lettere, numeri e . _ @ -",
       "smb_password": "Scrivi la password (al massimo 256 caratteri, su una riga).",
-      "smb_password_again": "Hai cambiato server, cartella o utente: scrivi di nuovo la password."
+      "smb_password_again": "Hai cambiato server, cartella o utente: scrivi di nuovo la password.",
+      "cloud_config": "Configurazione non valida: incolla una sola sezione, da [nome] in giù.",
+      "cloud_backend": "Sono accettati solo Google Drive, OneDrive, Dropbox e S3 (come Cloudflare R2).",
+      "cloud_path": "Cartella: lettere, numeri, spazi e . _ -"
     },
     "backup": {
       "title": "Backup",
@@ -332,7 +335,7 @@
       "restoreUnknown": "Non è possibile sapere come è finito il ripristino. Accedi di nuovo e controlla il registro attività.",
       "errors": {
         "busy": "è già in corso un altro backup o ripristino",
-        "tool_missing": "manca un programma sul server (pg_dump, psql, age o tar)",
+        "tool_missing": "manca un programma sul server (pg_dump, psql, age, tar, smbclient o rclone)",
         "database": "errore del database",
         "encrypt": "cifratura non riuscita o chiave diversa",
         "archive": "archivio non creato",
@@ -346,26 +349,30 @@
         "interrupted": "interrotto (riavvio del server)",
         "timeout": "tempo scaduto",
         "unknown": "errore sconosciuto",
-        "network": "il NAS non risponde (rete o NAS spento)",
+        "network": "la destinazione non risponde (rete assente, NAS spento o servizio irraggiungibile)",
         "smb_auth": "utente o password del NAS non accettati",
         "smb_share": "la cartella condivisa non esiste sul NAS",
-        "smb_path": "il percorso non esiste sul NAS"
+        "smb_path": "il percorso non esiste sul NAS",
+        "cloud_config": "la configurazione di rclone non è accettata: incollala di nuovo",
+        "cloud_auth": "il servizio ha rifiutato l’accesso: rifai rclone config e incolla di nuovo la configurazione",
+        "cloud_path": "il bucket o la cartella non esiste, o manca il permesso",
+        "cloud_quota": "lo spazio sul cloud è finito"
       },
       "doneCopyFailed": "Backup completato, ma la copia su {{names}} non è riuscita.",
-      "copiesLabel": "Copie sul NAS",
-      "onlyNas": "Solo sul NAS",
+      "copiesLabel": "Copie fuori dal server",
+      "onlyNas": "Solo nelle copie",
       "copy": {
         "success": "Copiato su {{name}}",
         "running": "Copia su {{name}}…"
       },
       "copyFailed": "Copia su {{name}} non riuscita: {{reason}}",
       "nas": {
-        "listLabel": "NAS configurati",
-        "title": "Copie sul NAS",
-        "intro": "Ogni backup viene anche copiato e riletto su ogni NAS attivo (cartella condivisa SMB), così resta una copia fuori da questo server.",
-        "empty": "Nessun NAS configurato: i backup restano solo nella cartella del server.",
-        "add": "Aggiungi un NAS",
-        "addTitle": "Nuovo NAS",
+        "listLabel": "Destinazioni configurate",
+        "title": "Copie fuori dal server",
+        "intro": "Ogni backup viene anche copiato e controllato su ogni destinazione attiva, un NAS o un servizio cloud, così resta una copia fuori da questo server.",
+        "empty": "Nessuna destinazione: i backup restano solo nella cartella del server.",
+        "add": "Aggiungi una destinazione",
+        "addTitle": "Nuova destinazione",
         "editTitle": "Modifica il NAS",
         "formIntro": "La password viene salvata cifrata e non viene mai mostrata.",
         "edit": "Modifica",
@@ -373,7 +380,7 @@
         "delete": "Elimina",
         "deleteLabel": "Elimina {{name}}",
         "deleteTitle": "Eliminare {{name}}?",
-        "deleteText": "I prossimi backup non verranno più copiati qui. Le copie già sul NAS restano dove sono.",
+        "deleteText": "I prossimi backup non verranno più copiati qui. Le copie già fatte restano dove sono.",
         "deleted": "Destinazione eliminata.",
         "saved": "Destinazione salvata.",
         "disabled": "Disattivato",
@@ -400,6 +407,31 @@
           "domain": "Facoltativo, di solito vuoto.",
           "passwordKeep": "Lascia vuoto per tenere quella salvata."
         }
+      },
+      "cloud": {
+        "kindLabel": "Tipo di destinazione",
+        "kind": {
+          "smb": "NAS",
+          "cloud": "Cloud"
+        },
+        "editTitle": "Modifica il cloud",
+        "formIntro": "La configurazione viene salvata cifrata e non viene mai mostrata.",
+        "configLabel": "Configurazione di rclone",
+        "configHelp": "Sul tuo PC lancia <code>rclone config</code>, poi incolla qui la sezione stampata da <code>rclone config show</code>.",
+        "configSaved": "Salvata: lasciala vuota per non cambiarla",
+        "guide": "Guida",
+        "newTab": "(si apre in una nuova scheda)",
+        "detected": "Servizio: {{service}}",
+        "service": {
+          "drive": "Google Drive",
+          "onedrive": "OneDrive",
+          "dropbox": "Dropbox",
+          "r2": "Cloudflare R2"
+        },
+        "pathLabel": "Cartella",
+        "pathHint": "Per esempio spuntino-backup.",
+        "pathHintS3": "Bucket e cartella, per esempio spuntino/server.",
+        "testOk": "Connessione riuscita: il servizio accetta e cancella un file di prova."
       }
     },
     "updates": {

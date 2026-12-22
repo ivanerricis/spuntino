@@ -8,7 +8,7 @@ Come Spuntino protegge account, dati e backup, e quali limiti restano. Per segna
 - sessioni;
 - luoghi, recensioni, foto e profili degli utenti;
 - i backup, che contengono tutto;
-- le password dei NAS e del server SMTP;
+- le password dei NAS e del server SMTP, e le chiavi di accesso al cloud;
 - gli indirizzi email e i link mandati per email;
 - `APP_SECRET_KEY`, la chiave da cui derivano le altre cifrature;
 - il ruolo di amministratore.
@@ -17,7 +17,7 @@ Come Spuntino protegge account, dati e backup, e quali limiti restano. Per segna
 - bot su Internet: password provate in massa, scanner;
 - un utente autenticato che prova a leggere i dati altrui o a diventare admin;
 - un amministratore compromesso;
-- chi ottiene accesso al server, al NAS o a un backup.
+- chi ottiene accesso al server, al NAS, all'account cloud o a un backup.
 
 ## 2. Contromisure
 ### Accesso
@@ -62,8 +62,8 @@ Come Spuntino protegge account, dati e backup, e quali limiti restano. Per segna
 | SQL injection | Solo query parametrizzate (Drizzle); l'SQL grezzo è limitato e revisionato |
 | Admin curioso | Gli admin vedono i luoghi degli utenti solo in sola lettura, e ogni consultazione resta nel registro attività. Nessuna impersonazione |
 | Posizione nelle foto | Dati EXIF e GPS tolti a ogni foto caricata |
-| Segreti salvati nel database | Segreti 2FA, password dei NAS e password SMTP cifrati con AES-256-GCM, chiave derivata da `APP_SECRET_KEY`. Le password dei NAS e SMTP non tornano mai al browser |
-| Segreti nei log | Password, codici, cookie, token e credenziali SMB vengono oscurati; un test lo verifica |
+| Segreti salvati nel database | Segreti 2FA, password dei NAS, password SMTP e configurazioni del cloud cifrati con AES-256-GCM, chiave derivata da `APP_SECRET_KEY`. Password e configurazioni non tornano mai al browser |
+| Segreti nei log | Password, codici, cookie, token e credenziali SMB vengono oscurati; un test lo verifica. Anche le configurazioni del cloud vengono oscurate |
 | Tracciabilità | Registro di accessi e operazioni sensibili per 90 giorni, con la rete (`/24` per IPv4, `/48` per IPv6) invece dell'IP esatto |
 | Diritto all'oblio | Esportazione dei propri dati in JSON; eliminazione dell'account con 30 giorni per ripensarci, poi cancellazione di tutto |
 
@@ -72,6 +72,21 @@ Come Spuntino protegge account, dati e backup, e quali limiti restano. Per segna
 - Prima di salvare un backup Spuntino lo rilegge e lo verifica; sui NAS scrive, rilegge e confronta ogni copia.
 - Un ripristino controlla checksum e contenuto dell'archivio, rifiuta backup di versioni più recenti, avviene in una sola transazione (se fallisce non cambia nulla), crea prima un backup di sicurezza e alla fine scollega tutti.
 - Le password dei NAS non passano mai sulla riga di comando di `smbclient`, e i comandi inviati al NAS accettano solo nomi di file controllati.
+
+**Copie sul cloud** (rclone):
+- Gli archivi escono dal server già cifrati con age: il fornitore non può leggerli.
+- La configurazione di rclone è cifrata nel database come la password del NAS. L'API non la restituisce mai e non finisce nei log. rclone la riceve in un file temporaneo leggibile solo dal servizio.
+- Sono accettati solo i tipi `drive`, `onedrive`, `dropbox` e `s3`. Sono rifiutati `local`, `alias`, `sftp`, `crypt` e gli altri, che potrebbero raggiungere il disco del server o altri host.
+- Si accetta una sola sezione, e Spuntino ne riscrive il nome.
+- rclone gira dentro la stessa sandbox del servizio.
+
+Dai a ogni servizio il minimo indispensabile:
+
+| Servizio | Accesso consigliato |
+|---|---|
+| Google Drive | Ambito `drive.file`: solo i file creati da rclone e Spuntino |
+| Cloudflare R2 | Token **Object Read & Write** limitato a un solo bucket |
+| OneDrive, Dropbox | La configurazione standard di rclone dà accesso a tutti i file dell'account: se non vuoi, usa un account dedicato |
 
 ### Server e distribuzione
 - Il servizio gira con un utente dedicato, in una sandbox systemd: file di sistema in sola lettura, scrittura solo su uploads e backup, nessun privilegio aggiuntivo, chiamate di sistema filtrate.
@@ -82,10 +97,10 @@ Come Spuntino protegge account, dati e backup, e quali limiti restano. Per segna
 - Il controllo degli aggiornamenti chiede solo l'ultima release a GitHub, senza dominio, versione o cookie dell'istanza.
 
 ## 3. Limiti noti
-- **`APP_SECRET_KEY` è sul server.** Chi ottiene accesso root può leggere la chiave, e quindi decifrare backup, segreti 2FA e password dei NAS e del server SMTP. Proteggi il server (vedi [installazione.md](installazione.md#8-sicurezza-della-macchina)) e tieni una copia della chiave nel password manager.
+- **`APP_SECRET_KEY` è sul server.** Chi ottiene accesso root può leggere la chiave, e quindi decifrare backup, segreti 2FA, password dei NAS e del server SMTP e configurazioni del cloud. Proteggi il server (vedi [installazione.md](installazione.md#8-sicurezza-della-macchina)) e tieni una copia della chiave nel password manager.
 - **Non c'è una procedura per cambiare `APP_SECRET_KEY`.** Se la chiave viene esposta, la strada più sicura è una nuova installazione: nuovo server con una chiave nuova, account ricreati e 2FA riconfigurate.
 - **Un amministratore ha molto potere.** Può reimpostare password e 2FA di chiunque e ripristinare backup: affida il ruolo solo a persone fidate e controlla il registro.
-- **Il recupero via email riguarda solo la password.** Chi perde telefono e codici di recupero ha bisogno di un amministratore; se è l'ultimo admin, serve l'accesso al server ([admin.md](admin.md#14-situazioni-di-emergenza)). Lo stesso vale per la password se l'SMTP non è configurato.
+- **Il recupero via email riguarda solo la password.** Chi perde telefono e codici di recupero ha bisogno di un amministratore; se è l'ultimo admin, serve l'accesso al server ([admin.md](admin.md#15-situazioni-di-emergenza)). Lo stesso vale per la password se l'SMTP non è configurato.
 - **La posta passa da un servizio esterno.** Il fornitore SMTP vede destinatari e contenuto delle email, link compresi. Con la sicurezza "nessuna" viaggiano anche in chiaro.
 - **Niente passkey (WebAuthn)** in questa versione.
 - **Tessere e ricerca indirizzi** arrivano da servizi esterni configurabili: per default OpenStreetMap, che vede l'IP di chi guarda la mappa (tessere) o del server (ricerca).

@@ -132,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
       frequency: 'daily',
       timeLocal: '03:30',
       weekday: null,
-      keepLast: 14,
+      keepLast: 7,
     });
   });
 
@@ -188,6 +188,7 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
   it('manages NAS destinations: password encrypted and never returned, strict fields, audited', async () => {
     const admin = await loginAdmin(fx.t);
     const base = {
+      kind: 'smb',
       name: 'NAS prova API',
       enabled: false, // never copies here: the backup test above shares this database
       host: smbTestTarget.host,
@@ -269,8 +270,8 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
         .map((e) => e.metadata);
       expect(tests).toEqual(
         expect.arrayContaining([
-          { ok: true, host: base.host, share: base.share },
-          { ok: false, error: 'smb_auth', host: base.host, share: base.share },
+          { ok: true, kind: 'smb', host: base.host, share: base.share },
+          { ok: false, error: 'smb_auth', kind: 'smb', host: base.host, share: base.share },
         ]),
       );
       expect(JSON.stringify(tests)).not.toContain(smbTestTarget.password);

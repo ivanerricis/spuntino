@@ -89,6 +89,7 @@ describe('smbclient command line', () => {
 
 describe('destination form allowlists', () => {
   const ok = {
+    kind: 'smb',
     name: 'NAS',
     enabled: true,
     host: 'nas.local',

@@ -7,7 +7,16 @@ import { keyFromBase64 } from '../server/auth/secret-box';
 import { UserCommandError, createAdmin, resetPassword } from '../server/auth/users';
 import { BackupService } from '../server/backup/service';
 import { BackupError } from '../server/backup/tools';
-import { clockCheck, databaseChecks, folderChecks, formatChecks, toolChecks, tunnelChecks, type Check } from './doctor';
+import {
+  clockCheck,
+  databaseChecks,
+  folderChecks,
+  formatChecks,
+  rcloneCheck,
+  toolChecks,
+  tunnelChecks,
+  type Check,
+} from './doctor';
 import { ConfigError, loadConfig } from '../server/config';
 import { createDatabase } from '../server/db/client';
 import { runMigrations } from '../server/db/migrate';
@@ -119,6 +128,7 @@ async function backupCommand(action: string | undefined, file: string | undefine
       uploadsDir: config.uploadsDir,
       dockerContainer: config.PG_TOOLS_DOCKER,
       smbDockerContainer: config.SMB_TOOLS_DOCKER,
+      rcloneDockerContainer: config.RCLONE_TOOLS_DOCKER,
     });
     try {
       switch (action) {
@@ -204,12 +214,15 @@ async function doctorCommand(): Promise<void> {
     },
   ];
   let serverMajor: number | null = null;
+  let cloudInUse = false;
   if (config.DATABASE_URL) {
     const db = await databaseChecks(config.DATABASE_URL);
     checks.push(...db.checks);
     serverMajor = db.serverMajor;
+    cloudInUse = db.cloudInUse;
   } else checks.push({ name: 'database', status: 'fail', detail: 'DATABASE_URL non impostata' });
   if (!config.PG_TOOLS_DOCKER) checks.push(...toolChecks(undefined, serverMajor));
+  if (!config.RCLONE_TOOLS_DOCKER) checks.push(rcloneCheck(undefined, cloudInUse));
   checks.push(...folderChecks(config), clockCheck(), ...tunnelChecks(config));
   console.log(formatChecks(checks));
   if (checks.some((c) => c.status === 'fail')) process.exitCode = 1;

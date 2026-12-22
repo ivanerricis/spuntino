@@ -5,8 +5,12 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
+import type { z } from 'zod';
 import {
   BACKUP_HISTORY_LIMIT,
+  parseRcloneSection,
+  type backupDestinationRequest,
+  type backupDestinationTestRequest,
   type BackupCopyDto,
   type BackupDestinationDto,
   type BackupErrorCode,
@@ -14,6 +18,7 @@ import {
   type BackupRunDto,
   type BackupSettingsDto,
   type BackupTrigger,
+  type CloudBackend,
   type RestoreStatus,
 } from '@shared/backup';
 import { audit } from '../audit/audit';
@@ -35,6 +40,7 @@ import {
   verifyArchive,
   type Manifest,
 } from './archive';
+import { createCloudClient, type CloudClient, type CloudTarget } from './rclone';
 import { compareSchemaVersions, isDue, latestSchemaVersion, nextSlot } from './schedule';
 import { createSmbClient, withRetry, type SmbClient, type SmbTarget } from './smb';
 import { BackupError, classifyError, pgStep, runPipeline, type ToolsConfig } from './tools';
@@ -94,9 +100,13 @@ export interface BackupServiceDeps {
   dockerContainer?: string | undefined;
   /** Development only: run smbclient inside this container (the dev Samba). */
   smbDockerContainer?: string | undefined;
+  /** Development only: run rclone inside this container. */
+  rcloneDockerContainer?: string | undefined;
   /** Injected in tests. */
   smb?: SmbClient;
-  /** Waits between NAS retries (tests use 0). */
+  /** Injected in tests. */
+  cloud?: CloudClient;
+  /** Waits between remote retries (tests use 0). */
   retryDelayMs?: number;
   now?: () => Date;
   /** Injected in tests. */
@@ -111,32 +121,45 @@ export interface BackupOutcome {
   status: 'success' | 'failed';
   errorCode: BackupErrorCode | null;
   fileName: string | null;
-  /** Copies on the NAS destinations (empty when none is configured). */
+  /** Copies on the remote destinations, NAS and cloud (empty when none is configured). */
   copies: Array<{ destinationId: string; status: 'success' | 'failed'; errorCode: BackupErrorCode | null }>;
 }
 
 type RestoreSource = { runId: string } | { file: string };
 
-/** Connection values of an SMB destination form, already validated (backupDestinationRequest). */
-export interface DestinationInput {
-  host: string;
-  share: string;
-  path: string;
-  domain: string;
-  username: string;
-  /** Empty, null or omitted = keep the stored one (only allowed for the same server, share and account). */
-  password?: string | null | undefined;
+/** A destination form, already validated by backupDestinationRequest. */
+export type DestinationInput = z.output<typeof backupDestinationRequest>;
+/** The "test connection" form (backupDestinationTestRequest). */
+export type DestinationTestInput = z.output<typeof backupDestinationTestRequest>;
+type SmbInput = Extract<DestinationTestInput, { kind: 'smb' }>;
+type CloudInput = Extract<DestinationTestInput, { kind: 'cloud' }>;
+type DestinationRow = typeof backupDestinations.$inferSelect;
+
+/** What copies, retention and restores need from a remote destination, whatever its kind. */
+interface Remote {
+  upload(file: string, name: string, sha256: string): Promise<void>;
+  download(name: string, file: string): Promise<void>;
+  remove(name: string): Promise<void>;
 }
+
+const REMOTE_KINDS: Array<DestinationRow['kind']> = ['smb', 'cloud'];
 
 /** A form value the service refuses: shown next to `field` as the translated `key`. */
 export class DestinationInputError extends Error {
   constructor(
-    readonly field: 'password' | 'name',
+    readonly field: 'password' | 'name' | 'config' | 'path',
     readonly key: string,
   ) {
     super(key);
     this.name = 'DestinationInputError';
   }
+}
+
+/** The shared parser also refuses keys that would make rclone read files or credentials of this server. */
+function cloudSection(raw: string) {
+  const parsed = parseRcloneSection(raw);
+  if (!parsed.ok) throw new DestinationInputError('config', parsed.error);
+  return parsed;
 }
 
 function pad(n: number): string {
@@ -156,6 +179,7 @@ export class BackupService {
   readonly keys: AgeKeyPair;
   private readonly tools: ToolsConfig;
   private readonly smb: SmbClient;
+  private readonly cloud: CloudClient;
   private readonly now: () => Date;
   private maintenance: { since: Date; reason: string } | null = null;
   private readonly restores = new Map<string, RestoreStatus>();
@@ -166,6 +190,13 @@ export class BackupService {
     this.tools = { databaseUrl: deps.databaseUrl, dockerContainer: deps.dockerContainer };
     this.now = deps.now ?? (() => new Date());
     this.smb = deps.smb ?? createSmbClient({ dockerContainer: deps.smbDockerContainer });
+    this.cloud =
+      deps.cloud ??
+      createCloudClient({
+        // Next to the uploads, in the folder the service may write (/var/lib/spuntino), and not backed up.
+        cacheDir: path.join(path.dirname(deps.uploadsDir), 'rclone-cache'),
+        dockerContainer: deps.rcloneDockerContainer,
+      });
   }
 
   /** True while a restore runs in this process: the API answers 503. */
@@ -284,7 +315,7 @@ export class BackupService {
       // Free space is only informative: unknown on file systems that do not report it.
     }
     const { updatedAt: _ignored, ...dto } = settings;
-    const destinations = await this.smbDestinations();
+    const destinations = await this.remoteDestinations();
     const names = new Map(destinations.map((d) => [d.id, d]));
     const copyRows = runs.length
       ? await this.deps.db
@@ -323,7 +354,7 @@ export class BackupService {
 
   /**
    * The archive of a successful run, for downloads and restores: the local file, or else a verified copy
-   * fetched from an active NAS into `fetchDir` (the caller removes it with `cleanup`). Checked against the
+   * fetched from an active NAS or cloud into `fetchDir` (the caller removes it with `cleanup`). Checked against the
    * run's SHA-256 either way.
    */
   async runFile(
@@ -340,7 +371,7 @@ export class BackupService {
       if (run.sha256 && run.sha256 !== (await sha256File(local))) throw new BackupError('checksum');
       return { file: local, fileName, sizeBytes: info.size, cleanup: nothing };
     }
-    // Not here any more: the newest verified copy on an active NAS.
+    // Not here any more: a verified copy on an active NAS or cloud.
     const copies = await this.deps.db
       .select({ destination: backupDestinations })
       .from(backupCopies)
@@ -350,9 +381,11 @@ export class BackupService {
           eq(backupCopies.runId, runId),
           eq(backupCopies.status, 'success'),
           eq(backupDestinations.enabled, true),
-          eq(backupDestinations.kind, 'smb'),
+          inArray(backupDestinations.kind, REMOTE_KINDS),
         ),
-      );
+      )
+      // Enum order: a NAS copy is tried before a cloud one (closer and faster).
+      .orderBy(backupDestinations.kind);
     if (copies.length === 0) throw new BackupError('not_found', 'file non più presente');
     const dir = fetchDir ?? this.deps.backupDir;
     await mkdir(dir, { recursive: true });
@@ -361,17 +394,16 @@ export class BackupService {
     let lastError: unknown = new BackupError('not_found');
     for (const { destination } of copies) {
       try {
-        await withRetry(() => this.smb.download(this.target(destination), fileName, createWriteStream(file)), {
-          baseDelayMs: this.deps.retryDelayMs ?? 2000,
-        });
+        const remote = this.remote(destination);
+        await withRetry(() => remote.download(fileName, file), { baseDelayMs: this.deps.retryDelayMs ?? 2000 });
         if (run.sha256 && run.sha256 !== (await sha256File(file)))
-          throw new BackupError('checksum', 'copia NAS alterata');
+          throw new BackupError('checksum', 'copia remota alterata');
         return { file, fileName, sizeBytes: (await stat(file)).size, cleanup };
       } catch (err) {
         lastError = err;
         this.deps.logger.warn(
           { runId, destination: destination.name, err: classifyError(err).code },
-          'copia NAS non scaricata',
+          'copia remota non scaricata',
         );
         await cleanup();
       }
@@ -379,7 +411,7 @@ export class BackupService {
     throw classifyError(lastError);
   }
 
-  /** Whether a run can be downloaded or restored, without fetching anything from the NAS. */
+  /** Whether a run can be downloaded or restored, without fetching anything from the remote copies. */
   async hasFile(runId: string): Promise<boolean> {
     const [run] = await this.deps.db.select().from(backupRuns).where(eq(backupRuns.id, runId));
     if (!run || run.status !== 'success' || !run.fileName || !SAFE_FILE.test(run.fileName)) return false;
@@ -395,34 +427,48 @@ export class BackupService {
     return Boolean(copy);
   }
 
-  // ─── SMB/NAS destinations ──────────────────────────────────────────────────
-  private async smbDestinations() {
+  // ─── Remote destinations (SMB/NAS and cloud) ───────────────────────────────
+  private async remoteDestinations() {
     return this.deps.db
       .select()
       .from(backupDestinations)
-      .where(eq(backupDestinations.kind, 'smb'))
+      .where(inArray(backupDestinations.kind, REMOTE_KINDS))
       .orderBy(backupDestinations.name);
   }
 
-  private destinationDto(d: typeof backupDestinations.$inferSelect): BackupDestinationDto {
-    return {
+  private destinationDto(d: DestinationRow): BackupDestinationDto {
+    const base = {
       id: d.id,
       name: d.name,
+      enabled: d.enabled,
+      lastTestAt: d.lastTestAt?.toISOString() ?? null,
+      lastTestOk: d.lastTestOk,
+      lastTestError: (d.lastTestError as BackupErrorCode | null) ?? null,
+    };
+    if (d.kind === 'cloud') {
+      return {
+        ...base,
+        kind: 'cloud',
+        backend: d.cloudBackend as CloudBackend,
+        provider: d.cloudProvider,
+        path: d.cloudPath ?? '',
+        configSet: d.cloudConfigEnc !== null,
+      };
+    }
+    return {
+      ...base,
+      kind: 'smb',
       host: d.smbHost ?? '',
       share: d.smbShare ?? '',
       path: d.smbPath ?? '',
       domain: d.smbDomain ?? '',
       username: d.smbUsername ?? '',
       passwordSet: d.smbPasswordEnc !== null,
-      enabled: d.enabled,
-      lastTestAt: d.lastTestAt?.toISOString() ?? null,
-      lastTestOk: d.lastTestOk,
-      lastTestError: (d.lastTestError as BackupErrorCode | null) ?? null,
     };
   }
 
-  /** Connection values of a saved destination, with the password decrypted (in memory only). */
-  private target(d: typeof backupDestinations.$inferSelect): SmbTarget {
+  /** Connection values of a saved NAS, with the password decrypted (in memory only). */
+  private smbTarget(d: DestinationRow): SmbTarget {
     if (d.kind !== 'smb' || !d.smbHost || !d.smbShare) throw new BackupError('not_found', 'destinazione non SMB');
     return {
       host: d.smbHost,
@@ -434,11 +480,56 @@ export class BackupService {
     };
   }
 
+  /**
+   * A saved cloud destination, with the configuration decrypted (in memory only). A refreshed token is saved
+   * only if the stored configuration is still the one it came from: a long upload must not undo an edit.
+   */
+  private cloudTarget(d: DestinationRow): CloudTarget {
+    if (d.kind !== 'cloud' || !d.cloudConfigEnc || !d.cloudPath)
+      throw new BackupError('not_found', 'destinazione non cloud');
+    return {
+      config: decrypt(this.deps.secretKey, d.cloudConfigEnc),
+      backend: d.cloudBackend as CloudBackend,
+      path: d.cloudPath,
+      onConfigChange: async (config) => {
+        const next = encrypt(this.deps.secretKey, config);
+        const rows = await this.deps.db
+          .update(backupDestinations)
+          .set({ cloudConfigEnc: next })
+          .where(and(eq(backupDestinations.id, d.id), eq(backupDestinations.cloudConfigEnc, d.cloudConfigEnc!)))
+          .returning({ id: backupDestinations.id })
+          .catch((err: unknown) => {
+            // The service may have replaced the old token: without this line a later cloud_auth has no trace.
+            this.deps.logger.warn({ destination: d.name }, 'token rinnovato del cloud non salvato');
+            throw err;
+          });
+        if (rows.length > 0) d.cloudConfigEnc = next;
+      },
+    };
+  }
+
+  private remote(d: DestinationRow): Remote {
+    if (d.kind === 'cloud') {
+      const target = this.cloudTarget(d);
+      return {
+        upload: (file, name) => this.cloud.upload(target, file, name),
+        download: (name, file) => this.cloud.download(target, name, file),
+        remove: (name) => this.cloud.remove(target, name),
+      };
+    }
+    const target = this.smbTarget(d);
+    return {
+      upload: (file, name, sha256) => this.smb.upload(target, file, name, sha256),
+      download: (name, file) => this.smb.download(target, name, createWriteStream(file)),
+      remove: (name) => this.smb.remove(target, name),
+    };
+  }
+
   async destination(id: string) {
     const [row] = await this.deps.db
       .select()
       .from(backupDestinations)
-      .where(and(eq(backupDestinations.id, id), eq(backupDestinations.kind, 'smb')));
+      .where(and(eq(backupDestinations.id, id), inArray(backupDestinations.kind, REMOTE_KINDS)));
     return row ?? null;
   }
 
@@ -447,9 +538,8 @@ export class BackupService {
    * place. Changing host, share, user or domain needs the password again, so a stored password is never sent
    * to a new server (DestinationInputError on field "password").
    */
-  private async resolvePassword(id: string | null | undefined, input: DestinationInput): Promise<string> {
+  private resolvePassword(row: DestinationRow | null, input: Omit<SmbInput, 'destinationId'>): string {
     if (input.password) return input.password;
-    const row = id ? await this.destination(id) : null;
     if (!row?.smbPasswordEnc) throw new DestinationInputError('password', 'admin.errors.smb_password');
     const same =
       row.smbHost === input.host &&
@@ -460,29 +550,53 @@ export class BackupService {
     return decrypt(this.deps.secretKey, row.smbPasswordEnc);
   }
 
-  async createDestination(input: DestinationInput & { name: string; enabled: boolean }): Promise<BackupDestinationDto> {
-    const password = await this.resolvePassword(null, input);
+  /** Columns to store for a form. `row` = the destination being edited (its secret is kept when not typed). */
+  private columns(input: DestinationInput, row: DestinationRow | null) {
+    const common = { name: input.name, enabled: input.enabled };
+    if (input.kind === 'smb') {
+      const password = this.resolvePassword(row, input);
+      return {
+        ...common,
+        smbHost: input.host,
+        smbShare: input.share,
+        smbPath: input.path,
+        smbDomain: input.domain || null,
+        smbUsername: input.username,
+        smbPasswordEnc: encrypt(this.deps.secretKey, password),
+      };
+    }
+    if (!input.config) {
+      if (!row?.cloudConfigEnc) throw new DestinationInputError('config', 'admin.errors.cloud_config');
+      return { ...common, cloudPath: input.path };
+    }
+    const section = cloudSection(input.config);
+    return {
+      ...common,
+      cloudPath: input.path,
+      cloudConfigEnc: encrypt(this.deps.secretKey, section.text),
+      cloudBackend: section.backend,
+      cloudProvider: section.provider,
+    };
+  }
+
+  async createDestination(input: DestinationInput): Promise<BackupDestinationDto> {
     const [row] = await this.deps.db
       .insert(backupDestinations)
-      .values({ kind: 'smb', ...this.columns(input), smbPasswordEnc: encrypt(this.deps.secretKey, password) })
+      .values({ kind: input.kind, ...this.columns(input, null) })
       .onConflictDoNothing()
       .returning();
     if (!row) throw new DestinationInputError('name', 'admin.errors.smb_name_taken');
     return this.destinationDto(row);
   }
 
+  /** Null when there is no destination of that id and kind: the kind of a destination never changes. */
   async updateDestination(
     id: string,
-    input: DestinationInput & { name: string; enabled: boolean },
+    input: DestinationInput,
   ): Promise<{ dto: BackupDestinationDto; changed: string[] } | null> {
     const before = await this.destination(id);
-    if (!before) return null;
-    const password = await this.resolvePassword(id, input);
-    const values = {
-      ...this.columns(input),
-      smbPasswordEnc: encrypt(this.deps.secretKey, password),
-      updatedAt: this.now(),
-    };
+    if (!before || before.kind !== input.kind) return null;
+    const values = { ...this.columns(input, before), updatedAt: this.now() };
     const conflict = await this.deps.db
       .select({ id: backupDestinations.id })
       .from(backupDestinations)
@@ -493,29 +607,50 @@ export class BackupService {
       .set(values)
       .where(eq(backupDestinations.id, id))
       .returning();
-    const changed = (['name', 'enabled', 'smbHost', 'smbShare', 'smbPath', 'smbDomain', 'smbUsername'] as const).filter(
-      (k) => before[k] !== values[k],
-    ) as string[];
-    if (input.password) changed.push('password');
+    const fields =
+      input.kind === 'smb'
+        ? (['name', 'enabled', 'smbHost', 'smbShare', 'smbPath', 'smbDomain', 'smbUsername'] as const)
+        : (['name', 'enabled', 'cloudPath'] as const);
+    const changed: string[] = fields.filter((k) => before[k] !== row![k]);
+    if (input.kind === 'smb' && input.password) changed.push('password');
+    if (input.kind === 'cloud' && input.config) changed.push('config');
     return { dto: this.destinationDto(row!), changed };
   }
 
-  /** Removes the destination and its copy records. Files already on the NAS stay there. */
+  /** Removes the destination and its copy records. Files already on the NAS or the cloud stay there. */
   async deleteDestination(id: string): Promise<boolean> {
     const rows = await this.deps.db
       .delete(backupDestinations)
-      .where(and(eq(backupDestinations.id, id), eq(backupDestinations.kind, 'smb')))
+      .where(and(eq(backupDestinations.id, id), inArray(backupDestinations.kind, REMOTE_KINDS)))
       .returning({ id: backupDestinations.id });
     return rows.length > 0;
   }
 
-  /** "Testa connessione": login, write, read back, delete within 10 s. Records the result on a saved one. */
-  async testDestination(id: string | null | undefined, input: DestinationInput): Promise<BackupErrorCode | null> {
-    if (id && !(await this.destination(id))) throw new BackupError('not_found');
-    const password = await this.resolvePassword(id, input);
+  /** "Testa connessione": log in, write, check, delete. Records the result on a saved destination. */
+  async testDestination(id: string | null | undefined, input: SmbInput | CloudInput): Promise<BackupErrorCode | null> {
+    const row = id ? await this.destination(id) : null;
+    if (id && row?.kind !== input.kind) throw new BackupError('not_found');
+    // Form problems are thrown here (400), connection problems are the result.
+    let run: () => Promise<void>;
+    if (input.kind === 'smb') {
+      const password = this.resolvePassword(row, input);
+      const { host, share, path: folder, domain, username } = input;
+      run = () => this.smb.test({ host, share, path: folder, domain, username, password });
+    } else {
+      let target: CloudTarget;
+      if (input.config) {
+        // A pasted configuration is only tried: a token refreshed during the test is not saved.
+        const section = cloudSection(input.config);
+        target = { config: section.text, backend: section.backend, path: input.path };
+      } else {
+        if (!row?.cloudConfigEnc) throw new DestinationInputError('config', 'admin.errors.cloud_config');
+        target = { ...this.cloudTarget(row), path: input.path };
+      }
+      run = () => this.cloud.test(target);
+    }
     let error: BackupErrorCode | null = null;
     try {
-      await this.smb.test({ ...input, password });
+      await run();
     } catch (err) {
       const e = classifyError(err);
       error = e.code;
@@ -533,26 +668,14 @@ export class BackupService {
     return error;
   }
 
-  private columns(input: DestinationInput & { name: string; enabled: boolean }) {
-    return {
-      name: input.name,
-      enabled: input.enabled,
-      smbHost: input.host,
-      smbShare: input.share,
-      smbPath: input.path,
-      smbDomain: input.domain || null,
-      smbUsername: input.username,
-    };
-  }
-
-  /** Copies a finished backup to every active NAS, with up to 3 attempts for network errors. */
+  /** Copies a finished backup to every active NAS and cloud, with up to 3 attempts for network errors. */
   private async copyToDestinations(
     runId: string,
     file: string,
     fileName: string,
     sha256: string,
   ): Promise<BackupOutcome['copies']> {
-    const destinations = (await this.smbDestinations()).filter((d) => d.enabled);
+    const destinations = (await this.remoteDestinations()).filter((d) => d.enabled);
     const results: BackupOutcome['copies'] = [];
     for (const dest of destinations) {
       const [copy] = await this.deps.db
@@ -561,10 +684,11 @@ export class BackupService {
         .returning({ id: backupCopies.id });
       let attempts = 0;
       try {
+        const remote = this.remote(dest);
         await withRetry(
           async () => {
             attempts++;
-            await this.smb.upload(this.target(dest), file, fileName, sha256);
+            await remote.upload(file, fileName, sha256);
           },
           { baseDelayMs: this.deps.retryDelayMs ?? 2000 },
         );
@@ -577,7 +701,7 @@ export class BackupService {
         const e = classifyError(err);
         this.deps.logger.error(
           { runId, destination: dest.name, code: e.code, detail: e.detail, attempts },
-          'copia sul NAS non riuscita',
+          'copia remota non riuscita',
         );
         await this.deps.db
           .update(backupCopies)
@@ -767,9 +891,9 @@ export class BackupService {
   }
 
   /**
-   * Keeps the newest `keepLast` successful backups on each destination: locally, and on every active NAS
+   * Keeps the newest `keepLast` successful backups on each destination: locally, and on every active NAS or cloud
    * among its verified copies. A run leaves the history once no copy of it is left anywhere. Failed runs
-   * leave the history after 90 days. A NAS that cannot be reached keeps its old copies until the next time.
+   * leave the history after 90 days. A destination that cannot be reached keeps its old copies until the next time.
    */
   async applyRetention(): Promise<number> {
     const { keepLast } = await this.loadSettings();
@@ -784,7 +908,7 @@ export class BackupService {
       if (run.fileName) await rm(this.filePath(run.fileName), { force: true });
     }
 
-    for (const dest of (await this.smbDestinations()).filter((d) => d.enabled)) {
+    for (const dest of (await this.remoteDestinations()).filter((d) => d.enabled)) {
       const extra = await this.deps.db
         .select({ copyId: backupCopies.id, fileName: backupRuns.fileName })
         .from(backupCopies)
@@ -794,12 +918,12 @@ export class BackupService {
         .offset(keepLast);
       for (const copy of extra) {
         try {
-          if (copy.fileName) await this.smb.remove(this.target(dest), copy.fileName);
+          if (copy.fileName) await this.remote(dest).remove(copy.fileName);
           await this.deps.db.delete(backupCopies).where(eq(backupCopies.id, copy.copyId));
         } catch (err) {
           this.deps.logger.warn(
             { destination: dest.name, code: classifyError(err).code },
-            'copia vecchia sul NAS non rimossa',
+            'copia remota vecchia non rimossa',
           );
           break; // unreachable now: try again after the next backup
         }

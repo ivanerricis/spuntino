@@ -414,6 +414,7 @@ describe('NAS destinations', () => {
   const NAS: BackupDestinationDto = {
     id: '01900000-0000-7000-8000-0000000000d1',
     name: 'NAS casa',
+    kind: 'smb',
     host: 'nas.local',
     share: 'backup',
     path: 'spuntino',
@@ -449,14 +450,14 @@ describe('NAS destinations', () => {
           }),
         ),
     });
-    const list = await screen.findByRole('list', { name: 'NAS configurati' });
+    const list = await screen.findByRole('list', { name: 'Destinazioni configurate' });
     expect(within(list).getByText('\\\\nas.local\\backup\\spuntino')).toBeInTheDocument();
     expect(
       within(list).getByText(/Ultima prova non riuscita .*utente o password del NAS non accettati/),
     ).toBeInTheDocument();
-    expect(screen.getByText('Solo sul NAS')).toBeInTheDocument();
+    expect(screen.getByText('Solo nelle copie')).toBeInTheDocument();
     expect(screen.getByText('Copiato su NAS casa')).toBeInTheDocument();
-    expect(screen.getByText(/Copia su NAS casa non riuscita: il NAS non risponde/)).toBeInTheDocument();
+    expect(screen.getByText(/Copia su NAS casa non riuscita: la destinazione non risponde/)).toBeInTheDocument();
   });
 
   it('adds a NAS: checks the fields, tests the connection, then saves', async () => {
@@ -470,8 +471,8 @@ describe('NAS destinations', () => {
         return json(saved[0], 201);
       },
     });
-    await user.click(await screen.findByRole('button', { name: 'Aggiungi un NAS' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Nuovo NAS' });
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi una destinazione' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nuova destinazione' });
     await user.type(within(dialog).getByLabelText(/^Nome/), 'NAS casa');
     await user.type(within(dialog).getByLabelText(/^Server/), 'nas.local');
     await user.type(within(dialog).getByLabelText(/^Cartella condivisa/), 'back/up');
@@ -493,6 +494,7 @@ describe('NAS destinations', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Prova la connessione' }));
     expect(await within(dialog).findByText(/Connessione riuscita/)).toBeInTheDocument();
     expect(bodyOf(fetchMock, 'POST /api/admin/backups/destinations/test')).toMatchObject({
+      kind: 'smb',
       destinationId: null,
       share: 'backup',
       path: 'spuntino',
@@ -501,6 +503,7 @@ describe('NAS destinations', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
     expect(await screen.findByText('Destinazione salvata.')).toBeInTheDocument();
     expect(bodyOf(fetchMock, 'POST /api/admin/backups/destinations')).toEqual({
+      kind: 'smb',
       name: 'NAS casa',
       enabled: true,
       host: 'nas.local',
@@ -525,6 +528,8 @@ describe('NAS destinations', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Modifica NAS casa' }));
     const dialog = await screen.findByRole('dialog', { name: 'Modifica il NAS' });
+    // The kind of an existing destination cannot change.
+    expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(within(dialog).getByLabelText(/^Password/)).toHaveValue('');
     expect(within(dialog).getByText('Lascia vuoto per tenere quella salvata.')).toBeInTheDocument();
     const host = within(dialog).getByLabelText(/^Server/);
@@ -550,9 +555,170 @@ describe('NAS destinations', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Elimina NAS casa' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eliminare NAS casa?' });
-    expect(within(dialog).getByText(/Le copie già sul NAS restano/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Le copie già fatte restano/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Elimina' }));
     expect(await screen.findByText('Destinazione eliminata.')).toBeInTheDocument();
-    expect(await screen.findByText(/Nessun NAS configurato/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nessuna destinazione/)).toBeInTheDocument();
+  });
+});
+
+describe('cloud destinations', () => {
+  const CLOUD: BackupDestinationDto = {
+    id: '01900000-0000-7000-8000-0000000000d2',
+    name: 'Drive di casa',
+    kind: 'cloud',
+    backend: 'drive',
+    provider: null,
+    path: 'spuntino-backup',
+    configSet: true,
+    enabled: true,
+    lastTestAt: null,
+    lastTestOk: null,
+    lastTestError: null,
+  };
+  const DRIVE = '[mio]\ntype = drive\nscope = drive.file\ntoken = {"access_token":"x"}';
+  const R2 = '[r2]\ntype = s3\nprovider = Cloudflare\naccess_key_id = a\nsecret_access_key = b';
+
+  async function openNew(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi una destinazione' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nuova destinazione' });
+    await user.click(within(dialog).getByRole('radio', { name: 'Cloud' }));
+    return dialog;
+  }
+  /** Pasted, as the user does it ("[" and "{" are special to user.type). */
+  async function paste(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, value: string) {
+    await user.clear(field);
+    await user.click(field);
+    await user.paste(value);
+  }
+
+  it('shows one line per backend in the list', async () => {
+    open({
+      'GET /api/admin/backups': () =>
+        json(
+          overview({
+            destinations: [
+              CLOUD,
+              { ...CLOUD, id: 'd3', name: 'R2', backend: 's3', provider: 'Cloudflare', path: 'secchio/server' },
+              { ...CLOUD, id: 'd4', name: 'MinIO', backend: 's3', provider: 'Minio', path: 'prove' },
+              { ...CLOUD, id: 'd5', name: 'Uno', backend: 'onedrive' },
+              { ...CLOUD, id: 'd6', name: 'Due', backend: 'dropbox' },
+            ],
+          }),
+        ),
+    });
+    const list = await screen.findByRole('list', { name: 'Destinazioni configurate' });
+    const lines = within(list)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(lines[0]).toContain('Google Drive · spuntino-backup');
+    expect(lines[1]).toContain('Cloudflare R2 · secchio/server');
+    expect(lines[2]).toContain('S3 · Minio · prove');
+    expect(lines[3]).toContain('OneDrive · spuntino-backup');
+    expect(lines[4]).toContain('Dropbox · spuntino-backup');
+  });
+
+  it('recognises the pasted service and refuses other backends before calling the server', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open({ 'GET /api/admin/backups': () => json(overview()) });
+    const dialog = await openNew(user);
+    const config = within(dialog).getByLabelText(/^Configurazione di rclone/);
+    expect(within(dialog).getByRole('link', { name: /Guida/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('docs/admin.md#copie-sul-cloud'),
+    );
+    await paste(user, config, DRIVE);
+    expect(within(dialog).getByText('Servizio: Google Drive')).toBeInTheDocument();
+    await paste(user, config, R2);
+    expect(within(dialog).getByText('Servizio: S3 · Cloudflare R2')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Bucket e cartella/)).toBeInTheDocument();
+    await paste(user, config, '[x]\ntype = local');
+    expect(within(dialog).getByText(/Sono accettati solo Google Drive/)).toBeInTheDocument();
+    expect(config).toHaveAttribute('aria-invalid', 'true');
+    await user.type(within(dialog).getByLabelText(/^Nome/), 'Disco');
+    await user.type(within(dialog).getByLabelText(/^Cartella/), 'a;b');
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(within(dialog).getByText('Cartella: lettere, numeri, spazi e . _ -')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/admin/backups/destinations')).toBe(false);
+  });
+
+  it('does not report a mistake while the configuration is being typed, only when the field is left', async () => {
+    const user = userEvent.setup();
+    open({ 'GET /api/admin/backups': () => json(overview()) });
+    const dialog = await openNew(user);
+    const config = within(dialog).getByLabelText(/^Configurazione di rclone/);
+    await user.type(config, 'type');
+    expect(within(dialog).queryByText(/Configurazione non valida/)).toBeNull();
+    await user.tab();
+    expect(within(dialog).getByText(/Configurazione non valida/)).toBeInTheDocument();
+  });
+
+  it('asks for the configuration of a new one, and switching kind clears the errors', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open({ 'GET /api/admin/backups': () => json(overview()) });
+    const dialog = await openNew(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(within(dialog).getByLabelText(/^Configurazione di rclone/)).toHaveAttribute('aria-invalid', 'true');
+    // Focus goes to the first field to fix.
+    expect(within(dialog).getByLabelText(/^Nome/)).toHaveFocus();
+    await user.click(within(dialog).getByRole('radio', { name: 'NAS' }));
+    expect(within(dialog).getByLabelText(/^Nome/)).not.toHaveAttribute('aria-invalid');
+    expect(within(dialog).queryByLabelText(/^Configurazione di rclone/)).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/admin/backups/destinations')).toBe(false);
+  });
+
+  it('creates a cloud destination with the pasted text and the normalized folder', async () => {
+    const user = userEvent.setup();
+    let saved: BackupDestinationDto[] = [];
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () => json(overview({ destinations: saved })),
+      'POST /api/admin/backups/destinations': () => {
+        saved = [CLOUD];
+        return json(CLOUD, 201);
+      },
+    });
+    const dialog = await openNew(user);
+    await user.type(within(dialog).getByLabelText(/^Nome/), 'Drive di casa');
+    await paste(user, within(dialog).getByLabelText(/^Configurazione di rclone/), DRIVE);
+    await user.type(within(dialog).getByLabelText(/^Cartella/), '/spuntino-backup/');
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Destinazione salvata.')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 'POST /api/admin/backups/destinations')).toEqual({
+      kind: 'cloud',
+      name: 'Drive di casa',
+      enabled: true,
+      config: DRIVE,
+      path: 'spuntino-backup',
+    });
+  });
+
+  it('edits keeping the stored configuration, and explains a failed test', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () => json(overview({ destinations: [CLOUD] })),
+      'POST /api/admin/backups/destinations/test': () => json({ ok: false, errorCode: 'cloud_auth' }),
+      [`PUT /api/admin/backups/destinations/${CLOUD.id}`]: () => json(CLOUD),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Modifica Drive di casa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifica il cloud' });
+    const config = within(dialog).getByLabelText(/^Configurazione di rclone/);
+    expect(config).toHaveValue('');
+    expect(config).toHaveAttribute('placeholder', 'Salvata: lasciala vuota per non cambiarla');
+    await user.click(within(dialog).getByRole('button', { name: 'Prova la connessione' }));
+    expect(
+      await within(dialog).findByText(/Connessione non riuscita: il servizio ha rifiutato l’accesso/),
+    ).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 'POST /api/admin/backups/destinations/test')).toEqual({
+      kind: 'cloud',
+      destinationId: CLOUD.id,
+      config: null,
+      path: 'spuntino-backup',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Destinazione salvata.')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, `PUT /api/admin/backups/destinations/${CLOUD.id}`)).toMatchObject({
+      kind: 'cloud',
+      config: null,
+    });
   });
 });

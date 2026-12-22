@@ -71,7 +71,7 @@ export const accent = pgEnum('accent', [
   'custom',
 ]);
 export const avatarKind = pgEnum('avatar_kind', ['initials', 'illustration', 'photo']);
-export const backupDestKind = pgEnum('backup_dest_kind', ['local', 'smb']);
+export const backupDestKind = pgEnum('backup_dest_kind', ['local', 'smb', 'cloud']);
 export const backupTrigger = pgEnum('backup_trigger', ['manual', 'scheduled', 'pre_restore', 'pre_update']);
 export const runStatus = pgEnum('run_status', ['running', 'success', 'failed']);
 export const backupFrequency = pgEnum('backup_frequency', ['daily', 'weekly']);
@@ -478,6 +478,13 @@ export const backupDestinations = pgTable(
     smbUsername: varchar('smb_username', { length: 120 }),
     /** AES-256-GCM; never returned to the client (only "set / not set"). */
     smbPasswordEnc: bytea('smb_password_enc'),
+    /** kind = cloud: the rclone section (tokens and keys), AES-256-GCM; never returned to the client. */
+    cloudConfigEnc: bytea('cloud_config_enc'),
+    /** rclone backend and, for s3, the provider: read from the configuration, shown in the panel. */
+    cloudBackend: varchar('cloud_backend', { length: 20 }),
+    cloudProvider: varchar('cloud_provider', { length: 30 }),
+    /** Folder on the remote; for s3 the first part is the bucket. */
+    cloudPath: varchar('cloud_path', { length: 200 }),
     enabled: boolean('enabled').notNull().default(true),
     lastTestAt: tz('last_test_at'),
     lastTestOk: boolean('last_test_ok'),
@@ -489,7 +496,9 @@ export const backupDestinations = pgTable(
     uniqueIndex('backup_dest_name_uq').on(t.name),
     check(
       'backup_dest_fields',
-      sql`(${t.kind} = 'local' AND ${t.localPath} IS NOT NULL) OR (${t.kind} = 'smb' AND ${t.smbHost} IS NOT NULL AND ${t.smbShare} IS NOT NULL)`,
+      // kind::text on purpose: a value added to an enum cannot be used in the same transaction, and drizzle
+      // applies every pending migration in one.
+      sql`(${t.kind}::text = 'local' AND ${t.localPath} IS NOT NULL) OR (${t.kind}::text = 'smb' AND ${t.smbHost} IS NOT NULL AND ${t.smbShare} IS NOT NULL) OR (${t.kind}::text = 'cloud' AND ${t.cloudConfigEnc} IS NOT NULL AND ${t.cloudBackend} IS NOT NULL AND ${t.cloudPath} IS NOT NULL)`,
     ),
   ],
 );
@@ -505,8 +514,8 @@ export const backupSettings = pgTable(
     timeLocal: varchar('time_local', { length: 5 }).notNull().default('03:30'),
     /** 1 = Monday … 7 = Sunday; only for weekly. */
     weekday: smallint('weekday'),
-    /** Keep the last N successful backups per destination. Decided: 14. */
-    keepLast: smallint('keep_last').notNull().default(14),
+    /** Keep the last N successful backups per destination. Default 7 since 1.3 (was 14). */
+    keepLast: smallint('keep_last').notNull().default(7),
     destinationIds: uuid('destination_ids')
       .array()
       .notNull()

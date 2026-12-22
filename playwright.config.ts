@@ -34,6 +34,8 @@ export default defineConfig({
       ...(process.env.PG_TOOLS_DOCKER ? { PG_TOOLS_DOCKER: process.env.PG_TOOLS_DOCKER } : {}),
       // Same for smbclient: inside the test Samba container on Windows (CI installs it).
       ...(process.env.SMB_TOOLS_DOCKER ? { SMB_TOOLS_DOCKER: process.env.SMB_TOOLS_DOCKER } : {}),
+      // And for rclone (the cloud destinations), inside the rclone container of `pnpm cloud:up`.
+      ...(process.env.RCLONE_TOOLS_DOCKER ? { RCLONE_TOOLS_DOCKER: process.env.RCLONE_TOOLS_DOCKER } : {}),
     },
   },
 });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** Typed in the restore dialog; the API checks it too. Not translated on purpose: same word in every language. */
 export const RESTORE_CONFIRM_WORD = 'RIPRISTINA';
-export const BACKUP_KEEP_DEFAULT = 14;
+export const BACKUP_KEEP_DEFAULT = 7;
 export const BACKUP_HISTORY_LIMIT = 50;
 
 export const BACKUP_TRIGGERS = ['manual', 'scheduled', 'pre_restore', 'pre_update'] as const;
@@ -30,6 +30,11 @@ export const BACKUP_ERROR_CODES = [
   'smb_auth',
   'smb_share',
   'smb_path',
+  // Cloud destinations (rclone)
+  'cloud_config',
+  'cloud_auth',
+  'cloud_path',
+  'cloud_quota',
   'unknown',
 ] as const;
 export type BackupErrorCode = (typeof BACKUP_ERROR_CODES)[number];
@@ -41,10 +46,22 @@ export interface BackupCopyDto {
   errorCode: BackupErrorCode | null;
 }
 
-/** An SMB/NAS destination. The password never leaves the server: only whether one is stored. */
-export interface BackupDestinationDto {
+export const BACKUP_DESTINATION_KINDS = ['smb', 'cloud'] as const;
+export type BackupDestinationKind = (typeof BACKUP_DESTINATION_KINDS)[number];
+
+/** Fields of every remote destination (NAS or cloud). */
+interface DestinationBase {
   id: string;
   name: string;
+  enabled: boolean;
+  lastTestAt: string | null;
+  lastTestOk: boolean | null;
+  lastTestError: BackupErrorCode | null;
+}
+
+/** An SMB/NAS destination. The password never leaves the server: only whether one is stored. */
+export interface SmbDestinationDto extends DestinationBase {
+  kind: 'smb';
   host: string;
   share: string;
   /** Folder inside the share, with "/" between the parts; "" = the root of the share. */
@@ -52,11 +69,21 @@ export interface BackupDestinationDto {
   domain: string;
   username: string;
   passwordSet: boolean;
-  enabled: boolean;
-  lastTestAt: string | null;
-  lastTestOk: boolean | null;
-  lastTestError: BackupErrorCode | null;
 }
+
+/** A cloud destination reached with rclone. The pasted configuration never leaves the server. */
+export interface CloudDestinationDto extends DestinationBase {
+  kind: 'cloud';
+  /** rclone backend read from the configuration. */
+  backend: CloudBackend;
+  /** For s3: the provider line of the configuration (e.g. "Cloudflare"), else null. */
+  provider: string | null;
+  /** Folder on the remote, "/" between the parts; for s3 the first part is the bucket. */
+  path: string;
+  configSet: boolean;
+}
+
+export type BackupDestinationDto = SmbDestinationDto | CloudDestinationDto;
 
 export interface BackupRunDto {
   id: string;
@@ -70,9 +97,9 @@ export interface BackupRunDto {
   errorCode: BackupErrorCode | null;
   /** The file is still in the local folder. */
   local: boolean;
-  /** Copies on the SMB/NAS destinations. */
+  /** Copies on the remote destinations (NAS and cloud). */
   copies: BackupCopyDto[];
-  /** It can be downloaded and restored: the local file or a verified copy on an active NAS exists. */
+  /** It can be downloaded and restored: the local file or a verified copy on an active destination exists. */
   available: boolean;
 }
 
@@ -142,18 +169,113 @@ const smbConnection = {
     .nullish(),
 };
 
-export const backupDestinationRequest = z.object({
-  name: z.string().trim().min(1, 'auth.errors.required').max(60, 'admin.errors.smb_name'),
-  enabled: z.boolean(),
-  ...smbConnection,
-});
+// ─── Cloud destination (rclone) ───────────────────────────────────────────────
+/**
+ * Only these rclone backends: they talk to a remote service. Anything else (local, alias, sftp, union,
+ * crypt, combine…) could reach the server's own disk or other hosts, so it is refused.
+ */
+export const CLOUD_BACKENDS = ['drive', 'onedrive', 'dropbox', 's3'] as const;
+export type CloudBackend = (typeof CLOUD_BACKENDS)[number];
+export const CLOUD_CONFIG_MAX = 16 * 1024;
+/** The section name Spuntino writes, whatever the pasted one was. */
+export const CLOUD_SECTION = 'spuntino';
+
+const SERVER_SIDE_KEYS = ['service_account_file', 'shared_credentials_file', 'profile'];
+const RCLONE_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+const CLOUD_PATH_PART = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,99}$/;
+
+export type RcloneSectionResult =
+  | { ok: true; backend: CloudBackend; provider: string | null; entries: [string, string][]; text: string }
+  | { ok: false; error: 'admin.errors.cloud_config' | 'admin.errors.cloud_backend' };
+
+/**
+ * Parses one pasted rclone section ("[name]" then "key = value" lines, as `rclone config show <name>` prints).
+ * Returns the canonical text with the section renamed to [spuntino]; blank lines and "#"/";" comments are dropped.
+ */
+export function parseRcloneSection(raw: string): RcloneSectionResult {
+  const bad = { ok: false, error: 'admin.errors.cloud_config' } as const;
+  if (raw.length > CLOUD_CONFIG_MAX || raw.includes('\0')) return bad;
+  const lines = raw
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '' && !l.startsWith('#') && !l.startsWith(';'));
+  let sections = 0;
+  const entries: [string, string][] = [];
+  const seen = new Set<string>();
+  for (const line of lines) {
+    if (/^\[[^\]\n]{1,100}\]$/.test(line)) {
+      sections += 1;
+      if (sections > 1) return bad;
+      continue;
+    }
+    if (sections === 0) return bad;
+    const eq = line.indexOf('=');
+    if (eq <= 0) return bad;
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim();
+    const control = [...value].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f);
+    if (!RCLONE_KEY.test(key) || seen.has(key) || control) return bad;
+    seen.add(key);
+    entries.push([key, value]);
+  }
+  if (sections !== 1) return bad;
+  const type = entries.find(([k]) => k === 'type')?.[1];
+  if (!type) return bad;
+  if (!(CLOUD_BACKENDS as readonly string[]).includes(type)) return { ok: false, error: 'admin.errors.cloud_backend' };
+  // A pasted configuration must carry its own credentials: these keys make rclone read files or credentials
+  // of the server itself.
+  const reachesServer = entries.some(
+    ([k, v]) => SERVER_SIDE_KEYS.includes(k) || (k === 'env_auth' && v.toLowerCase() !== 'false'),
+  );
+  if (reachesServer) return bad;
+  const provider = type === 's3' ? (entries.find(([k]) => k === 'provider')?.[1] ?? null) : null;
+  const text = [`[${CLOUD_SECTION}]`, ...entries.map(([k, v]) => `${k} = ${v}`)].join('\n') + '\n';
+  return { ok: true, backend: type as CloudBackend, provider: provider ? provider.slice(0, 30) : null, entries, text };
+}
+
+/** "/spuntino-backup/server/" → "spuntino-backup/server"; null when a part is not allowed or it is empty. */
+export function normalizeCloudPath(raw: string): string | null {
+  const parts = raw
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0 || parts.some((p) => !CLOUD_PATH_PART.test(p) || p === '..' || p === '.')) return null;
+  const path = parts.join('/');
+  return path.length <= 200 ? path : null;
+}
+
+const cloudConnection = {
+  /** Omitted or null on edit = keep the stored configuration. */
+  config: z
+    .string()
+    .max(CLOUD_CONFIG_MAX, 'admin.errors.cloud_config')
+    .superRefine((v, ctx) => {
+      const r = parseRcloneSection(v);
+      if (!r.ok) ctx.addIssue({ code: 'custom', message: r.error });
+    })
+    .nullish(),
+  path: z
+    .string()
+    .max(300, 'admin.errors.cloud_path')
+    .refine((p) => normalizeCloudPath(p) !== null, 'admin.errors.cloud_path')
+    .transform((p) => normalizeCloudPath(p)!),
+};
+
+const destinationName = z.string().trim().min(1, 'auth.errors.required').max(60, 'admin.errors.smb_name');
+
+export const backupDestinationRequest = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('smb'), name: destinationName, enabled: z.boolean(), ...smbConnection }),
+  z.object({ kind: z.literal('cloud'), name: destinationName, enabled: z.boolean(), ...cloudConnection }),
+]);
 export type BackupDestinationRequest = z.input<typeof backupDestinationRequest>;
 
-/** "Testa connessione" on the form, saved or not. With an id and no password the stored one is used. */
-export const backupDestinationTestRequest = z.object({
-  destinationId: z.uuid().nullish(),
-  ...smbConnection,
-});
+/** "Testa connessione" on the form, saved or not. With an id and no password/config the stored one is used. */
+export const backupDestinationTestRequest = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('smb'), destinationId: z.uuid().nullish(), ...smbConnection }),
+  z.object({ kind: z.literal('cloud'), destinationId: z.uuid().nullish(), ...cloudConnection }),
+]);
 export type BackupDestinationTestRequest = z.input<typeof backupDestinationTestRequest>;
 
 const time = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'admin.errors.backup_time');

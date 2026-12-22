@@ -40,3 +40,19 @@ export const MAILPIT_API = 'http://127.0.0.1:8026';
 export const E2E_MAIL_FROM = 'noreply@example.test';
 /** One key per run is enough: the e2e server and its data are throwaway. */
 export const E2E_SECRET_KEY = (process.env.E2E_SECRET_KEY ??= randomBytes(32).toString('base64'));
+/**
+ * The fake S3 of the cloud destination test (`pnpm cloud:up`): with rclone in its container the values are
+ * those of compose.dev.yaml, reached through the compose network. CI sets both variables itself; without
+ * them the test is skipped.
+ */
+if (process.env.RCLONE_TOOLS_DOCKER) {
+  process.env.CLOUD_TEST_PATH ??= 'spuntino-test/e2e';
+  process.env.CLOUD_TEST_CONFIG ??= [
+    '[spuntino]',
+    'type = s3',
+    'provider = Minio',
+    'access_key_id = spuntino',
+    'secret_access_key = spuntino-dev-only',
+    'endpoint = http://minio:9000',
+  ].join('\n');
+}

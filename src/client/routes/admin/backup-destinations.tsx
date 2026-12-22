@@ -1,14 +1,29 @@
-import { CheckCircle, HardDrives, PencilSimple, Plus, Trash, WarningCircle } from '@phosphor-icons/react';
+import {
+  ArrowSquareOut,
+  CheckCircle,
+  Cloud,
+  HardDrives,
+  PencilSimple,
+  Plus,
+  Trash,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   backupDestinationRequest,
+  parseRcloneSection,
   type BackupDestinationDto,
+  type BackupDestinationKind,
   type BackupDestinationRequest,
+  type BackupDestinationTestRequest,
   type BackupErrorCode,
   type BackupOverview,
+  type CloudBackend,
+  type SmbDestinationDto,
 } from '@shared/backup';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { FormField, issuesToFields } from '@/components/form-field';
@@ -24,26 +39,44 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { adminApi, adminKeys, useDateFormat } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
 
+/** The guide for `rclone config`, service by service. */
+const PROJECT_REPO = 'ivanerricis/spuntino';
+const CLOUD_GUIDE_URL = `https://github.com/${PROJECT_REPO}/blob/main/docs/admin.md#copie-sul-cloud`;
+
 const reasonKey = (code: BackupErrorCode | null) => `admin.backup.errors.${code ?? 'unknown'}`;
 
 /** \\nas\backup\spuntino, as Windows and most NAS show it. */
-function uncPath(d: Pick<BackupDestinationDto, 'host' | 'share' | 'path'>): string {
+function uncPath(d: Pick<SmbDestinationDto, 'host' | 'share' | 'path'>): string {
   return `\\\\${d.host}\\${d.share}${d.path ? `\\${d.path.replaceAll('/', '\\')}` : ''}`;
 }
 
+/** "Google Drive", "Cloudflare R2", "S3 · Minio"… */
+function useServiceName() {
+  const { t } = useTranslation();
+  return (backend: CloudBackend, provider: string | null) => {
+    if (backend !== 's3') return t(`admin.backup.cloud.service.${backend}`);
+    if (provider === 'Cloudflare') return t('admin.backup.cloud.service.r2');
+    return provider ? `S3 · ${provider}` : 'S3';
+  };
+}
+
 /**
- * Copies on SMB/NAS shares (docs/analisi.md §10.3): every backup is also copied, verified, to each active
- * destination. The password never comes back from the server; leaving the field empty keeps it.
+ * Copies on SMB/NAS shares and on cloud services (docs/analisi.md §10.3): every backup is also copied, verified, to each active
+ * destination. Passwords and rclone configurations never come back from the server; leaving the field empty keeps them.
  */
 export function DestinationsCard({ data }: { data: BackupOverview }) {
   const { t } = useTranslation();
   const when = useDateFormat({ dateStyle: 'medium', timeStyle: 'short' });
+  const serviceName = useServiceName();
   const [editing, setEditing] = useState<BackupDestinationDto | 'new' | null>(null);
   const [deleting, setDeleting] = useState<BackupDestinationDto | null>(null);
   return (
@@ -59,13 +92,23 @@ export function DestinationsCard({ data }: { data: BackupOverview }) {
           {data.destinations.map((d) => (
             <li key={d.id} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
-                <HardDrives aria-hidden weight="duotone" className="mt-0.5 size-6 shrink-0 text-primary" />
+                {d.kind === 'cloud' ? (
+                  <Cloud aria-hidden weight="duotone" className="mt-0.5 size-6 shrink-0 text-primary" />
+                ) : (
+                  <HardDrives aria-hidden weight="duotone" className="mt-0.5 size-6 shrink-0 text-primary" />
+                )}
                 <div className="min-w-0 space-y-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     {d.name}
                     {d.enabled ? null : <Badge variant="secondary">{t('admin.backup.nas.disabled')}</Badge>}
                   </p>
-                  <p className="font-mono text-sm break-all text-muted-foreground">{uncPath(d)}</p>
+                  {d.kind === 'cloud' ? (
+                    <p className="text-sm break-all text-muted-foreground">
+                      {serviceName(d.backend, d.provider)} · <span className="font-mono">{d.path}</span>
+                    </p>
+                  ) : (
+                    <p className="font-mono text-sm break-all text-muted-foreground">{uncPath(d)}</p>
+                  )}
                   {d.lastTestAt ? (
                     <p
                       className={`flex items-start gap-1.5 text-sm ${d.lastTestOk ? 'text-muted-foreground' : 'text-destructive'}`}
@@ -129,7 +172,54 @@ export function DestinationsCard({ data }: { data: BackupOverview }) {
   );
 }
 
-type Form = Omit<BackupDestinationRequest, 'password'> & { password: string };
+/** Both kinds in one state: switching NAS/Cloud while creating keeps what was typed in each. */
+interface Form {
+  kind: BackupDestinationKind;
+  name: string;
+  enabled: boolean;
+  host: string;
+  share: string;
+  path: string;
+  domain: string;
+  username: string;
+  password: string;
+  config: string;
+  cloudPath: string;
+}
+
+function initialForm(d: BackupDestinationDto | null): Form {
+  const smb = d?.kind === 'smb' ? d : null;
+  return {
+    kind: d?.kind ?? 'smb',
+    name: d?.name ?? '',
+    enabled: d?.enabled ?? true,
+    host: smb?.host ?? '',
+    share: smb?.share ?? '',
+    path: smb?.path ?? '',
+    domain: smb?.domain ?? '',
+    username: smb?.username ?? '',
+    password: '',
+    // The stored configuration never leaves the server.
+    config: '',
+    cloudPath: d?.kind === 'cloud' ? d.path : '',
+  };
+}
+
+/** The request for the chosen kind. Empty password or configuration = keep the stored one. */
+function requestOf(f: Form): BackupDestinationRequest {
+  const common = { name: f.name, enabled: f.enabled };
+  if (f.kind === 'cloud') {
+    return { kind: 'cloud', ...common, config: f.config.trim() === '' ? null : f.config, path: f.cloudPath };
+  }
+  const { host, share, path, domain, username } = f;
+  return { kind: 'smb', ...common, host, share, path, domain, username, password: f.password || null };
+}
+
+function testRequestOf(b: BackupDestinationRequest, destinationId: string | null): BackupDestinationTestRequest {
+  if (b.kind === 'cloud') return { kind: 'cloud', destinationId, config: b.config ?? null, path: b.path };
+  const { kind, host, share, path, domain, username } = b;
+  return { kind, destinationId, host, share, path, domain, username, password: b.password ?? null };
+}
 
 function DestinationDialog({
   destination,
@@ -141,36 +231,34 @@ function DestinationDialog({
   const { t } = useTranslation();
   const qc = useQueryClient();
   const switchId = useId();
+  const kindId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const { run, dialogProps } = useReauth();
-  const [form, setForm] = useState<Form>({
-    name: destination?.name ?? '',
-    enabled: destination?.enabled ?? true,
-    host: destination?.host ?? '',
-    share: destination?.share ?? '',
-    path: destination?.path ?? '',
-    domain: destination?.domain ?? '',
-    username: destination?.username ?? '',
-    password: '',
-  });
+  const [form, setForm] = useState<Form>(() => initialForm(destination));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const cloud = form.kind === 'cloud';
+  const passwordSet = destination?.kind === 'smb' && destination.passwordSet;
+  const configSet = destination?.kind === 'cloud' && destination.configSet;
 
-  /** Validated body, or null after showing the errors. Empty password = keep the stored one. */
+  /** Validated body, or null after showing the errors. */
   const body = (): BackupDestinationRequest | null => {
-    const parsed = backupDestinationRequest.safeParse({
-      ...form,
-      password: form.password === '' ? null : form.password,
-    });
-    // A new destination needs a password: reported together with the other fields.
-    const missing = !destination && !form.password ? { password: 'admin.errors.smb_password' } : {};
-    const all = { ...missing, ...(parsed.success ? {} : issuesToFields(parsed.error.issues)) };
+    const parsed = backupDestinationRequest.safeParse(requestOf(form));
+    // A new destination needs its secret: reported together with the other fields.
+    const missing: Record<string, string> = {};
+    if (!destination && cloud && !form.config.trim()) missing.config = 'auth.errors.required';
+    if (!destination && !cloud && !form.password) missing.password = 'admin.errors.smb_password';
+    if (cloud && !form.cloudPath.trim()) missing.path = 'auth.errors.required';
+    const all = { ...(parsed.success ? {} : issuesToFields(parsed.error.issues)), ...missing };
     if (!parsed.success || Object.keys(all).length > 0) {
-      setErrors(all);
+      // Rendered at once, so focus can move to the first field that needs fixing.
+      flushSync(() => setErrors(all));
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return null;
     }
     setErrors({});
-    return { ...parsed.data, password: parsed.data.password ?? null };
+    return parsed.data;
   };
   const fail = (err: unknown) => {
     if (err instanceof ReauthCancelled) return;
@@ -180,22 +268,12 @@ function DestinationDialog({
 
   const tester = useMutation({
     mutationFn: (b: BackupDestinationRequest) =>
-      run(() =>
-        adminApi.testDestination({
-          destinationId: destination?.id ?? null,
-          host: b.host,
-          share: b.share,
-          path: b.path,
-          domain: b.domain,
-          username: b.username,
-          password: b.password ?? null,
-        }),
-      ),
+      run(() => adminApi.testDestination(testRequestOf(b, destination?.id ?? null))),
     onMutate: () => setTest(null),
-    onSuccess: (res) => {
+    onSuccess: (res, b) => {
       setTest(
         res.ok
-          ? { ok: true, text: t('admin.backup.nas.testOk') }
+          ? { ok: true, text: t(b.kind === 'cloud' ? 'admin.backup.cloud.testOk' : 'admin.backup.nas.testOk') }
           : { ok: false, text: t('admin.backup.nas.testFailed', { reason: t(reasonKey(res.errorCode)) }) },
       );
       if (destination) void qc.invalidateQueries({ queryKey: adminKeys.backups });
@@ -212,7 +290,7 @@ function DestinationDialog({
     },
     onError: fail,
   });
-  const err = (k: keyof Form) => (errors[k] ? t(errors[k]) : null);
+  const err = (k: string) => (errors[k] ? t(errors[k]) : null);
   const text = (k: 'name' | 'host' | 'share' | 'path' | 'domain' | 'username', extra: Record<string, unknown> = {}) => (
     <FormField
       id={`nas-${k}`}
@@ -239,55 +317,113 @@ function DestinationDialog({
     </FormField>
   );
 
+  const title = !destination
+    ? 'admin.backup.nas.addTitle'
+    : cloud
+      ? 'admin.backup.cloud.editTitle'
+      : 'admin.backup.nas.editTitle';
+
   return (
     <>
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t(destination ? 'admin.backup.nas.editTitle' : 'admin.backup.nas.addTitle')}</DialogTitle>
-            <DialogDescription>{t('admin.backup.nas.formIntro')}</DialogDescription>
+            <DialogTitle>{t(title)}</DialogTitle>
+            <DialogDescription>
+              {t(cloud ? 'admin.backup.cloud.formIntro' : 'admin.backup.nas.formIntro')}
+            </DialogDescription>
           </DialogHeader>
           <form
+            ref={formRef}
             noValidate
-            className="space-y-1"
+            className="min-w-0 space-y-1"
             onSubmit={(e) => {
               e.preventDefault();
               const b = body();
               if (b) save.mutate(b);
             }}
           >
+            {destination ? null : (
+              <div className="space-y-2 pb-4">
+                <p id={kindId} className="text-base font-medium">
+                  {t('admin.backup.cloud.kindLabel')}
+                </p>
+                {/* Ignores the "deselect" Radix sends when the active item is pressed. */}
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  aria-labelledby={kindId}
+                  value={form.kind}
+                  disabled={tester.isPending || save.isPending}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    set('kind', v as BackupDestinationKind);
+                    setErrors({});
+                    setTest(null);
+                  }}
+                  className="w-full"
+                >
+                  <ToggleGroupItem value="smb" className="h-11 w-full text-base data-[state=on]:bg-accent">
+                    <HardDrives aria-hidden className="size-5" />
+                    {t('admin.backup.cloud.kind.smb')}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="cloud" className="h-11 w-full text-base data-[state=on]:bg-accent">
+                    <Cloud aria-hidden className="size-5" />
+                    {t('admin.backup.cloud.kind.cloud')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            )}
             {text('name')}
-            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-              {text('host', { inputMode: 'url' })}
-              {text('share')}
-            </div>
-            {text('path')}
-            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-              {text('username')}
-              {text('domain')}
-            </div>
-            <FormField
-              id="nas-password"
-              label={t('admin.backup.nas.fields.password')}
-              hint={destination?.passwordSet ? t('admin.backup.nas.hints.passwordKeep') : undefined}
-              error={err('password')}
-              required={!destination}
-            >
-              {(ids) => (
-                <Input
-                  id={ids.id}
-                  type="password"
-                  aria-describedby={ids.describedBy}
-                  aria-invalid={ids.invalid}
-                  aria-required={ids.required}
-                  value={form.password}
-                  onChange={(e) => set('password', e.target.value)}
-                  placeholder={destination?.passwordSet ? '••••••••' : undefined}
-                  autoComplete="new-password"
-                  className="h-11"
-                />
-              )}
-            </FormField>
+            {cloud ? (
+              <CloudFields
+                config={form.config}
+                path={form.cloudPath}
+                configSet={configSet}
+                savedBackend={destination?.kind === 'cloud' ? destination.backend : null}
+                configError={err('config')}
+                pathError={err('path')}
+                onConfig={(v) => {
+                  set('config', v);
+                  setErrors(({ config: _old, ...rest }) => rest);
+                }}
+                onPath={(v) => set('cloudPath', v)}
+              />
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                  {text('host', { inputMode: 'url' })}
+                  {text('share')}
+                </div>
+                {text('path')}
+                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                  {text('username')}
+                  {text('domain')}
+                </div>
+                <FormField
+                  id="nas-password"
+                  label={t('admin.backup.nas.fields.password')}
+                  hint={passwordSet ? t('admin.backup.nas.hints.passwordKeep') : undefined}
+                  error={err('password')}
+                  required={!destination}
+                >
+                  {(ids) => (
+                    <Input
+                      id={ids.id}
+                      type="password"
+                      aria-describedby={ids.describedBy}
+                      aria-invalid={ids.invalid}
+                      aria-required={ids.required}
+                      value={form.password}
+                      onChange={(e) => set('password', e.target.value)}
+                      placeholder={passwordSet ? '••••••••' : undefined}
+                      autoComplete="new-password"
+                      className="h-11"
+                    />
+                  )}
+                </FormField>
+              </>
+            )}
             <div className="flex min-h-11 items-center justify-between gap-4 pb-2">
               <label htmlFor={switchId} className="flex-1 cursor-pointer">
                 <span className="block font-medium">{t('admin.backup.nas.enabled')}</span>
@@ -327,6 +463,124 @@ function DestinationDialog({
         </DialogContent>
       </Dialog>
       <ReauthDialog {...dialogProps} />
+    </>
+  );
+}
+
+/** The pasted rclone section, with the recognised service (or what is wrong) right below, and the folder. */
+function CloudFields({
+  config,
+  path,
+  configSet,
+  savedBackend,
+  configError,
+  pathError,
+  onConfig,
+  onPath,
+}: {
+  config: string;
+  path: string;
+  configSet: boolean;
+  /** Backend of the stored configuration, used while nothing new is pasted. */
+  savedBackend: CloudBackend | null;
+  configError: string | null;
+  pathError: string | null;
+  onConfig: (v: string) => void;
+  onPath: (v: string) => void;
+}) {
+  const { t } = useTranslation();
+  const serviceName = useServiceName();
+  const parsed = config.trim() ? parseRcloneSection(config) : null;
+  // A mistake is reported once the text is in (pasted, or the field left), not while it is being typed.
+  const [checked, setChecked] = useState(false);
+  const error = checked && parsed && !parsed.ok ? t(parsed.error) : configError;
+  const service = parsed?.ok
+    ? t('admin.backup.cloud.detected', {
+        // The recognition line also says that R2 is reached through S3.
+        service:
+          parsed.backend === 's3' && parsed.provider === 'Cloudflare'
+            ? `S3 · ${serviceName(parsed.backend, parsed.provider)}`
+            : serviceName(parsed.backend, parsed.provider),
+      })
+    : '';
+  const s3 = (parsed?.ok ? parsed.backend : savedBackend) === 's3';
+  return (
+    <>
+      <div className="min-w-0 space-y-2 pb-3">
+        <Label htmlFor="cloud-config" className="text-base">
+          {t('admin.backup.cloud.configLabel')}
+          {configSet ? null : (
+            <span aria-hidden className="-ml-1 text-primary">
+              *
+            </span>
+          )}
+        </Label>
+        <p id="cloud-config-help" className="text-sm text-pretty text-muted-foreground">
+          <Trans i18nKey="admin.backup.cloud.configHelp" components={{ code: <code className="font-mono" /> }} />
+        </p>
+        <a
+          href={CLOUD_GUIDE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4"
+        >
+          {t('admin.backup.cloud.guide')}
+          <ArrowSquareOut aria-hidden className="size-4" />
+          <span className="sr-only">{t('admin.backup.cloud.newTab')}</span>
+        </a>
+        <Textarea
+          id="cloud-config"
+          rows={8}
+          wrap="off"
+          value={config}
+          onChange={(e) => {
+            setChecked((e.nativeEvent as InputEvent).inputType === 'insertFromPaste');
+            onConfig(e.target.value);
+          }}
+          onBlur={() => setChecked(true)}
+          placeholder={configSet ? t('admin.backup.cloud.configSaved') : undefined}
+          aria-describedby="cloud-config-help cloud-config-result"
+          aria-invalid={error ? true : undefined}
+          aria-required={configSet ? undefined : true}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          className="field-sizing-fixed min-w-0 font-mono"
+        />
+        {/* Wraps: these messages are longer than a field error. Two lines reserved, so the buttons stay put. */}
+        <p
+          id="cloud-config-result"
+          role="status"
+          aria-live="polite"
+          className={`min-h-10 text-sm break-words ${error ? 'text-destructive' : 'text-muted-foreground'}`}
+        >
+          {error ?? service}
+        </p>
+      </div>
+      <FormField
+        id="cloud-path"
+        label={t('admin.backup.cloud.pathLabel')}
+        hint={t(s3 ? 'admin.backup.cloud.pathHintS3' : 'admin.backup.cloud.pathHint')}
+        error={pathError}
+        required
+      >
+        {(ids) => (
+          <Input
+            id={ids.id}
+            aria-describedby={ids.describedBy}
+            aria-invalid={ids.invalid}
+            aria-required={ids.required}
+            value={path}
+            onChange={(e) => onPath(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className="h-11"
+          />
+        )}
+      </FormField>
     </>
   );
 }

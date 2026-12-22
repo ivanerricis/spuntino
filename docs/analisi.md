@@ -819,7 +819,7 @@ Esempio, **T3 Auth backend**:
 | Duplicati | Avviso, non blocco |
 | Campi extra | Indirizzo e città, link alla mappa, data di visita, coordinate, **foto** |
 | Mappe | **Link "Apri in Google Maps" + mappa Leaflet/OpenStreetMap**, indirizzo → coordinate via Nominatim. Nessuna chiave a pagamento. Configurazione dall'**interfaccia admin** |
-| Backup | Cifrati con **age**; download dalla UI con riautenticazione; credenziali SMB **cifrate nel DB**; client **smbclient** senza root; retention **ultimi 14 backup**; ripristino dalla UI con conferma forte |
+| Backup | Cifrati con **age**; download dalla UI con riautenticazione; credenziali SMB **cifrate nel DB**; client **smbclient** senza root; retention **ultimi 7 backup** (14 fino alla 1.2); ripristino dalla UI con conferma forte |
 | Privacy | Privacy by design di base; export JSON per l'utente; controllo password anche con **Have I Been Pwned** (k-anonimato) |
 | Cambio dominio | Solo da configurazione |
 | Licenza | **AGPL-3.0** |
@@ -1014,7 +1014,7 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Cifratura:** age, con una coppia di chiavi **ricavata da `APP_SECRET_KEY`** (HKDF-SHA256 → X25519). Una sola chiave da custodire: senza di essa un backup sarebbe comunque inutile, perché i segreti 2FA e le password SMB sono cifrati con la stessa chiave. `spuntino backup identity` stampa la chiave privata per decifrare a mano un file scaricato (`age -d -i chiave.txt backup.tar.age | tar -x`). La chiave passa ad age solo tramite un file temporaneo 0600, mai sulla riga di comando.
 - **Contenuto dell'archivio** (`spuntino-AAAAMMGG-HHMMSS-<tipo>.tar.age`): `manifest.json` (versione dell'app e dello schema, SHA-256 del dump), `db.dump` (`pg_dump -Fc`, senza i dati di sessioni e blocchi di accesso) e la cartella delle foto. Dopo ogni backup il dump si legge con `pg_restore --list` e l'archivio si decifra e si elenca di nuovo.
 - **Destinazione locale:** cartella `BACKUP_DIR` (predefinita `/var/backups/spuntino`), non modificabile dall'interfaccia. In più, le destinazioni SMB/NAS (§22.13).
-- **Pianificazione:** dentro il server, controllata ogni minuto (giornaliera o settimanale, orario del server, ultimi 14 conservati). Uno slot saltato mentre il server era spento viene recuperato una volta; salvare le impostazioni non fa partire subito il backup di oggi. `spuntino backup tick` fa lo stesso controllo per chi preferisce un timer systemd.
+- **Pianificazione:** dentro il server, controllata ogni minuto (giornaliera o settimanale, orario del server, ultimi 7 conservati, 14 fino alla 1.2). Uno slot saltato mentre il server era spento viene recuperato una volta; salvare le impostazioni non fa partire subito il backup di oggi. `spuntino backup tick` fa lo stesso controllo per chi preferisce un timer systemd.
 - **Un solo backup o ripristino alla volta,** in tutti i processi (server e CLI): lock consultivo di PostgreSQL legato a una transazione, che si libera da solo se il processo muore. I backup rimasti "in corso" dopo un crash diventano "interrotto".
 - **Ripristino (cambia il §10.4 e il §22.2):** nello **stesso database, in un'unica transazione** (`BEGIN` + pulizia delle tabelle dell'app + script di `pg_restore` + `COMMIT` tramite `psql`). Se qualcosa fallisce, o l'input si interrompe, PostgreSQL annulla tutto: non serve il permesso `CREATEDB` né lo scambio di database. Prima si crea un backup `pre_restore`; durante il ripristino l'API risponde 503; un backup di una versione più recente viene rifiutato, uno più vecchio viene aggiornato con le migrazioni; la cronologia dei backup resta quella attuale; la cartella delle foto viene sostituita; tutte le sessioni vengono chiuse e l'evento va nel registro dopo il ripristino.
 - **Dopo un crash:** all'avvio e a ogni controllo della pianificazione, se nessuno tiene il lock, i backup rimasti "in corso" diventano "interrotto" e la manutenzione rimasta attiva si spegne (altrimenti l'API resterebbe in 503). Il backup di sicurezza non applica la pulizia "ultimi N" (potrebbe cancellare l'archivio da ripristinare): la pulizia avviene alla fine del ripristino. Se un passaggio dopo il COMMIT non riesce, l'esito lo dice (il database è già quello del backup) e indica il backup di sicurezza.
@@ -1030,6 +1030,15 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Download e ripristino dal NAS:** se il file locale non c'è più, si usa una copia verificata su un NAS attivo, scaricata in una cartella temporanea e controllata con l'SHA-256 prima di tutto il resto.
 - **Prova della connessione:** accesso, creazione delle cartelle mancanti, scrittura, rilettura e cancellazione di un file di prova entro 10 secondi; l'esito resta sulla destinazione e va nel registro (mai la password).
 - **Sviluppo e test:** NAS di prova Samba in Docker (`pnpm nas:up`, profilo `nas`); su Windows smbclient gira dentro il container (`SMB_TOOLS_DOCKER`, vietato in produzione). In CI un container Samba e il pacchetto smbclient; la password di prova contiene spazi e simboli apposta.
+
+### 22.13b Copie sul cloud (rclone) (release 1.3)
+- **rclone:** un solo programma per Google Drive, OneDrive, Dropbox e S3 (Cloudflare R2). Si installa dal pacchetto Debian, con `install.sh` e con l'aggiornamento.
+- **Configurazione incollata nel pannello:** l'admin la crea con `rclone config` sul suo PC. Niente terminale sul server e nessuna app OAuth nostra da registrare e mantenere. È salvata cifrata (AES-256-GCM) e non torna mai al client.
+- **Tipi permessi:** solo `drive`, `onedrive`, `dropbox` e `s3`, una sola sezione, rinominata `[spuntino]`. Gli altri (`local`, `alias`, `sftp`, `union`, `crypt`…) potrebbero raggiungere il disco del server o altri host.
+- **Token rinnovati:** se rclone rinnova il token (OneDrive, Dropbox), Spuntino lo salva di nuovo cifrato.
+- **Niente `crypt` di rclone:** gli archivi sono già cifrati con age.
+- **Stesse regole del NAS:** copia dopo il backup, verifica, ultimi N, download e ripristino dalla copia; un errore non fa fallire il backup.
+- **Sviluppo e test:** un S3 finto (MinIO) al posto del servizio vero.
 
 ### 22.14 PWA, accessibilità e responsive (16/12/2026)
 - **Service worker:** `vite-plugin-pwa` (Workbox, solo in build), `generateSW` con `registerType: 'prompt'`. Precache dell'app shell (JS, CSS, HTML, icone, font); `navigateFallback` su `index.html` tranne `/api`, `/healthz`, `/readyz`; nessuna cache a runtime, quindi le risposte delle API (dati privati) non vengono mai salvate. `cleanupOutdatedCaches`. Registrazione con `workbox-window` in `src/client/lib/pwa.ts`, solo nella build di produzione.

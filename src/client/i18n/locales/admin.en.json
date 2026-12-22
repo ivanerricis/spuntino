@@ -55,7 +55,7 @@
       "updateLabel": "Update available",
       "updateAvailable": "Version {{version}} is available.",
       "updateNotes": "What's new",
-      "copyFailed": "The last backup was not copied to the NAS.",
+      "copyFailed": "The last backup was not copied to every destination (NAS or cloud).",
       "updateOpen": "Open updates"
     },
     "users": {
@@ -216,10 +216,10 @@
           "downloaded": "Backup downloaded",
           "restored": "Backup restored",
           "restore_failed": "Restore failed",
-          "destination_created": "NAS destination added",
-          "destination_changed": "NAS destination changed",
-          "destination_deleted": "NAS destination deleted",
-          "destination_tested": "NAS connection tested"
+          "destination_created": "Backup destination added",
+          "destination_changed": "Backup destination changed",
+          "destination_deleted": "Backup destination deleted",
+          "destination_tested": "Destination connection tested"
         },
         "update": {
           "requested": "Update requested",
@@ -270,7 +270,10 @@
       "smb_domain": "Only letters, digits and . _ -",
       "smb_username": "Only letters, digits and . _ @ -",
       "smb_password": "Enter the password (at most 256 characters, on one line).",
-      "smb_password_again": "You changed server, share or user: enter the password again."
+      "smb_password_again": "You changed server, share or user: enter the password again.",
+      "cloud_config": "Invalid configuration: paste one section, from [name] down.",
+      "cloud_backend": "Only Google Drive, OneDrive, Dropbox and S3 (such as Cloudflare R2) are accepted.",
+      "cloud_path": "Folder: letters, numbers, spaces and . _ -"
     },
     "backup": {
       "title": "Backups",
@@ -332,7 +335,7 @@
       "restoreUnknown": "The outcome of the restore is unknown. Sign in again and check the activity log.",
       "errors": {
         "busy": "another backup or restore is running",
-        "tool_missing": "a program is missing on the server (pg_dump, psql, age or tar)",
+        "tool_missing": "a program is missing on the server (pg_dump, psql, age, tar, smbclient or rclone)",
         "database": "database error",
         "encrypt": "encryption failed or a different key",
         "archive": "archive not created",
@@ -346,26 +349,30 @@
         "interrupted": "interrupted (server restart)",
         "timeout": "timed out",
         "unknown": "unknown error",
-        "network": "the NAS does not answer (network, or the NAS is off)",
+        "network": "the destination does not answer (no network, NAS off or service unreachable)",
         "smb_auth": "NAS user or password not accepted",
         "smb_share": "the shared folder does not exist on the NAS",
-        "smb_path": "the path does not exist on the NAS"
+        "smb_path": "the path does not exist on the NAS",
+        "cloud_config": "the rclone configuration is not accepted: paste it again",
+        "cloud_auth": "the service refused access: run rclone config again and paste the configuration",
+        "cloud_path": "the bucket or folder does not exist, or permission is missing",
+        "cloud_quota": "the cloud storage is full"
       },
       "doneCopyFailed": "Backup completed, but the copy to {{names}} failed.",
-      "copiesLabel": "Copies on the NAS",
-      "onlyNas": "Only on the NAS",
+      "copiesLabel": "Copies off the server",
+      "onlyNas": "Only in the copies",
       "copy": {
         "success": "Copied to {{name}}",
         "running": "Copying to {{name}}…"
       },
       "copyFailed": "Copy to {{name}} failed: {{reason}}",
       "nas": {
-        "listLabel": "Configured NAS",
-        "title": "Copies on the NAS",
-        "intro": "Every backup is also copied to each active NAS (SMB shared folder) and read back, so a copy stays off this server.",
-        "empty": "No NAS configured: backups stay only in the server folder.",
-        "add": "Add a NAS",
-        "addTitle": "New NAS",
+        "listLabel": "Configured destinations",
+        "title": "Copies off the server",
+        "intro": "Every backup is also copied to each active destination, a NAS or a cloud service, and checked, so a copy stays off this server.",
+        "empty": "No destinations: backups stay only in the folder on the server.",
+        "add": "Add a destination",
+        "addTitle": "New destination",
         "editTitle": "Edit the NAS",
         "formIntro": "The password is stored encrypted and never shown.",
         "edit": "Edit",
@@ -373,7 +380,7 @@
         "delete": "Delete",
         "deleteLabel": "Delete {{name}}",
         "deleteTitle": "Delete {{name}}?",
-        "deleteText": "Next backups will no longer be copied here. Copies already on the NAS stay where they are.",
+        "deleteText": "New backups will no longer be copied here. The copies already made stay where they are.",
         "deleted": "Destination deleted.",
         "saved": "Destination saved.",
         "disabled": "Disabled",
@@ -400,6 +407,31 @@
           "domain": "Optional, usually empty.",
           "passwordKeep": "Leave empty to keep the stored one."
         }
+      },
+      "cloud": {
+        "kindLabel": "Destination type",
+        "kind": {
+          "smb": "NAS",
+          "cloud": "Cloud"
+        },
+        "editTitle": "Edit cloud destination",
+        "formIntro": "The configuration is stored encrypted and never shown.",
+        "configLabel": "rclone configuration",
+        "configHelp": "On your computer run <code>rclone config</code>, then paste here the section printed by <code>rclone config show</code>.",
+        "configSaved": "Saved: leave empty to keep it",
+        "guide": "Guide",
+        "newTab": "(opens in a new tab)",
+        "detected": "Service: {{service}}",
+        "service": {
+          "drive": "Google Drive",
+          "onedrive": "OneDrive",
+          "dropbox": "Dropbox",
+          "r2": "Cloudflare R2"
+        },
+        "pathLabel": "Folder",
+        "pathHint": "For example spuntino-backup.",
+        "pathHintS3": "Bucket and folder, for example spuntino/server.",
+        "testOk": "Connection works: the service accepts and deletes a test file."
       }
     },
     "updates": {

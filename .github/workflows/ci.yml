@@ -51,11 +51,24 @@ jobs:
       # file must cope.
       SMB_TEST_HOST: 127.0.0.1
       SMB_TEST_PASSWORD: 'nas ci%only=#;"q'
+      # Fake S3 (started by the test-env action) for the cloud destinations.
+      CLOUD_TEST_ENDPOINT: http://127.0.0.1:9010
+      CLOUD_TEST_SECRET_KEY: spuntino-ci-only
+      # What the e2e test pastes into the cloud destination form.
+      CLOUD_TEST_PATH: spuntino-test/e2e
+      CLOUD_TEST_CONFIG: |
+        [spuntino]
+        type = s3
+        provider = Minio
+        access_key_id = spuntino
+        secret_access_key = spuntino-ci-only
+        endpoint = http://127.0.0.1:9010
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/test-env
         with:
           smb-password: ${{ env.SMB_TEST_PASSWORD }}
+          cloud-secret-key: ${{ env.CLOUD_TEST_SECRET_KEY }}
       - run: pnpm test:coverage
       # Coverage report to Codecov (CODECOV_TOKEN secret). Informational: never fails the build, also without the
       # token (pull requests from forks).
@@ -82,6 +95,7 @@ jobs:
       - uses: ./.github/actions/test-env
         with:
           smb-password: ${{ env.SMB_TEST_PASSWORD }}
+          cloud-secret-key: ${{ env.CLOUD_TEST_SECRET_KEY }}
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e --project ${{ matrix.project }}
@@ -98,6 +112,7 @@ jobs:
     timeout-minutes: 30
     env:
       SMB_TEST_PASSWORD: 'nas ci%only=#;"q'
+      CLOUD_TEST_SECRET_KEY: spuntino-ci-only
     steps:
       - uses: actions/checkout@v5
       - name: Shellcheck
@@ -117,6 +132,18 @@ jobs:
             --entrypoint /bin/sh \
             ghcr.io/servercontainers/samba@sha256:3326cc85890a3bd02c033618f2b270e3641f20ca57322576564827423d4c45d3 \
             -c 'mkdir -p /shares/backups && chown 1000:1000 /shares/backups && exec /container/scripts/entrypoint.sh runsvdir -P /container/config/runit'
+      - name: Fake S3 (MinIO)
+        run: |
+          docker run -d --name minio -p 127.0.0.1:9010:9000 \
+            -e MINIO_ROOT_USER=spuntino -e "MINIO_ROOT_PASSWORD=$CLOUD_TEST_SECRET_KEY" \
+            -e MINIO_DEFAULT_BUCKETS=spuntino-test \
+            bitnamilegacy/minio:2025.7.23-debian-12-r5
+          for i in $(seq 1 30); do
+            docker exec minio mc ls local/spuntino-test && exit 0
+            sleep 2
+          done
+          docker logs minio
+          exit 1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: bash deploy/package-release.sh

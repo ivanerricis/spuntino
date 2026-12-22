@@ -68,7 +68,7 @@ describe.skipIf(!url)('database (PostgreSQL)', () => {
     expect(subs).toHaveLength(15);
     expect(subs.every((s) => s.nameKey?.startsWith('categories.'))).toBe(true);
     const [b] = await db.execute(sql`select keep_last from backup_settings`);
-    expect(b).toMatchObject({ keep_last: 14 });
+    expect(b).toMatchObject({ keep_last: 7 });
     const [a] = await db.execute(sql`select map_tile_url from app_settings`);
     expect(String(a!.map_tile_url)).toContain('{z}/{x}/{y}');
   });
