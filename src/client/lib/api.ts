@@ -14,6 +14,8 @@ export class ApiRequestError extends Error {
     public readonly fields: Record<string, string> = {},
     /** Seconds to wait (429). */
     public readonly retryAfter?: number,
+    /** Technical reason, when the server gives one (e.g. the SMTP error of a test email). */
+    public readonly detail?: string,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -28,6 +30,7 @@ export async function errorFrom(res: Response): Promise<ApiRequestError> {
   } catch {
     /* not JSON */
   }
+  const detail = (body.error as { detail?: unknown } | undefined)?.detail ?? (body as { detail?: unknown }).detail;
   const retryHeader = Number(res.headers.get('Retry-After'));
   return new ApiRequestError(
     res.status,
@@ -36,6 +39,7 @@ export async function errorFrom(res: Response): Promise<ApiRequestError> {
     body.error?.requestId ?? res.headers.get(REQUEST_ID_HEADER) ?? undefined,
     body.error?.fields ?? {},
     body.error?.retryAfter ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
+    typeof detail === 'string' ? detail : undefined,
   );
 }
 

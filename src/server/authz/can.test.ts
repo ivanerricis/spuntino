@@ -39,6 +39,7 @@ const rows: Row[] = [
   ['user.reset_2fa', 'none', false, true],
   ['audit.read', 'none', false, true],
   ['maps.configure', 'none', false, true],
+  ['email.configure', 'none', false, true],
   ['backup.manage', 'none', false, true],
   ['backup.download', 'none', false, true],
   ['backup.restore', 'none', false, true],

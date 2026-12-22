@@ -18,9 +18,25 @@ export const E2E_PORT = 4174;
 export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 export const E2E_USER = 'e2e.user';
 export const E2E_PASSWORD = 'pizza margherita sul lungomare';
+export const E2E_EMAIL = `${E2E_USER}@example.test`;
 export const STORAGE_STATE = 'tests/e2e/.auth/user.json';
 export const E2E_ADMIN = 'e2e.admin';
 export const E2E_ADMIN_PASSWORD = 'gelato al pistacchio in piazza';
 export const ADMIN_STORAGE_STATE = 'tests/e2e/.auth/admin.json';
+export const E2E_ADMIN_EMAIL = `${E2E_ADMIN}@example.test`;
+/**
+ * Accounts without an email address, stopped at the add_email step (not signed in by global-setup).
+ * One per Playwright project, because desktop and mobile run in parallel and each uses its account up.
+ */
+export const E2E_NOEMAIL_USERS: Record<string, string> = {
+  'desktop-chromium': 'e2e.noemail.desktop',
+  'mobile-chromium': 'e2e.noemail.mobile',
+};
+export const E2E_NOEMAIL_PASSWORD = 'focaccia calda appena sfornata';
+/** Test mail server (compose.dev.yaml and CI): SMTP on MAILPIT_SMTP_PORT, messages read from MAILPIT_API. */
+export const MAILPIT_HOST = '127.0.0.1';
+export const MAILPIT_SMTP_PORT = 1026;
+export const MAILPIT_API = 'http://127.0.0.1:8026';
+export const E2E_MAIL_FROM = 'noreply@example.test';
 /** One key per run is enough: the e2e server and its data are throwaway. */
 export const E2E_SECRET_KEY = (process.env.E2E_SECRET_KEY ??= randomBytes(32).toString('base64'));

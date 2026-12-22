@@ -22,6 +22,7 @@ import type {
   BackupSettingsRequest,
   RestoreStatus,
 } from '@shared/backup';
+import type { EmailSettingsDto, EmailSettingsRequest, EmailTestRequest, EmailTestResponse } from '@shared/email';
 import type { OvertureRegionsRequest, OvertureStatusDto } from '@shared/overture';
 import type { UpdateOverview, UpdateSettingsRequest } from '@shared/updates';
 import { apiFetch, apiSend, errorFrom } from './api';
@@ -34,6 +35,7 @@ export const adminKeys = {
   places: (id: string) => [...ADMIN_KEY, 'user', id, 'places'] as const,
   audit: (q: Omit<AuditQuery, 'before'>) => [...ADMIN_KEY, 'audit', q] as const,
   maps: [...ADMIN_KEY, 'maps'] as const,
+  email: [...ADMIN_KEY, 'email'] as const,
   overture: [...ADMIN_KEY, 'overture'] as const,
   backups: [...ADMIN_KEY, 'backups'] as const,
   updates: [...ADMIN_KEY, 'updates'] as const,
@@ -63,6 +65,9 @@ export const adminApi = {
   audit: (q: AuditQuery) => apiFetch<AuditPage>(`/api/admin/audit${qs({ ...q })}`),
   maps: () => apiFetch<MapSettingsDto>('/api/admin/settings/maps'),
   saveMaps: (body: MapSettingsRequest) => apiSend<MapSettingsDto>('PUT', '/api/admin/settings/maps', body),
+  email: () => apiFetch<EmailSettingsDto>('/api/admin/settings/email'),
+  saveEmail: (body: EmailSettingsRequest) => apiSend<EmailSettingsDto>('PUT', '/api/admin/settings/email', body),
+  testEmail: (body: EmailTestRequest) => apiSend<EmailTestResponse>('POST', '/api/admin/settings/email/test', body),
   overture: () => apiFetch<OvertureStatusDto>('/api/admin/overture'),
   saveOvertureRegions: (body: OvertureRegionsRequest) =>
     apiSend<OvertureStatusDto>('PUT', '/api/admin/overture/regions', body),

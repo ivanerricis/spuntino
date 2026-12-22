@@ -1,4 +1,8 @@
 import { createAdminRoutes } from './admin/routes';
+import { createEmailAdminRoutes } from './admin/email-routes';
+import { createEmailRoutes } from './auth/email-routes';
+import type { MailTransportFactory } from './email/mailer';
+import { EmailService } from './email/service';
 import { createBackupRoutes, createMaintenanceRoutes, maintenanceGuard } from './backup/routes';
 import { BackupService } from './backup/service';
 import { readFile } from 'node:fs/promises';
@@ -56,6 +60,10 @@ export interface AppDeps {
   updater?: UpdateService;
   /** Extra venues from Overture Maps (shared with its scheduler in main.ts); created from the config when omitted. */
   overture?: OvertureService;
+  /** SMTP transport, injectable for tests (they capture the messages); defaults to nodemailer. */
+  mailTransport?: MailTransportFactory;
+  /** Told about emails sent after the response, so tests can wait for them. */
+  onBackgroundMail?: (task: Promise<void>) => void;
 }
 
 export function createApp({
@@ -70,6 +78,8 @@ export function createApp({
   updates,
   updater: updaterService,
   overture: overtureService,
+  mailTransport,
+  onBackgroundMail,
 }: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -166,7 +176,13 @@ export function createApp({
     };
     api.use(sessionMiddleware(deps));
     api.use(stepGuard);
-    api.route('/auth', createAuthRoutes(deps));
+    const mail = new EmailService({
+      ...deps,
+      ...(mailTransport ? { transport: mailTransport } : {}),
+      ...(onBackgroundMail ? { onBackground: onBackgroundMail } : {}),
+    });
+    api.route('/auth', createAuthRoutes(deps, mail));
+    api.route('/auth', createEmailRoutes(deps, mail));
     api.route('/places', createPlaceRoutes(deps));
     api.route('/', createVisitRoutes(deps));
     api.route('/', createPhotoRoutes(deps));
@@ -187,6 +203,7 @@ export function createApp({
       });
     api.route('/admin/updates', createUpdateRoutes(deps, updater));
     if (overture) api.route('/admin/overture', createOvertureRoutes(deps, overture));
+    api.route('/admin/settings/email', createEmailAdminRoutes(deps, mail));
     api.route('/admin', createAdminRoutes(deps, updates));
     api.route(
       '/',

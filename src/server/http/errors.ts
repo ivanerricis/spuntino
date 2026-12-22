@@ -17,6 +17,9 @@ export const AUTH_ERROR_CODES = [
   'auth.2fa_not_pending',
   'auth.cannot_revoke_current',
   'auth.forbidden',
+  'auth.token_invalid',
+  'auth.token_expired',
+  'auth.email_taken',
 ] as const;
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 
@@ -39,7 +42,8 @@ export type HttpErrorCode =
   | 'backup_busy'
   | 'backup_failed'
   | 'update_busy'
-  | 'update_unavailable';
+  | 'update_unavailable'
+  | 'email.send_failed';
 
 const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   'auth.invalid_credentials': 'Credenziali non valide.',
@@ -55,6 +59,9 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   'auth.2fa_not_pending': 'Nessuna configurazione della verifica in due passaggi in corso.',
   'auth.cannot_revoke_current': 'Per chiudere questa sessione usa "Esci".',
   'auth.forbidden': 'Operazione non consentita.',
+  'auth.token_invalid': 'Link non valido o già usato.',
+  'auth.token_expired': 'Il link è scaduto. Richiedine uno nuovo.',
+  'auth.email_taken': 'Questo indirizzo email è già in uso.',
   validation: 'Dati non validi.',
   csrf: 'Richiesta non consentita.',
   unsupported_media_type: 'Formato della richiesta non supportato.',
@@ -73,26 +80,29 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   backup_failed: 'Operazione di backup non riuscita.',
   update_busy: 'È già in corso un aggiornamento.',
   update_unavailable: "L'aggiornamento dal pannello non è installato su questo server.",
+  'email.send_failed': "Invio dell'email non riuscito.",
 };
+
+export interface ErrorExtra {
+  fields?: Record<string, string>;
+  retryAfter?: number;
+  /** Technical reason shown to admins only (the SMTP server's answer); never secrets. */
+  detail?: string;
+}
 
 /** Thrown from handlers and middleware; app.onError turns it into the JSON error envelope. */
 export class ApiException extends Error {
   constructor(
     readonly status: ContentfulStatusCode,
     readonly code: AuthErrorCode | HttpErrorCode,
-    readonly extra: { fields?: Record<string, string>; retryAfter?: number } = {},
+    readonly extra: ErrorExtra = {},
   ) {
     super(code);
     this.name = 'ApiException';
   }
 }
 
-export function apiError(
-  code: string,
-  message: string,
-  requestId?: string,
-  extra: { fields?: Record<string, string>; retryAfter?: number } = {},
-): ApiError {
+export function apiError(code: string, message: string, requestId?: string, extra: ErrorExtra = {}): ApiError {
   return { error: { code, message, ...(requestId ? { requestId } : {}), ...extra } };
 }
 

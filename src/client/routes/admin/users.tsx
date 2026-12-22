@@ -4,7 +4,13 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { USER_STATUSES, createUserRequest, type UserRole, type UserStatus } from '@shared/admin';
+import {
+  USER_STATUSES,
+  createUserRequest,
+  type CreateUserRequest,
+  type UserRole,
+  type UserStatus,
+} from '@shared/admin';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { FormField, issuesToFields } from '@/components/form-field';
 import { LoadingBlock } from '@/components/loading-skeletons';
@@ -171,17 +177,19 @@ function CreateUserDialog({
   const { run, dialogProps } = useReauth();
   const [username, setUsername] = useState('');
   const [role, setRole] = useState<UserRole>('user');
+  const [email, setEmail] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const reset = () => {
     setUsername('');
     setRole('user');
+    setEmail('');
     setErrors({});
     setFormError(null);
   };
   const create = useMutation({
-    mutationFn: (body: { username: string; role: UserRole }) => run(() => adminApi.create(body)),
+    mutationFn: (body: CreateUserRequest) => run(() => adminApi.create(body)),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: ADMIN_KEY });
       toast.success(t('admin.users.created'));
@@ -191,6 +199,8 @@ function CreateUserDialog({
     onError: (err) => {
       if (err instanceof ReauthCancelled) return;
       if (err instanceof ApiRequestError && Object.keys(err.fields).length) setErrors(err.fields);
+      else if (err instanceof ApiRequestError && err.code === 'auth.email_taken')
+        setErrors({ email: 'auth.errors.email_taken' });
       else setFormError(errorText(t, err));
     },
   });
@@ -206,7 +216,7 @@ function CreateUserDialog({
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t('admin.users.createTitle')}</DialogTitle>
             <DialogDescription>{t('admin.users.createText')}</DialogDescription>
@@ -217,7 +227,7 @@ function CreateUserDialog({
             onSubmit={(e) => {
               e.preventDefault();
               setFormError(null);
-              const parsed = createUserRequest.safeParse({ username, role });
+              const parsed = createUserRequest.safeParse({ username, role, ...(email.trim() ? { email } : {}) });
               if (!parsed.success) {
                 setErrors(issuesToFields(parsed.error.issues));
                 return;
@@ -241,6 +251,28 @@ function CreateUserDialog({
                   aria-required={ids.required}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-11"
+                />
+              )}
+            </FormField>
+            <FormField
+              id="new-email"
+              label={t('admin.users.emailOptional')}
+              hint={t('admin.users.emailHint')}
+              error={errors.email ? t(errors.email) : null}
+            >
+              {(ids) => (
+                <Input
+                  id={ids.id}
+                  type="email"
+                  inputMode="email"
+                  aria-describedby={ids.describedBy}
+                  aria-invalid={ids.invalid}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   autoComplete="off"
                   autoCapitalize="none"
                   spellCheck={false}

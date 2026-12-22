@@ -25,6 +25,10 @@ export const REDACT_PATHS = [
   '*.secret',
   'smbPassword',
   '*.smbPassword',
+  // SMTP credentials (nodemailer calls the password `pass`).
+  'pass',
+  '*.pass',
+  '*.auth.pass',
   'req.headers.cookie',
   'req.headers.authorization',
   'res.headers["set-cookie"]',

@@ -8,6 +8,7 @@ import { profileRequest, type ProfileDto } from '@shared/profile';
 import { AccountSection } from '@/components/account-section';
 import { Avatar } from '@/components/avatar';
 import { AvatarPicker } from '@/components/avatar-picker';
+import { EmailSection } from '@/components/email-section';
 import { FormField, issuesToFields } from '@/components/form-field';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -93,7 +94,8 @@ export function ProfilePage() {
           <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
             <ProfileForm profile={profile.data} />
           </div>
-          <div className="lg:col-start-1">
+          <div className="space-y-4 lg:col-start-1">
+            <EmailSection />
             <AccountSection username={profile.data.username} />
           </div>
         </div>

@@ -33,6 +33,10 @@ const ADMIN: Me = {
   step: 'done',
   displayName: null,
   avatar: { kind: 'initials', illustration: null, photoUrl: null },
+  email: 'mario@example.com',
+  emailVerified: true,
+  pendingEmail: null,
+  emailEnabled: true,
 };
 
 const overview = (over: Partial<UpdateOverview> = {}): UpdateOverview => ({

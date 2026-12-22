@@ -7,7 +7,11 @@
     "backup_busy": "A backup or restore is already running.",
     "backup_failed": "Backup operation failed.",
     "update_busy": "An update is already running.",
-    "update_unavailable": "The update from the admin panel is not installed on this server."
+    "update_unavailable": "The update from the admin panel is not installed on this server.",
+    "email": {
+      "send_failed": "Sending failed. Check the email settings.",
+      "not_configured": "Email sending is not configured."
+    }
   },
   "admin": {
     "group": "Administration",
@@ -27,7 +31,9 @@
       "backup": "Backups",
       "backupHint": "Encrypted copies, schedule and restore",
       "updates": "Updates",
-      "updatesHint": "Version, update and schedule"
+      "updatesHint": "Version, update and schedule",
+      "email": "Email",
+      "emailHint": "Mail server (SMTP) and test email"
     },
     "summary": {
       "title": "Overview",
@@ -122,7 +128,11 @@
       "noPlaces": "No saved places.",
       "photos_one": "{{count}} photo",
       "photos_other": "{{count}} photos",
-      "filterStatus": "Status"
+      "filterStatus": "Status",
+      "emailOptional": "Email (optional)",
+      "emailHint": "If left empty, the app asks for it at first sign-in.",
+      "email": "Email: {{email}}",
+      "noEmail": "No email"
     },
     "audit": {
       "title": "Activity log",
@@ -140,7 +150,8 @@
         "places": "Views",
         "backup": "Backups",
         "update": "Updates",
-        "overture": "More places"
+        "overture": "More places",
+        "email": "Email"
       },
       "result": {
         "ok": "Succeeded",
@@ -164,7 +175,11 @@
           "password_changed": "Password changed",
           "password_reset": "Password reset",
           "reauth": "Identity confirmed",
-          "sessions_revoked": "Devices signed out"
+          "sessions_revoked": "Devices signed out",
+          "email_added": "Email added",
+          "email_verified": "Email confirmed",
+          "password_reset_requested": "Password recovery requested",
+          "password_reset_email": "Password reset by email"
         },
         "user": {
           "create": "User created",
@@ -215,6 +230,10 @@
         "overture": {
           "regions_changed": "Extra places regions changed",
           "refresh_requested": "Extra places update requested"
+        },
+        "email": {
+          "configured": "Email configured",
+          "test_sent": "Test email sent"
         }
       }
     },
@@ -476,6 +495,51 @@
         "IT-55": "Umbria",
         "IT-23": "Aosta Valley",
         "IT-34": "Veneto"
+      }
+    },
+    "email": {
+      "title": "Email",
+      "intro": "The mail server (SMTP) Spuntino uses to send confirmation and password recovery links.",
+      "enabled": "Email sending on",
+      "enabledHint": "When off, no confirmation links and no password recovery.",
+      "host": "Server",
+      "port": "Port",
+      "security": "Security",
+      "securityOptions": {
+        "starttls": "STARTTLS",
+        "tls": "TLS",
+        "none": "None"
+      },
+      "securityHints": {
+        "starttls": "The connection starts in clear, then is encrypted. Usually port 587.",
+        "tls": "Encrypted from the start. Usually port 465.",
+        "none": "No encryption: only for a server on your own network."
+      },
+      "username": "User",
+      "password": "Password",
+      "passwordSaved": "Saved: leave empty to keep it",
+      "removePassword": "Remove password",
+      "keepPassword": "Keep the password",
+      "passwordRemoved": "The password will be removed on save.",
+      "fromAddress": "Sender address",
+      "fromAddressHint": "It must be an address your server lets you use.",
+      "fromName": "Sender name",
+      "saved": "Email settings saved",
+      "testTitle": "Test email",
+      "testIntro": "Send a message with the saved settings.",
+      "testNeedsSave": "Save your changes to try them.",
+      "testNeedsConfig": "Turn sending on and save to send a test.",
+      "testTo": "Send to",
+      "testSend": "Send test email",
+      "testSending": "Sending…",
+      "testOk": "Test email sent to {{email}}. Check the spam folder too.",
+      "errors": {
+        "host_required": "Enter the server name.",
+        "host_invalid": "Invalid server name.",
+        "port_invalid": "The port goes from 1 to 65535.",
+        "username_invalid": "At most 254 characters.",
+        "password_invalid": "At most 512 characters.",
+        "from_name_invalid": "At most 80 characters."
       }
     }
   },

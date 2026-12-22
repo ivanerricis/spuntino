@@ -71,6 +71,13 @@
       "when": 1797930768401,
       "tag": "0009_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797941719128,
+      "tag": "0010_email",
+      "breakpoints": true
     }
   ]
 }

@@ -35,7 +35,9 @@ pnpm dev               # server su 127.0.0.1:3000 (applica le migrazioni), clien
 pnpm cli admin create <utente>   # primo admin: stampa una password temporanea, una sola volta
 ```
 
-Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea e attiva la verifica in due passaggi (obbligatoria per gli admin). Se resta chiuso fuori: `pnpm cli admin reset-password <utente>`.
+Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea, aggiunge la sua email e attiva la verifica in due passaggi (obbligatoria per gli admin). Se resta chiuso fuori: `pnpm cli admin reset-password <utente>`.
+
+Per provare le email c'è Mailpit in `compose.dev.yaml`: SMTP su `127.0.0.1:1026`, posta ricevuta su http://127.0.0.1:8026.
 
 | Comando | Cosa fa |
 |---|---|

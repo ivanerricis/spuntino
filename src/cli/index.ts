@@ -65,7 +65,9 @@ switch (command) {
       const result = sub === 'create' ? await createAdmin(db, arg) : await resetPassword(db, arg);
       printTemporaryPassword(result.username, result.temporaryPassword);
       if (sub === 'create')
-        console.log('Al primo accesso dovrai cambiare la password e attivare la verifica in due passaggi.');
+        console.log(
+          "Al primo accesso dovrai cambiare la password, aggiungere un'email e attivare la verifica in due passaggi.",
+        );
     });
     break;
   case 'sessions':

@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { ApiException } from './errors';
 
 /** Contract schemas carry i18n keys like "places.errors.name_required"; anything else gets a generic key. */
-const I18N_KEY = /^[a-z]+\.errors\.[a-z_]+$/;
+const I18N_KEY = /^[a-z]+(\.[a-z]+)*\.errors\.[a-z0-9_]+$/;
 
 /** Maps a zod issue to an i18n key. */
 function issueKey(issue: z.core.$ZodIssue): string {

@@ -31,6 +31,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
+import type { SmtpSecurity } from '../../shared/email';
 import { uuidv7 } from './ids';
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
@@ -45,6 +46,8 @@ const updatedAt = () =>
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date());
+
+export type EmailTokenKind = 'verify_email' | 'reset_password';
 
 // ─── Enums ──────────────────────────────────────────────────────────────────
 export const userRole = pgEnum('user_role', ['user', 'admin']);
@@ -78,9 +81,14 @@ export const users = pgTable(
   'users',
   {
     id: id(),
-    /** NFKC + lowercase, 3-32 chars [a-z0-9._-]. No e-mail is collected. */
+    /** NFKC + lowercase, 3-32 chars [a-z0-9._-]. */
     username: varchar('username', { length: 32 }).notNull(),
     passwordHash: text('password_hash').notNull(),
+    /** Confirmed address (or saved unverified when SMTP is off). Lowercase; also a login identifier. */
+    email: varchar('email', { length: 254 }),
+    emailVerifiedAt: tz('email_verified_at'),
+    /** New address waiting for its confirmation link: not valid for login nor password reset. */
+    pendingEmail: varchar('pending_email', { length: 254 }),
     role: userRole('role').notNull().default('user'),
     status: userStatus('status').notNull().default('active'),
     /** Temporary password set by an admin: must be changed at next login. */
@@ -110,6 +118,11 @@ export const users = pgTable(
   },
   (t) => [
     uniqueIndex('users_username_uq').on(t.username),
+    uniqueIndex('users_email_uq').on(t.email),
+    check(
+      'users_email_lowercase',
+      sql`${t.email} = lower(${t.email}) AND ${t.pendingEmail} = lower(${t.pendingEmail})`,
+    ),
     check('users_username_format', sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check('users_deletion_consistent', sql`(${t.status} = 'pending_deletion') = (${t.purgeAfter} IS NOT NULL)`),
     check('users_avatar_key', sql`(${t.avatarKind} = 'initials') = (${t.avatarKey} IS NULL)`),
@@ -166,6 +179,52 @@ export const recoveryCodes = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('recovery_codes_user_idx').on(t.userId)],
+);
+
+/** One-time links sent by email. Only the SHA-256 of the token is stored. */
+export const emailTokens = pgTable(
+  'email_tokens',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 20 }).$type<EmailTokenKind>().notNull(),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    /** Address the link was sent to: it stops working when the account's address changes. */
+    email: varchar('email', { length: 254 }).notNull(),
+    expiresAt: tz('expires_at').notNull(),
+    /** Set when the link is used, or superseded by a newer one. */
+    usedAt: tz('used_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('email_tokens_hash_uq').on(t.tokenHash),
+    index('email_tokens_user_kind_idx').on(t.userId, t.kind),
+    check('email_tokens_kind', sql`${t.kind} IN ('verify_email', 'reset_password')`),
+  ],
+);
+
+/** SMTP server, set from the admin panel. Single row (id = 1), created by the first save. */
+export const emailSettings = pgTable(
+  'email_settings',
+  {
+    id: smallint('id').primaryKey().default(1),
+    enabled: boolean('enabled').notNull().default(false),
+    host: varchar('host', { length: 253 }),
+    port: integer('port').notNull().default(587),
+    security: varchar('security', { length: 10 }).$type<SmtpSecurity>().notNull().default('starttls'),
+    username: varchar('username', { length: 254 }),
+    /** AES-256-GCM; never returned to the client (only "set / not set"). */
+    passwordEnc: bytea('password_enc'),
+    fromAddress: varchar('from_address', { length: 254 }),
+    fromName: varchar('from_name', { length: 80 }).notNull().default('Spuntino'),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('email_settings_single_row', sql`${t.id} = 1`),
+    check('email_settings_security', sql`${t.security} IN ('starttls', 'tls', 'none')`),
+  ],
 );
 
 /** Rate limiting for login / 2FA / re-auth (5 failures in 10 minutes → 429). In DB so it survives restarts. */

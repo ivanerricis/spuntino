@@ -2,7 +2,7 @@
 
 **Stato:** approvato il 14/12/2026, Fase 2. Codice in `src/server/db/schema.ts`: i due file vanno tenuti allineati.
 
-PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0009_visits` visite multiple. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
+PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0009_visits` visite multiple, `0010_email` email e reset della password. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
 
 ## Convenzioni
 - **ID:** UUIDv7, generati dall'app. Sono ordinati nel tempo, quindi gli inserimenti restano veloci, e non rivelano quanti record esistono.
@@ -11,7 +11,8 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 - **Segreti, mai in chiaro:**
   - password → hash Argon2id;
   - sessione → SHA-256 del token;
-  - segreto TOTP e password SMB → cifrati AES-256-GCM con la chiave in env (`APP_SECRET_KEY`).
+  - link mandati per email → solo l'hash del token;
+  - segreto TOTP, password SMB e password SMTP → cifrati AES-256-GCM con la chiave in env (`APP_SECRET_KEY`).
 - **Regole nel database:** le regole importanti sono anche vincoli `CHECK`, così valgono qualunque cosa faccia il codice.
 
 ## Tabelle
@@ -19,11 +20,12 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 ### Account e accesso
 | Tabella | Contenuto | Note |
 |---|---|---|
-| `users` | Nome utente, hash della password, ruolo (`user`/`admin`), stato (`active`/`disabled`/`pending_deletion`), cambio password obbligatorio, configurazione 2FA obbligatoria, ultimo promemoria 2FA, richiesta di cancellazione e data di cancellazione definitiva | Nome utente minuscolo, 3-32 caratteri `a-z 0-9 . _ -`. Nessuna email. Dalla migrazione `0003`: nome visualizzato, nome, cognome, città di casa (tutti facoltativi) e avatar (`avatar_kind` iniziali, illustrazione o foto, con `avatar_key` presente solo se non sono le iniziali, garantito da un `CHECK`). Dalla migrazione `0004`: `rating_image_key`, l'immagine scelta per disegnare i voti |
+| `users` | Nome utente, hash della password, ruolo (`user`/`admin`), stato (`active`/`disabled`/`pending_deletion`), cambio password obbligatorio, configurazione 2FA obbligatoria, ultimo promemoria 2FA, richiesta di cancellazione e data di cancellazione definitiva | Nome utente minuscolo, 3-32 caratteri `a-z 0-9 . _ -`. Dalla migrazione `0010`: `email` (unica, in minuscolo), `email_verified_at` (data di conferma) e `pending_email` (nuovo indirizzo in attesa di conferma). Dalla migrazione `0003`: nome visualizzato, nome, cognome, città di casa (tutti facoltativi) e avatar (`avatar_kind` iniziali, illustrazione o foto, con `avatar_key` presente solo se non sono le iniziali, garantito da un `CHECK`). Dalla migrazione `0004`: `rating_image_key`, l'immagine scelta per disegnare i voti |
 | `sessions` | Hash del token, scadenze per inattività e assoluta, 2FA completata, riautenticazione valida fino a, user agent abbreviato, IP troncato | Cancellare un utente cancella le sue sessioni |
 | `totp_credentials` | Segreto TOTP cifrato, data di conferma, ultimo passo usato | L'ultimo passo usato impedisce di riusare lo stesso codice |
 | `recovery_codes` | 10 codici salvati come hash, data d'uso | |
 | `auth_throttle` | Contatori dei tentativi falliti (5 in 10 minuti → 429) | Nel DB, così sopravvivono a un riavvio |
+| `email_tokens` | Utente (`user_id`), tipo (`kind`: `verify_email` o `reset_password`), hash del token (`token_hash`), indirizzo (`email`), scadenza (`expires_at`), uso (`used_at`), creazione (`created_at`) | Dalla migrazione `0010`. Cancellare l'utente cancella i suoi token. Il token in chiaro non si salva |
 
 ### Categorie e luoghi
 | Tabella | Contenuto | Note |
@@ -46,6 +48,7 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 | `backup_destinations` | Cartella locale o share SMB (host, share, percorso, dominio, utente, password cifrata), esito dell'ultimo test | La password non torna mai al browser |
 | `backup_settings` | Riga unica: attivo, giornaliero o settimanale, orario, giorno, ultimi N da tenere (14), destinazioni | Letta dal timer systemd |
 | `backup_runs` | Cronologia: tipo (manuale, pianificato, prima del ripristino, prima dell'aggiornamento), esito, file, dimensione, SHA-256, versioni, errore classificato | |
+| `email_settings` | Riga unica: attivo (`enabled`), server, porta, sicurezza, utente, password cifrata (`password_enc`), indirizzo e nome del mittente (`from_address`, `from_name`), `updated_at` | Dalla migrazione `0010`. La password non torna mai al browser |
 | `app_settings` | Riga unica: server delle tile e del geocoding, controllo aggiornamenti, ultima release vista, modalità manutenzione | Il **dominio non sta qui**: solo in env |
 
 ### Locali in più (Overture)
@@ -59,7 +62,7 @@ Dalla migrazione `0008_overture`.
 ## Cancellazioni
 - **Luogo:** finisce nel **cestino** (`deleted_at`) e si può recuperare per 30 giorni. Poi un job giornaliero lo cancella definitivamente, insieme alle sue visite, foto e scontrini.
 - **Visita:** si cancella subito, con le sue foto e il suo scontrino. Se era l'ultima, il luogo torna "Da visitare" (senza voto, giorno e visite). "Non ci sono ancora stato" cancella tutte le visite del luogo.
-- **Account:** cancellato definitivamente 30 giorni dopo la richiesta. Si cancellano a cascata sessioni, 2FA, preferenze, badge, luoghi, visite, foto, scontrini e sottocategorie personali. L'audit log resta, con l'ID pseudonimo, fino alla scadenza dei 90 giorni.
+- **Account:** cancellato definitivamente 30 giorni dopo la richiesta. Si cancellano a cascata sessioni, token email, 2FA, preferenze, badge, luoghi, visite, foto, scontrini e sottocategorie personali. L'audit log resta, con l'ID pseudonimo, fino alla scadenza dei 90 giorni.
 - **Categoria in uso:** la cancellazione è bloccata dal database (`RESTRICT`).
 
 ## Indici

@@ -73,6 +73,11 @@ function pages(): string[] {
     '/impostazioni/amministrazione/mappe',
     '/impostazioni/amministrazione/backup',
     '/impostazioni/amministrazione/aggiornamenti',
+    '/impostazioni/amministrazione/email',
+    // Public pages opened from emails; without a token the last two show their "link not valid" state.
+    '/password-dimenticata',
+    '/reimposta-password',
+    '/conferma-email',
     '/pagina-che-non-esiste',
   ];
 }

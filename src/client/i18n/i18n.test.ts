@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import adminEn from './locales/admin.en.json';
+import adminIt from './locales/admin.it.json';
 import en from './locales/en.json';
 import it_ from './locales/it.json';
 import placesEn from './locales/places.en.json';
@@ -16,6 +18,7 @@ function keys(obj: object, prefix = ''): string[] {
 describe('i18n', () => {
   it('Italian and English have exactly the same keys', () => {
     expect(keys(en).sort()).toEqual(keys(it_).sort());
+    expect(keys(adminEn).sort()).toEqual(keys(adminIt).sort());
     expect(keys(shellEn).sort()).toEqual(keys(shellIt).sort());
     expect(keys(placesEn).sort()).toEqual(keys(placesIt).sort());
   });

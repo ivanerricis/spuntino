@@ -10,6 +10,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AdminAuditPage } from '@/routes/admin/audit';
 import { AdminBackupPage } from '@/routes/admin/backup';
 import { AdminUpdatesPage } from '@/routes/admin/updates';
+import { AdminEmailPage } from '@/routes/admin/email';
 import { AdminMapsPage } from '@/routes/admin/maps';
 import { AdminSummaryPage } from '@/routes/admin/summary';
 import { AdminUserPage } from '@/routes/admin/user-detail';
@@ -69,6 +70,7 @@ export function App() {
                 <Route path="impostazioni/amministrazione/utenti/:id" element={<AdminUserPage />} />
                 <Route path="impostazioni/amministrazione/registro" element={<AdminAuditPage />} />
                 <Route path="impostazioni/amministrazione/mappe" element={<AdminMapsPage />} />
+                <Route path="impostazioni/amministrazione/email" element={<AdminEmailPage />} />
                 <Route path="impostazioni/amministrazione/backup" element={<AdminBackupPage />} />
                 <Route path="impostazioni/amministrazione/aggiornamenti" element={<AdminUpdatesPage />} />
                 <Route path="*" element={<NotFoundPage />} />

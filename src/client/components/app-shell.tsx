@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
 import { useOnline } from '@/lib/pwa';
 import { cn } from '@/lib/utils';
+import { EmailBanner } from './email-banner';
 import { MainNav } from './main-nav';
 import { OfflineNotice } from './pwa-update';
 
@@ -77,7 +78,10 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
           tabIndex={-1}
           className="flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-10 lg:pb-10"
         >
-          <div className="mx-auto w-full max-w-3xl">{children}</div>
+          <div className="mx-auto w-full max-w-3xl">
+            <EmailBanner />
+            {children}
+          </div>
         </main>
       </div>
 

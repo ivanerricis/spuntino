@@ -11,7 +11,7 @@ test.describe('sign in', () => {
     await page.goto('/impostazioni/sicurezza');
     await expect(page.getByRole('heading', { name: 'Bentornato!' })).toBeVisible();
     await expect(page.getByRole('navigation')).toHaveCount(0);
-    await expect(page.getByLabel('Nome utente')).toHaveAttribute('autocomplete', 'username');
+    await expect(page.getByLabel('Nome utente o email')).toHaveAttribute('autocomplete', 'username');
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('autocomplete', 'current-password');
   });
 
@@ -22,7 +22,7 @@ test.describe('sign in', () => {
     await page.goto('/');
     const button = page.getByRole('button', { name: 'Accedi' });
     const before = await button.boundingBox();
-    await page.getByLabel('Nome utente').fill(E2E_USER);
+    await page.getByLabel('Nome utente o email').fill(E2E_USER);
     await page.getByLabel('Password', { exact: true }).fill('non-e-la-password');
     await button.click();
     await expect(page.getByRole('alert')).toHaveText('Nome utente o password non corretti.');
@@ -31,7 +31,7 @@ test.describe('sign in', () => {
 
   test('signs in, lands where it was going, and signs out', async ({ page }) => {
     await page.goto('/impostazioni');
-    await page.getByLabel('Nome utente').fill(E2E_USER);
+    await page.getByLabel('Nome utente o email').fill(E2E_USER);
     await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
     await page.getByRole('button', { name: 'Accedi' }).click();
     await expect(page.getByRole('heading', { name: 'Impostazioni', level: 1 })).toBeVisible();

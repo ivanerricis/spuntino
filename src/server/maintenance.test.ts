@@ -13,13 +13,13 @@ afterEach(() => {
 
 describe('startMaintenance', () => {
   it('runs after the first delay, then at every interval, until stopped', async () => {
-    const run = vi.fn(async () => ({ sessions: 2, throttle: 0, audit: 1, places: 0, users: 0 }));
+    const run = vi.fn(async () => ({ sessions: 2, throttle: 0, audit: 1, places: 0, users: 0, emailTokens: 0 }));
     const stop = startMaintenance(db, logger, { firstDelayMs: 1000, intervalMs: 5000, run });
     expect(run).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1000);
     expect(run).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledWith(
-      { removed: { sessions: 2, throttle: 0, audit: 1, places: 0, users: 0 } },
+      { removed: { sessions: 2, throttle: 0, audit: 1, places: 0, users: 0, emailTokens: 0 } },
       expect.any(String),
     );
     await vi.advanceTimersByTimeAsync(10_000);
@@ -33,7 +33,7 @@ describe('startMaintenance', () => {
     const run = vi
       .fn()
       .mockRejectedValueOnce(new Error('db down'))
-      .mockResolvedValue({ sessions: 0, throttle: 0, audit: 0, places: 0, users: 0 });
+      .mockResolvedValue({ sessions: 0, throttle: 0, audit: 0, places: 0, users: 0, emailTokens: 0 });
     const stop = startMaintenance(db, logger, { firstDelayMs: 10, intervalMs: 100, run });
     await vi.advanceTimersByTimeAsync(10);
     expect(logger.error).toHaveBeenCalledTimes(1);

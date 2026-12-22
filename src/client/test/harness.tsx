@@ -24,6 +24,10 @@ export const ME: Me = {
   step: 'done',
   displayName: null,
   avatar: { kind: 'initials', illustration: null, photoUrl: null },
+  email: 'mario@example.com',
+  emailVerified: true,
+  pendingEmail: null,
+  emailEnabled: true,
 };
 export const ADMIN: Me = { ...ME, id: 'a1', username: 'anna', role: 'admin' };
 

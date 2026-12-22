@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)('auth: HTTP hardening, cookies, logs, cleanup'
     it('rejects state-changing requests with a missing or foreign Origin', async () => {
       const a = t.agent();
       const u = await createUser(t.db);
-      const body = { username: u.username, password: u.password };
+      const body = { identifier: u.username, password: u.password };
       const missing = await a.send('POST', '/api/auth/login', body, { headers: { Origin: '' } });
       expect([missing.status, missing.body.error?.code]).toEqual([403, 'csrf']);
       for (const origin of ['https://evil.test', 'null', 'http://spuntino.test']) {
@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)('auth: HTTP hardening, cookies, logs, cleanup'
     it('accepts no Origin only with Sec-Fetch-Site: same-origin', async () => {
       const a = t.agent();
       const u = await createUser(t.db);
-      const body = { username: u.username, password: u.password };
+      const body = { identifier: u.username, password: u.password };
       const ok = await a.send('POST', '/api/auth/login', body, {
         headers: { Origin: '', 'Sec-Fetch-Site': 'same-origin' },
       });
@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)('auth: HTTP hardening, cookies, logs, cleanup'
     it('requires application/json for requests with a body (415) and tolerates charset', async () => {
       const a = t.agent();
       const u = await createUser(t.db);
-      const body = JSON.stringify({ username: u.username, password: u.password });
+      const body = JSON.stringify({ identifier: u.username, password: u.password });
       const text = await a.send('POST', '/api/auth/login', undefined, {
         raw: body,
         headers: { 'Content-Type': 'text/plain' },
@@ -80,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)('auth: HTTP hardening, cookies, logs, cleanup'
     });
 
     it('limits request bodies to 64 KB (413)', async () => {
-      const big = await t.agent().post('/api/auth/login', { username: 'x', password: 'p'.repeat(70 * 1024) });
+      const big = await t.agent().post('/api/auth/login', { identifier: 'x', password: 'p'.repeat(70 * 1024) });
       expect([big.status, big.body.error?.code]).toEqual([413, 'payload_too_large']);
     });
   });
@@ -133,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)('auth: HTTP hardening, cookies, logs, cleanup'
         await a.send(
           'POST',
           '/api/auth/login',
-          { username: u.username, password: u.password },
+          { identifier: u.username, password: u.password },
           {
             headers: { 'X-Forwarded-For': '198.51.100.5, 203.0.113.9' },
           },

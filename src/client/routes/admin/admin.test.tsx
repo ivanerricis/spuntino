@@ -32,6 +32,10 @@ const ADMIN: Me = {
   step: 'done',
   displayName: null,
   avatar: { kind: 'initials', illustration: null, photoUrl: null },
+  email: 'mario@example.com',
+  emailVerified: true,
+  pendingEmail: null,
+  emailEnabled: true,
 };
 const now = new Date().toISOString();
 const user = (over: Partial<AdminUserDto> = {}): AdminUserDto => ({
@@ -41,6 +45,8 @@ const user = (over: Partial<AdminUserDto> = {}): AdminUserDto => ({
   status: 'active',
   displayName: 'Giulia',
   has2fa: true,
+  email: 'giulia@example.com',
+  emailVerified: true,
   mustChangePassword: false,
   lastLoginAt: now,
   createdAt: now,

@@ -186,7 +186,7 @@ test.describe('deleting my own account', () => {
     const admin = await browser.newContext({ storageState: ADMIN_STORAGE_STATE });
     const username = uniqueName('e2e.via');
     const created = await admin.request.post('/api/admin/users', {
-      data: { username, role: 'user' },
+      data: { username, role: 'user', email: `${username}@example.test` },
       headers: { Origin: E2E_BASE_URL },
     });
     expect(created.status()).toBe(201);
@@ -195,7 +195,12 @@ test.describe('deleting my own account', () => {
 
     const headers = { Origin: E2E_BASE_URL };
     expect(
-      (await page.request.post('/api/auth/login', { data: { username, password: temporaryPassword }, headers })).ok(),
+      (
+        await page.request.post('/api/auth/login', {
+          data: { identifier: username, password: temporaryPassword },
+          headers,
+        })
+      ).ok(),
     ).toBe(true);
     const changed = await page.request.post('/api/auth/password', {
       data: { currentPassword: temporaryPassword, newPassword: NEW_PASSWORD },
