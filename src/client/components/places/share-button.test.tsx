@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import type { PlaceDto } from '@shared/places';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';
-import { ShareButton, shareText } from './share-button';
+import { ShareButton } from './share-button';
+import { shareText } from './share-text';
 
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: toastError } }));

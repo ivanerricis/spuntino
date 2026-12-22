@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { UPLOAD_ACCEPT } from '@shared/places';
-import { checkImageFile } from '@/components/places/photo-manager';
+import { checkImageFile } from '@/components/places/photo-files';
 import { StarRating } from '@/components/places/star-rating';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';

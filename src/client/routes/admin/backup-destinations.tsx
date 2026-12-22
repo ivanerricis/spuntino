@@ -26,7 +26,8 @@ import {
   type SmbDestinationDto,
 } from '@shared/backup';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
-import { FormField, issuesToFields } from '@/components/form-field';
+import { FormField } from '@/components/form-field';
+import { issuesToFields } from '@/components/form-issues';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

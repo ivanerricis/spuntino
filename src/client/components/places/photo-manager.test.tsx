@@ -5,7 +5,8 @@ import type { PhotoDto } from '@shared/places';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';
 import { ApiRequestError } from '@/lib/api';
-import { checkImageFile, PhotoManager } from './photo-manager';
+import { checkImageFile } from './photo-files';
+import { PhotoManager } from './photo-manager';
 import type * as PlacesModule from '@/lib/places';
 
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));

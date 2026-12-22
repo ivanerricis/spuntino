@@ -20,7 +20,8 @@ import {
   type CategoryDto,
   type CategoryIcon as CategoryIconName,
 } from '@shared/categories';
-import { FormField, issuesToFields } from '@/components/form-field';
+import { FormField } from '@/components/form-field';
+import { issuesToFields } from '@/components/form-issues';
 import { EmptyState } from '@/components/empty-state';
 import { CategoriesArt } from '@/components/illustrations';
 import { PageHeader } from '@/components/page-header';

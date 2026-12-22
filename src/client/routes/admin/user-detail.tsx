@@ -16,7 +16,8 @@ import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { REASON_MAX, reset2faRequest, type AdminUserDto } from '@shared/admin';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
-import { FormField, issuesToFields } from '@/components/form-field';
+import { FormField } from '@/components/form-field';
+import { issuesToFields } from '@/components/form-issues';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { PageHeader } from '@/components/page-header';
 import {

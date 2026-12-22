@@ -20,7 +20,8 @@ import {
   type BackupSettingsDto,
 } from '@shared/backup';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
-import { FormField, issuesToFields } from '@/components/form-field';
+import { FormField } from '@/components/form-field';
+import { issuesToFields } from '@/components/form-issues';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';

@@ -12,7 +12,8 @@ import {
   type VisitDto,
   type VisitInput,
 } from '@shared/visits';
-import { FormField, issuesToFields } from '@/components/form-field';
+import { FormField } from '@/components/form-field';
+import { issuesToFields } from '@/components/form-issues';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,14 +30,12 @@ import { errorText } from '@/lib/auth';
 import { parseAmount } from '@/lib/format';
 import { invalidatePlaces, placesApi, uploadAll, useAddVisit, useUpdateVisit, versioned } from '@/lib/places';
 import { cn } from '@/lib/utils';
-import { checkImageFile, PhotoManager, QueuedPhotoGrid, useQueuedPhotos } from './photo-manager';
+import { checkImageFile } from './photo-files';
+import { PhotoManager, QueuedPhotoGrid } from './photo-manager';
 import { SpentFields } from './spent-fields';
 import { StarRatingInput } from './star-rating';
-
-export function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+import { useQueuedPhotos } from './use-queued-photos';
+import { todayIso } from './visit-date';
 
 const hasDetails = (v: VisitDto | undefined) =>
   Boolean(v && (v.review || v.spent !== null || v.photos.length || v.receipt));

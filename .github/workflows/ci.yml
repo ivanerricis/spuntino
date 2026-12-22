@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -72,7 +72,7 @@ jobs:
       - run: pnpm test:coverage
       # Coverage report to Codecov (CODECOV_TOKEN secret). Informational: never fails the build, also without the
       # token (pull requests from forks).
-      - uses: codecov/codecov-action@v5
+      - uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage/lcov.info
@@ -99,7 +99,7 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e --project ${{ matrix.project }}
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-${{ matrix.project }}
@@ -119,7 +119,7 @@ jobs:
         run: shellcheck -x deploy/*.sh deploy/spuntino-cli tests/deploy/*.sh
       - name: Cloudflare Tunnel (cloudflared finto)
         run: bash tests/deploy/cloudflare-tunnel-test.sh
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -149,7 +149,7 @@ jobs:
       - run: bash deploy/package-release.sh
       - name: Deploy test (install.sh, Caddy, update.sh, rollback.sh)
         run: bash tests/deploy/ci-deploy.sh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-linux-x64
           path: release/
@@ -160,7 +160,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
