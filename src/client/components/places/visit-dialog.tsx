@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { UPLOAD_ACCEPT } from '@shared/places';
+import { UPLOAD_ACCEPT, type PlaceStatus } from '@shared/places';
 import {
   DEFAULT_CURRENCY,
   REVIEW_MAX,
@@ -54,7 +54,7 @@ export function VisitDialog({
   onOpenChange,
   onDone,
 }: {
-  place: { id: string; name: string };
+  place: { id: string; name: string; status?: PlaceStatus };
   /** The visit being edited; none = a new visit. */
   visit?: VisitDto | undefined;
   open: boolean;
