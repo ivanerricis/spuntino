@@ -14,7 +14,8 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { hashPassword } from '../src/server/auth/password';
 import { createDatabase } from '../src/server/db/client';
-import { categories, places, users } from '../src/server/db/schema';
+import { categories, places, placeVisits, users } from '../src/server/db/schema';
+import { uuidv7 } from '../src/server/db/ids';
 import { normalizeForSearch, placeSearchText } from '../src/server/text';
 
 const url = process.env.DATABASE_URL;
@@ -145,6 +146,7 @@ try {
     const total = FAKE_USERS.some((f) => f.username === account.username) ? 14 : 36;
     const home = CITIES.find((c) => c.city === account.homeCity);
     const rows: (typeof places.$inferInsert)[] = [];
+    const visitRows: (typeof placeVisits.$inferInsert)[] = [];
     for (let i = 0; i < total; i++) {
       const category = pick(subcategories);
       const name = pick(NAMES[category.slug] ?? ['Locale senza nome']);
@@ -153,20 +155,28 @@ try {
       const visited = randomInt(10) < 6;
       const review = visited ? pick(REVIEWS) : null;
       const created = daysAgo(randomInt(1, 300));
+      const id = uuidv7();
+      // Ratings in half stars (1-10); one visit per visited place, so the average is the visit's rating.
+      const halves = visited ? pick([4, 5, 6, 7, 7, 8, 8, 9, 10]) : null;
+      const visitedOn = visited ? daysAgo(randomInt(1, 250)).toISOString().slice(0, 10) : null;
+      if (visited) {
+        visitRows.push({ placeId: id, rating: halves!, review, visitedOn, createdAt: created, updatedAt: created });
+      }
       rows.push({
+        id,
         userId: account.id,
         categoryId: category.id,
         name,
         nameNormalized: normalizeForSearch(name),
         status: visited ? 'visited' : 'to_visit',
-        rating: visited ? pick([2, 3, 3, 4, 4, 4, 5, 5]) : null,
-        review,
-        visitedOn: visited ? daysAgo(randomInt(1, 250)).toISOString().slice(0, 10) : null,
+        rating: halves,
+        visitCount: visited ? 1 : 0,
+        visitedOn,
         address: `${pick(where.streets)} ${randomInt(1, 120)}`,
         city: where.city,
         lat: randomInt(5) > 0 ? where.lat + jitter() : null,
         lng: null as number | null,
-        searchText: placeSearchText({ name, city: where.city, review }),
+        searchText: placeSearchText({ name, city: where.city, reviews: [review] }),
         // A few in the trash, recently enough not to be purged yet.
         deletedAt: randomInt(14) === 0 ? daysAgo(randomInt(1, 20)) : null,
         createdAt: created,
@@ -176,6 +186,7 @@ try {
       if (row.lat !== null) row.lng = where.lng + jitter();
     }
     await db.insert(places).values(rows);
+    if (visitRows.length) await db.insert(placeVisits).values(visitRows);
     createdPlaces += rows.length;
     console.log(`${account.username}: ${rows.length} luoghi`);
   }

@@ -23,6 +23,13 @@ export function placePhotoFiles(uploadsDir: string, placeId: string, key: string
   return { full: path.join(dir, `${key}.webp`), thumb: path.join(dir, `${key}.thumb.webp`) };
 }
 
+/** Receipt files live next to the photos of the place, so removePlaceFiles() deletes them too. */
+export function receiptFiles(uploadsDir: string, placeId: string, key: string): PhotoFiles {
+  safe(placeId, key);
+  const dir = path.join(uploadsDir, 'places', placeId);
+  return { full: path.join(dir, `receipt-${key}.webp`), thumb: path.join(dir, `receipt-${key}.thumb.webp`) };
+}
+
 export function avatarFile(uploadsDir: string, userId: string, key: string): string {
   safe(userId, key);
   return path.join(uploadsDir, 'avatars', userId, `${key}.webp`);

@@ -2,7 +2,7 @@
 
 **Stato:** approvato il 14/12/2026, Fase 2. Codice in `src/server/db/schema.ts`: i due file vanno tenuti allineati.
 
-PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni). Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
+PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0009_visits` visite multiple. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
 
 ## Convenzioni
 - **ID:** UUIDv7, generati dall'app. Sono ordinati nel tempo, quindi gli inserimenti restano veloci, e non rivelano quanti record esistono.
@@ -29,8 +29,9 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 | Tabella | Contenuto | Note |
 |---|---|---|
 | `categories` | Macro-categorie e sottocategorie, su 2 livelli | Senza proprietario = comune, gestita dall'admin, con nome tradotto in it/en (le categorie iniziali tramite chiave i18n, quelle create dall'admin con `name_en`, dalla migrazione `0003`). Con proprietario = sottocategoria personale. Non si cancella se è usata da un luogo: si archivia |
-| `places` | Utente, sottocategoria, nome, stato, voto, recensione (massimo 5.000 caratteri), data della visita, indirizzo, città, link mappa, coordinate, testo di ricerca, data di spostamento nel cestino | **Vincoli:** voto 1-5 obbligatorio se "visitato" e vietato se "da visitare"; data della visita solo se visitato; coordinate valide e sempre in coppia |
-| `place_photos` | Foto WebP: nome del file, dimensioni, ordine | Massimo 10 per luogo. Cancellare il luogo cancella le foto |
+| `places` | Utente, sottocategoria, nome, stato, voto medio, numero di visite, data dell'ultima visita, note (massimo 5.000 caratteri), indirizzo, città, link mappa, coordinate, testo di ricerca, data di spostamento nel cestino | Dalla migrazione `0009`: `review` è diventata `notes` (valgono per ogni stato); `rating` è la **media dei voti delle visite**, in mezze stelle (1-10), tenuta dall'app; `visited_on` è il giorno dell'ultima visita; `visit_count` è nuovo. **Vincoli:** voto e numero di visite coerenti con lo stato (nessuna visita se "da visitare", almeno una se "visitato"); coordinate valide e sempre in coppia |
+| `place_visits` | Visite di un luogo: luogo, giorno (facoltativo), voto, recensione, importo speso e valuta, scontrino (chiave del file, larghezza, altezza, dimensione), date di creazione e modifica | Dalla migrazione `0009`. Cancellare il luogo cancella le visite (`CASCADE`). **Vincoli:** voto in mezze stelle da 1 a 10 (0,5-5 stelle); recensione al massimo 5.000 caratteri; importo (`spent_cents`) e valuta (`currency`) insieme o nessuno dei due; valuta ISO 4217, 3 lettere maiuscole; i quattro campi dello scontrino (`receipt_key`, `receipt_width`, `receipt_height`, `receipt_size`) tutti presenti o tutti assenti |
+| `place_photos` | Foto WebP: nome del file, dimensioni, ordine, visita (`visit_id`) | Massimo 10 per luogo (foto del luogo, `visit_id` nullo) e 10 per visita. Dalla migrazione `0009`: `visit_id` è una chiave esterna facoltativa su `place_visits`. Cancellare il luogo o la visita cancella le foto |
 
 ### Preferenze e gioco
 | Tabella | Contenuto |
@@ -56,8 +57,9 @@ Dalla migrazione `0008_overture`.
 | `overture_regions` | Regione, release Overture, numero di locali, data dell'importazione, stato (`pending`/`importing`/`ok`/`failed`), codice dell'errore | Le regioni scelte dall'admin. Questa tabella entra nel backup: dopo un ripristino il server riscarica da sola le regioni scelte |
 
 ## Cancellazioni
-- **Luogo:** finisce nel **cestino** (`deleted_at`) e si può recuperare per 30 giorni. Poi un job giornaliero lo cancella definitivamente, insieme alle sue foto.
-- **Account:** cancellato definitivamente 30 giorni dopo la richiesta. Si cancellano a cascata sessioni, 2FA, preferenze, badge, luoghi, foto e sottocategorie personali. L'audit log resta, con l'ID pseudonimo, fino alla scadenza dei 90 giorni.
+- **Luogo:** finisce nel **cestino** (`deleted_at`) e si può recuperare per 30 giorni. Poi un job giornaliero lo cancella definitivamente, insieme alle sue visite, foto e scontrini.
+- **Visita:** si cancella subito, con le sue foto e il suo scontrino. Se era l'ultima, il luogo torna "Da visitare" (senza voto, giorno e visite). "Non ci sono ancora stato" cancella tutte le visite del luogo.
+- **Account:** cancellato definitivamente 30 giorni dopo la richiesta. Si cancellano a cascata sessioni, 2FA, preferenze, badge, luoghi, visite, foto, scontrini e sottocategorie personali. L'audit log resta, con l'ID pseudonimo, fino alla scadenza dei 90 giorni.
 - **Categoria in uso:** la cancellazione è bloccata dal database (`RESTRICT`).
 
 ## Indici
@@ -73,13 +75,21 @@ Ogni ricerca dell'utente parte dai **suoi** luoghi, quindi gli indici cominciano
 | `audit_log (at)`, `(actor_id, at)`, `(target_type, target_id)` | I filtri dell'audit e la retention |
 | `backup_runs (started_at)`, `(destination_id)` | Cronologia e retention dei backup |
 | `place_photos (place_id)` | Le foto di un luogo |
+| `place_visits (place_id, visited_on desc)` | Le visite di un luogo, dalla più recente |
 | `recovery_codes (user_id)` | Il login con un codice di recupero |
 
 `name_normalized` contiene il nome in minuscolo e senza accenti, così "Caffè" e "caffe" coincidono.
 
-**Ricerca "contiene":** l'indice trigram `places_search_trgm_idx` (GIN, estensione `pg_trgm`) copre `search_text`, cioè nome, città e recensione in minuscolo e senza accenti. "stacch" trova "Pistacchio strepitoso" e "gia" trova "Gelateria Già". L'app aggiorna `search_text` a ogni modifica del luogo. `pg_trgm` è un'estensione "trusted": la crea il proprietario del database, senza superuser.
+**Ricerca "contiene":** l'indice trigram `places_search_trgm_idx` (GIN, estensione `pg_trgm`) copre `search_text`, cioè nome, città, note e recensione di ogni visita in minuscolo e senza accenti. "stacch" trova "Pistacchio strepitoso" e "gia" trova "Gelateria Già". L'app aggiorna `search_text` a ogni modifica del luogo e a ogni aggiunta, modifica o cancellazione di una visita. `pg_trgm` è un'estensione "trusted": la crea il proprietario del database, senza superuser.
 
 | Indice | Velocizza |
 |---|---|
-| `places_search_trgm_idx` | La ricerca "contiene" su nome, città e recensione |
+| `places_search_trgm_idx` | La ricerca "contiene" su nome, città, note e recensioni delle visite |
 | `places (user_id, deleted_at)`, solo sulle righe nel cestino | La pagina del cestino e la cancellazione dopo 30 giorni |
+
+## Visite multiple (migrazione `0009_visits`)
+- **Voti:** nel database sono mezze stelle da 1 a 10; l'API e l'interfaccia usano da 0,5 a 5 stelle.
+- **Media del luogo:** `places.rating` è la media dei voti delle visite, arrotondata alla mezza stella (7,5 mezze stelle sale a 8). L'app la ricalcola a ogni aggiunta, modifica o cancellazione di una visita, insieme a `visit_count` e a `visited_on` (il giorno dell'ultima visita).
+- **Spese:** importo in centesimi e valuta per ogni visita. La media si fa per valuta, mai tra valute diverse.
+- **Foto:** `place_photos.visit_id` nullo = foto del luogo (per esempio aggiunte quando era ancora da visitare); altrimenti la foto è della visita.
+- **Conversione dei dati esistenti:** la migrazione fa tutto da sola. Ogni luogo visitato diventa un luogo con **una visita**: voto per 2, recensione, giorno e tutte le sue foto passano alla visita. I luoghi ancora da visitare tengono la vecchia recensione come note.

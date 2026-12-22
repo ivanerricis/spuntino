@@ -17,6 +17,7 @@ import {
   categories,
   overturePlaces,
   overtureRegions,
+  placeVisits,
   places,
   sessions,
   users,
@@ -82,12 +83,29 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     const owner = await createAdmin(database.db, 'anna');
     const [owner_] = await database.db.select().from(users).where(eq(users.username, owner.username));
     const [category] = await database.db.select({ id: categories.id }).from(categories).limit(1);
-    await database.db.insert(places).values({
-      userId: owner_!.id,
-      categoryId: category!.id,
-      name: 'Pizzeria da Gino',
-      nameNormalized: 'pizzeria da gino',
-      searchText: 'pizzeria da gino',
+    const [gino] = await database.db
+      .insert(places)
+      .values({
+        userId: owner_!.id,
+        categoryId: category!.id,
+        name: 'Pizzeria da Gino',
+        nameNormalized: 'pizzeria da gino',
+        searchText: 'pizzeria da gino',
+        status: 'visited',
+        rating: 9,
+        visitCount: 1,
+      })
+      .returning({ id: places.id });
+    // A visit with a receipt: the table is dumped with the rest, the receipt file travels with the uploads.
+    await database.db.insert(placeVisits).values({
+      placeId: gino!.id,
+      rating: 9,
+      spentCents: 1850,
+      currency: 'EUR',
+      receiptKey: 'a'.repeat(32),
+      receiptWidth: 800,
+      receiptHeight: 1200,
+      receiptSize: 12345,
     });
     await writeFile(path.join(uploadsDir, 'places', 'photo.webp'), 'original');
     // Overture venues are left out of the backup; their regions are kept and marked to import again.
@@ -139,6 +157,11 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     expect(await usernames()).toEqual(['anna']);
     const restoredPlaces = await database.db.select({ name: places.name }).from(places);
     expect(restoredPlaces).toEqual([{ name: 'Pizzeria da Gino' }]);
+    expect(
+      await database.db
+        .select({ rating: placeVisits.rating, spent: placeVisits.spentCents, receipt: placeVisits.receiptKey })
+        .from(placeVisits),
+    ).toEqual([{ rating: 9, spent: 1850, receipt: 'a'.repeat(32) }]);
     expect(await readFile(path.join(uploadsDir, 'places', 'photo.webp'), 'utf8')).toBe('original');
     expect(existsSync(path.join(uploadsDir, 'places', 'new.webp'))).toBe(false);
     expect(await database.db.select().from(sessions)).toEqual([]);

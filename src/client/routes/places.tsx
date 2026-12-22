@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { PlaceCard } from '@/components/places/place-card';
+import { TopPlaces } from '@/components/places/top-places';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -33,7 +34,8 @@ import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useCategoryTree } from '@/lib/categories';
-import { listParams, placesApi, PLACES_KEY } from '@/lib/places';
+import { useFormat } from '@/lib/format';
+import { listParams, placesApi, PLACES_KEY, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounced } from '@/lib/use-debounced';
 import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
@@ -81,6 +83,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const [params, setParams] = useSearchParams();
   const { tree, nameOf } = useCategoryTree();
   const prefs = usePreferences();
+  const format = useFormat();
 
   const statusParam = params.get('stato');
   const status: PlaceStatus | undefined =
@@ -96,7 +99,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const categoryId = params.get('categoria') ?? undefined;
   const city = params.get('citta') ?? undefined;
   const minRatingParam = Number(params.get('voto'));
-  const minRating = minRatingParam >= 1 && minRatingParam <= 5 ? minRatingParam : undefined;
+  const minRating =
+    minRatingParam >= 0.5 && minRatingParam <= 5 && Number.isInteger(minRatingParam * 2) ? minRatingParam : undefined;
 
   const [search, setSearch] = useState(params.get('q') ?? '');
   const q = useDebounced(search.trim(), 250);
@@ -149,7 +153,13 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const filtered = Boolean(q || categoryId || city || minRating || (mode === 'all' && status));
   const activeFilters = [categoryId, city, minRating].filter(Boolean).length;
 
+  const minRatingLabel = minRating
+    ? t('places.filters.minRatingValue', { count: minRating, value: format.rating(minRating) })
+    : '';
   const title = mode === 'to_visit' ? t('pages.toVisit.title') : t('pages.places.title');
+  // The favourites row only shows on the plain list: no search, no filter, no tab.
+  const top = useTopPlaces();
+  const showTop = mode === 'all' && !filtered && !list.isPending && Boolean(top.data?.items.length);
 
   return (
     <>
@@ -265,16 +275,18 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             ) : null}
             {minRating ? (
               <FilterChip
-                label={t('places.filters.minRatingValue', { count: minRating })}
+                label={minRatingLabel}
                 onRemove={() => setParam('voto', undefined)}
                 removeLabel={t('places.filters.remove', {
-                  name: t('places.filters.minRatingValue', { count: minRating }),
+                  name: minRatingLabel,
                 })}
               />
             ) : null}
           </ul>
         ) : null}
       </search>
+
+      {showTop && top.data ? <TopPlaces items={top.data.items} categoryOf={(id) => tree.byId.get(id)} /> : null}
 
       {list.isPending ? (
         <LoadingBlock>
@@ -439,6 +451,8 @@ interface FilterValues {
 }
 
 const NONE = '__none';
+/** Minimum rating choices: half stars from 0.5 to 5. */
+const RATING_STEPS = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
 
 function FiltersSheet({
   open,
@@ -458,6 +472,7 @@ function FiltersSheet({
   const { t } = useTranslation();
   const uid = useId();
   const { tree, nameOf } = useCategoryTree();
+  const format = useFormat();
   // Loaded with the page, not when the sheet opens: an answer arriving mid-slide re-rendered the sheet.
   // Changes to places invalidate it (PLACES_KEY), so a long staleTime is safe.
   const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, staleTime: 5 * 60_000 });
@@ -537,25 +552,25 @@ function FiltersSheet({
 
           {showRating ? (
             <div className="space-y-2">
-              <span id={`${uid}-rating`} className="block text-base font-medium">
+              <Label htmlFor={`${uid}-rating`} className="text-base">
                 {t('places.filters.minRating')}
-              </span>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                aria-labelledby={`${uid}-rating`}
+              </Label>
+              <Select
                 value={draft.minRating ? String(draft.minRating) : NONE}
-                onValueChange={(v) => v && setDraft((d) => ({ ...d, minRating: v === NONE ? undefined : Number(v) }))}
+                onValueChange={(v) => setDraft((d) => ({ ...d, minRating: v === NONE ? undefined : Number(v) }))}
               >
-                <ToggleGroupItem value={NONE} className="h-11">
-                  {t('places.filters.anyRating')}
-                </ToggleGroupItem>
-                {[3, 4, 5].map((n) => (
-                  <ToggleGroupItem key={n} value={String(n)} className="h-11">
-                    {t('places.filters.minRatingShort', { count: n })}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+                <SelectTrigger id={`${uid}-rating`} className="h-11 w-full text-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>{t('places.filters.anyRating')}</SelectItem>
+                  {RATING_STEPS.map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {t('places.filters.minRatingShort', { count: n, value: format.rating(n) })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ) : null}
 

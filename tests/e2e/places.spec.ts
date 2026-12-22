@@ -40,6 +40,8 @@ test.describe('places', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('slider').focus();
     await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft'); // half stars: 4.5
+    await expect(dialog.getByRole('slider')).toHaveAttribute('aria-valuenow', '4.5');
     await dialog.getByRole('button', { name: 'Spunta!' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Visitato', { exact: true }).first()).toBeVisible();
@@ -65,6 +67,55 @@ test.describe('places', () => {
     await expect(page.getByText(title).first()).toBeVisible();
   });
 
+  test('visits: tick with details, add a second visit, see the average and the top 3', async ({ page }, info) => {
+    const title = unique('Trattoria Visite', info.project.name);
+    await page.goto('/aggiungi');
+    await page.getByRole('textbox', { name: 'Nome', exact: true }).fill(title);
+    await page.getByRole('combobox', { name: /Categoria/ }).click();
+    await page.getByRole('option', { name: 'Pizzeria' }).click();
+    await page.getByRole('button', { name: 'Salva il luogo' }).click();
+    await expect(page).toHaveURL(/\/luoghi\/[0-9a-f-]+$/);
+
+    // First visit, with details: 3.5 stars (End = 5, then three half steps back), a review and an amount.
+    await page
+      .getByRole('button', { name: /Segna .*visitato/ })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    const slider = dialog.getByRole('slider');
+    await slider.focus();
+    await page.keyboard.press('End');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+    await expect(slider).toHaveAttribute('aria-valuetext', '3,5 stelle');
+    await dialog.getByRole('button', { name: 'Aggiungi dettagli' }).click();
+    await dialog.getByLabel('Recensione').fill('Gnocco fritto croccante');
+    await dialog.getByLabel('Importo speso').fill('23,50');
+    await dialog.getByRole('button', { name: 'Spunta!' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Gnocco fritto croccante')).toBeVisible();
+    await expect(page.getByText(/Spesa media: 23,50/)).toBeVisible();
+    await expect(page.getByText('2 visite')).toHaveCount(0);
+
+    // A second visit from the page of the place: (3.5 + 4) / 2 rounds to 4, the average spend is 26.75.
+    await page.getByRole('button', { name: 'Aggiungi visita' }).click();
+    await slider.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await dialog.getByRole('button', { name: 'Aggiungi dettagli' }).click();
+    await dialog.getByLabel('Importo speso').fill('30');
+    // The place is already visited: the button saves one more visit.
+    await dialog.getByRole('button', { name: 'Salva la visita' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('2 visite').first()).toBeVisible();
+    await expect(page.getByText(/Spesa media: 26,75/)).toBeVisible();
+    await expect(page.getByRole('meter', { name: 'Voto' }).first()).toHaveAttribute('aria-valuetext', '4 stelle');
+    await expect(page.getByRole('region', { name: 'Le tue visite' }).getByRole('heading', { level: 3 })).toHaveCount(2);
+
+    // Visited twice: the place is in "I tuoi top 3" on the home page.
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'I tuoi top 3' })).toBeVisible();
+  });
   test('the add page has no serious accessibility violations', async ({ page }) => {
     const { default: AxeBuilder } = await import('@axe-core/playwright');
     await page.goto('/aggiungi');

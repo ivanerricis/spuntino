@@ -18,7 +18,8 @@
     "rate_limited": "Too many requests in a row: wait a moment and try again.",
     "not_found": "Not found: it may have been deleted.",
     "validation": "Check the highlighted fields.",
-    "csrf": "Invalid request: reload the page and try again."
+    "csrf": "Invalid request: reload the page and try again.",
+    "visit_photos_limit": "You can add up to 10 photos per visit."
   },
   "places": {
     "status": {
@@ -29,12 +30,14 @@
       "recent": "Most recent",
       "name": "Name (A-Z)",
       "rating": "Highest rating",
-      "visited": "Latest visit"
+      "visited": "Latest visit",
+      "visits": "Most visited"
     },
     "rating": {
       "label": "Rating",
       "none": "No rating",
-      "value": "{{value}} out of {{max}} stars"
+      "value_one": "{{value}} star",
+      "value_other": "{{value}} stars"
     },
     "fields": {
       "name": "Name",
@@ -50,7 +53,7 @@
     },
     "list": {
       "search": "Search your places",
-      "searchPlaceholder": "Name, city or review",
+      "searchPlaceholder": "Name, city, notes or reviews",
       "count_one": "{{count}} place",
       "count_other": "{{count}} places",
       "results_one": "{{count}} result",
@@ -74,15 +77,15 @@
       "anyCity": "All cities",
       "anyRating": "Any rating",
       "minRating": "Minimum rating",
-      "minRatingShort_one": "{{count}}+ star",
-      "minRatingShort_other": "{{count}}+ stars",
-      "minRatingValue_one": "At least {{count}} star",
-      "minRatingValue_other": "At least {{count}} stars",
+      "minRatingShort_other": "{{value}}+ stars",
+      "minRatingValue_one": "At least {{value}} star",
+      "minRatingValue_other": "At least {{value}} stars",
       "sort": "Sort by",
       "apply": "Show results",
       "reset": "Clear filters",
       "active": "Active filters",
-      "remove": "Remove the {{name}} filter"
+      "remove": "Remove the {{name}} filter",
+      "minRatingShort_one": "{{value}}+ star"
     },
     "form": {
       "intro": "Name and category are enough: add the rest whenever you like.",
@@ -100,7 +103,9 @@
       "created": "{{name}} added to your places",
       "similarShort": "You already have:",
       "similarMore_one": "and {{count}} more",
-      "similarMore_other": "and {{count}} more"
+      "similarMore_other": "and {{count}} more",
+      "visitsHint": "This edits the place. Visits are managed from the place page.",
+      "visitsLink": "Open the place page"
     },
     "detail": {
       "backToList": "Back to places",
@@ -111,28 +116,38 @@
       "visitedOn": "Visited on {{date}}",
       "backToVisit": "Move back to To visit",
       "backToVisitTitle": "Move back to To visit?",
-      "backToVisitText": "The rating and visit date will be removed. The review stays as a note."
+      "lastVisitedOn": "Last visit on {{date}}",
+      "backToVisitText_one": "Your visit, with its rating, photos and receipt, will be deleted. The place notes stay.",
+      "backToVisitText_other": "All {{count}} visits, with their ratings, photos and receipts, will be deleted. The place notes stay."
     },
     "visit": {
       "action": "Mark {{name}} as visited",
       "title": "How did it go?",
       "description": "Rate {{name}}: you can change it any time.",
       "confirm": "Tick it!",
-      "done": "{{name}} ticked off!"
+      "confirmAgain": "Save the visit",
+      "added": "New visit to {{name}} saved",
+      "done": "{{name}} ticked off!",
+      "editTitle": "Edit the visit",
+      "editDescription": "Change the rating, day or details of the visit to {{name}}.",
+      "updated": "Visit to {{name}} updated"
     },
     "errors": {
       "name_required": "Enter the name of the place.",
       "name_too_long": "The name is too long.",
       "category_required": "Choose a category.",
       "category_invalid": "This category is no longer available.",
-      "rating_required": "Give it 1 to 5 stars.",
+      "rating_required": "Give it 0.5 to 5 stars.",
       "date_invalid": "The date isn't valid.",
       "date_future": "The date can't be in the future.",
       "review_too_long": "The text is too long.",
       "address_too_long": "The address is too long.",
       "city_too_long": "The city name is too long.",
       "map_url_invalid": "Enter a full web link.",
-      "photo_order_invalid": "The photo order isn't valid: reload the page."
+      "photo_order_invalid": "The photo order isn't valid: reload the page.",
+      "currency_invalid": "Choose a valid currency.",
+      "spent_invalid": "Enter a valid amount, for example 12.50.",
+      "notes_too_long": "The notes are too long."
     },
     "share": {
       "action": "Share",
@@ -154,7 +169,7 @@
   },
   "photos": {
     "title": "Photos",
-    "hint": "Up to 10 photos, JPEG, PNG or WebP up to 10 MB. We remove location and camera data.",
+    "hint": "Up to {{max}} photos, JPEG, PNG or WebP up to 10 MB. We remove location and camera data.",
     "add": "Add photos",
     "count": "{{count}} of {{max}}",
     "uploading": "Uploading photo…",
@@ -175,7 +190,8 @@
     "previous": "Previous photo",
     "next": "Next photo",
     "goTo": "Show photo {{n}}",
-    "carousel": "carousel"
+    "carousel": "carousel",
+    "toFirstVisit": "The photos you choose now go to the first visit."
   },
   "map": {
     "find": "Find coordinates",
@@ -458,7 +474,7 @@
   "appearance": {
     "rating": {
       "label": "Rating shape",
-      "intro": "How the 1 to 5 rating of your places is drawn.",
+      "intro": "How the 0.5 to 5 rating of your places is drawn.",
       "shapes": {
         "star": "Stars",
         "heart": "Hearts",
@@ -474,6 +490,37 @@
       "saved": "Rating image saved.",
       "removed": "Image removed: back to stars.",
       "hint": "An icon with a transparent background works best (PNG or WebP): missing points show veiled. Only you can see it."
+    }
+  },
+  "visits": {
+    "title": "Your visits",
+    "add": "Add a visit",
+    "count_one": "{{count}} visit",
+    "count_other": "{{count}} visits",
+    "noDate": "Date not given",
+    "details": "Add details",
+    "spent": "Amount spent",
+    "currency": "Currency",
+    "spentValue": "Spent: {{amount}}",
+    "averageSpent": "Average spend: {{amount}}",
+    "receipt": "Receipt",
+    "receiptHint": "A photo of the receipt, if you want to keep it.",
+    "receiptAdd": "Add the receipt",
+    "receiptChange": "Change the receipt",
+    "receiptRemove": "Remove the receipt",
+    "receiptAlt": "Photo of the receipt",
+    "receiptOpen": "Open the receipt full screen",
+    "receiptTitle": "Receipt from {{name}}",
+    "edit": "Edit the visit",
+    "delete": "Delete the visit",
+    "deleteTitle": "Delete the visit?",
+    "deleteText": "The rating, photos and receipt of this visit will be deleted. This cannot be undone.",
+    "deleteLastText": "This is the only visit: it will be deleted with its rating, photos and receipt and the place goes back to \"to visit\". This cannot be undone.",
+    "deleted": "Visit deleted",
+    "someFailed_one": "{{count}} photo could not be uploaded.",
+    "someFailed_other": "{{count}} photos could not be uploaded.",
+    "top": {
+      "title": "Your top 3"
     }
   }
 }

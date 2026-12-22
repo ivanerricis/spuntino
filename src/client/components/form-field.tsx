@@ -44,7 +44,7 @@ export function FormField({
   const describedBy = [hintId, error ? errId : undefined].filter(Boolean).join(' ') || undefined;
   return (
     <div className={cn('space-y-2', className)}>
-      <Label htmlFor={id} className="text-base">
+      <Label id={`${id}-label`} htmlFor={id} className="text-base">
         {label}
         {required ? (
           <span aria-hidden className="-ml-1 text-primary">

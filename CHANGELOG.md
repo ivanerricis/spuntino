@@ -5,17 +5,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Visite multiple:** un luogo si può visitare più volte. Ogni visita ha un voto da 0,5 a 5 stelle (obbligatorio), il giorno (facoltativo), la recensione e fino a 10 foto. Dal luogo: **Aggiungi visita**, modifica ed elimina. "Com'è andata?" chiede voto e giorno quando spunti un luogo dall'elenco; **Aggiungi dettagli** apre recensione, foto, spesa e scontrino. Il luogo mostra la media dei voti arrotondata alla mezza stella, "N visite", il giorno dell'ultima visita e la spesa media per valuta. Eliminando l'ultima visita il luogo torna "Da visitare"; "Non ci sono ancora stato" elimina tutte le visite, dopo una conferma che dice quante sono.
+- **Mezze stelle:** i voti vanno da 0,5 a 5 e il filtro del voto minimo accetta le mezze stelle.
+- **I tuoi top 3:** in cima a "I tuoi luoghi", senza filtri attivi, i 3 luoghi più visitati (almeno 2 visite), poi per media dei voti e ultima visita. Nuovo ordinamento "Più visitati".
+- **Spesa e scontrino:** per ogni visita si può registrare l'importo speso, in euro di partenza o in qualsiasi valuta ISO 4217 per i viaggi, e una foto dello scontrino. Lo scontrino è privato come le foto: WebP, senza posizione né dati della fotocamera.
+- **Esportazione dei dati:** "I tuoi dati" include le visite.
 - **Locali in più (Overture):** Admin → Mappe → "Locali in più". Aggiunge ai risultati di "Cerca il locale" i locali del dataset di Overture Maps Foundation che OpenStreetMap non ha: solo quelli con fonte Meta e confidenza di almeno 0,7 (in Campania circa 15.700, contro i 9.854 di OpenStreetMap). Un'azione GitHub mensile (`.github/workflows/overture-data.yml`, `pnpm overture:extract`) pubblica una release `overture-<versione>` con un file per regione italiana, `SHA256SUMS`, `manifest.json` e attestazioni di build; non è mai "l'ultima", quindi aggiornamenti e `get.sh` la ignorano. L'admin sceglie le regioni (con riautenticazione), vede stato, numero di locali, data e motivo di un errore, e può usare "Aggiorna ora". Il server controlla una volta al giorno (la prima circa 2 minuti dopo l'avvio) e riscarica da solo le regioni scelte quando c'è una release nuova, verificando lo SHA-256. Se lo scarico fallisce restano i dati di prima.
 - **Ricerca unita:** i risultati di OpenStreetMap vengono prima, poi quelli di Overture che non sono doppioni (nome uguale o simile entro 150 m), al massimo 8. Se Photon o Nominatim non rispondono, quelli di Overture compaiono lo stesso. Sotto l'elenco il credito cita Overture Maps Foundation.
 - **Dati di terzi:** i luoghi di Overture sono con licenza CDLA-Permissive-2.0, con parti Apache-2.0 e CC0. Attribuzione: "© OpenStreetMap contributors, Overture Maps Foundation".
 
 ### Note di migrazione
+- Migrazione `0009_visits`: crea la tabella `place_visits`, rinomina `places.review` in `notes` e aggiunge `places.visit_count` e `place_photos.visit_id`. Converte da sola i dati esistenti: ogni luogo visitato diventa un luogo con una visita (voto per 2, recensione, giorno e tutte le foto); i luoghi da visitare tengono la recensione come note. Si applica da sola all'avvio. Per l'admin non c'è niente da fare.
+- **API:** chi usa le API direttamente deve aggiornarsi. `PATCH /api/places/:id/status` non esiste più: si usano le rotte delle visite (`POST /api/places/:id/visits`, `PUT` e `DELETE /api/visits/:id`, `DELETE /api/places/:id/visits`). Il campo `review` del luogo è `notes` e i voti sono da 0,5 a 5.
 - Migrazione `0008_overture`: aggiunge le tabelle `overture_places` e `overture_regions`. Si applica da sola all'avvio.
 - Non c'è niente da fare finché un admin non sceglie una regione.
 - Il server deve poter uscire in HTTPS verso github.com e i server da cui GitHub distribuisce i file, come per il controllo delle nuove versioni. Con `UPDATE_CHECK_REPO=off` non parte nessuno scarico.
 - I locali di Overture non entrano nei backup: dopo un ripristino il server riscarica da solo le regioni scelte.
 
 ### Modificato
+- **Recensione del luogo → Note:** quella che era la recensione del luogo ora è "Note" (cosa provare, chi te l'ha consigliato) e vale per ogni stato. La recensione è delle singole visite.
+- **Voto del luogo:** è la media dei voti delle visite, arrotondata alla mezza stella.
 - **Foto:** fino a 10 per luogo, prima erano 5.
 - **Attese a tutta pagina:** all'avvio dell'app e durante un aggiornamento c'è il segnaposto di Spuntino che rimbalza,
   al posto della rotellina generica. Compare solo se l'attesa supera 300 ms; con "Riduci animazioni" resta fermo.

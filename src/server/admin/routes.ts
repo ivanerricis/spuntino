@@ -21,6 +21,7 @@ import {
   type MapSettingsDto,
   type TemporaryPasswordResponse,
 } from '@shared/admin';
+import { fromHalves } from '@shared/visits';
 import { audit, type AuditAction } from '../audit/audit';
 import { requestInfo, type AuthDeps } from '../auth/context';
 import { hashPassword } from '../auth/password';
@@ -37,6 +38,7 @@ import {
   backupRuns,
   categories,
   placePhotos,
+  placeVisits,
   places,
   recoveryCodes,
   totpCredentials,
@@ -270,7 +272,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
         categoryKey: categories.nameKey,
         categoryName: categories.name,
         categoryNameEn: categories.nameEn,
-        photos: sql<number>`(SELECT count(*)::int FROM ${placePhotos} ph WHERE ph.place_id = ${places.id})`,
+        photos: sql<number>`(SELECT count(*)::int FROM ${placePhotos} ph WHERE ph.place_id = ${places.id}) + (SELECT count(*)::int FROM ${placeVisits} pv WHERE pv.place_id = ${places.id} AND pv.receipt_key IS NOT NULL)`,
       })
       .from(places)
       .innerJoin(categories, eq(categories.id, places.categoryId))
@@ -283,10 +285,10 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
       categoryName,
       categoryNameEn,
       status: p.status,
-      rating: p.rating,
+      rating: p.rating === null ? null : fromHalves(p.rating),
       city: p.city,
       address: p.address,
-      review: p.review,
+      review: p.notes,
       visitedOn: p.visitedOn,
       photos: Number(photos),
       createdAt: p.createdAt.toISOString(),
@@ -416,6 +418,8 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
       })
       .from(places);
     const [photos] = await db.select({ n: count() }).from(placePhotos);
+    // Receipts are photos too: counted here (their bytes are already inside the uploads folder size).
+    const [receipts] = await db.select({ n: count() }).from(placeVisits).where(isNotNull(placeVisits.receiptKey));
     const [failed] = await db
       .select({ n: count() })
       .from(auditLog)
@@ -458,7 +462,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
         visited: placeCounts?.visited ?? 0,
         trashed: placeCounts?.trashed ?? 0,
       },
-      photos: { count: photos?.n ?? 0, bytes: await folderSize(config.uploadsDir) },
+      photos: { count: (photos?.n ?? 0) + (receipts?.n ?? 0), bytes: await folderSize(config.uploadsDir) },
       failedLogins24h: failed?.n ?? 0,
       auditEntries: entries?.n ?? 0,
       lastBackup:

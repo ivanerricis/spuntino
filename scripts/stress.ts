@@ -22,7 +22,7 @@ import { totpCode } from '../src/server/auth/totp';
 import { createDatabase } from '../src/server/db/client';
 import { uuidv7 } from '../src/server/db/ids';
 import { runMigrations } from '../src/server/db/migrate';
-import { categories, places, totpCredentials, users } from '../src/server/db/schema';
+import { categories, places, placeVisits, totpCredentials, users } from '../src/server/db/schema';
 import { normalizeForSearch, placeSearchText } from '../src/server/text';
 
 const arg = (name: string, fallback: number) => {
@@ -92,6 +92,7 @@ async function prepareDatabase() {
     const count = u === 1 ? HEAVY_PLACES : LIGHT_PLACES;
     for (let start = 0; start < count; start += 500) {
       const rows = [];
+      const visitRows: (typeof placeVisits.$inferInsert)[] = [];
       for (let i = start; i < Math.min(count, start + 500); i++) {
         const name = `${pick(['Da', 'Bar', 'Trattoria', 'Pizzeria', 'Osteria'], i)} ${pick(WORDS, i * 7)} ${i}`;
         const city = pick(CITIES, i * 3);
@@ -99,24 +100,28 @@ async function prepareDatabase() {
         const review = visited
           ? `Ottimo ${pick(WORDS, i)} e ${pick(WORDS, i + 3)}, da tornare. ${'Bla '.repeat(i % 40)}`
           : null;
+        const id = uuidv7();
+        const halves = visited ? (i % 10) + 1 : null;
+        if (visited) visitRows.push({ placeId: id, rating: halves!, review, visitedOn: '2026-06-01' });
         rows.push({
-          id: uuidv7(),
+          id,
           userId: userIds[u]!,
           categoryId: pick(leafs, i),
           name,
           nameNormalized: normalizeForSearch(name),
           status: visited ? ('visited' as const) : ('to_visit' as const),
-          rating: visited ? (i % 5) + 1 : null,
-          review,
+          rating: halves,
+          visitCount: visited ? 1 : 0,
           visitedOn: visited ? '2026-06-01' : null,
           address: `Via ${pick(WORDS, i)} ${i}`,
           city,
           lat: visited ? 40 + (i % 100) / 100 : null,
           lng: visited ? 14 + (i % 100) / 100 : null,
-          searchText: placeSearchText({ name, city, review }),
+          searchText: placeSearchText({ name, city, reviews: [review] }),
         });
       }
       await db.insert(places).values(rows);
+      if (visitRows.length) await db.insert(placeVisits).values(visitRows);
       total += rows.length;
     }
   }
@@ -316,7 +321,7 @@ async function main() {
       [
         'luoghi: spunta (cambio stato)',
         [10],
-        (i) => json(`/api/places/${pick(ids, i)}/status`, { status: 'visited', rating: (i % 5) + 1 }, heavy, 'PATCH'),
+        (i) => json(`/api/places/${pick(ids, i)}/visits`, { rating: ((i % 10) + 1) / 2 }, heavy, 'POST'),
       ],
       ['admin: riepilogo', [5], () => call('/api/admin/summary', { session: admin })],
       ['admin: utenti', [5], () => call('/api/admin/users', { session: admin })],

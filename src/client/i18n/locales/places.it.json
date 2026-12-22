@@ -18,7 +18,8 @@
     "rate_limited": "Troppe richieste ravvicinate: aspetta un attimo e riprova.",
     "not_found": "Non trovato: forse è stato eliminato.",
     "validation": "Controlla i campi evidenziati.",
-    "csrf": "Richiesta non valida: ricarica la pagina e riprova."
+    "csrf": "Richiesta non valida: ricarica la pagina e riprova.",
+    "visit_photos_limit": "Puoi aggiungere al massimo 10 foto per visita."
   },
   "places": {
     "status": {
@@ -29,12 +30,14 @@
       "recent": "Più recenti",
       "name": "Nome (A-Z)",
       "rating": "Voto più alto",
-      "visited": "Visita più recente"
+      "visited": "Visita più recente",
+      "visits": "Più visitati"
     },
     "rating": {
       "label": "Voto",
       "none": "Nessun voto",
-      "value": "{{value}} stelle su {{max}}"
+      "value_one": "{{value}} stella",
+      "value_other": "{{value}} stelle"
     },
     "fields": {
       "name": "Nome",
@@ -50,7 +53,7 @@
     },
     "list": {
       "search": "Cerca nei tuoi luoghi",
-      "searchPlaceholder": "Nome, città o recensione",
+      "searchPlaceholder": "Nome, città, note o recensioni",
       "count_one": "{{count}} luogo",
       "count_other": "{{count}} luoghi",
       "results_one": "{{count}} risultato",
@@ -74,15 +77,15 @@
       "anyCity": "Tutte le città",
       "anyRating": "Qualsiasi voto",
       "minRating": "Voto minimo",
-      "minRatingShort_one": "{{count}}+ stella",
-      "minRatingShort_other": "{{count}}+ stelle",
-      "minRatingValue_one": "Almeno {{count}} stella",
-      "minRatingValue_other": "Almeno {{count}} stelle",
+      "minRatingShort_other": "{{value}}+ stelle",
+      "minRatingValue_one": "Almeno {{value}} stella",
+      "minRatingValue_other": "Almeno {{value}} stelle",
       "sort": "Ordina per",
       "apply": "Mostra i risultati",
       "reset": "Azzera i filtri",
       "active": "Filtri attivi",
-      "remove": "Togli il filtro {{name}}"
+      "remove": "Togli il filtro {{name}}",
+      "minRatingShort_one": "{{value}}+ stella"
     },
     "form": {
       "intro": "Bastano nome e categoria: il resto puoi aggiungerlo quando vuoi.",
@@ -100,7 +103,9 @@
       "created": "{{name}} aggiunto ai tuoi luoghi",
       "similarShort": "Hai già:",
       "similarMore_one": "e {{count}} altro",
-      "similarMore_other": "e altri {{count}}"
+      "similarMore_other": "e altri {{count}}",
+      "visitsHint": "Qui modifichi il luogo. Le visite si gestiscono dalla scheda del luogo.",
+      "visitsLink": "Apri la scheda"
     },
     "detail": {
       "backToList": "Torna ai luoghi",
@@ -111,28 +116,38 @@
       "visitedOn": "Visitato il {{date}}",
       "backToVisit": "Rimetti tra i da visitare",
       "backToVisitTitle": "Rimettere tra i da visitare?",
-      "backToVisitText": "Voto e data della visita verranno tolti. La recensione resta come nota."
+      "lastVisitedOn": "Ultima visita il {{date}}",
+      "backToVisitText_one": "La tua visita, con voto, foto e scontrino, verrà eliminata. Le note del luogo restano.",
+      "backToVisitText_other": "Tutte le {{count}} visite, con voti, foto e scontrini, verranno eliminate. Le note del luogo restano."
     },
     "visit": {
       "action": "Segna {{name}} come visitato",
       "title": "Com'è andata?",
       "description": "Dai un voto a {{name}}: potrai cambiarlo quando vuoi.",
       "confirm": "Spunta!",
-      "done": "{{name}} spuntato!"
+      "confirmAgain": "Salva la visita",
+      "added": "Nuova visita a {{name}} salvata",
+      "done": "{{name}} spuntato!",
+      "editTitle": "Modifica la visita",
+      "editDescription": "Cambia voto, giorno o dettagli della visita a {{name}}.",
+      "updated": "Visita di {{name}} aggiornata"
     },
     "errors": {
       "name_required": "Scrivi il nome del luogo.",
       "name_too_long": "Il nome è troppo lungo.",
       "category_required": "Scegli una categoria.",
       "category_invalid": "Categoria non più disponibile.",
-      "rating_required": "Dai un voto da 1 a 5 stelle.",
+      "rating_required": "Dai un voto da 0,5 a 5 stelle.",
       "date_invalid": "La data non è valida.",
       "date_future": "La data non può essere nel futuro.",
       "review_too_long": "Il testo è troppo lungo.",
       "address_too_long": "L'indirizzo è troppo lungo.",
       "city_too_long": "Il nome della città è troppo lungo.",
       "map_url_invalid": "Inserisci un link web completo.",
-      "photo_order_invalid": "L'ordine delle foto non è valido: ricarica la pagina."
+      "photo_order_invalid": "L'ordine delle foto non è valido: ricarica la pagina.",
+      "currency_invalid": "Scegli una valuta valida.",
+      "spent_invalid": "Scrivi un importo valido, ad esempio 12,50.",
+      "notes_too_long": "Le note sono troppo lunghe."
     },
     "share": {
       "action": "Condividi",
@@ -154,7 +169,7 @@
   },
   "photos": {
     "title": "Foto",
-    "hint": "Fino a 10 foto, JPEG, PNG o WebP fino a 10 MB. Togliamo posizione e dati della fotocamera.",
+    "hint": "Fino a {{max}} foto, JPEG, PNG o WebP fino a 10 MB. Togliamo posizione e dati della fotocamera.",
     "add": "Aggiungi foto",
     "count": "{{count}} di {{max}}",
     "uploading": "Caricamento della foto…",
@@ -175,7 +190,8 @@
     "previous": "Foto precedente",
     "next": "Foto successiva",
     "goTo": "Mostra la foto {{n}}",
-    "carousel": "carosello"
+    "carousel": "carosello",
+    "toFirstVisit": "Le foto che scegli ora vanno alla prima visita."
   },
   "map": {
     "find": "Trova coordinate",
@@ -458,7 +474,7 @@
   "appearance": {
     "rating": {
       "label": "Forma del voto",
-      "intro": "Come disegnare il voto da 1 a 5 nei tuoi luoghi.",
+      "intro": "Come disegnare il voto da 0,5 a 5 nei tuoi luoghi.",
       "shapes": {
         "star": "Stelle",
         "heart": "Cuori",
@@ -474,6 +490,37 @@
       "saved": "Immagine del voto salvata.",
       "removed": "Immagine rimossa: si torna alle stelle.",
       "hint": "Va bene un'icona con lo sfondo trasparente (PNG o WebP): i voti mancanti si vedono velati. La vedi solo tu."
+    }
+  },
+  "visits": {
+    "title": "Le tue visite",
+    "add": "Aggiungi visita",
+    "count_one": "{{count}} visita",
+    "count_other": "{{count}} visite",
+    "noDate": "Data non indicata",
+    "details": "Aggiungi dettagli",
+    "spent": "Importo speso",
+    "currency": "Valuta",
+    "spentValue": "Speso: {{amount}}",
+    "averageSpent": "Spesa media: {{amount}}",
+    "receipt": "Scontrino",
+    "receiptHint": "Una foto dello scontrino, se vuoi conservarla.",
+    "receiptAdd": "Aggiungi lo scontrino",
+    "receiptChange": "Cambia lo scontrino",
+    "receiptRemove": "Togli lo scontrino",
+    "receiptAlt": "Foto dello scontrino",
+    "receiptOpen": "Apri lo scontrino a schermo intero",
+    "receiptTitle": "Scontrino di {{name}}",
+    "edit": "Modifica la visita",
+    "delete": "Elimina la visita",
+    "deleteTitle": "Eliminare la visita?",
+    "deleteText": "Voto, foto e scontrino di questa visita verranno eliminati. Non si può annullare.",
+    "deleteLastText": "È l'unica visita: verrà eliminata con voto, foto e scontrino e il luogo tornerà tra i da visitare. Non si può annullare.",
+    "deleted": "Visita eliminata",
+    "someFailed_one": "{{count}} foto non è stata caricata.",
+    "someFailed_other": "{{count}} foto non sono state caricate.",
+    "top": {
+      "title": "I tuoi top 3"
     }
   }
 }

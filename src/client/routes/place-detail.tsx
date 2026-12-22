@@ -4,9 +4,11 @@ import {
   ArrowSquareOut,
   CalendarCheck,
   CheckCircle,
+  Coins,
   MapPin,
   MapTrifold,
   PencilSimple,
+  Plus,
   Trash,
 } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +20,7 @@ import { CategoryIcon } from '@/components/places/category-icon';
 import { ShareButton } from '@/components/places/share-button';
 import { StarRating } from '@/components/places/star-rating';
 import { PhotoCarousel } from '@/components/places/photo-carousel';
+import { VisitCard } from '@/components/places/visit-card';
 import { VisitDialog } from '@/components/places/visit-dialog';
 import {
   AlertDialog,
@@ -32,16 +35,19 @@ import {
 import { Button } from '@/components/ui/button';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { VisitDto } from '@shared/visits';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
-import { invalidatePlaces, mapsUrl, placesApi, usePlace, useSetStatus } from '@/lib/places';
+import { useFormat } from '@/lib/format';
+import { invalidatePlaces, mapsUrl, placesApi, useClearVisits, useDeleteVisit, usePlace } from '@/lib/places';
 import { usePreferences } from '@/lib/preferences';
 import { useMapConfig } from '@/lib/profile';
 
 const PlaceMap = lazy(() => import('@/components/places/place-map'));
 
 export function PlaceDetailPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const format = useFormat();
   const { id } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -49,8 +55,11 @@ export function PlaceDetailPage() {
   const { tree, nameOf } = useCategoryTree();
   const mapConfig = useMapConfig();
   const { maps } = usePreferences();
-  const setStatus = useSetStatus();
-  const [visitOpen, setVisitOpen] = useState(false);
+  const clearVisits = useClearVisits();
+  const deleteVisit = useDeleteVisit();
+  // The visit dialog: a new visit (visitId null) or the one being edited.
+  const [dialog, setDialog] = useState<{ visitId: string | null } | null>(null);
+  const [deleting, setDeleting] = useState<VisitDto | null>(null);
   const [confirmUndo, setConfirmUndo] = useState(false);
 
   const remove = useMutation({
@@ -117,7 +126,9 @@ export function PlaceDetailPage() {
   const macro = category?.parentId ? tree.byId.get(category.parentId) : undefined;
   const visited = place.status === 'visited';
   const trashed = place.deletedAt !== null;
-  const dateFmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' });
+  // Every photo of the place: the visits' (newest visit first), then the ones added while it was still to visit.
+  const allPhotos = [...place.visits.flatMap((v) => v.photos), ...place.photos];
+  const editedVisit = dialog?.visitId ? place.visits.find((v) => v.id === dialog.visitId) : undefined;
 
   return (
     <article className="max-w-3xl space-y-5">
@@ -140,7 +151,7 @@ export function PlaceDetailPage() {
         </div>
       ) : null}
 
-      {place.photos.length ? <PhotoCarousel photos={place.photos} placeName={place.name} /> : null}
+      {allPhotos.length ? <PhotoCarousel photos={allPhotos} placeName={place.name} /> : null}
 
       <header className="space-y-2">
         <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -155,7 +166,19 @@ export function PlaceDetailPage() {
                 <CheckCircle aria-hidden weight="fill" className="size-4" />
                 {t('places.status.visited')}
               </span>
-              {place.rating ? <StarRating value={place.rating} size={1.5} /> : null}
+              {place.rating ? (
+                <span className="flex items-center gap-2">
+                  <StarRating value={place.rating} size={1.5} />
+                  <span aria-hidden className="text-lg font-semibold tabular-nums">
+                    {format.rating(place.rating)}
+                  </span>
+                </span>
+              ) : null}
+              {place.visitCount > 1 ? (
+                <span className="rounded-full bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">
+                  {t('visits.count', { count: place.visitCount })}
+                </span>
+              ) : null}
             </>
           ) : (
             <span className="rounded-full bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">
@@ -163,10 +186,20 @@ export function PlaceDetailPage() {
             </span>
           )}
         </div>
-        {visited && place.visitedOn ? (
+        {visited && place.lastVisitedOn ? (
           <p className="flex items-center gap-2 text-muted-foreground">
             <CalendarCheck aria-hidden weight="duotone" className="size-5" />
-            {t('places.detail.visitedOn', { date: dateFmt.format(new Date(`${place.visitedOn}T12:00:00`)) })}
+            {t(place.visitCount > 1 ? 'places.detail.lastVisitedOn' : 'places.detail.visitedOn', {
+              date: format.date(place.lastVisitedOn),
+            })}
+          </p>
+        ) : null}
+        {place.spending.length ? (
+          <p className="flex items-center gap-2 text-muted-foreground">
+            <Coins aria-hidden weight="duotone" className="size-5" />
+            {t('visits.averageSpent', {
+              amount: place.spending.map((s) => format.money(s.average, s.currency)).join(' · '),
+            })}
           </p>
         ) : null}
       </header>
@@ -174,12 +207,18 @@ export function PlaceDetailPage() {
       {!trashed ? (
         <div className="flex flex-wrap gap-2">
           {visited ? (
-            <Button variant="outline" className="h-11" onClick={() => setConfirmUndo(true)}>
-              <ArrowCounterClockwise aria-hidden weight="bold" className="size-5" />
-              {t('places.detail.backToVisit')}
-            </Button>
+            <>
+              <Button className="h-11" onClick={() => setDialog({ visitId: null })}>
+                <Plus aria-hidden weight="bold" className="size-5" />
+                {t('visits.add')}
+              </Button>
+              <Button variant="outline" className="h-11" onClick={() => setConfirmUndo(true)}>
+                <ArrowCounterClockwise aria-hidden weight="bold" className="size-5" />
+                {t('places.detail.backToVisit')}
+              </Button>
+            </>
           ) : (
-            <Button className="h-11" onClick={() => setVisitOpen(true)}>
+            <Button className="h-11" onClick={() => setDialog({ visitId: null })}>
               <CheckCircle aria-hidden weight="bold" className="size-5" />
               {t('places.detail.markVisited')}
             </Button>
@@ -194,10 +233,30 @@ export function PlaceDetailPage() {
         </div>
       ) : null}
 
-      {place.review ? (
+      {place.notes ? (
         <section className="space-y-1">
-          <h2 className="text-lg font-semibold">{visited ? t('places.fields.review') : t('places.fields.notes')}</h2>
-          <p className="text-pretty whitespace-pre-line">{place.review}</p>
+          <h2 className="text-lg font-semibold">{t('places.fields.notes')}</h2>
+          <p className="text-pretty whitespace-pre-line">{place.notes}</p>
+        </section>
+      ) : null}
+
+      {place.visits.length ? (
+        <section aria-labelledby="visits-title" className="space-y-3">
+          <h2 id="visits-title" className="text-lg font-semibold">
+            {t('visits.title')}
+          </h2>
+          <ul className="space-y-3">
+            {place.visits.map((visit) => (
+              <VisitCard
+                key={visit.id}
+                visit={visit}
+                placeName={place.name}
+                readOnly={trashed}
+                onEdit={() => setDialog({ visitId: visit.id })}
+                onDelete={() => setDeleting(visit)}
+              />
+            ))}
+          </ul>
         </section>
       ) : null}
 
@@ -256,23 +315,53 @@ export function PlaceDetailPage() {
         </div>
       ) : null}
 
-      {visitOpen ? <VisitDialog place={place} open={visitOpen} onOpenChange={setVisitOpen} /> : null}
-      <AlertDialog open={confirmUndo} onOpenChange={setConfirmUndo}>
+      {dialog && (dialog.visitId === null || editedVisit) ? (
+        <VisitDialog
+          key={dialog.visitId ?? 'new'}
+          place={place}
+          visit={editedVisit}
+          open
+          onOpenChange={(open) => !open && setDialog(null)}
+        />
+      ) : null}
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('places.detail.backToVisitTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('places.detail.backToVisitText')}</AlertDialogDescription>
+            <AlertDialogTitle>{t('visits.deleteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(place.visitCount === 1 ? 'visits.deleteLastText' : 'visits.deleteText')}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="h-11">{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               className="h-11"
               onClick={() =>
-                setStatus.mutate(
-                  { id: place.id, body: { status: 'to_visit' } },
-                  { onError: (err) => toast.error(errorText(t, err)) },
-                )
+                deleting &&
+                deleteVisit.mutate(deleting.id, {
+                  onSuccess: () => toast.success(t('visits.deleted')),
+                  onError: (err) => toast.error(errorText(t, err)),
+                })
               }
+            >
+              {t('visits.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={confirmUndo} onOpenChange={setConfirmUndo}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('places.detail.backToVisitTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('places.detail.backToVisitText', { count: place.visitCount })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-11">{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-11"
+              onClick={() => clearVisits.mutate(place.id, { onError: (err) => toast.error(errorText(t, err)) })}
             >
               {t('places.detail.backToVisit')}
             </AlertDialogAction>

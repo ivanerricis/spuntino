@@ -228,8 +228,13 @@ export const places = pgTable(
     /** Lowercase, accents stripped: used for the "similar place" warning (duplicates are allowed). */
     nameNormalized: varchar('name_normalized', { length: 120 }).notNull(),
     status: placeStatus('status').notNull().default('to_visit'),
+    /** Average of the visits in half stars (1-10), kept by recomputePlace; null while still to visit. */
     rating: smallint('rating'),
-    review: text('review'),
+    /** Free notes about the place, valid in any status (what to try, who suggested it...). */
+    notes: text('notes'),
+    /** Number of visits; the place is visited iff this is > 0. */
+    visitCount: integer('visit_count').notNull().default(0),
+    /** Day of the most recent visit that has one. */
     visitedOn: date('visited_on', { mode: 'string' }),
     address: varchar('address', { length: 200 }),
     city: varchar('city', { length: 100 }),
@@ -238,7 +243,7 @@ export const places = pgTable(
     lat: doublePrecision('lat'),
     lng: doublePrecision('lng'),
     /**
-     * Name + city + review, lowercase without accents, maintained by the app on every write.
+     * Name + city + notes + visit reviews, lowercase without accents, maintained by the app on every write.
      * Backs the "contains" search through a trigram index (pg_trgm).
      */
     searchText: text('search_text').notNull().default(''),
@@ -248,13 +253,14 @@ export const places = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    // Rating required when visited, forbidden when still to visit.
+    // Rating (average, half stars) required when visited, forbidden when still to visit.
     check(
       'places_rating_by_status',
-      sql`(${t.status} = 'visited' AND ${t.rating} IS NOT NULL AND ${t.rating} BETWEEN 1 AND 5) OR (${t.status} = 'to_visit' AND ${t.rating} IS NULL)`,
+      sql`(${t.status} = 'visited' AND ${t.rating} IS NOT NULL AND ${t.rating} BETWEEN 1 AND 10) OR (${t.status} = 'to_visit' AND ${t.rating} IS NULL)`,
     ),
     check('places_visited_on_only_if_visited', sql`${t.visitedOn} IS NULL OR ${t.status} = 'visited'`),
-    check('places_review_len', sql`char_length(${t.review}) <= 5000`),
+    check('places_notes_len', sql`char_length(${t.notes}) <= 5000`),
+    check('places_visit_count_status', sql`(${t.status} = 'visited') = (${t.visitCount} > 0)`),
     check('places_coords_pair', sql`(${t.lat} IS NULL) = (${t.lng} IS NULL)`),
     check(
       'places_coords_range',
@@ -270,6 +276,43 @@ export const places = pgTable(
   ],
 );
 
+export const placeVisits = pgTable(
+  'place_visits',
+  {
+    id: id(),
+    placeId: uuid('place_id')
+      .notNull()
+      .references(() => places.id, { onDelete: 'cascade' }),
+    visitedOn: date('visited_on', { mode: 'string' }),
+    /** Half stars 1-10 (API 0.5-5). */
+    rating: smallint('rating').notNull(),
+    review: text('review'),
+    /** Amount spent in cents of currency. */
+    spentCents: integer('spent_cents'),
+    currency: varchar('currency', { length: 3 }),
+    /** Receipt photo: file key under UPLOADS_DIR/places/<place>/receipt-<key>(.thumb).webp. */
+    receiptKey: varchar('receipt_key', { length: 80 }),
+    receiptWidth: integer('receipt_width'),
+    receiptHeight: integer('receipt_height'),
+    receiptSize: integer('receipt_size'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('place_visits_rating_range', sql`${t.rating} BETWEEN 1 AND 10`),
+    check('place_visits_review_len', sql`char_length(${t.review}) <= 5000`),
+    check('place_visits_spent_nonneg', sql`${t.spentCents} IS NULL OR ${t.spentCents} >= 0`),
+    check('place_visits_currency_fmt', sql`${t.currency} IS NULL OR ${t.currency} ~ '^[A-Z]{3}$'`),
+    check('place_visits_spent_currency', sql`(${t.spentCents} IS NULL) = (${t.currency} IS NULL)`),
+    check(
+      'place_visits_receipt_all_or_none',
+      sql`(${t.receiptKey} IS NULL AND ${t.receiptWidth} IS NULL AND ${t.receiptHeight} IS NULL AND ${t.receiptSize} IS NULL) OR (${t.receiptKey} IS NOT NULL AND ${t.receiptWidth} IS NOT NULL AND ${t.receiptHeight} IS NOT NULL AND ${t.receiptSize} IS NOT NULL)`,
+    ),
+    uniqueIndex('place_visits_receipt_uq').on(t.receiptKey),
+    index('place_visits_place_idx').on(t.placeId, sql`${t.visitedOn} desc`),
+  ],
+);
+
 export const placePhotos = pgTable(
   'place_photos',
   {
@@ -277,6 +320,8 @@ export const placePhotos = pgTable(
     placeId: uuid('place_id')
       .notNull()
       .references(() => places.id, { onDelete: 'cascade' }),
+    /** Null = photo of the place itself; set = photo of that visit (max VISIT_PHOTOS_MAX each). */
+    visitId: uuid('visit_id').references(() => placeVisits.id, { onDelete: 'cascade' }),
     /** Relative file name under UPLOADS_DIR (WebP, EXIF/GPS stripped). Never a user-supplied path. */
     fileKey: varchar('file_key', { length: 80 }).notNull(),
     width: integer('width').notNull(),
@@ -285,8 +330,12 @@ export const placePhotos = pgTable(
     sortOrder: smallint('sort_order').notNull().default(0),
     createdAt: createdAt(),
   },
-  // Max PLACE_PHOTOS_MAX (10) photos per place: enforced in the app inside the insert transaction.
-  (t) => [index('place_photos_place_idx').on(t.placeId), uniqueIndex('place_photos_file_uq').on(t.fileKey)],
+  // Max 10 own photos per place and 10 per visit: enforced in the app inside the insert transaction.
+  (t) => [
+    index('place_photos_place_idx').on(t.placeId),
+    index('place_photos_visit_idx').on(t.visitId),
+    uniqueIndex('place_photos_file_uq').on(t.fileKey),
+  ],
 );
 
 // ─── Preferences & play ─────────────────────────────────────────────────────

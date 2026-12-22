@@ -11,7 +11,12 @@ export function normalizeForSearch(value: string): string {
     .trim();
 }
 
-/** Builds places.search_text from the searchable fields. */
-export function placeSearchText(fields: { name: string; city?: string | null; review?: string | null }): string {
-  return normalizeForSearch([fields.name, fields.city ?? '', fields.review ?? ''].join(' '));
+/** Builds places.search_text: name, city, notes and the review of every visit. */
+export function placeSearchText(fields: {
+  name: string;
+  city?: string | null;
+  notes?: string | null;
+  reviews?: readonly (string | null)[];
+}): string {
+  return normalizeForSearch([fields.name, fields.city ?? '', fields.notes ?? '', ...(fields.reviews ?? [])].join(' '));
 }

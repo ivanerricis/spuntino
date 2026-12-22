@@ -7,6 +7,7 @@ import type { CategoryDto } from '@shared/categories';
 import type { PlaceSummary } from '@shared/places';
 import { SwipeRow } from '@/components/swipe-row';
 import { errorText } from '@/lib/auth';
+import { useFormat } from '@/lib/format';
 import { invalidatePlaces, placesApi } from '@/lib/places';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -33,6 +34,7 @@ export function PlaceCard({
   layout?: 'row' | 'card';
 }) {
   const { t } = useTranslation();
+  const format = useFormat();
   const [visitOpen, setVisitOpen] = useState(false);
   const visited = place.status === 'visited';
   const card = layout === 'card';
@@ -108,7 +110,18 @@ export function PlaceCard({
       <p className="truncate text-sm text-muted-foreground">{[categoryName, place.city].filter(Boolean).join(' · ')}</p>
       <div className="mt-1 flex h-5 items-center">
         {visited && place.rating ? (
-          <StarRating value={place.rating} size={1} />
+          <span className="flex items-center gap-1.5">
+            <StarRating value={place.rating} size={1} />
+            <span aria-hidden className="text-xs font-semibold tabular-nums">
+              {format.rating(place.rating)}
+            </span>
+            {place.visitCount > 1 ? (
+              <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground">
+                <span aria-hidden>×{place.visitCount}</span>
+                <span className="sr-only">{t('visits.count', { count: place.visitCount })}</span>
+              </span>
+            ) : null}
+          </span>
         ) : (
           <span className="truncate rounded-full bg-secondary px-2 text-xs font-medium text-secondary-foreground">
             {t('places.status.to_visit')}

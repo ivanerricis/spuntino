@@ -981,6 +981,15 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Moduli:** solo i campi obbligatori sono segnati, con un asterisco (`aria-required` sul controllo); i facoltativi non hanno etichette aggiuntive. Gli errori occupano una riga riservata di altezza fissa e non spostano il resto.
 - **Forma del voto (aggiunta richiesta il 15/12/2026):** preferenza in Impostazioni → Aspetto: stelle, cuori, pizze, forchette, fiammelle (icone Phosphor) oppure un'immagine dell'utente. L'immagine sta sul server come l'avatar (128×128 WebP, trasparenza conservata, metadati rimossi) ed è visibile solo all'utente; la scelta della forma, come le altre preferenze di aspetto, vale per ora sul dispositivo.
 
+### 22.10b Visite multiple (release 1.3)
+- **Perché una tabella di visite:** un luogo si visita più volte, e ogni volta ha un voto, un giorno, una recensione e foto sue. Con un solo voto sul luogo si perdeva la storia. Nasce `place_visits` (schema-db.md); il luogo tiene la media, il numero di visite e il giorno dell'ultima, così lista, filtri e ordinamenti restano veloci senza calcolare ogni volta.
+- **Media arrotondata alla mezza stella:** il luogo mostra la media dei voti delle visite, arrotondata alla mezza stella, perché è la precisione con cui si vota. L'arrotondamento sale (7,5 mezze stelle diventa 8). Il voto minimo dei filtri e l'ordinamento "voto più alto" usano questa media.
+- **Voti a mezze stelle da 0,5 a 5:** salvati come interi da 1 a 10, così il database non ha numeri decimali da confrontare.
+- **Foto alla visita:** ogni visita ha le sue foto (massimo 10) e uno scontrino facoltativo. Le foto aggiunte quando il luogo è ancora da visitare restano del luogo (`visit_id` nullo, massimo 10). La vecchia recensione del luogo diventa "Note", valida per ogni stato.
+- **Valuta per visita:** la spesa si registra per visita, in euro di partenza e con qualsiasi valuta ISO 4217 per i viaggi. Non si convertono mai le valute: la media è per valuta.
+- **Top 3 e "Più visitati":** i luoghi con più visite (almeno 2), poi la media dei voti, poi l'ultima visita.
+- **Migrazione `0009_visits`:** ogni luogo visitato diventa un luogo con una visita (voto per 2, recensione, giorno e foto). Niente da fare per l'admin.
+
 ### 22.11 Amministrazione e account (15/12/2026)
 - **Dove:** gruppo "Amministrazione" in Impostazioni, visibile solo agli admin, con Riepilogo, Utenti, Registro attività, Mappe e Categorie comuni (`/impostazioni/amministrazione/…`). Le API sono sotto `/api/admin/*`: leggere richiede il ruolo admin, ogni modifica anche una riautenticazione recente (password + codice, 10 minuti) e finisce nel registro.
 - **Utenti:** gli account si creano solo qui (nessuna registrazione pubblica). La password temporanea si mostra una volta sola, con il pulsante Copia, e non si salva da nessuna parte in chiaro. Un nuovo admin deve attivare la 2FA al primo accesso. Azioni: cambio ruolo, disattiva/riattiva, reimposta password, reimposta 2FA con motivo obbligatorio, elimina. Tutte chiudono le sessioni dell'utente. Un admin non può farle su se stesso da qui, e l'ultimo admin attivo non si può togliere.

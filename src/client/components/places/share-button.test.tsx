@@ -37,6 +37,9 @@ describe('shareText', () => {
     const text = shareText(PLACE, 'Pizzeria');
     const [first, where, link] = text.split('\n');
     expect(first).toBe('Da Gino · Pizzeria ★★★★');
+    // Half stars: whole stars and a "½".
+    expect(shareText({ ...PLACE, rating: 3.5 }, 'Pizzeria')).toContain('Da Gino · Pizzeria ★★★½');
+    expect(shareText({ ...PLACE, rating: 0.5 }, 'Pizzeria')).toContain('Da Gino · Pizzeria ½');
     expect(where).toBe('Via Roma 1, Napoli');
     expect(link).toContain('query=Da%20Gino%2C%20Via%20Roma%201%2C%20Napoli');
     expect(text).not.toMatch(/segreta|privatissime/);

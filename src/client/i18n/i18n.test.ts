@@ -28,7 +28,7 @@ describe('i18n', () => {
       eager: true,
     });
     const NS =
-      /^(places|categories|photos|trash|map|profile|welcome|common|apiErrors|pages|nav|appearance|language|status|app)\.[a-zA-Z0-9_.]+$/;
+      /^(places|visits|categories|photos|trash|map|profile|welcome|common|apiErrors|pages|nav|appearance|language|status|app)\.[a-zA-Z0-9_.]+$/;
     const used = new Set<string>();
     for (const source of Object.values(sources)) {
       for (const m of source.matchAll(/['"`]([a-zA-Z]+(?:\.[a-zA-Z0-9_]+)+)['"`]/g)) {
