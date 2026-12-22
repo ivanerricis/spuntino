@@ -132,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
       frequency: 'daily',
       timeLocal: '03:30',
       weekday: null,
-      keepLast: 14,
+      keepLast: 7,
     });
   });
 

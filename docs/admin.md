@@ -185,7 +185,7 @@ Un backup è un unico file cifrato (`.tar.age`) con il database e tutte le foto.
 
 **Backup automatici:**
 - frequenza ogni giorno o ogni settimana (con il giorno), all'orario indicato nell'ora del server;
-- **Backup da tenere:** quanti backup riusciti conservare, sul server e su ogni destinazione (NAS e cloud); i più vecchi vengono eliminati da soli;
+- **Backup da tenere:** quanti backup riusciti conservare, sul server e su ogni destinazione (NAS e cloud); i più vecchi vengono eliminati da soli. Di default sono 7;
 - il server li fa anche quando nessuno usa l'app.
 
 **Cronologia:** ogni backup con data, tipo (manuale, automatico, prima di un ripristino, prima di un aggiornamento), esito, dimensione e copie sul NAS e sul cloud.

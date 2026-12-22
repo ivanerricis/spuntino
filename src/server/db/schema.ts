@@ -514,8 +514,8 @@ export const backupSettings = pgTable(
     timeLocal: varchar('time_local', { length: 5 }).notNull().default('03:30'),
     /** 1 = Monday … 7 = Sunday; only for weekly. */
     weekday: smallint('weekday'),
-    /** Keep the last N successful backups per destination. Decided: 14. */
-    keepLast: smallint('keep_last').notNull().default(14),
+    /** Keep the last N successful backups per destination. Default 7 since 1.3 (was 14). */
+    keepLast: smallint('keep_last').notNull().default(7),
     destinationIds: uuid('destination_ids')
       .array()
       .notNull()

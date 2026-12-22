@@ -22,6 +22,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Note di migrazione
 - Migrazione `0011_cloud_backup`: aggiunge le destinazioni cloud. Si applica da sola all'avvio.
 - L'aggiornamento installa il pacchetto `rclone`; se non ci riesce, sul server: `sudo apt install rclone`.
+- Migrazione `0012_keep_7`: i backup conservati diventano 7. Anche chi aveva il vecchio valore predefinito (14) passa a 7: al primo backup dopo l'aggiornamento i backup oltre il settimo vengono cancellati, anche sui NAS e sul cloud. Per tenerne di più, prima o subito dopo l'aggiornamento: Amministrazione → Backup → "Backup da tenere". Un valore diverso da 14 non cambia.
 - Migrazione `0010_email`: aggiunge l'email agli utenti e le tabelle `email_tokens` ed `email_settings`. Si applica da sola all'avvio.
 - Al prossimo accesso ogni utente deve inserire la sua email.
 - Per le conferme e il reset via email l'admin configura l'SMTP in Amministrazione → Email.
@@ -34,6 +35,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - I locali di Overture non entrano nei backup: dopo un ripristino il server riscarica da solo le regioni scelte.
 
 ### Modificato
+- **Backup conservati:** 7 di default invece di 14, per occupare meno spazio sul server e sul cloud.
 - **Accesso:** il campo accetta nome utente o email.
 - **Recensione del luogo → Note:** quella che era la recensione del luogo ora è "Note" (cosa provare, chi te l'ha consigliato) e vale per ogni stato. La recensione è delle singole visite.
 - **Voto del luogo:** è la media dei voti delle visite, arrotondata alla mezza stella.
