@@ -116,6 +116,8 @@ describe('update in progress, for everybody', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Aggiornamento in corso' })).toBeInTheDocument();
     expect(screen.queryByText(/Non riesco a raggiungere Spuntino/)).toBeNull();
+    // The Spuntino loader, decorative: the heading and the text say what is happening.
+    expect(screen.getByTestId('spuntino-loader')).toHaveAttribute('aria-hidden', 'true');
 
     phase = 'back';
     expect(await screen.findByRole('button', { name: 'Riprova ora' })).toBeEnabled();

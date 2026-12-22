@@ -332,7 +332,7 @@ async function main() {
     }
     memory.push({ after: 'read/write scenarios', mb: await serverMemoryMb(server) });
 
-    // Photos: sharp is the most expensive thing the server does. A place per upload, max 5 photos each.
+    // Photos: sharp is the most expensive thing the server does. A place per upload, 5 photos each (under the limit).
     const targets: string[] = [];
     for (let i = 0; i < 200; i++) {
       const r = await json(

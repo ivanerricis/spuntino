@@ -52,7 +52,7 @@ describe('checkImageFile', () => {
 describe('PhotoManager', () => {
   it('uploads the valid files, skips the others with a reason, and says how many arrived', async () => {
     const { container } = mount([]);
-    expect(screen.getByText('0 di 5')).toBeInTheDocument();
+    expect(screen.getByText('0 di 10')).toBeInTheDocument();
     await userEvent.upload(fileInput(container), [jpeg('a.jpg'), jpeg('b.jpg')], { applyAccept: false });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 foto aggiunte'));
     expect(api.uploadPhoto).toHaveBeenCalledTimes(2);
@@ -65,16 +65,16 @@ describe('PhotoManager', () => {
     expect(api.uploadPhoto).toHaveBeenCalledTimes(2);
   });
 
-  it('never goes past 5 photos', async () => {
-    const { container } = mount([photo('1'), photo('2'), photo('3'), photo('4')]);
+  it('never goes past 10 photos', async () => {
+    const { container } = mount(['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(photo));
     await userEvent.upload(fileInput(container), [jpeg('a.jpg'), jpeg('b.jpg')], { applyAccept: false });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Foto aggiunta'));
     expect(api.uploadPhoto).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith('Puoi aggiungere al massimo 5 foto per luogo.');
+    expect(toast.error).toHaveBeenCalledWith('Puoi aggiungere al massimo 10 foto per luogo.');
   });
 
-  it('with 5 photos there is no add tile', () => {
-    const { container } = mount(['1', '2', '3', '4', '5'].map(photo));
+  it('with 10 photos there is no add tile', () => {
+    const { container } = mount(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map(photo));
     expect(fileInput(container)).toBeNull();
   });
 

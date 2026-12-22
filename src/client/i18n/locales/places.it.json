@@ -10,7 +10,7 @@
     "requiredLegend": "I campi con * sono obbligatori."
   },
   "apiErrors": {
-    "photos_limit": "Puoi aggiungere al massimo 5 foto per luogo.",
+    "photos_limit": "Puoi aggiungere al massimo 10 foto per luogo.",
     "payload_too_large": "La foto è troppo grande: il massimo è 10 MB.",
     "unsupported_media_type": "Formato non supportato: usa una foto JPEG, PNG o WebP.",
     "category_in_use": "La categoria contiene ancora dei luoghi: spostali prima di eliminarla.",
@@ -154,7 +154,7 @@
   },
   "photos": {
     "title": "Foto",
-    "hint": "Fino a 5 foto, JPEG, PNG o WebP fino a 10 MB. Togliamo posizione e dati della fotocamera.",
+    "hint": "Fino a 10 foto, JPEG, PNG o WebP fino a 10 MB. Togliamo posizione e dati della fotocamera.",
     "add": "Aggiungi foto",
     "count": "{{count}} di {{max}}",
     "uploading": "Caricamento della foto…",

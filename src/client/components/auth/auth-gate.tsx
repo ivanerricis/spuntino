@@ -1,10 +1,10 @@
-import { SpinnerGap } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { OfflineArt, ServerDownArt } from '@/components/illustrations';
 import { ServerUpdatingScreen } from '@/components/server-update';
+import { SpuntinoLoader } from '@/components/spuntino-loader';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/auth';
 import { useOnline } from '@/lib/pwa';
@@ -64,7 +64,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (me.isPending) {
     return (
       <div className="grid min-h-dvh place-items-center" role="status" aria-label={t('auth.ui.loading')}>
-        <SpinnerGap aria-hidden className="size-8 animate-spin text-primary motion-reduce:animate-none" />
+        <SpuntinoLoader />
       </div>
     );
   }

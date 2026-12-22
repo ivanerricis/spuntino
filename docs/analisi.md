@@ -893,7 +893,7 @@ Esempio, **T3 Auth backend**:
 ### 22.3 Conferme finali
 - **Matrice RBAC (§ 7): confermata.** Comprende la sola lettura delle sottocategorie personali da parte dell'admin (R2).
 - **R1:** l'utente può cancellare da solo il proprio account, con disattivazione subito e cancellazione definitiva dopo 30 giorni.
-- **`sharp`:** approvata per le foto (WebP, EXIF e GPS rimossi, massimo 5 foto per luogo).
+- **`sharp`:** approvata per le foto (WebP, EXIF e GPS rimossi, massimo 10 foto per luogo dalla 1.3).
 - **D-U3:** l'aspetto iniziale è **fisso nell'app**: tema di sistema, colore standard, lingua del browser. La riga "aspetto predefinito dell'istanza" esce dalla matrice e la schermata admin relativa non si fa.
 - **Skill di UI installate:** si usano tutte, ciascuna per lo scopo indicato al § 22.4.
 - **Prossimo passo:** schema Drizzle definitivo, scritto all'inizio della Fase 2 e da confermare prima delle migrazioni.

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { UPLOAD_MAX_BYTES, type PhotoDto, type PlaceDto } from '@shared/places';
+import { PLACE_PHOTOS_MAX, UPLOAD_MAX_BYTES, type PhotoDto, type PlaceDto } from '@shared/places';
 import { placePhotos, places } from '../../src/server/db/schema';
 import { removePlaceFiles } from '../../src/server/media/storage';
 import { sniffImage } from '../../src/server/media/images';
@@ -176,26 +176,28 @@ describe.skipIf(!testDatabaseUrl)('photos', { timeout: 60_000 }, () => {
     expect(await filesOf(p.id)).toHaveLength(2);
   });
 
-  it('allows at most 5 photos, also under concurrency, and leaves no orphan files', async () => {
+  it('allows at most 10 photos, also under concurrency, and leaves no orphan files', async () => {
     const { agent } = await loginUser(fx.t);
     const p = await createPlace(agent, pizzeria);
     const img = await makeImage('jpeg', { width: 200, height: 100 });
-    for (let i = 0; i < 3; i++) expect((await upload(agent, p.id, img)).status).toBe(201);
+    for (let i = 0; i < PLACE_PHOTOS_MAX - 2; i++) expect((await upload(agent, p.id, img)).status).toBe(201);
     const racing = await Promise.all([1, 2, 3, 4].map(() => upload(agent, p.id, img)));
     const statuses = racing.map((r) => r.status).sort();
     expect(statuses).toEqual([201, 201, 409, 409]);
     expect(racing.find((r) => r.status === 409)!.json().error?.code).toBe('photos_limit');
-    const sixth = await upload(agent, p.id, img);
-    expect([sixth.status, sixth.json().error?.code]).toEqual([409, 'photos_limit']);
+    const extra = await upload(agent, p.id, img);
+    expect([extra.status, extra.json().error?.code]).toEqual([409, 'photos_limit']);
     const rows = await fx.t.db.select().from(placePhotos).where(eq(placePhotos.placeId, p.id));
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(PLACE_PHOTOS_MAX);
     const files = await filesOf(p.id);
-    expect(files).toHaveLength(10);
+    expect(files).toHaveLength(PLACE_PHOTOS_MAX * 2);
     for (const r of rows) {
       expect(files).toContain(`${r.fileKey}.webp`);
       expect(files).toContain(`${r.fileKey}.thumb.webp`);
     }
-    expect(rows.map((r) => r.sortOrder).sort()).toEqual([0, 1, 2, 3, 4]);
+    expect(rows.map((r) => r.sortOrder).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: PLACE_PHOTOS_MAX }, (_, i) => i),
+    );
   });
 
   it('reorders photos and deletes them with their files', async () => {

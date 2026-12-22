@@ -30,7 +30,7 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 |---|---|---|
 | `categories` | Macro-categorie e sottocategorie, su 2 livelli | Senza proprietario = comune, gestita dall'admin, con nome tradotto in it/en (le categorie iniziali tramite chiave i18n, quelle create dall'admin con `name_en`, dalla migrazione `0003`). Con proprietario = sottocategoria personale. Non si cancella se è usata da un luogo: si archivia |
 | `places` | Utente, sottocategoria, nome, stato, voto, recensione (massimo 5.000 caratteri), data della visita, indirizzo, città, link mappa, coordinate, testo di ricerca, data di spostamento nel cestino | **Vincoli:** voto 1-5 obbligatorio se "visitato" e vietato se "da visitare"; data della visita solo se visitato; coordinate valide e sempre in coppia |
-| `place_photos` | Foto WebP: nome del file, dimensioni, ordine | Massimo 5 per luogo. Cancellare il luogo cancella le foto |
+| `place_photos` | Foto WebP: nome del file, dimensioni, ordine | Massimo 10 per luogo. Cancellare il luogo cancella le foto |
 
 ### Preferenze e gioco
 | Tabella | Contenuto |
