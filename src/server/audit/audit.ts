@@ -25,6 +25,8 @@ export type AuditAction =
   | 'user.data_exported'
   | 'places.admin_view'
   | 'maps.configured'
+  | 'overture.regions_changed'
+  | 'overture.refresh_requested'
   | 'backup.created'
   | 'backup.failed'
   | 'backup.settings_changed'

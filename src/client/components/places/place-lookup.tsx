@@ -212,7 +212,13 @@ export function PlaceLookup({
             })}
           </ul>
           <p className="px-2 text-xs text-muted-foreground">
-            {source === 'suggest' ? t('map.photonCredit') : t('map.osmCredit')}
+            {results.some((r) => r.source === 'overture')
+              ? source === 'suggest'
+                ? t('map.photonOvertureCredit')
+                : t('map.osmOvertureCredit')
+              : source === 'suggest'
+                ? t('map.photonCredit')
+                : t('map.osmCredit')}
           </p>
         </div>
       ) : null}

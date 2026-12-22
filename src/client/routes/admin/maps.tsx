@@ -17,6 +17,7 @@ import { adminApi, adminKeys } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
+import { OvertureCard } from './overture-card';
 import { AdminOnly, BackLink } from './shared';
 
 export function AdminMapsPage() {
@@ -27,6 +28,7 @@ export function AdminMapsPage() {
       <PageHeader title={t('admin.maps.title')}>{t('admin.maps.intro')}</PageHeader>
       <AdminOnly>
         <MapsLoader />
+        <OvertureCard />
       </AdminOnly>
     </>
   );

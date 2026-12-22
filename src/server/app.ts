@@ -27,7 +27,9 @@ import type { Database } from './db/client';
 import type { AppEnv } from './http/env';
 import { ApiException, apiError, dbErrorCode, exceptionResponse } from './http/errors';
 import { apiBodyLimit, jsonOnly, originCheck } from './http/origin';
+import { createOvertureRoutes } from './admin/overture-routes';
 import { createUpdateRoutes } from './admin/update-routes';
+import { OvertureService } from './overture/service';
 import { UpdateService } from './updater';
 import { releaseUrl, type UpdateChecker } from './updates';
 import { APP_VERSION } from './version';
@@ -51,6 +53,8 @@ export interface AppDeps {
   updates?: UpdateChecker;
   /** Update from the admin panel (shared with its scheduler in main.ts); created from the config when omitted. */
   updater?: UpdateService;
+  /** Extra venues from Overture Maps (shared with its scheduler in main.ts); created from the config when omitted. */
+  overture?: OvertureService;
 }
 
 export function createApp({
@@ -64,6 +68,7 @@ export function createApp({
   backup: backupService,
   updates,
   updater: updaterService,
+  overture: overtureService,
 }: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -125,6 +130,8 @@ export function createApp({
     // Handlers that serve immutable files (photos) set their own Cache-Control.
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
+  const overture =
+    overtureService ?? (db ? new OvertureService({ db, logger, repo: config.updateRepo, now }) : undefined);
   const backup =
     backupService ??
     (db && config.DATABASE_URL && config.APP_SECRET_KEY
@@ -137,6 +144,7 @@ export function createApp({
           uploadsDir: config.uploadsDir,
           dockerContainer: config.PG_TOOLS_DOCKER,
           smbDockerContainer: config.SMB_TOOLS_DOCKER,
+          ...(overture ? { overture } : {}),
           now,
         })
       : undefined);
@@ -176,8 +184,12 @@ export function createApp({
         now,
       });
     api.route('/admin/updates', createUpdateRoutes(deps, updater));
+    if (overture) api.route('/admin/overture', createOvertureRoutes(deps, overture));
     api.route('/admin', createAdminRoutes(deps, updates));
-    api.route('/', createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike) }));
+    api.route(
+      '/',
+      createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike), overture }),
+    );
   }
   api.get('/version', (c) =>
     c.json<VersionInfo>({

@@ -34,7 +34,8 @@
     "db:down": "docker compose -f compose.dev.yaml --profile nas down",
     "dev:seed": "tsx --env-file-if-exists=.env scripts/seed-dev.ts",
     "nas:up": "docker compose -f compose.dev.yaml --profile nas up -d --wait samba",
-    "nas:down": "docker compose -f compose.dev.yaml --profile nas stop samba"
+    "nas:down": "docker compose -f compose.dev.yaml --profile nas stop samba",
+    "overture:extract": "tsx scripts/overture/extract.ts"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
@@ -73,6 +74,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@duckdb/node-api": "2.0.1-r.2",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",

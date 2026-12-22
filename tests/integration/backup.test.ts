@@ -10,7 +10,18 @@ import { createAdmin } from '../../src/server/auth/users';
 import { BackupService } from '../../src/server/backup/service';
 import { createDatabase } from '../../src/server/db/client';
 import { runMigrations } from '../../src/server/db/migrate';
-import { appSettings, auditLog, backupRuns, categories, places, sessions, users } from '../../src/server/db/schema';
+import {
+  appSettings,
+  auditLog,
+  backupRuns,
+  categories,
+  overturePlaces,
+  overtureRegions,
+  places,
+  sessions,
+  users,
+} from '../../src/server/db/schema';
+import { OvertureService } from '../../src/server/overture/service';
 import { backupToolsAvailable, pgToolsDocker } from './helpers/backup-tools';
 import { testDatabaseUrl } from './helpers/db';
 
@@ -52,6 +63,7 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       backupDir,
       uploadsDir,
       dockerContainer: pgToolsDocker,
+      overture: new OvertureService({ db: database.db, logger: silent, repo: null }),
     });
   }, 60_000);
 
@@ -78,6 +90,23 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       searchText: 'pizzeria da gino',
     });
     await writeFile(path.join(uploadsDir, 'places', 'photo.webp'), 'original');
+    // Overture venues are left out of the backup; their regions are kept and marked to import again.
+    await database.db.insert(overtureRegions).values({
+      region: 'IT-34',
+      release: '2026-12-16.0',
+      count: 1,
+      status: 'ok',
+      importedAt: new Date(),
+    });
+    await database.db.insert(overturePlaces).values({
+      id: 'aaaaaaaa-backup',
+      region: 'IT-34',
+      name: 'Da Gino',
+      kind: 'amenity:restaurant',
+      lat: 45.4,
+      lng: 11.9,
+      searchText: 'da gino',
+    });
 
     const { runId, done } = await service.backup({ trigger: 'manual', startedBy: owner_!.id });
     const outcome = await done;
@@ -113,6 +142,10 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     expect(await readFile(path.join(uploadsDir, 'places', 'photo.webp'), 'utf8')).toBe('original');
     expect(existsSync(path.join(uploadsDir, 'places', 'new.webp'))).toBe(false);
     expect(await database.db.select().from(sessions)).toEqual([]);
+    expect(await database.db.select().from(overturePlaces)).toEqual([]);
+    expect(await database.db.select().from(overtureRegions)).toEqual([
+      { region: 'IT-34', release: null, count: 0, importedAt: null, status: 'pending', errorCode: null },
+    ]);
 
     // History is the current one (pre_restore included), not the archive's.
     const triggers = (await database.db.select({ t: backupRuns.trigger }).from(backupRuns)).map((r) => r.t).sort();

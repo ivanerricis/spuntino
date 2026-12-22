@@ -628,6 +628,38 @@ describe('Find the place on OpenStreetMap', () => {
       expect(screen.getByRole('combobox', { name: /Categoria/ })).toHaveTextContent('Pizzeria');
     });
 
+    it('credits Overture only when an Overture result is shown', async () => {
+      let overture = false;
+      mockApi({
+        'GET /api/map/config': mapConfig,
+        'GET /api/geocode/suggest': () =>
+          json({
+            results: overture
+              ? [
+                  photon,
+                  {
+                    ...photon,
+                    name: 'Da Mario',
+                    label: 'Da Mario, Napoli',
+                    lat: 40.9,
+                    osm: undefined,
+                    source: 'overture',
+                  },
+                ]
+              : [photon],
+          }),
+      });
+      openAt('/aggiungi');
+      const box = await screen.findByRole('searchbox', { name: 'Cerca il locale' });
+      await userEvent.type(box, 'sorbillo');
+      expect(await screen.findByText(/Photon/)).toBeInTheDocument();
+      expect(screen.queryByText(/Overture/)).not.toBeInTheDocument();
+      overture = true;
+      await userEvent.type(box, 'x');
+      expect(await screen.findByText(/Overture Maps/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Da Mario/ })).toBeInTheDocument();
+    });
+
     it('keeps the suggestion as it is when Nominatim does not know the place', async () => {
       mockApi({
         'GET /api/map/config': mapConfig,

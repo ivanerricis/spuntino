@@ -139,7 +139,8 @@
         "maps": "Maps",
         "places": "Views",
         "backup": "Backups",
-        "update": "Updates"
+        "update": "Updates",
+        "overture": "More places"
       },
       "result": {
         "ok": "Succeeded",
@@ -210,6 +211,10 @@
           "completed": "Update finished",
           "failed": "Update failed",
           "settings_changed": "Update schedule changed"
+        },
+        "overture": {
+          "regions_changed": "Extra places regions changed",
+          "refresh_requested": "Extra places update requested"
         }
       }
     },
@@ -415,6 +420,63 @@
       "scheduleNeedsRunner": "Works once the update from the admin panel is installed.",
       "nextRun": "Next check: {{date}}",
       "saved": "Schedule saved"
+    },
+    "overture": {
+      "title": "More places",
+      "intro": "Adds places OpenStreetMap doesn't know about, from Overture Maps (Meta data). Spuntino downloads them every month for the regions you choose.",
+      "regionsLegend": "Regions to include",
+      "listLabel": "Region status",
+      "saved": "Regions saved",
+      "refresh": "Update now",
+      "save": "Save regions",
+      "refreshStarted": "Update started",
+      "summaryWorking_one": "Downloading {{count}} region…",
+      "summaryWorking_other": "Downloading {{count}} regions…",
+      "summaryFailed_one": "{{count}} region failed.",
+      "summaryFailed_other": "{{count}} regions failed.",
+      "summaryOk": "All regions are up to date.",
+      "summaryOff": "No region chosen: extra places are off.",
+      "latest": "Latest data available: {{date}}",
+      "venues_one": "{{formatted}} place",
+      "venues_other": "{{formatted}} places",
+      "dataOf": "data from {{date}}",
+      "status": {
+        "pending": "Waiting",
+        "importing": "Downloading",
+        "ok": "Up to date",
+        "failed": "Failed"
+      },
+      "errors": {
+        "network": "I can't reach GitHub. Try again later.",
+        "not_found": "The data for this region hasn't been published yet.",
+        "checksum": "The downloaded file is damaged.",
+        "format": "The file doesn't have the expected format.",
+        "too_large": "The file is too large.",
+        "unknown": "Something went wrong."
+      },
+      "attribution": "Data © OpenStreetMap contributors, Overture Maps Foundation. Licenses CDLA-Permissive-2.0, Apache-2.0, CC0.",
+      "regions": {
+        "IT-65": "Abruzzo",
+        "IT-77": "Basilicata",
+        "IT-78": "Calabria",
+        "IT-72": "Campania",
+        "IT-45": "Emilia-Romagna",
+        "IT-36": "Friuli-Venezia Giulia",
+        "IT-62": "Lazio",
+        "IT-42": "Liguria",
+        "IT-25": "Lombardy",
+        "IT-57": "Marche",
+        "IT-67": "Molise",
+        "IT-21": "Piedmont",
+        "IT-75": "Apulia",
+        "IT-88": "Sardinia",
+        "IT-82": "Sicily",
+        "IT-52": "Tuscany",
+        "IT-32": "Trentino-South Tyrol",
+        "IT-55": "Umbria",
+        "IT-23": "Aosta Valley",
+        "IT-34": "Veneto"
+      }
     }
   },
   "account": {

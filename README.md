@@ -81,5 +81,8 @@ Tutta la configurazione arriva da variabili d'ambiente, validate all'avvio: con 
 ## Contribuire e sicurezza
 Vedi [CONTRIBUTING.md](CONTRIBUTING.md) e [SECURITY.md](SECURITY.md).
 
+## Dati di terzi
+Mappe e ricerca usano dati di OpenStreetMap (© OpenStreetMap contributors, ODbL). I locali in più, se l'amministratore li abilita, vengono dal dataset dei luoghi di Overture Maps Foundation (CDLA-Permissive-2.0, con parti Apache-2.0 e CC0). Attribuzione: "© OpenStreetMap contributors, Overture Maps Foundation".
+
 ## Licenza
 [GNU Affero General Public License v3.0](LICENSE). Chi offre Spuntino come servizio in rete deve rendere disponibile il codice sorgente, comprese le modifiche.

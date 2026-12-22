@@ -21,6 +21,7 @@ import type { Database } from '../db/client';
 import { runMigrations } from '../db/migrate';
 import { decrypt, encrypt } from '../auth/secret-box';
 import { appSettings, backupCopies, backupDestinations, backupRuns, backupSettings, sessions } from '../db/schema';
+import type { OvertureService } from '../overture/service';
 import { APP_VERSION } from '../version';
 import { deriveAgeKeyPair, type AgeKeyPair } from './age-key';
 import {
@@ -101,6 +102,8 @@ export interface BackupServiceDeps {
   /** Injected in tests. */
   migrate?: (url: string) => Promise<void>;
   migrationsDir?: string;
+  /** After a restore the Overture venues (left out of backups) are imported again. */
+  overture?: Pick<OvertureService, 'resetAfterRestore'>;
 }
 
 export interface BackupOutcome {
@@ -674,6 +677,8 @@ export class BackupService {
               '--no-privileges',
               '--exclude-table-data=sessions',
               '--exclude-table-data=auth_throttle',
+              // Downloaded again from GitHub after a restore: not worth the size.
+              '--exclude-table-data=overture_places',
             ]),
             failCode: 'database',
           },
@@ -1044,6 +1049,9 @@ export class BackupService {
       if (existsSync(uploadsDir)) await rename(uploadsDir, previous);
       await rename(restoredUploads, uploadsDir);
       await rm(previous, { recursive: true, force: true });
+
+      // The venues are not in the backup: every picked region is imported again.
+      if (this.deps.overture) await bestEffort('dati Overture', () => this.deps.overture!.resetAfterRestore());
 
       // Everyone signs in again (the restored sessions table is empty anyway).
       await bestEffort('chiusura delle sessioni', () => db.delete(sessions));

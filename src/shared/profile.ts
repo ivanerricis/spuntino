@@ -110,6 +110,8 @@ export interface GeocodeResult {
   address: string | null;
   /** OpenStreetMap object ("N123", "W45", "R6"), from Photon: GET /api/geocode/details reads its tags. */
   osm?: string;
+  /** Set when the venue comes from the Overture Maps extract (src/shared/overture.ts), not OpenStreetMap. */
+  source?: 'overture';
 }
 export interface GeocodeResponse {
   results: GeocodeResult[];

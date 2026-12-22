@@ -512,10 +512,52 @@ export const appSettings = pgTable(
     updateCheckEnabled: boolean('update_check_enabled').notNull().default(true),
     lastUpdateCheckAt: tz('last_update_check_at'),
     latestRelease: varchar('latest_release', { length: 20 }),
+    /** Newest Overture data release found on GitHub (e.g. 2026-12-16.0) and when it was looked up. */
+    overtureLatestRelease: varchar('overture_latest_release', { length: 20 }),
+    overtureCheckedAt: tz('overture_checked_at'),
     /** When set, the API answers 503 (restore, update). */
     maintenanceSince: tz('maintenance_since'),
     maintenanceReason: varchar('maintenance_reason', { length: 30 }),
     updatedAt: updatedAt(),
   },
   (t) => [check('app_settings_single', sql`${t.id} = 1`)],
+);
+
+// ─── Overture Maps venues (src/shared/overture.ts) ──────────────────────────
+/** Regions the admin picked, with what is imported. release null = still to import. */
+export const overtureRegions = pgTable(
+  'overture_regions',
+  {
+    region: text('region').primaryKey(),
+    release: text('release'),
+    count: integer('count').notNull().default(0),
+    importedAt: tz('imported_at'),
+    status: text('status').notNull().default('pending'),
+    errorCode: text('error_code'),
+  },
+  (t) => [check('overture_regions_status', sql`${t.status} IN ('pending', 'importing', 'ok', 'failed')`)],
+);
+
+/** Extra venues, replaced region by region on each import. Not part of backups (downloaded again). */
+export const overturePlaces = pgTable(
+  'overture_places',
+  {
+    /** GERS id of the place. */
+    id: text('id').primaryKey(),
+    region: text('region').notNull(),
+    name: text('name').notNull(),
+    /** OSM-style "class:type", see overtureKind. */
+    kind: text('kind').notNull(),
+    cuisine: text('cuisine'),
+    lat: doublePrecision('lat').notNull(),
+    lng: doublePrecision('lng').notNull(),
+    address: text('address'),
+    city: text('city'),
+    postcode: text('postcode'),
+    searchText: text('search_text').notNull(),
+  },
+  (t) => [
+    index('overture_places_search_trgm_idx').using('gin', t.searchText.op('gin_trgm_ops')),
+    index('overture_places_region_idx').on(t.region),
+  ],
 );
