@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.3.0] - 2026-12-22
+Visite multiple, email e recupero della password, locali in più da Overture e copie dei backup sul cloud.
+
 ### Aggiunto
 - **Email per ogni utente:** chi non ce l'ha la aggiunge al prossimo accesso. Con l'SMTP configurato si conferma con un link valido 24 ore. L'admin può scriverla quando crea un utente; l'esportazione dei dati la include.
 - **Accesso con email:** oltre al nome utente.
