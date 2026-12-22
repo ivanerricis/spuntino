@@ -41,6 +41,20 @@ describe('loadConfig', () => {
     expect(loadConfig({ APP_BASE_URL: 'https://x.test', HIBP_ENABLED: 'false' }).HIBP_ENABLED).toBe(false);
   });
 
+  it('runs rclone in a Docker container only in development, with a safe container name', () => {
+    const prod = {
+      APP_BASE_URL: 'https://x.test',
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres:///x',
+      APP_SECRET_KEY: 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=',
+    };
+    expect(() => loadConfig({ ...prod, RCLONE_TOOLS_DOCKER: 'spuntino-rclone-1' })).toThrow(/RCLONE_TOOLS_DOCKER/);
+    expect(() => loadConfig({ APP_BASE_URL: 'https://x.test', RCLONE_TOOLS_DOCKER: '-x' })).toThrow(ConfigError);
+    expect(
+      loadConfig({ APP_BASE_URL: 'https://x.test', RCLONE_TOOLS_DOCKER: 'spuntino-rclone-1' }).RCLONE_TOOLS_DOCKER,
+    ).toBe('spuntino-rclone-1');
+  });
+
   it('requires DATABASE_URL in production only', () => {
     expect(() => loadConfig({ APP_BASE_URL: 'https://x.test', NODE_ENV: 'production' })).toThrow(/DATABASE_URL/);
     expect(loadConfig({ APP_BASE_URL: 'https://x.test' }).DATABASE_URL).toBeUndefined();

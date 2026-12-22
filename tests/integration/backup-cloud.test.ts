@@ -8,11 +8,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseRcloneSection, type BackupDestinationDto, type BackupOverview } from '@shared/backup';
 import { createAdmin } from '../../src/server/auth/users';
 import { decrypt } from '../../src/server/auth/secret-box';
-import { createCloudClient, type CloudTarget } from '../../src/server/backup/rclone';
+import { createCloudClient, type CloudClient, type CloudTarget } from '../../src/server/backup/rclone';
 import { BackupService } from '../../src/server/backup/service';
 import { createDatabase } from '../../src/server/db/client';
 import { runMigrations } from '../../src/server/db/migrate';
-import { auditLog, backupCopies, backupDestinations, users } from '../../src/server/db/schema';
+import { auditLog, backupCopies, backupDestinations, backupRuns, users } from '../../src/server/db/schema';
 import {
   backupToolsAvailable,
   cloudAvailable,
@@ -244,6 +244,68 @@ describe.skipIf(!enabled)('backup copies on the cloud', () => {
     expect(ok).toHaveLength(1);
     expect((await readdir(backupDir)).filter((f) => f.endsWith('.tar.age'))).toHaveLength(1);
   }, 180_000);
+
+  it('saves a refreshed token, unless the configuration was edited meanwhile', async () => {
+    const refreshed = section().replace('type = s3', 'type = s3\nsession_token = rinnovato');
+    const fake = (onTest: (t: CloudTarget) => Promise<void>): CloudClient => ({
+      test: onTest,
+      upload: async () => {},
+      download: async () => {},
+      remove: async () => {},
+    });
+    const withFake = (cloud: CloudClient) =>
+      new BackupService({
+        db: database.db,
+        logger: silent,
+        databaseUrl: url,
+        secretKey,
+        backupDir,
+        uploadsDir: path.join(root, 'lib', 'uploads'),
+        cloud,
+      });
+    // rclone rewrote the token during the operation: the new section is stored, encrypted.
+    await withFake(fake(async (t) => t.onConfigChange!(refreshed))).testDestination(
+      destinationId,
+      form({ config: null }),
+    );
+    expect((await stored()).config).toBe(refreshed);
+    // The admin saved a new configuration while the operation ran: the stale token must not overwrite it.
+    await withFake(
+      fake(async (t) => {
+        await service.updateDestination(destinationId, form());
+        await t.onConfigChange!(refreshed);
+      }),
+    ).testDestination(destinationId, form({ config: null }));
+    expect((await stored()).config).toBe(section());
+    // Testing without a configuration needs a saved one.
+    await expect(service.testDestination(null, form({ config: null }))).rejects.toMatchObject({ field: 'config' });
+  }, 60_000);
+
+  it('refuses a cloud copy that does not match the backup', async () => {
+    const [copy] = await database.db
+      .select({ runId: backupRuns.id, fileName: backupRuns.fileName })
+      .from(backupCopies)
+      .innerJoin(backupRuns, eq(backupCopies.runId, backupRuns.id))
+      .where(eq(backupCopies.status, 'success'));
+    await rm(path.join(backupDir, copy!.fileName!));
+    const tampered = new BackupService({
+      db: database.db,
+      logger: silent,
+      databaseUrl: url,
+      secretKey,
+      backupDir,
+      uploadsDir: path.join(root, 'lib', 'uploads'),
+      retryDelayMs: 0,
+      cloud: {
+        test: async () => {},
+        upload: async () => {},
+        download: async (_t, _name, out) => writeFile(out, 'non è il backup'),
+        remove: async () => {},
+      },
+    });
+    await expect(tampered.runFile(copy!.runId)).rejects.toMatchObject({ code: 'checksum' });
+    expect((await readdir(backupDir)).filter((f) => f.startsWith('.fetch-'))).toEqual([]);
+  }, 60_000);
 
   it('removes the destination with its copy records', async () => {
     expect(await service.deleteDestination(destinationId)).toBe(true);

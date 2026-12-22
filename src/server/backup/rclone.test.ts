@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -132,6 +133,190 @@ describe('token refresh', () => {
     expect(target.config).toContain('"new"');
   });
 });
+
+const NAME = 'spuntino-20260101-000000-manual.tar.age';
+const COMMANDS = ['mkdir', 'copyto', 'moveto', 'lsjson', 'delete'];
+
+/**
+ * A fake rclone (and docker) over an in-memory remote, so every path of the client runs without the program.
+ * `fail` makes one rclone command fail with the given stderr; `badSize` lies about the size in lsjson.
+ */
+function fakeCloud(opts: { fail?: Record<string, string>; badSize?: boolean } = {}) {
+  const remote = new Map<string, Buffer>();
+  const container = new Map<string, Buffer>();
+  const calls: string[] = [];
+  const md5 = (b: Buffer) => createHash('md5').update(b).digest('hex');
+  const spy = vi.spyOn(tools, 'startStep').mockImplementation((step) => {
+    const args = [...step.args];
+    let inDocker = false;
+    if (step.command === 'docker') {
+      const [verb, a, b, ...rest] = args;
+      if (verb === 'cp') {
+        // docker cp <local> <c>:<path>  or  docker cp <c>:<path> <local>
+        if (b!.includes(':/')) container.set(b!.slice(b!.indexOf(':') + 1), readFileSync(a!));
+        else {
+          const data = container.get(a!.slice(a!.indexOf(':') + 1));
+          if (!data) return fakeProcess('No such file');
+          writeFileSync(b!, data);
+        }
+        calls.push(`docker cp`);
+        return okProcess('');
+      }
+      // docker exec <c> <program> ...
+      if (b !== 'rclone') {
+        calls.push(`docker ${b}`);
+        return okProcess('');
+      }
+      args.splice(0, args.length, ...rest);
+      inDocker = true;
+    }
+    const at = args.findIndex((x) => COMMANDS.includes(x));
+    const [cmd, ...rest] = args.slice(at);
+    calls.push(cmd!);
+    if (opts.fail?.[cmd!]) return fakeProcess(opts.fail[cmd!]!);
+    const readLocal = (p: string) => (inDocker ? container.get(p)! : readFileSync(p));
+    const writeLocal = (p: string, data: Buffer) => (inDocker ? container.set(p, data) : writeFileSync(p, data));
+    const plain = rest.filter((x) => !x.startsWith('-'));
+    switch (cmd) {
+      case 'copyto': {
+        const [src, dst] = plain;
+        if (src!.startsWith('spuntino:')) {
+          const data = remote.get(src!);
+          if (data) writeLocal(dst!, data);
+        } else remote.set(dst!, readLocal(src!));
+        return okProcess('');
+      }
+      case 'moveto': {
+        const [src, dst] = plain;
+        remote.set(dst!, remote.get(src!)!);
+        remote.delete(src!);
+        return okProcess('');
+      }
+      case 'lsjson': {
+        const p = plain[0]!;
+        const data = remote.get(p);
+        const name = p.slice(p.lastIndexOf('/') + 1);
+        const list = data
+          ? [{ Name: name, Size: data.length + (opts.badSize ? 1 : 0), IsDir: false, Hashes: { MD5: md5(data) } }]
+          : [];
+        return okProcess(JSON.stringify(list));
+      }
+      case 'delete': {
+        const name = rest[rest.indexOf('--include') + 1]!.slice(1);
+        remote.delete(`${plain[plain.length - 1]}/${name}`);
+        return okProcess('');
+      }
+      default:
+        return okProcess('');
+    }
+  });
+  return { remote, container, calls, restore: () => spy.mockRestore() };
+}
+
+describe('cloud client', () => {
+  const cacheDir = path.join(os.tmpdir(), 'spuntino-rclone-test');
+  const target = () => ({ config: '[spuntino]\ntype = s3\n', backend: 's3' as const, path: 'bucket/dir' });
+  const tmp = (name: string, body = 'backup bytes') => {
+    const file = path.join(os.tmpdir(), `${randomUUID()}-${name}`);
+    writeFileSync(file, body);
+    return file;
+  };
+
+  it.each([
+    ['on the host', undefined],
+    ['in a Docker container', 'rclone-dev'],
+  ])('uploads, checks, downloads and removes a file %s', async (_where, dockerContainer) => {
+    const fake = fakeCloud();
+    const client = createCloudClient({ cacheDir, dockerContainer });
+    try {
+      const file = tmp(NAME);
+      await client.upload(target(), file, NAME);
+      expect([...fake.remote.keys()]).toEqual([`spuntino:bucket/dir/${NAME}`]);
+      const out = path.join(os.tmpdir(), `${randomUUID()}.fetch`);
+      await client.download(target(), NAME, out);
+      expect(readFileSync(out, 'utf8')).toBe('backup bytes');
+      await client.remove(target(), NAME);
+      expect(fake.remote.size).toBe(0);
+      if (dockerContainer) expect(fake.calls).toContain('docker rm');
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('tests a folder with a probe file and leaves nothing behind; mkdir only where folders exist', async () => {
+    const fake = fakeCloud();
+    try {
+      await createCloudClient({ cacheDir }).test({ ...target(), backend: 'drive', path: 'spuntino' });
+      expect(fake.calls[0]).toBe('mkdir');
+      fake.calls.length = 0;
+      await createCloudClient({ cacheDir, dockerContainer: 'c' }).test(target());
+      expect(fake.calls).not.toContain('mkdir');
+      expect(fake.remote.size).toBe(0);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('a copy of the wrong size is reported and the partial file removed', async () => {
+    const fake = fakeCloud({ badSize: true });
+    try {
+      await expect(createCloudClient({ cacheDir }).upload(target(), tmp(NAME), NAME)).rejects.toMatchObject({
+        code: 'verify_failed',
+      });
+      expect(fake.calls.at(-1)).toBe('delete');
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('keeps the partial file when the service cannot be reached (nothing to clean up)', async () => {
+    const fake = fakeCloud({ fail: { moveto: json('dial tcp: lookup r2: no such host') } });
+    try {
+      await expect(createCloudClient({ cacheDir }).upload(target(), tmp(NAME), NAME)).rejects.toMatchObject({
+        code: 'network',
+      });
+      expect(fake.calls).not.toContain('delete');
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('a file missing on the remote is not_found; a missing folder means it is already gone', async () => {
+    const fake = fakeCloud({ fail: { delete: json('directory not found') } });
+    try {
+      const client = createCloudClient({ cacheDir });
+      await expect(client.download(target(), NAME, path.join(os.tmpdir(), `${randomUUID()}.x`))).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      await expect(client.remove(target(), NAME)).resolves.toBeUndefined();
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('refuses names this app never writes', async () => {
+    const client = createCloudClient({ cacheDir });
+    await expect(client.remove(target(), '*')).rejects.toMatchObject({ code: 'invalid_archive' });
+    await expect(client.download(target(), '../x', 'y')).rejects.toMatchObject({ code: 'invalid_archive' });
+  });
+});
+
+/** A process that ended well, printing `stdout`. */
+function okProcess(stdout: string): tools.RunningStep {
+  const out = new PassThrough();
+  const done = new Promise<void>((resolve) =>
+    setImmediate(() => {
+      out.end(stdout);
+      setImmediate(resolve);
+    }),
+  );
+  return {
+    child: { stdin: new PassThrough(), stdout: out, exitCode: 0 } as unknown as ChildProcess,
+    done,
+    stderr: () => '',
+    exitOrder: () => 1,
+  };
+}
 
 /** A process that failed with `stderr`. */
 function fakeProcess(stderr: string): tools.RunningStep {
