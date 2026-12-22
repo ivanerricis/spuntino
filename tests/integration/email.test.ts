@@ -196,6 +196,39 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
       expect(res.body).toEqual({ ok: true });
     });
 
+    it('needs a session to add an address', async () => {
+      const res = await t.agent().post('/api/auth/email', { email: newAddress() });
+      expect([res.status, res.body.error?.code]).toEqual([401, 'auth.unauthenticated']);
+    });
+
+    it('refuses a link once the account is disabled or the pending address has changed', async () => {
+      const u = await signedIn({ email: null });
+      const email = newAddress();
+      await addEmail(u.agent, email);
+      const token = tokenFrom((await mailsTo(email))[0]);
+      await t.db.update(users).set({ status: 'disabled' }).where(eq(users.id, u.id));
+      expect((await verify(token)).body.error?.code).toBe('auth.token_invalid');
+
+      const v = await signedIn({ email: null });
+      const first = newAddress();
+      await addEmail(v.agent, first);
+      const stale = tokenFrom((await mailsTo(first))[0]);
+      // Changed outside the usual route (which would also cancel the link): the address must still match.
+      await t.db.update(users).set({ pendingEmail: newAddress() }).where(eq(users.id, v.id));
+      expect((await verify(stale)).body.error?.code).toBe('auth.token_invalid');
+      expect((await t.db.select().from(users).where(eq(users.id, v.id)))[0]!.email).toBeNull();
+    });
+
+    it('re-entering the confirmed address only drops a pending change', async () => {
+      const u = await signedIn();
+      await elevate(u.agent, u.password);
+      const other = newAddress();
+      expect((await addEmail(u.agent, other)).body.outcome).toBe('sent');
+      const res = await addEmail(u.agent, u.email!);
+      expect(res.body).toMatchObject({ outcome: 'saved', me: { email: u.email, pendingEmail: null } });
+      expect((await verify(tokenFrom((await mailsTo(other))[0]))).body.error?.code).toBe('auth.token_invalid');
+    });
+
     it('lets a mistyped pending address be corrected, and only the newest link works', async () => {
       const u = await signedIn({ email: null });
       const [first, second] = [newAddress(), newAddress()];

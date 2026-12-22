@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AdminUserDto } from '@shared/admin';
 import type { EmailSettingsDto } from '@shared/email';
@@ -130,6 +130,84 @@ describe('Admin: email', () => {
     // Unsaved changes would not be what gets tested.
     await userEvent.type(host(), 'x');
     expect(button).toBeDisabled();
+  });
+
+  it('says when the settings cannot be read', async () => {
+    open({ [`GET ${URL}`]: () => apiError(409, 'email.not_configured') });
+    expect(await screen.findByText("L'invio delle email non è configurato.")).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Server' })).not.toBeInTheDocument();
+  });
+
+  it('turns sending off, and shows the server verdict on fields or as a message', async () => {
+    let answer: 'fields' | 'error' | 'ok' = 'fields';
+    const fetchMock = open({
+      [`PUT ${URL}`]: () =>
+        answer === 'fields'
+          ? apiError(400, 'validation', { host: 'admin.email.errors.host_invalid' })
+          : answer === 'error'
+            ? apiError(409, 'email.not_configured')
+            : json({ ...SAVED, enabled: false, configured: false }),
+    });
+    await screen.findByRole('textbox', { name: 'Server' });
+    await userEvent.click(screen.getByRole('switch', { name: /Invio email attivo/ }));
+    // An empty sender name falls back to the default one.
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Nome mittente' }));
+
+    await save();
+    expect(await screen.findByText('Nome del server non valido.')).toBeInTheDocument();
+    expect(lastSave(fetchMock)).toMatchObject({ enabled: false });
+    expect(lastSave(fetchMock)).toMatchObject({ fromName: 'Spuntino' });
+
+    answer = 'error';
+    await save();
+    expect(await screen.findByText("L'invio delle email non è configurato.")).toBeInTheDocument();
+
+    answer = 'ok';
+    await save();
+    expect(await screen.findByText("Impostazioni dell'email salvate")).toBeInTheDocument();
+    expect(calls(fetchMock, 'PUT', URL)).toHaveLength(3);
+  });
+
+  it('maps limits without their own message, and an empty port', async () => {
+    const fetchMock = open();
+    await screen.findByRole('textbox', { name: 'Server' });
+    await userEvent.clear(port());
+    await userEvent.click(screen.getByRole('textbox', { name: 'Nome mittente' }));
+    await userEvent.paste('x'.repeat(81));
+    await save();
+    expect(screen.getByText('La porta va da 1 a 65535.')).toBeInTheDocument();
+    expect(screen.getByText('Al massimo 80 caratteri.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'PUT', URL)).toHaveLength(0);
+  });
+
+  it('a cancelled re-authentication keeps the form as it was', async () => {
+    const fetchMock = open({ [`PUT ${URL}`]: () => apiError(403, 'auth.reauth_required') });
+    await screen.findByRole('textbox', { name: 'Server' });
+    await save();
+    const reauth = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.click(within(reauth).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls(fetchMock, 'PUT', URL)).toHaveLength(1);
+    expect(host()).toHaveValue('smtp.example.com');
+  });
+
+  it('checks the test address here and on the server', async () => {
+    const fetchMock = open({
+      [`POST ${URL}/test`]: () => apiError(400, 'validation', { to: 'auth.errors.email_format' }),
+    });
+    const to = await screen.findByRole('textbox', { name: 'Manda a' });
+    await userEvent.clear(to);
+    await userEvent.type(to, 'non-una-email');
+    await userEvent.click(screen.getByRole('button', { name: 'Manda email di prova' }));
+    expect(await screen.findByText('Scrivi un indirizzo email valido.')).toBeInTheDocument();
+    expect(calls(fetchMock, 'POST', `${URL}/test`)).toHaveLength(0);
+
+    await userEvent.clear(to);
+    await userEvent.type(to, 'anna@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Manda email di prova' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', `${URL}/test`)).toHaveLength(1));
+    expect(await screen.findByText('Scrivi un indirizzo email valido.')).toBeInTheDocument();
+    expect(to).toHaveAttribute('aria-invalid', 'true');
   });
 });
 

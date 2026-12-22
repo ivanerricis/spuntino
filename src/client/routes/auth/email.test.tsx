@@ -320,4 +320,39 @@ describe('Profile: email', () => {
     expect(await screen.findByText('mario@altra.it')).toBeInTheDocument();
     expect(calls(fetchMock, 'POST', '/api/auth/email')).toHaveLength(2);
   });
+
+  it('without an address offers to add one; the dialog can be closed without saving', async () => {
+    const me: Me = { ...ME, email: null, emailVerified: false };
+    const fetchMock = mockApi(
+      { 'POST /api/auth/email': () => json({ outcome: 'sent', me: { ...me, pendingEmail: 'mario@nuova.it' } }) },
+      me,
+    );
+    openAt('/profilo');
+    expect(await screen.findByText('Nessuna email.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rimanda il link' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi email' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Aggiungi email' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls(fetchMock, 'POST', '/api/auth/email')).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi email' }));
+    dialog = await screen.findByRole('dialog', { name: 'Aggiungi email' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Email' }), 'mario@nuova.it');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    expect(
+      await screen.findByText('Ti abbiamo mandato un link a mario@nuova.it. Aprilo per confermare.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Da confermare')).toBeInTheDocument();
+  });
+
+  it('a refused resend says why and starts no cooldown', async () => {
+    const me: Me = { ...ME, pendingEmail: 'mario@nuova.it' };
+    mockApi({ 'POST /api/auth/email/resend': () => apiError(429, 'auth.too_many_attempts') }, me);
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rimanda il link' }));
+    expect(await screen.findByText('Troppi tentativi. Riprova tra qualche minuto.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rimanda il link' })).toBeEnabled();
+  });
 });
