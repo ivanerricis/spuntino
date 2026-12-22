@@ -44,7 +44,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" 'index($0, "## [" v "]") == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md >release/notes.md
           [ -s release/notes.md ] || echo "Vedi CHANGELOG.md." >release/notes.md
-          printf '\n---\nInstallazione e aggiornamento: docs/installazione.md. Verifica: sha256sum -c SHA256SUMS\n' >>release/notes.md
+          printf '\n---\nInstallazione e aggiornamento: https://ivanerricis.github.io/spuntino/install/. Verifica: sha256sum -c SHA256SUMS\n' >>release/notes.md
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}

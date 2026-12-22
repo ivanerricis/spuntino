@@ -6,3 +6,4 @@ test-results
 public
 *.md
 release
+site/.vitepress/cache

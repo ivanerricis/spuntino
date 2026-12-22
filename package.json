@@ -37,6 +37,10 @@
     "nas:down": "docker compose -f compose.dev.yaml --profile nas stop samba",
     "cloud:up": "docker compose -f compose.dev.yaml --profile cloud up -d --wait minio rclone",
     "cloud:down": "docker compose -f compose.dev.yaml --profile cloud stop minio rclone",
+    "docs:dev": "vitepress dev site",
+    "docs:build": "vitepress build site",
+    "docs:preview": "vitepress preview site",
+    "docs:screenshots": "tsx scripts/docs-screenshots.ts",
     "overture:extract": "tsx scripts/overture/extract.ts"
   },
   "dependencies": {
@@ -110,6 +114,7 @@
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.3",
     "vite-plugin-pwa": "2.0.0",
+    "vitepress": "1.6.4",
     "vitest": "^5.1.2",
     "workbox-window": "^7.4.1"
   },

@@ -1,0 +1,47 @@
+---
+title: Ripristino
+description: Riportare database e foto a un backup, anche da un file o su un server nuovo.
+---
+
+# Ripristino
+
+Questa pagina spiega agli amministratori come ripristinare un [backup](/admin/backup), dal pannello o dal server.
+
+**Ripristina** riporta database e foto **com'erano al momento del backup**.
+
+## Prima di confermare
+
+::: warning
+- Tutto quello che è stato aggiunto o cambiato dopo **va perso**.
+- Account, password e 2FA tornano come erano: chi è stato creato dopo non può più entrare.
+:::
+
+Sappi anche che:
+
+- prima del ripristino Spuntino crea da solo un **backup di sicurezza** dello stato attuale;
+- durante il ripristino l'app mostra **Manutenzione in corso** a tutti;
+- alla fine **tutti**, tu compreso, devono accedere di nuovo.
+
+## Confermare
+
+Per confermare scrivi **RIPRISTINA**. Se il ripristino del database non riesce, il database non viene modificato. Se invece non riesce un passaggio successivo, la pagina lo dice: accedi e controlla, e se qualcosa non va ripristina il backup di sicurezza creato appena prima.
+
+Un backup fatto con una versione più recente di Spuntino viene rifiutato: [aggiorna prima l'app](/admin/updates).
+
+## Ripristinare da un file
+
+Serve per esempio su un server nuovo, o con una copia presa dal [NAS](/admin/nas) o dal [cloud](/admin/cloud).
+
+1. Sul server nuovo [installa Spuntino](/install/install) e metti in `/etc/spuntino/app.env` la **stessa `APP_SECRET_KEY`** del vecchio server, poi `sudo systemctl restart spuntino`.
+2. Copia il file in `/var/backups/spuntino/` e rendilo leggibile dal servizio:
+
+   ```sh
+   sudo chown spuntino:spuntino /var/backups/spuntino/FILE.tar.age
+   sudo spuntino backup restore /var/backups/spuntino/FILE.tar.age
+   ```
+
+## Prova di ripristino
+
+::: tip
+Ogni tanto, per esempio due volte l'anno, ripristina un backup recente su una macchina di prova. È l'unico modo per essere sicuri che i backup servano davvero.
+:::

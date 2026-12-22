@@ -1,0 +1,33 @@
+---
+title: Profilo e aspetto
+description: Il tuo profilo, i temi, i colori, il testo e le preferenze per luoghi e mappe.
+---
+
+# Profilo e aspetto
+
+Qui trovi cosa puoi personalizzare del tuo profilo e dell'aspetto dell'app.
+
+## Profilo
+
+Puoi scegliere:
+
+- immagine (un'illustrazione, una tua foto ritagliata a quadrato, oppure le iniziali);
+- nome da mostrare, nome e cognome;
+- città di casa (la proponiamo quando aggiungi un luogo).
+
+Questi dati sono tutti facoltativi, e li vedete solo tu e gli amministratori. Qui trovi anche qualche statistica sui tuoi luoghi.
+
+## Aspetto
+
+<Shot name="appearance" alt="Pagina Aspetto con temi e colori" />
+
+In **Impostazioni → Aspetto** (le scelte restano su questo dispositivo):
+
+- **temi pronti** (Classico, Trattoria, Gelateria, Orto, Enoteca, Notte): un tocco cambia fondo, colore principale e forma del voto;
+- tema chiaro, crema, scuro, nero (nero pieno, per gli schermi OLED) o come il sistema;
+- colore principale, tra dieci colori o uno personalizzato (restano tutti leggibili);
+- dimensione del testo, da Piccolo a Molto grande;
+- densità comoda o compatta;
+- alto contrasto, riduci animazioni, font ad alta leggibilità;
+- forma del voto: stelle, cuori, pizze, forchette, fiammelle o un'immagine tua;
+- **luoghi e mappe:** pagina iniziale (I tuoi luoghi o Da visitare), ordine e vista predefiniti dell'elenco, app di mappe (Google Maps, Apple Mappe, OpenStreetMap, Waze).

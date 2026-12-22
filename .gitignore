@@ -16,5 +16,8 @@ test-results/
 tests/e2e/.auth/
 release/
 
+# VitePress
+site/.vitepress/cache/
+
 # Output of pnpm overture:extract
 overture-out/

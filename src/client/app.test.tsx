@@ -65,6 +65,11 @@ describe('App', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'English' }));
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('en');
+    // The guide opens in the language of the app.
+    expect(screen.getByRole('link', { name: /Spuntino guide/ })).toHaveAttribute(
+      'href',
+      'https://ivanerricis.github.io/spuntino/en/',
+    );
   });
 
   it('bottom bar has 5 items, the sidebar also has Settings, and the current page is marked', async () => {

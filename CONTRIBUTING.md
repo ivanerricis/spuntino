@@ -6,7 +6,8 @@ Grazie per l'interesse! Prima di aprire una pull request:
 2. Crea un branch dal `main` e mantieni le modifiche piccole e mirate.
 3. Prima di proporre la PR, verifica che passino tutti i controlli:
    `pnpm lint && pnpm typecheck && pnpm check:domain && pnpm test && pnpm build && pnpm test:e2e`
-4. Aggiorna `CHANGELOG.md` nella sezione **Non rilasciato**.
+4. Se cambia qualcosa per chi usa, amministra o installa Spuntino, aggiorna le pagine in `site/`, in italiano **e** in inglese (`pnpm docs:build` controlla i link).
+5. Aggiorna `CHANGELOG.md` nella sezione **Non rilasciato**.
 
 ## Regole del progetto
 - **TypeScript rigoroso**, input validati con Zod lato server.

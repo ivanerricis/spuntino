@@ -17,6 +17,6 @@ Non inserire dati personali reali.
 Risposta indicativa entro 7 giorni. Concorderemo insieme i tempi di pubblicazione della correzione.
 
 ## Pratiche del progetto
-- Contromisure e limiti noti sono descritti in [docs/sicurezza.md](docs/sicurezza.md); il modello delle minacce completo e la checklist OWASP ASVS sono in [docs/analisi.md](docs/analisi.md) (§ 8).
+- Contromisure e limiti noti sono descritti in [Sicurezza](https://ivanerricis.github.io/spuntino/security/); il modello delle minacce completo e la checklist OWASP ASVS sono in [docs/analisi.md](docs/analisi.md) (§ 8).
 - La CI esegue `pnpm audit`; Dependabot tiene aggiornate le dipendenze.
 - Le release sono pubblicate con checksum SHA-256 e attestazione di provenienza GitHub.

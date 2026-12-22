@@ -1,0 +1,51 @@
+---
+title: Backups
+description: Encrypted backups of database and photos, manual and automatic, and how to open them by hand.
+---
+
+# Backups
+
+This page explains to administrators how to make, schedule, download and open Spuntino backups.
+
+A backup is a single encrypted file (`.tar.age`) with the database and all the photos. It is encrypted with a key derived from `APP_SECRET_KEY`.
+
+::: danger Danger
+**Keep `APP_SECRET_KEY` off the server**, for example in your password manager. Without that key the backups cannot be opened, and 2FA, the NAS and SMTP server passwords and the cloud configurations become unreadable.
+:::
+
+<Shot name="backup" alt="Backups page with the manual backup button, the automatic schedule and the history" wide />
+
+## Back up now
+
+**Run a backup now** makes a backup straight away. Only one at a time: if a backup or a restore is already running, Spuntino tells you.
+
+## Automatic backups
+
+- Frequency is every day or every week (with the day), at the time you set in server time.
+- **Backups to keep:** how many successful backups to keep, on the server and on each destination ([NAS](/en/admin/nas) and [cloud](/en/admin/cloud)); older ones are deleted automatically. The default is 7.
+- The server makes them even when nobody is using the app.
+
+## History
+
+Each backup is listed with date, type (manual, automatic, before a restore, before an update), outcome, size and copies on the NAS and in the cloud.
+
+- **Download** saves the encrypted file to your computer: it is a good third copy, off-site.
+- A failed backup shows the reason, for example a full disk or a program missing on the server.
+
+To go back to a backup see [Restore](/en/admin/restore).
+
+## Before every update
+
+The `update.sh` script makes a backup on its own, with the version still installed.
+
+## Opening a downloaded backup by hand
+
+Only if you need to, for example to recover a photo.
+
+```sh
+sudo spuntino backup identity > chiave.txt   # the secret key: treat it like APP_SECRET_KEY
+age -d -i chiave.txt spuntino-YYYYMMDD-hhmmss-manual.tar.age | tar -x
+shred -u chiave.txt
+```
+
+Inside you find `manifest.json`, `db.dump` (`pg_dump` format) and the `uploads/` folder.
