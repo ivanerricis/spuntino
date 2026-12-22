@@ -2,8 +2,9 @@
 # Deploy test on a throwaway Linux machine with systemd (GitHub runner): never run it on a real server.
 # Uses the artefact built by deploy/package-release.sh in release/ and checks, for real:
 #   install.sh (PostgreSQL, service, Caddy with HTTPS, clock, first admin), login through the proxy,
-#   backups inside the service's sandbox (pg_dump, age, tar, smbclient), update.sh with a new migration,
-#   rollback.sh with restore, and the automatic rollback when the new release does not start.
+#   backups inside the service's sandbox (pg_dump, age, tar, smbclient, rclone), update.sh with a new migration,
+#   rollback.sh with restore, the automatic rollback when the new release does not start, and the packages the
+#   service installs by itself (rclone on a server updated from an older release).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
 
@@ -80,7 +81,7 @@ recorded="$(psql_app "select ip_prefix from audit_log where action = 'auth.login
 step "CLI e doctor"
 [ "$(sudo spuntino version)" = "${version#v}" ] || fail "spuntino version"
 sudo spuntino doctor | tee "$work/doctor.txt" || true
-for check in database migrazioni pg_dump psql age tar smbclient 'cartella foto' 'cartella backup'; do
+for check in database migrazioni pg_dump psql age tar smbclient rclone 'cartella foto' 'cartella backup'; do
   grep -q "^OK   $check:" "$work/doctor.txt" || fail "doctor: $check"
 done
 spuntino version >/dev/null 2>&1 && fail "la CLI non deve girare come utente normale"
@@ -91,20 +92,33 @@ username = spuntino
 password = $SMB_TEST_PASSWORD
 EOF
 sudo install -o spuntino -g spuntino -m 0600 "$work/smb-auth" /var/lib/spuntino/ci-smb-auth
+cat >"$work/rclone.conf" <<EOF
+[spuntino]
+type = s3
+provider = Minio
+access_key_id = spuntino
+secret_access_key = $CLOUD_TEST_SECRET_KEY
+endpoint = http://127.0.0.1:9010
+EOF
+sudo install -o spuntino -g spuntino -m 0600 "$work/rclone.conf" /var/lib/spuntino/ci-rclone.conf
+rclone_args='--config /var/lib/spuntino/ci-rclone.conf --cache-dir /var/lib/spuntino/rclone-cache --s3-no-check-bucket'
 {
   # The [Service] section of the real unit (hardening included), with oneshot commands at its end.
   sed -e 's/^Type=simple/Type=oneshot/' -e '/^Restart/d' -e '/^ExecStart=/d' -e '/^\[Install\]/,$d' \
     /etc/systemd/system/spuntino.service
   echo 'ExecStart=/opt/spuntino/current/node/bin/node --env-file=/etc/spuntino/app.env dist/server/cli.js backup run'
   echo 'ExecStart=/usr/bin/smbclient //127.0.0.1/backups -A /var/lib/spuntino/ci-smb-auth -c "put /etc/hostname ci-probe; ls ci-probe; rm ci-probe"'
+  echo "ExecStart=/usr/bin/rclone version"
+  echo "ExecStart=/usr/bin/rclone $rclone_args copyto /etc/hostname spuntino:spuntino-test/ci-probe"
+  echo "ExecStart=/usr/bin/rclone $rclone_args delete --max-depth 1 --include /ci-probe spuntino:spuntino-test"
 } | sudo tee /etc/systemd/system/spuntino-sandbox-test.service >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl start spuntino-sandbox-test || {
   sudo journalctl -u spuntino-sandbox-test --no-pager >&2
-  fail "backup o smbclient bloccati dalla sandbox"
+  fail "backup, smbclient o rclone bloccati dalla sandbox"
 }
 grep -q 'Backup creato' <<<"$(sudo journalctl -u spuntino-sandbox-test --no-pager)" || fail "backup nella sandbox"
-sudo rm -f /etc/systemd/system/spuntino-sandbox-test.service /var/lib/spuntino/ci-smb-auth
+sudo rm -f /etc/systemd/system/spuntino-sandbox-test.service /var/lib/spuntino/ci-smb-auth /var/lib/spuntino/ci-rclone.conf
 sudo systemctl daemon-reload
 [ -z "$(sudo find /var/backups/spuntino /var/lib/spuntino -not -user spuntino)" ] || fail "file non dell'utente spuntino"
 
@@ -208,5 +222,23 @@ sudo rm /etc/spuntino/no-panel-update
 sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
 [ "$(systemctl is-enabled spuntino-update.path)" = enabled ] || fail "spuntino-update.path non riattivato"
 [ "$(sudo cat /var/lib/spuntino-update/runner)" = v0.99.3 ] || fail "marcatore non ripristinato"
+
+step "Server senza rclone (aggiornato da una release precedente): il servizio lo installa da sé"
+sudo apt-get remove -y -qq rclone >/dev/null
+sudo systemctl restart spuntino || fail "riavvio senza rclone"
+# The service must not wait for the installation.
+for _ in $(seq 1 60); do
+  https "https://$DOMAIN/readyz" >/dev/null 2>&1 && break
+  sleep 1
+done
+https "https://$DOMAIN/readyz" >/dev/null || fail "readyz mentre si installa rclone"
+for _ in $(seq 1 180); do
+  command -v rclone >/dev/null 2>&1 && break
+  sleep 1
+done
+command -v rclone >/dev/null 2>&1 || {
+  sudo journalctl -u spuntino-packages --no-pager >&2 || true
+  fail "rclone non installato dal servizio"
+}
 
 step "Tutto a posto"

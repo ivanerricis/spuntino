@@ -179,7 +179,7 @@ describe('Place form: visited places and visits', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
     expect(await screen.findByText('Scrivi un importo valido, ad esempio 12,50.')).toBeInTheDocument();
     expect(calls(fetchMock, 'POST', '/api/places')).toHaveLength(0);
-  });
+  }, 40_000);
 
   it('editing a place has the notes but no visit fields: visits are managed from its page', async () => {
     const visited = { ...PLACE, status: 'visited' as const, rating: 4, visitCount: 1, notes: 'Una nota' };

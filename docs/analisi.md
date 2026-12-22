@@ -1031,6 +1031,15 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Prova della connessione:** accesso, creazione delle cartelle mancanti, scrittura, rilettura e cancellazione di un file di prova entro 10 secondi; l'esito resta sulla destinazione e va nel registro (mai la password).
 - **Sviluppo e test:** NAS di prova Samba in Docker (`pnpm nas:up`, profilo `nas`); su Windows smbclient gira dentro il container (`SMB_TOOLS_DOCKER`, vietato in produzione). In CI un container Samba e il pacchetto smbclient; la password di prova contiene spazi e simboli apposta.
 
+### 22.13b Copie sul cloud (rclone) (release 1.3)
+- **rclone:** un solo programma per Google Drive, OneDrive, Dropbox e S3 (Cloudflare R2). Si installa dal pacchetto Debian, con `install.sh` e con l'aggiornamento.
+- **Configurazione incollata nel pannello:** l'admin la crea con `rclone config` sul suo PC. Niente terminale sul server e nessuna app OAuth nostra da registrare e mantenere. È salvata cifrata (AES-256-GCM) e non torna mai al client.
+- **Tipi permessi:** solo `drive`, `onedrive`, `dropbox` e `s3`, una sola sezione, rinominata `[spuntino]`. Gli altri (`local`, `alias`, `sftp`, `union`, `crypt`…) potrebbero raggiungere il disco del server o altri host.
+- **Token rinnovati:** se rclone rinnova il token (OneDrive, Dropbox), Spuntino lo salva di nuovo cifrato.
+- **Niente `crypt` di rclone:** gli archivi sono già cifrati con age.
+- **Stesse regole del NAS:** copia dopo il backup, verifica, ultimi N, download e ripristino dalla copia; un errore non fa fallire il backup.
+- **Sviluppo e test:** un S3 finto (MinIO) al posto del servizio vero.
+
 ### 22.14 PWA, accessibilità e responsive (16/12/2026)
 - **Service worker:** `vite-plugin-pwa` (Workbox, solo in build), `generateSW` con `registerType: 'prompt'`. Precache dell'app shell (JS, CSS, HTML, icone, font); `navigateFallback` su `index.html` tranne `/api`, `/healthz`, `/readyz`; nessuna cache a runtime, quindi le risposte delle API (dati privati) non vengono mai salvate. `cleanupOutdatedCaches`. Registrazione con `workbox-window` in `src/client/lib/pwa.ts`, solo nella build di produzione.
 - **Manifest:** `id`, `start_url` e `scope` relativi (`/`), `display: standalone`, icone 192, 512 e maskable 512. Nessun dominio, controllato anche in e2e.

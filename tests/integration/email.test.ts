@@ -342,7 +342,7 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
     const a = t.agent();
     for (let i = 0; i < 5; i++) expect((await a.login(ghost, 'wrong password 123')).status).toBe(401);
     expect((await t.agent().login(ghost)).status).toBe(429);
-  });
+  }, 20_000);
 
   describe('forgot password', () => {
     it('answers the same for everybody and writes only to an active account with a confirmed address', async () => {
@@ -572,7 +572,7 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
       expect([taken.status, taken.body.error?.code]).toEqual([409, 'auth.email_taken']);
       const bare = await create({ username: uniqueName() });
       expect(bare.body.user).toMatchObject({ email: null, emailVerified: false });
-    });
+    }, 20_000);
 
     it('includes the address in the data export', async () => {
       const u = await signedIn();

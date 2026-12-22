@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clockCheck, folderChecks, formatChecks, pgMajor, toolChecks, tunnelChecks } from './doctor';
+import { clockCheck, folderChecks, formatChecks, pgMajor, rcloneCheck, toolChecks, tunnelChecks } from './doctor';
 
 const runner = (table: Record<string, { status: number | null; stdout?: string }>) => (command: string) => ({
   status: table[command]?.status ?? null,
@@ -32,6 +32,15 @@ describe('doctor', () => {
       detail: expect.stringContaining('apt install age'),
     });
     expect(checks.find((c) => c.name === 'smbclient')).toMatchObject({ status: 'warn' });
+  });
+
+  it('warns about a missing rclone only when a cloud destination is active', () => {
+    expect(rcloneCheck(runner({ rclone: { status: 0 } }), true)).toMatchObject({ status: 'ok', detail: 'presente' });
+    expect(rcloneCheck(runner({}), false).status).toBe('ok');
+    expect(rcloneCheck(runner({}), true)).toMatchObject({
+      status: 'warn',
+      detail: expect.stringContaining('apt install rclone'),
+    });
   });
 
   it('checks the clock sync on Linux only', () => {

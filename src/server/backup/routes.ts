@@ -106,7 +106,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   r.get('/:id/file', async (c) => {
     check(c, 'backup.download', true);
     const id = runId(c);
-    // Local file, or a copy fetched from the NAS (removed once sent).
+    // Local file, or a copy fetched from the NAS or the cloud (removed once sent).
     const file = await service.runFile(id).catch(httpError);
     await log(c, 'backup.downloaded', id, { fileName: file.fileName, sizeBytes: file.sizeBytes });
     const stream = createReadStream(file.file);
@@ -137,7 +137,14 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     }
   });
 
-  // ─── SMB/NAS destinations ────────────────────────────────────────────────
+  // ─── SMB/NAS and cloud destinations ──────────────────────────────────────
+  /** What the audit log says about where a destination points. Never credentials or the configuration. */
+  const describe = (
+    d: { kind: 'smb'; host: string; share: string } | { kind: 'cloud'; path: string; backend?: string },
+  ) =>
+    d.kind === 'smb'
+      ? { kind: d.kind, host: d.host, share: d.share }
+      : { kind: d.kind, path: d.path, ...(d.backend ? { backend: d.backend } : {}) };
   const destinationId = (c: C) => {
     const id = c.req.param('id') ?? '';
     if (!UUID.test(id)) throw new ApiException(404, 'not_found');
@@ -148,7 +155,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     check(c, 'backup.manage', true);
     const body = await parseBody(c, backupDestinationRequest);
     const dto = await service.createDestination(body).catch(httpError);
-    await log(c, 'backup.destination_created', dto.id, { name: dto.name, host: dto.host, share: dto.share });
+    await log(c, 'backup.destination_created', dto.id, { name: dto.name, ...describe(dto) });
     return c.json<BackupDestinationDto>(dto, 201);
   });
 
@@ -158,7 +165,11 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     const body = await parseBody(c, backupDestinationRequest);
     const result = await service.updateDestination(id, body).catch(httpError);
     if (!result) throw new ApiException(404, 'not_found');
-    await log(c, 'backup.destination_changed', id, { name: result.dto.name, changed: result.changed });
+    await log(c, 'backup.destination_changed', id, {
+      name: result.dto.name,
+      kind: result.dto.kind,
+      changed: result.changed,
+    });
     return c.json<BackupDestinationDto>(result.dto);
   });
 
@@ -167,7 +178,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     const id = destinationId(c);
     const before = await service.destination(id);
     if (!before || !(await service.deleteDestination(id))) throw new ApiException(404, 'not_found');
-    await log(c, 'backup.destination_deleted', id, { name: before.name });
+    await log(c, 'backup.destination_deleted', id, { name: before.name, kind: before.kind });
     return c.body(null, 204);
   });
 
@@ -177,8 +188,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     const body = await parseBody(c, backupDestinationTestRequest);
     const error = await service.testDestination(body.destinationId, body).catch(httpError);
     await log(c, 'backup.destination_tested', body.destinationId ?? null, {
-      host: body.host,
-      share: body.share,
+      ...describe(body),
       ok: error === null,
       ...(error ? { error } : {}),
     });

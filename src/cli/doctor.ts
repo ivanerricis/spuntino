@@ -60,6 +60,14 @@ export function toolChecks(run: Run = defaultRun, serverMajor: number | null = n
   return checks;
 }
 
+/** rclone is needed only for the cloud copies: a warning when one is active, otherwise just a note. */
+export function rcloneCheck(run: Run = defaultRun, inUse = false): Check {
+  if (run('rclone', ['version']).status === 0) return { name: 'rclone', status: 'ok', detail: 'presente' };
+  return inUse
+    ? { name: 'rclone', status: 'warn', detail: 'mancante: le copie sul cloud non funzionano (apt install rclone)' }
+    : { name: 'rclone', status: 'ok', detail: 'non installato: serve solo per le copie sul cloud' };
+}
+
 /** systemd-timesyncd (or chrony) must keep the clock in sync, or 2FA codes are refused. */
 export function clockCheck(run: Run = defaultRun, platform: NodeJS.Platform = process.platform): Check {
   if (platform !== 'linux') return { name: 'orologio', status: 'warn', detail: 'controllo disponibile solo su Linux' };
@@ -143,7 +151,9 @@ export function folderChecks(config: Pick<AppConfig, 'uploadsDir' | 'backupDir'>
   });
 }
 
-export async function databaseChecks(url: string): Promise<{ checks: Check[]; serverMajor: number | null }> {
+export async function databaseChecks(
+  url: string,
+): Promise<{ checks: Check[]; serverMajor: number | null; cloudInUse: boolean }> {
   const sql = postgres(url, { max: 1, onnotice: () => {}, connect_timeout: 5 });
   try {
     const [row] = await sql<{ num: string }[]>`select current_setting('server_version_num') as num`;
@@ -154,8 +164,14 @@ export async function databaseChecks(url: string): Promise<{ checks: Check[]; se
     const [applied] = await sql<{ n: number }[]>`
       select count(*)::int as n from drizzle.__drizzle_migrations`.catch(() => [{ n: 0 }]);
     const missing = journal.entries.length - (applied?.n ?? 0);
+    // Compared as text, and allowed to fail: the database may not be migrated yet.
+    const [cloud] = await sql<{ n: number }[]>`
+      select count(*)::int as n from backup_destinations where kind::text = 'cloud' and enabled`.catch(() => [
+      { n: 0 },
+    ]);
     return {
       serverMajor,
+      cloudInUse: (cloud?.n ?? 0) > 0,
       checks: [
         { name: 'database', status: 'ok', detail: `PostgreSQL ${serverMajor} raggiungibile` },
         missing <= 0
@@ -165,7 +181,11 @@ export async function databaseChecks(url: string): Promise<{ checks: Check[]; se
     };
   } catch (err) {
     const code = (err as { code?: string }).code ?? 'errore';
-    return { serverMajor: null, checks: [{ name: 'database', status: 'fail', detail: `non raggiungibile (${code})` }] };
+    return {
+      serverMajor: null,
+      cloudInUse: false,
+      checks: [{ name: 'database', status: 'fail', detail: `non raggiungibile (${code})` }],
+    };
   } finally {
     await sql.end({ timeout: 5 });
   }

@@ -138,8 +138,8 @@ test.describe('administration (admin)', () => {
 
   test('NAS form: accessible, fits the screen, tests the connection to the test Samba', async ({ page }) => {
     await page.goto('/impostazioni/amministrazione/backup');
-    await page.getByRole('button', { name: 'Aggiungi un NAS' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Nuovo NAS' });
+    await page.getByRole('button', { name: 'Aggiungi una destinazione' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuova destinazione' });
     await expect(dialog).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -157,6 +157,49 @@ test.describe('administration (admin)', () => {
     }
     await dialog.getByRole('button', { name: 'Annulla' }).click();
     await expect(dialog).toBeHidden();
+  });
+
+  test('cloud form: accessible, fits the screen, recognises the pasted service', async ({ page }) => {
+    await page.goto('/impostazioni/amministrazione/backup');
+    await page.getByRole('button', { name: 'Aggiungi una destinazione' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuova destinazione' });
+    await dialog.getByRole('radio', { name: 'Cloud' }).click();
+    // A long line, like an OAuth token, must scroll inside the field and not widen the dialog.
+    await dialog
+      .getByLabel(/^Configurazione di rclone/)
+      .fill(`[r2]\ntype = s3\nprovider = Cloudflare\nsecret_access_key = ${'a'.repeat(300)}`);
+    await expect(dialog.getByText('Servizio: S3 · Cloudflare R2')).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await dialog.getByRole('button', { name: 'Annulla' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('tests and saves a cloud destination from a pasted configuration', async ({ page }) => {
+    // A test S3 (MinIO): the whole rclone section and a folder inside an existing bucket. Nothing real.
+    const config = process.env.CLOUD_TEST_CONFIG;
+    const path = process.env.CLOUD_TEST_PATH;
+    test.skip(!config || !path, 'needs a test S3: set CLOUD_TEST_CONFIG and CLOUD_TEST_PATH');
+    const name = uniqueName('cloud-e2e-');
+    await page.goto('/impostazioni/amministrazione/backup');
+    await page.getByRole('button', { name: 'Aggiungi una destinazione' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuova destinazione' });
+    await dialog.getByRole('radio', { name: 'Cloud' }).click();
+    await dialog.getByLabel(/^Nome/).fill(name);
+    await dialog.getByLabel(/^Configurazione di rclone/).fill(config!);
+    await dialog.getByLabel(/^Cartella/).fill(path!);
+    // Saved switched off: the backups run by the other tests must not copy here.
+    await dialog.getByRole('switch', { name: /^Attivo/ }).click();
+    await dialog.getByRole('button', { name: 'Prova la connessione' }).click();
+    await expect(dialog.getByText(/Connessione riuscita/)).toBeVisible({ timeout: 30_000 });
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    await expect(dialog).toBeHidden();
+    const list = page.getByRole('list', { name: 'Destinazioni configurate' });
+    await expect(list.getByRole('listitem').filter({ hasText: name })).toContainText(path!);
+    await page.getByRole('button', { name: `Elimina ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Elimina' }).click();
+    await expect(page.getByRole('button', { name: `Elimina ${name}` })).toHaveCount(0);
   });
 });
 

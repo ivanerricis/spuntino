@@ -10,7 +10,7 @@ Tutto avviene con tre script inclusi in ogni release: `install.sh`, `update.sh` 
 - **Un nome di dominio** (es. `spuntino.esempio.it`), anche per l'uso solo in casa: la PWA e i cookie sicuri richiedono HTTPS.
 - **Accesso SSH** alla macchina con un utente che può usare `sudo`.
 
-Lo script installa da solo il resto: PostgreSQL 17, Caddy, gli strumenti dei backup (`pg_dump`, `age`, `tar`, `smbclient`). Node.js è incluso nella release: non va installato.
+Lo script installa da solo il resto: PostgreSQL 17, Caddy, gli strumenti dei backup (`pg_dump`, `age`, `tar`, `smbclient`, `rclone`). Node.js è incluso nella release: non va installato.
 
 ## 2. Come raggiungere l'app
 
@@ -123,9 +123,9 @@ Il firewall consente sempre SSH dall'indirizzo da cui stai lanciando lo script, 
 
 ### 3.3 Subito dopo
 
-1. **Salva una copia di `APP_SECRET_KEY`** in un password manager: `sudo grep APP_SECRET_KEY /etc/spuntino/app.env`. Cifra la verifica in due passaggi, le password dei NAS e del server SMTP e **tutti i backup**: senza, un backup non si può aprire, nemmeno su un server nuovo.
+1. **Salva una copia di `APP_SECRET_KEY`** in un password manager: `sudo grep APP_SECRET_KEY /etc/spuntino/app.env`. Cifra la verifica in due passaggi, le password dei NAS e del server SMTP, le configurazioni del cloud e **tutti i backup**: senza, un backup non si può aprire, nemmeno su un server nuovo.
 2. Apri `https://il-tuo-dominio`, accedi con l'amministratore e la password temporanea: ti verrà chiesto di cambiarla, di aggiungere la tua email e di attivare la verifica in due passaggi.
-3. In **Impostazioni → Amministrazione → Backup** controlla l'orario dei backup e aggiungi un NAS per la seconda copia.
+3. In **Impostazioni → Amministrazione → Backup** controlla l'orario dei backup e aggiungi un NAS o un cloud ([admin.md](admin.md#copie-sul-cloud)) per la seconda copia.
 4. Se vuoi conferme degli indirizzi e **Password dimenticata?**, configura l'SMTP in **Impostazioni → Amministrazione → Email** ([admin.md](admin.md#8-email-smtp)).
 
 ## 4. File e percorsi
@@ -161,7 +161,7 @@ Dopo una modifica di `app.env`: `sudo systemctl restart spuntino`.
 Quando esce una versione nuova, gli amministratori vedono **"È disponibile la versione X.Y.Z"** nel Riepilogo dell'amministrazione, con il link alle novità. Il server controlla una volta al giorno le release su GitHub, senza inviare nulla che riguardi l'installazione. Si disattiva con `UPDATE_CHECK_REPO=off` in `app.env`.
 
 Si aggiorna in due modi:
-- **dal pannello**: Impostazioni → Amministrazione → Aggiornamenti, con **Aggiorna ora** o con l'aggiornamento programmato (vedi [admin.md](admin.md#12-aggiornamenti));
+- **dal pannello**: Impostazioni → Amministrazione → Aggiornamenti, con **Aggiorna ora** o con l'aggiornamento programmato (vedi [admin.md](admin.md#13-aggiornamenti));
 - **dal terminale**, con lo script.
 
 In entrambi i casi gira lo stesso `update.sh`. Il pannello installa sempre l'ultima versione pubblicata; una versione precisa si sceglie solo dal terminale:
@@ -254,3 +254,4 @@ Il servizio gira con una sandbox systemd: utente senza privilegi, file di sistem
 | I codici della verifica in due passaggi vengono rifiutati | Orologio non sincronizzato: `timedatectl`, poi `sudo spuntino doctor` |
 | Il servizio non parte | `sudo journalctl -u spuntino -n 50` e `sudo spuntino doctor` |
 | Backup sul NAS non riusciti | **Amministrazione → Backup → Prova la connessione**: il messaggio dice se è un problema di rete, di credenziali o di cartella |
+| Copie sul cloud non riuscite | La stessa prova, poi la tabella in [admin.md](admin.md#copie-sul-cloud). Se manca il programma: `sudo apt install rclone` |

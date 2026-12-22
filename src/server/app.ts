@@ -155,6 +155,7 @@ export function createApp({
           uploadsDir: config.uploadsDir,
           dockerContainer: config.PG_TOOLS_DOCKER,
           smbDockerContainer: config.SMB_TOOLS_DOCKER,
+          rcloneDockerContainer: config.RCLONE_TOOLS_DOCKER,
           ...(overture ? { overture } : {}),
           now,
         })

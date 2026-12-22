@@ -2,7 +2,7 @@
 
 **Stato:** approvato il 14/12/2026, Fase 2. Codice in `src/server/db/schema.ts`: i due file vanno tenuti allineati.
 
-PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0009_visits` visite multiple, `0010_email` email e reset della password. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
+PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0009_visits` visite multiple, `0010_email` email e reset della password, `0011_cloud_backup` copie sul cloud. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
 
 ## Convenzioni
 - **ID:** UUIDv7, generati dall'app. Sono ordinati nel tempo, quindi gli inserimenti restano veloci, e non rivelano quanti record esistono.
@@ -12,7 +12,7 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
   - password → hash Argon2id;
   - sessione → SHA-256 del token;
   - link mandati per email → solo l'hash del token;
-  - segreto TOTP, password SMB e password SMTP → cifrati AES-256-GCM con la chiave in env (`APP_SECRET_KEY`).
+  - segreto TOTP, password SMB, password SMTP e configurazione di rclone → cifrati AES-256-GCM con la chiave in env (`APP_SECRET_KEY`).
 - **Regole nel database:** le regole importanti sono anche vincoli `CHECK`, così valgono qualunque cosa faccia il codice.
 
 ## Tabelle
@@ -45,7 +45,7 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 | Tabella | Contenuto | Note |
 |---|---|---|
 | `audit_log` | Data, autore, azione, oggetto, IP troncato, esito, metadati senza segreti | **Senza chiavi esterne**, di proposito: le voci restano anche dopo la cancellazione dell'utente. Conservate 90 giorni |
-| `backup_destinations` | Cartella locale o share SMB (host, share, percorso, dominio, utente, password cifrata), esito dell'ultimo test | La password non torna mai al browser |
+| `backup_destinations` | Tipo (`kind`: `local`, `smb` o `cloud`). Cartella locale, share SMB (host, share, percorso, dominio, utente, password cifrata) o cloud (`cloud_config_enc`: sezione rclone cifrata; `cloud_backend`: `drive`, `onedrive`, `dropbox` o `s3`; `cloud_provider`: provider S3, facoltativo; `cloud_path`: cartella, per S3 bucket e cartella), esito dell'ultimo test | Dalla migrazione `0011`: tipo `cloud` e colonne `cloud_*`. Il `CHECK` richiede per il cloud configurazione, tipo di servizio e cartella. Password e configurazione non tornano mai al browser |
 | `backup_settings` | Riga unica: attivo, giornaliero o settimanale, orario, giorno, ultimi N da tenere (14), destinazioni | Letta dal timer systemd |
 | `backup_runs` | Cronologia: tipo (manuale, pianificato, prima del ripristino, prima dell'aggiornamento), esito, file, dimensione, SHA-256, versioni, errore classificato | |
 | `email_settings` | Riga unica: attivo (`enabled`), server, porta, sicurezza, utente, password cifrata (`password_enc`), indirizzo e nome del mittente (`from_address`, `from_name`), `updated_at` | Dalla migrazione `0010`. La password non torna mai al browser |

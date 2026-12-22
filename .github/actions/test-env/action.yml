@@ -1,10 +1,13 @@
 name: Test environment
 description: >-
-  Node and dependencies, the backup tools (pg_dump 17, age, tar, smbclient), the test NAS (Samba) and the test
-  mail server (Mailpit) for the integration and e2e tests. PostgreSQL itself is a service of each job.
+  Node and dependencies, the backup tools (pg_dump 17, age, tar, smbclient, rclone), the test NAS (Samba), the fake S3
+  (MinIO) and the test mail server (Mailpit) for the integration and e2e tests. PostgreSQL itself is a service of each job.
 inputs:
   smb-password:
     description: Password of the test NAS user.
+    required: true
+  cloud-secret-key:
+    description: Secret key of the fake S3 (at least 8 characters).
     required: true
 runs:
   using: composite
@@ -14,11 +17,11 @@ runs:
       with:
         node-version-file: .nvmrc
         cache: pnpm
-    - name: Backup tools (pg_dump 17 from the PostgreSQL repository, age, tar, smbclient)
+    - name: Backup tools (pg_dump 17 from the PostgreSQL repository, age, tar, smbclient, rclone)
       shell: bash
       run: |
         sudo apt-get update -qq
-        sudo apt-get install -y -qq postgresql-common age smbclient
+        sudo apt-get install -y -qq postgresql-common age smbclient rclone
         sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
         sudo apt-get install -y -qq postgresql-client-17
         echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
@@ -39,6 +42,22 @@ runs:
           sleep 2
         done
         docker logs samba
+        exit 1
+    # Same port and bucket as compose.dev.yaml (CLOUD_TEST_* in the tests).
+    - name: Fake S3 (MinIO)
+      shell: bash
+      env:
+        CLOUD_SECRET_KEY: ${{ inputs.cloud-secret-key }}
+      run: |
+        docker run -d --name minio -p 127.0.0.1:9010:9000 \
+          -e MINIO_ROOT_USER=spuntino -e "MINIO_ROOT_PASSWORD=$CLOUD_SECRET_KEY" \
+          -e MINIO_DEFAULT_BUCKETS=spuntino-test \
+          bitnamilegacy/minio:2025.7.23-debian-12-r5
+        for i in $(seq 1 30); do
+          curl -fsS http://127.0.0.1:9010/minio/health/live && docker exec minio mc ls local/spuntino-test && exit 0
+          sleep 2
+        done
+        docker logs minio
         exit 1
     # Same ports as compose.dev.yaml.
     - name: Test mail server (Mailpit)

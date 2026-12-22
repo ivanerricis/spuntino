@@ -126,13 +126,16 @@ cli_of() {
     "$RELEASES/$version/dist/server/cli.js" "$@"
 }
 
-# install_system_files <version>: the systemd units and the CLI wrapper of that release, plus the folders of the
-# update from the admin panel. Releases older than 1.2 have no updater: it is switched off with them, as it is when the
+# install_system_files <version>: the systemd units and the CLI wrapper of that release, the packages it needs,
+# plus the folders of the update from the admin panel. Releases older than 1.2 have no updater: it is switched off with them, as it is when the
 # admin created $NO_PANEL_UPDATE.
 install_system_files() {
   local dir="$RELEASES/$1/deploy"
   install -m 0644 "$dir/spuntino.service" /etc/systemd/system/spuntino.service
   install -m 0755 "$dir/spuntino-cli" /usr/local/bin/spuntino
+  if [ -f "$dir/ensure-packages.sh" ]; then
+    bash "$dir/ensure-packages.sh" || warn "pacchetti di sistema non installati: l'aggiornamento prosegue"
+  fi
   if [ ! -e "$NO_PANEL_UPDATE" ] && [ -f "$dir/spuntino-update.path" ] && [ -f "$dir/update-runner.sh" ]; then
     # The request folder is the service user's: never follow a link it may have put in its place.
     [ -L "$UPDATE_REQUEST_DIR" ] && rm -f -- "$UPDATE_REQUEST_DIR"

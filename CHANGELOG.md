@@ -17,8 +17,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Locali in più (Overture):** Admin → Mappe → "Locali in più". Aggiunge ai risultati di "Cerca il locale" i locali del dataset di Overture Maps Foundation che OpenStreetMap non ha: solo quelli con fonte Meta e confidenza di almeno 0,7 (in Campania circa 15.700, contro i 9.854 di OpenStreetMap). Un'azione GitHub mensile (`.github/workflows/overture-data.yml`, `pnpm overture:extract`) pubblica una release `overture-<versione>` con un file per regione italiana, `SHA256SUMS`, `manifest.json` e attestazioni di build; non è mai "l'ultima", quindi aggiornamenti e `get.sh` la ignorano. L'admin sceglie le regioni (con riautenticazione), vede stato, numero di locali, data e motivo di un errore, e può usare "Aggiorna ora". Il server controlla una volta al giorno (la prima circa 2 minuti dopo l'avvio) e riscarica da solo le regioni scelte quando c'è una release nuova, verificando lo SHA-256. Se lo scarico fallisce restano i dati di prima.
 - **Ricerca unita:** i risultati di OpenStreetMap vengono prima, poi quelli di Overture che non sono doppioni (nome uguale o simile entro 150 m), al massimo 8. Se Photon o Nominatim non rispondono, quelli di Overture compaiono lo stesso. Sotto l'elenco il credito cita Overture Maps Foundation.
 - **Dati di terzi:** i luoghi di Overture sono con licenza CDLA-Permissive-2.0, con parti Apache-2.0 e CC0. Attribuzione: "© OpenStreetMap contributors, Overture Maps Foundation".
+- **Copie dei backup sul cloud:** Google Drive, OneDrive, Dropbox, Cloudflare R2 e altri servizi S3, con rclone. La configurazione di `rclone config` si incolla nel pannello e resta salvata cifrata. Guida passo passo in `docs/admin.md`.
 
 ### Note di migrazione
+- Migrazione `0011_cloud_backup`: aggiunge le destinazioni cloud. Si applica da sola all'avvio.
+- L'aggiornamento installa il pacchetto `rclone`; se non ci riesce, sul server: `sudo apt install rclone`.
 - Migrazione `0010_email`: aggiunge l'email agli utenti e le tabelle `email_tokens` ed `email_settings`. Si applica da sola all'avvio.
 - Al prossimo accesso ogni utente deve inserire la sua email.
 - Per le conferme e il reset via email l'admin configura l'SMTP in Amministrazione → Email.

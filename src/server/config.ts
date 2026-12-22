@@ -19,7 +19,7 @@ const envSchema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     DATABASE_URL: z.string().min(1).optional(),
     /**
-     * 32 random bytes, base64. Encrypts TOTP secrets and SMB passwords at rest (AES-256-GCM).
+     * 32 random bytes, base64. Encrypts TOTP secrets, SMB passwords and cloud configurations at rest (AES-256-GCM).
      * Generate with: openssl rand -base64 32
      */
     APP_SECRET_KEY: z
@@ -65,6 +65,11 @@ const envSchema = z
       .string()
       .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'SMB_TOOLS_DOCKER: nome di container non valido')
       .optional(),
+    /** Development only: run rclone inside this Docker container (e.g. spuntino-rclone-1). */
+    RCLONE_TOOLS_DOCKER: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'RCLONE_TOOLS_DOCKER: nome di container non valido')
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
@@ -89,6 +94,13 @@ const envSchema = z
         code: 'custom',
         path: ['SMB_TOOLS_DOCKER'],
         message: 'SMB_TOOLS_DOCKER è solo per lo sviluppo: in produzione si usa il pacchetto Debian smbclient',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.RCLONE_TOOLS_DOCKER) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RCLONE_TOOLS_DOCKER'],
+        message: 'RCLONE_TOOLS_DOCKER è solo per lo sviluppo: in produzione si usa il pacchetto Debian rclone',
       });
     }
     const url = new URL(env.APP_BASE_URL);

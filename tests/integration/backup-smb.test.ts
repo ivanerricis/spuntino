@@ -127,19 +127,32 @@ describe.skipIf(!enabled)('backup copies on the NAS', () => {
   }, 60_000);
 
   it('saves a destination with the password encrypted and never returned', async () => {
-    const dto = await service.createDestination({ name: 'NAS casa', enabled: true, ...smbTestTarget, path: nasPath });
+    const dto = await service.createDestination({
+      kind: 'smb',
+      name: 'NAS casa',
+      enabled: true,
+      ...smbTestTarget,
+      path: nasPath,
+    });
     destinationId = dto.id;
     expect(dto).toMatchObject({ name: 'NAS casa', host: smbTestTarget.host, path: nasPath, passwordSet: true });
     expect(JSON.stringify(dto)).not.toContain(smbTestTarget.password);
     const [row] = await database.db.select().from(backupDestinations).where(eq(backupDestinations.id, dto.id));
     expect(row!.smbPasswordEnc!.includes(Buffer.from(smbTestTarget.password))).toBe(false);
-    expect(await service.testDestination(dto.id, { ...smbTestTarget, path: nasPath })).toBeNull();
+    expect(await service.testDestination(dto.id, { kind: 'smb', ...smbTestTarget, path: nasPath })).toBeNull();
     const [tested] = await database.db.select().from(backupDestinations).where(eq(backupDestinations.id, dto.id));
     expect(tested).toMatchObject({ lastTestOk: true, lastTestError: null });
   }, 30_000);
 
   it('needs the password again to point the stored one at another server', async () => {
-    const change = { name: 'NAS casa', enabled: true, ...smbTestTarget, path: nasPath, password: null };
+    const change = {
+      kind: 'smb' as const,
+      name: 'NAS casa',
+      enabled: true,
+      ...smbTestTarget,
+      path: nasPath,
+      password: null,
+    };
     await expect(service.updateDestination(destinationId, { ...change, host: 'altro-nas' })).rejects.toBeInstanceOf(
       DestinationInputError,
     );
@@ -191,6 +204,7 @@ describe.skipIf(!enabled)('backup copies on the NAS', () => {
     expect(failed[0]).toMatchObject({ attempts: 1, errorCode: 'smb_auth' });
     // Put the right password back.
     await service.updateDestination(destinationId, {
+      kind: 'smb',
       name: 'NAS casa',
       enabled: true,
       ...smbTestTarget,
