@@ -5,6 +5,8 @@ import { settle } from './settle';
 
 // Starts signed out; SMTP points at Mailpit (global-setup).
 test.use({ storageState: { cookies: [], origins: [] } });
+// The account without an email is used up by the first attempt: a retry could only fail somewhere else.
+test.describe.configure({ retries: 0 });
 
 const NEW_PASSWORD = 'arancini caldi al mercato del sabato';
 
@@ -70,7 +72,10 @@ test('adds an email, confirms it, then recovers the password with it', async ({ 
   await page.goto('/impostazioni');
   await page.getByRole('button', { name: 'Esci' }).click();
   await page.getByRole('link', { name: 'Password dimenticata?' }).click();
+  // The login form has a field with the same name: wait for the new page before filling it.
+  await expect(page.getByRole('heading', { name: 'Password dimenticata?', level: 1 })).toBeVisible();
   await page.getByRole('textbox', { name: 'Nome utente o email' }).fill(email);
+  await expect(page.getByRole('textbox', { name: 'Nome utente o email' })).toHaveValue(email);
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('button', { name: 'Mandami il link' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Se esiste un account' })).toBeVisible();
