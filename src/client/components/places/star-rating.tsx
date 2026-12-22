@@ -3,15 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { RATING_MAX, RATING_MIN } from '@shared/visits';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useRatingText } from './use-rating-text';
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
-
-/** "3,5 stelle" / "3.5 stars": the words a screen reader says for a rating. */
-export function useRatingText() {
-  const { t } = useTranslation();
-  const format = useFormat();
-  return (value: number) => t('places.rating.value', { count: value, value: format.rating(value) });
-}
 
 /**
  * Read-only stars, half stars included (the shape is clipped at the value): a native <meter> with the score in

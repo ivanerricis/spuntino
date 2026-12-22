@@ -1,21 +1,16 @@
 import { ArrowLeft, ArrowRight, Camera, Trash } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { PLACE_PHOTOS_MAX, UPLOAD_ACCEPT, UPLOAD_MAX_BYTES, type PhotoDto } from '@shared/places';
+import { PLACE_PHOTOS_MAX, UPLOAD_ACCEPT, type PhotoDto } from '@shared/places';
 import { VISIT_PHOTOS_MAX } from '@shared/visits';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/lib/auth';
 import { invalidatePlaces, placeKey, placesApi } from '@/lib/places';
-
-/** Client-side checks before uploading (the server checks again, on the real bytes). */
-export function checkImageFile(file: File): 'unsupported_media_type' | 'payload_too_large' | null {
-  if (!(UPLOAD_ACCEPT as readonly string[]).includes(file.type)) return 'unsupported_media_type';
-  if (file.size > UPLOAD_MAX_BYTES) return 'payload_too_large';
-  return null;
-}
+import { checkImageFile } from './photo-files';
+import type { useQueuedPhotos } from './use-queued-photos';
 
 /**
  * Photos of a saved place, or of one of its visits (`visitId`): add (up to 10), remove, move left/right.
@@ -183,31 +178,6 @@ export function PhotoManager({
       </ul>
     </section>
   );
-}
-
-export interface QueuedPhoto {
-  file: File;
-  url: string;
-}
-
-/** Photos chosen before the place or visit exists: kept in the browser and uploaded after saving. */
-export function useQueuedPhotos(max: number, limitMessageKey: string) {
-  const { t } = useTranslation();
-  const [queued, setQueued] = useState<QueuedPhoto[]>([]);
-  useEffect(() => () => queued.forEach((q) => URL.revokeObjectURL(q.url)), [queued]);
-  const add = (files: FileList | null) => {
-    if (!files) return;
-    const room = Math.max(0, max - queued.length);
-    const next = [...files].slice(0, room).filter((file) => {
-      const problem = checkImageFile(file);
-      if (problem) toast.error(t(`apiErrors.${problem}`));
-      return !problem;
-    });
-    if (files.length > room) toast.error(t(limitMessageKey));
-    setQueued((q) => [...q, ...next.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
-  };
-  const remove = (item: QueuedPhoto) => setQueued((list) => list.filter((x) => x !== item));
-  return { queued, add, remove, clear: () => setQueued([]) };
 }
 
 /** The grid of queued photos with the "add" tile (same look as PhotoManager, without the server). */

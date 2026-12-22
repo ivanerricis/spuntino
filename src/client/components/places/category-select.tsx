@@ -9,7 +9,8 @@ import {
   type CategoryDto,
   type CategoryIcon as CategoryIconName,
 } from '@shared/categories';
-import { FormField, issuesToFields } from '@/components/form-field';
+import { FormField } from '@/components/form-field';
+import { issuesToFields } from '@/components/form-issues';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
