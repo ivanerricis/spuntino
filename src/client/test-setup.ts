@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterAll, afterEach } from 'vitest';
 
 afterEach(() => cleanup());
 // Whole-app renders are slower when all test projects run in parallel: give findBy* more time.
@@ -16,3 +16,8 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// Toasts (sonner) are removed by a timer 200 ms after they close, even once unmounted: let it fire while jsdom
+// is still there, or the run fails with "window is not defined". The real timer: a test may have left fake ones.
+const realSetTimeout = globalThis.setTimeout;
+afterAll(() => new Promise<void>((resolve) => realSetTimeout(resolve, 250)));
