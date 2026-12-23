@@ -49,7 +49,7 @@ export function TopPlaces({
               )}
               <span
                 aria-hidden
-                className="absolute top-0 left-0 grid size-5 place-items-center rounded-br-lg bg-primary text-xs font-bold text-primary-foreground"
+                className="absolute top-0 left-0 grid size-5 place-items-center rounded-br-lg bg-primary-fill text-xs font-bold text-primary-foreground"
               >
                 {i + 1}
               </span>

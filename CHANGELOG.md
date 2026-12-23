@@ -7,9 +7,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Aggiunto
 - **Documentazione online:** le guide sono su https://ivanerricis.github.io/spuntino/, in italiano e in inglese, con pagine brevi, ricerca, screenshot e tema chiaro o scuro. I file `docs/utente.md`, `docs/admin.md`, `docs/installazione.md` e `docs/sicurezza.md` ora rimandano lì.
 - **Guida dall'app:** il link in Impostazioni → Informazioni, e quello per le copie sul cloud, aprono il sito nella lingua dell'app.
+- **Temi Fragola e Zucchero filato:** due nuovi temi pronti in Impostazioni → Aspetto, con il voto a cuori. Aggiungono il fondo Rosa e i colori principali Fragola e Confetto, da usare anche da soli.
 - **Controlla ora:** in Amministrazione → Aggiornamenti un pulsante cerca subito una versione nuova, senza aspettare il controllo automatico, che avviene una volta al giorno. Se GitHub non risponde, lo dice.
 
 ### Corretto
+- **Pulsanti nel tema scuro:** le scritte sono bianche su un colore più scuro, invece che marroni su un colore acceso, e si leggono meglio. Vale per tutti i colori principali.
+- **Pulsanti della visita:** tornando dalla scelta dello scontrino o di una foto, sotto i pulsanti in basso non resta più uno spazio vuoto.
 - **Riepilogo dell'amministrazione:** i link negli avvisi di backup non riuscito e di versione nuova ora hanno abbastanza contrasto in tutti i temi.
 
 ## [1.3.0] - 2026-12-22
