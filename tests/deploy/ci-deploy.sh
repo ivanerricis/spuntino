@@ -3,7 +3,8 @@
 # Uses the artefact built by deploy/package-release.sh in release/ and checks, for real:
 #   install.sh (PostgreSQL, service, Caddy with HTTPS, clock, first admin), login through the proxy,
 #   backups inside the service's sandbox (pg_dump, age, tar, smbclient, rclone), update.sh with a new migration,
-#   rollback.sh with restore, the automatic rollback when the new release does not start, the previous release back
+#   rollback.sh with restore (also repeated), one update at a time, refused older versions, no restart loop on a wrong
+#   configuration, the automatic rollback when the new release does not start, the previous release back
 #   in service after an error halfway, root never following a link of the service user, and the packages the
 #   service installs by itself (rclone on a server updated from an older release).
 set -euo pipefail
@@ -159,12 +160,12 @@ make_release() {
 
 step "Aggiornamento con una migrazione nuova"
 
-make_release 0.99.1 'CREATE TABLE "ci_update_probe" ("id" integer);'
-sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v0.99.1-linux-x64.tar.gz" --sums "$work/SHA256SUMS-0.99.1"
-[ "$(readlink -f /opt/spuntino/current)" = /opt/spuntino/releases/v0.99.1 ] || fail "symlink dopo l'aggiornamento"
+make_release 99.0.1 'CREATE TABLE "ci_update_probe" ("id" integer);'
+sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v99.0.1-linux-x64.tar.gz" --sums "$work/SHA256SUMS-99.0.1"
+[ "$(readlink -f /opt/spuntino/current)" = /opt/spuntino/releases/v99.0.1 ] || fail "symlink dopo l'aggiornamento"
 [ "$(psql_app "select to_regclass('public.ci_update_probe') is not null")" = t ] || fail "migrazione non applicata"
 https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo l'aggiornamento"
-grep -q "	$version	v0.99.1	/var/backups/spuntino/" /opt/spuntino/update-history.tsv || fail "storico aggiornamenti"
+grep -q "	$version	v99.0.1	/var/backups/spuntino/" /opt/spuntino/update-history.tsv || fail "storico aggiornamenti"
 [ "$(psql_app "select trigger from backup_runs order by started_at desc limit 1")" = pre_update ] || fail "backup pre_update"
 
 step "Rollback manuale: ripristina il backup perché lo schema era cambiato"
@@ -173,9 +174,59 @@ sudo /opt/spuntino/current/deploy/rollback.sh --yes
 [ "$(psql_app "select to_regclass('public.ci_update_probe') is null")" = t ] || fail "il backup non è stato ripristinato"
 https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo il rollback"
 
+step "Secondo rollback: non torna alla versione appena lasciata"
+out="$(sudo /opt/spuntino/current/deploy/rollback.sh --yes 2>&1)" && fail "il secondo rollback doveva fermarsi"
+printf '%s\n' "$out"
+grep -q 'non trovo da quale versione' <<<"$out" || fail "messaggio del secondo rollback"
+[ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "release cambiata dal secondo rollback"
+
+step "Un aggiornamento o un rollback alla volta"
+lock=/run/spuntino-update.lock
+[ "$(sudo stat -c '%U:%G %a' "$lock")" = "root:root 600" ] || fail "permessi del lock"
+# After update and rollback nothing, the service included, still holds it.
+sudo flock -n "$lock" true || fail "lock rimasto occupato"
+sudo flock "$lock" sleep 60 &
+holder=$!
+for _ in $(seq 1 20); do
+  sudo flock -n "$lock" true || break
+  sleep 0.5
+done
+for script in update.sh rollback.sh; do
+  out="$(sudo timeout 20 "/opt/spuntino/current/deploy/$script" v99.0.1 2>&1)" && fail "$script doveva fermarsi (lock)"
+  printf '%s\n' "$out"
+  grep -q 'già in corso un aggiornamento o un rollback' <<<"$out" || fail "$script: messaggio del lock"
+done
+sudo pkill -f '^sleep 60$' || true
+wait "$holder" || true
+sudo flock -n "$lock" true || fail "lock non liberato"
+[ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "release cambiata con il lock occupato"
+
+step "Configurazione sbagliata: il servizio si ferma con 78 e non riparte in ciclo"
+sudo mkdir -p /etc/systemd/system/spuntino.service.d
+# Node's --env-file does not replace variables that are already set.
+printf '[Service]\nEnvironment=APP_BASE_URL=non-un-url\n' | sudo tee /etc/systemd/system/spuntino.service.d/ci.conf >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl restart spuntino || true
+for _ in $(seq 1 30); do
+  [ "$(systemctl is-failed spuntino)" = failed ] && break
+  sleep 1
+done
+sleep 7 # longer than RestartSec
+[ "$(systemctl is-failed spuntino)" = failed ] || fail "con la configurazione sbagliata il servizio doveva restare fermo"
+[ "$(systemctl show -p ExecMainStatus --value spuntino)" = 78 ] || fail "codice di uscita diverso da 78"
+[ "$(systemctl show -p NRestarts --value spuntino)" = 0 ] || fail "il servizio è stato riavviato"
+sudo rm -rf /etc/systemd/system/spuntino.service.d
+sudo systemctl daemon-reload
+sudo systemctl restart spuntino
+for _ in $(seq 1 60); do
+  https "https://$DOMAIN/readyz" >/dev/null 2>&1 && break
+  sleep 1
+done
+https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo la configurazione corretta"
+
 step "Rollback automatico: la nuova release applica la migrazione e poi non parte"
-make_release 0.99.2 'CREATE TABLE "ci_broken_probe" ("id" integer);' broken
-if sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v0.99.2-linux-x64.tar.gz" --sums "$work/SHA256SUMS-0.99.2"; then
+make_release 99.0.2 'CREATE TABLE "ci_broken_probe" ("id" integer);' broken
+if sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v99.0.2-linux-x64.tar.gz" --sums "$work/SHA256SUMS-99.0.2"; then
   fail "update.sh doveva fallire"
 fi
 [ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "non è tornato alla release precedente"
@@ -194,27 +245,42 @@ expect_previous() {
 }
 
 step "Errore dopo l'arresto e prima del cambio di release: il servizio riparte con la precedente"
-expect_previous 0.99.4 no-cli 'CREATE TABLE "ci_nocli_probe" ("id" integer);'
+expect_previous 99.0.4 no-cli 'CREATE TABLE "ci_nocli_probe" ("id" integer);'
 ! grep -q 'ci-marker' /etc/systemd/system/spuntino.service || fail "unit della nuova release rimasta"
 
 step "\"systemctl start\" della nuova release fallisce: ritorno automatico"
-expect_previous 0.99.5 no-start 'CREATE TABLE "ci_nostart_probe" ("id" integer);'
+expect_previous 99.0.5 no-start 'CREATE TABLE "ci_nostart_probe" ("id" integer);'
 ! grep -q '^ExecStartPre=/bin/false' /etc/systemd/system/spuntino.service || fail "unit della nuova release rimasta"
 
 step "Checksum errato: rifiutato prima di toccare qualcosa"
-echo "0000000000000000000000000000000000000000000000000000000000000000  spuntino-v0.99.1-linux-x64.tar.gz" >"$work/bad-sums"
-out="$(sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v0.99.1-linux-x64.tar.gz" --sums "$work/bad-sums" 2>&1)" &&
+echo "0000000000000000000000000000000000000000000000000000000000000000  spuntino-v99.0.1-linux-x64.tar.gz" >"$work/bad-sums"
+out="$(sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v99.0.1-linux-x64.tar.gz" --sums "$work/bad-sums" 2>&1)" &&
   fail "update.sh doveva rifiutare il checksum"
 printf '%s\n' "$out"
 grep -q 'checksum errato' <<<"$out" || fail "messaggio del checksum errato"
 [ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "release cambiata con checksum errato"
 
+step "Versione più vecchia: rifiutata senza --allow-downgrade"
+make_release 0.0.1 'CREATE TABLE "ci_old_probe" ("id" integer);'
+old=(--file "$work/spuntino-v0.0.1-linux-x64.tar.gz" --sums "$work/SHA256SUMS-0.0.1")
+for args in file name; do
+  if [ "$args" = file ]; then
+    out="$(sudo /opt/spuntino/current/deploy/update.sh "${old[@]}" 2>&1)" && fail "update.sh doveva rifiutare la versione vecchia"
+  else
+    out="$(sudo /opt/spuntino/current/deploy/update.sh v0.0.1 2>&1)" && fail "update.sh doveva rifiutare la versione vecchia"
+  fi
+  printf '%s\n' "$out"
+  grep -q -- '--allow-downgrade' <<<"$out" || fail "messaggio della versione vecchia ($args)"
+done
+[ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "release cambiata dalla versione vecchia"
+[ ! -e /opt/spuntino/releases/v0.0.1 ] || fail "release rifiutata rimasta installata"
+
 step "Aggiornamento dal pannello: la richiesta parte dalla sandbox del servizio, root aggiorna"
-make_release 0.99.3 'CREATE TABLE "ci_panel_probe" ("id" integer);'
+make_release 99.0.3 'CREATE TABLE "ci_panel_probe" ("id" integer);'
 # Only a root-owned drop-in can point the updater at a local archive (in production it takes the latest release).
 sudo mkdir -p /etc/systemd/system/spuntino-update.service.d
 printf '[Service]\nEnvironment="SPUNTINO_UPDATE_ARGS=--file %s --sums %s"\n' \
-  "$work/spuntino-v0.99.3-linux-x64.tar.gz" "$work/SHA256SUMS-0.99.3" |
+  "$work/spuntino-v99.0.3-linux-x64.tar.gz" "$work/SHA256SUMS-99.0.3" |
   sudo tee /etc/systemd/system/spuntino-update.service.d/ci.conf >/dev/null
 {
   sed -e 's/^Type=simple/Type=oneshot/' -e '/^Restart/d' -e '/^ExecStart=/d' -e '/^\[Install\]/,$d' \
@@ -230,9 +296,9 @@ for _ in $(seq 1 240); do
 done
 sudo cat /var/lib/spuntino-update/status.json
 sudo journalctl -u spuntino-update --no-pager | tail -n 20
-sudo grep -q '"state":"succeeded","from":"'"$version"'","to":"v0.99.3"' /var/lib/spuntino-update/status.json ||
+sudo grep -q '"state":"succeeded","from":"'"$version"'","to":"v99.0.3"' /var/lib/spuntino-update/status.json ||
   fail "stato dell'aggiornamento dal pannello"
-[ "$(readlink -f /opt/spuntino/current)" = /opt/spuntino/releases/v0.99.3 ] || fail "release dopo l'aggiornamento dal pannello"
+[ "$(readlink -f /opt/spuntino/current)" = /opt/spuntino/releases/v99.0.3 ] || fail "release dopo l'aggiornamento dal pannello"
 [ ! -e /var/lib/spuntino/update/request ] || fail "la richiesta non è stata rimossa"
 sudo grep -q 'è attivo' /var/lib/spuntino-update/last.log || fail "registro dell'aggiornamento"
 [ "$(sudo stat -c '%U:%G %a' /var/lib/spuntino-update/status.json)" = "root:spuntino 640" ] || fail "permessi dello stato"
@@ -243,7 +309,7 @@ sudo rm -rf /etc/systemd/system/spuntino-update.service.d /etc/systemd/system/sp
 sudo systemctl daemon-reload
 
 step "Aggiornamento dal pannello spento dall'admin, anche dopo update.sh"
-same=(--file "$work/spuntino-v0.99.3-linux-x64.tar.gz" --sums "$work/SHA256SUMS-0.99.3")
+same=(--file "$work/spuntino-v99.0.3-linux-x64.tar.gz" --sums "$work/SHA256SUMS-99.0.3")
 sudo touch /etc/spuntino/no-panel-update
 sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
 [ ! -e /etc/systemd/system/spuntino-update.path ] || fail "unità ancora installata con no-panel-update"
@@ -251,7 +317,7 @@ sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
 sudo rm /etc/spuntino/no-panel-update
 sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
 [ "$(systemctl is-enabled spuntino-update.path)" = enabled ] || fail "spuntino-update.path non riattivato"
-[ "$(sudo cat /var/lib/spuntino-update/runner)" = v0.99.3 ] || fail "marcatore non ripristinato"
+[ "$(sudo cat /var/lib/spuntino-update/runner)" = v99.0.3 ] || fail "marcatore non ripristinato"
 
 step "Un link al posto della cartella delle richieste: root non consegna cartelle al servizio"
 sudo install -d -o root -g root -m 0755 /var/lib/ci-victim

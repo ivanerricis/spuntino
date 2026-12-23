@@ -11,7 +11,7 @@
 #                        otherwise the latest one on GitHub)
 #   --sums FILE          SHA256SUMS for a local archive
 #   --repo OWNER/NAME    GitHub repository of the releases (default ivanerricis/spuntino)
-#   --proxy caddy|none   caddy (default with --yes) or none (Nginx, your own Caddy: see docs/installazione.md)
+#   --proxy caddy|none   caddy (default with --yes) or none (Nginx, your own Caddy: see https://ivanerricis.github.io/spuntino/install/reach)
 #   --tls auto|internal  certificate: auto = Let's Encrypt (default), internal = Caddy's own CA (LAN, tests)
 #   --cloudflare         the app is reached through a Cloudflare Tunnel you set up yourself (TRUST_PROXY=cloudflare)
 #   --cloudflare-tunnel  also set up that tunnel: installs cloudflared, asks you to authorise the domain in the
@@ -71,7 +71,7 @@ if [ -z "$proxy" ] && [ "$cloudflare" -eq 0 ] && [ "$yes" -eq 0 ] && [ -t 0 ]; t
   echo "  1) Cloudflare Tunnel: nessuna porta da aprire; il dominio deve essere su Cloudflare."
   echo "     Lo script crea da solo tunnel e record DNS (ti chiede solo di autorizzare il dominio nel browser)."
   echo "  2) Caddy con le porte 80 e 443 aperte sul router (certificato Let's Encrypt)."
-  echo "  3) Un proxy che configuri tu (Nginx, Caddy a mano, VPN): vedi docs/installazione.md."
+  echo "  3) Un proxy che configuri tu (Nginx, Caddy a mano, VPN): vedi https://ivanerricis.github.io/spuntino/install/reach"
   case "$(ask "Scelta" "2")" in
     1) cloudflare=1 tunnel=1 ;;
     2) proxy=caddy ;;
@@ -233,7 +233,7 @@ if [ "$proxy" = caddy ]; then
     warn "il Caddyfile esistente è stato salvato in $caddyfile.prima-di-spuntino"
   fi
   {
-    echo "# spuntino: scritto da install.sh (vedi docs/installazione.md)"
+    echo "# spuntino: scritto da install.sh (vedi https://ivanerricis.github.io/spuntino/install/reach)"
     echo "$domain {"
     [ "$tls" = internal ] && printf '\ttls internal\n'
     printf '\tencode zstd gzip\n'

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Goes back to a release still installed in /opt/spuntino/releases.
-#   sudo /opt/spuntino/current/deploy/rollback.sh            the release before the current one
+#   sudo /opt/spuntino/current/deploy/rollback.sh            the release the current one was updated from
 #   sudo /opt/spuntino/current/deploy/rollback.sh v1.1.0     a specific one
 # If the current release added migrations, the database is restored from the backup taken
 # before updating to it: whatever was saved after that update is lost (asks for confirmation; --yes skips it).
+# Repeating it goes further back (earlier rollbacks do not count as updates). Only one update or rollback at a time.
 # An error before the restore starts puts the current release back; a failed restore leaves the service stopped.
 set -euo pipefail
 # shellcheck source=deploy/lib.sh
@@ -20,10 +21,11 @@ while [ $# -gt 0 ]; do
 done
 
 require_root
+take_lock
 from="$(current_version)"
 if [ -z "$target" ]; then
   [ -f "$HISTORY" ] || die "nessun aggiornamento registrato: indica la versione (es. rollback.sh v1.1.0)"
-  target="$(awk -F'\t' -v to="$from" '$3 == to { v = $2 } END { print v }' "$HISTORY")"
+  target="$(awk -F'\t' -v to="$from" '$3 == to && $4 != "rollback" { v = $2 } END { print v }' "$HISTORY")"
   [ -n "$target" ] || die "non trovo da quale versione si è arrivati alla $from: indicala tu"
 fi
 valid_version "$target" || die "versione non valida: $target"

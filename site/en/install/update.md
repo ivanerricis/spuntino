@@ -33,6 +33,10 @@ sudo /opt/spuntino/current/deploy/update.sh v1.2.0     # a specific version
 
 If anything else goes wrong after the stop (a full disk or a dropped SSH connection, for example), the script puts the previous version back in service. Spuntino stays stopped, with a message, only if the database has to be restored and the restore fails.
 
+Only one update or rollback runs at a time, between panel and terminal too: the second one stops at once with a message and changes nothing.
+
+A version older than the installed one is refused. To go back use the [rollback](#rollback). If you must install it anyway, add `--allow-downgrade`: the database is **not** taken back.
+
 The notes of each release say whether the migrations are compatible with the previous version.
 
 ## How updating from the panel works {#panel}
@@ -64,6 +68,8 @@ To go back to the previous version (it must still be in `/opt/spuntino/releases`
 sudo /opt/spuntino/current/deploy/rollback.sh            # the version you had updated from
 sudo /opt/spuntino/current/deploy/rollback.sh v1.1.0     # a specific version
 ```
+
+Repeating the command goes even further back: earlier rollbacks do not count as updates. To redo the last step forward use `update.sh` with the version number.
 
 ::: warning Warning
 If the current version had added migrations, the database goes back to the state of the `pre_update` backup made before that update. **Anything saved after the update is lost**, and the script asks for confirmation.

@@ -3,6 +3,8 @@
 #   sudo /opt/spuntino/current/deploy/update.sh            latest release
 #   sudo /opt/spuntino/current/deploy/update.sh v1.2.0     a specific version
 #   sudo /opt/spuntino/current/deploy/update.sh --file spuntino-v1.2.0-linux-x64.tar.gz [--sums SHA256SUMS]
+# A version older than the installed one is refused: to go back use rollback.sh. --allow-downgrade installs it anyway,
+# without taking the database back. Only one update or rollback can run at a time.
 # Order: stop, backup with the OLD release, switch, start (migrations), check /readyz.
 # If the new release does not become ready, it goes back by itself (restoring the backup if the schema changed).
 # Any other error or interruption after the stop puts the previous release back in service too.
@@ -15,11 +17,12 @@ usage() {
   exit "${1:-0}"
 }
 
-target="" file="" sums=""
+target="" file="" sums="" allow_downgrade=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --file) file="${2:?}"; shift 2 ;;
     --sums) sums="${2:?}"; shift 2 ;;
+    --allow-downgrade) allow_downgrade=1; shift ;;
     -h | --help) usage ;;
     v*) target="$1"; shift ;;
     *) usage 64 ;;
@@ -27,8 +30,15 @@ while [ $# -gt 0 ]; do
 done
 
 require_root
+# Before reading the installed version: another run could be changing it.
+take_lock
 [ -L "$CURRENT" ] || die "Spuntino non risulta installato in $APP_ROOT (usa install.sh)"
 from="$(current_version)"
+
+older_refused() { [ "$allow_downgrade" -eq 0 ] && version_lt "$1" "$from"; }
+downgrade_error() {
+  die "la $1 è più vecchia della versione installata ($from): nessuna modifica fatta. Per tornare indietro usa rollback.sh, oppure ripeti con --allow-downgrade"
+}
 
 # What the EXIT trap has to undo:
 #   idle     nothing stopped, or nothing left that is safe to do
@@ -103,10 +113,12 @@ else
     say "Spuntino è già alla versione $from"
     exit 0
   fi
+  ! older_refused "$target" || downgrade_error "$target"
   fetch_release "$target" "$work"
   archive="$work/spuntino-$target-linux-x64.tar.gz"
 fi
 
+installed="$(ls "$RELEASES")"
 to="$(extract_release "$archive")"
 [ "$to" != "$from" ] || {
   install_system_files "$from"
@@ -114,11 +126,19 @@ to="$(extract_release "$archive")"
   exit 0
 }
 
+if older_refused "$to"; then
+  # Only what this run has just unpacked.
+  grep -qxF -- "$to" <<<"$installed" || rm -rf "${RELEASES:?}/$to"
+  downgrade_error "$to"
+fi
+
 # Read now: a count that fails later must not look like "schema unchanged".
 unreadable="non riesco a leggere le migrazioni delle release: nessuna modifica fatta"
 from_count="$(migration_count "$from")" || die "$unreadable"
 to_count="$(migration_count "$to")" || die "$unreadable"
 
+[ "$to_count" -ge "$from_count" ] ||
+  warn "la $to ha meno migrazioni della $from: il database resta com'è (per riportarlo indietro usa rollback.sh)"
 say "Aggiornamento $from -> $to"
 phase=stopped
 systemctl stop "$SERVICE"
