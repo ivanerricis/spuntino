@@ -28,6 +28,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Versioni più vecchie:** `update.sh` rifiuta una versione precedente a quella installata, a meno di usare `--allow-downgrade`. Come le due correzioni qui sopra, vale dall'aggiornamento successivo a quello che la installa, perché lavorano sempre gli script della versione attiva: dopo un rollback a una versione più vecchia queste protezioni non ci sono.
 - **Guide nei messaggi:** l'installazione, il tunnel Cloudflare e le unità di systemd rimandano alla documentazione online, non a un file che sul server non c'è.
 - **Errori di backup e ripristino da riga di comando:** `spuntino backup` scrive il motivo in italiano ed esce con un errore, anche per un backup pianificato non riuscito. Non vengono mai stampati query, dati o password.
+- **Verifica in due passaggi:** attivazione, disattivazione e nuovi codici di recupero avvengono per intero o per niente, senza stati a metà se qualcosa si interrompe.
 - **Menu a tendina:** si aprono sotto il campo invece di coprirlo, con voci più grandi e facili da toccare.
 - **Pagina ferma:** sul computer, cambiando un filtro o aprendo una finestra la pagina non si sposta più di lato quando la barra di scorrimento compare o sparisce.
 
@@ -39,6 +40,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Ultimo amministratore:** due richieste inviate nello stesso momento non possono più lasciare il server senza amministratori.
 - **Azioni sul proprio account:** il blocco delle azioni di amministrazione su se stessi vale comunque venga scritto l'identificativo dell'account.
 - **Password SMTP:** cambiando il server di posta va scritta di nuovo, così quella salvata non viene mai mandata a un altro server.
+- **Email non ancora confermata:** dopo il primo accesso, aggiungere o correggere l'indirizzo chiede di nuovo la password (e il codice, se hai la 2FA). Vale anche per correggerlo dalla schermata di benvenuto.
+- **Attivazione della 2FA:** fuori dal passaggio obbligatorio chiede di nuovo la password, e alla conferma gli altri dispositivi vengono scollegati.
+- **Caricamenti senza accesso:** foto e scontrini vengono rifiutati prima di leggere il file, se la sessione non è valida o l'accesso non è completo.
+- **Registro attività:** un blocco per troppi tentativi compare una volta sola, quando scatta, e non a ogni richiesta rifiutata. Gli accessi falliti con nomi che non esistono hanno un limite comune di 50 ogni 10 minuti.
 
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.

@@ -142,6 +142,33 @@ describe('Security page', () => {
     expect(screen.getByText('Attiva')).toBeInTheDocument();
   });
 
+  it('asks for the password before showing the setup, and closing that leaves it', async () => {
+    let elevated = false;
+    const off: Me = { ...ME, twoFactorEnabled: false };
+    openSecurity({
+      'GET /api/auth/me': () => json(off),
+      'POST /api/auth/2fa/setup': () =>
+        elevated
+          ? json({ otpauthUri: 'otpauth://totp/x', qrSvg: '<svg></svg>', secret: 'ABCD EFGH' })
+          : err(403, 'auth.reauth_required'),
+      'POST /api/auth/reauth': () => {
+        elevated = true;
+        return json(off);
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Attiva' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    expect(await screen.findByRole('button', { name: 'Attiva' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Attiva' }));
+    dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'la mia password lunga');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Conferma' }));
+    await waitFor(() => expect(screen.getByLabelText('Codice a 6 cifre')).toBeEnabled());
+  });
+
   it('accepts a recovery code instead of the app code', async () => {
     let elevated = false;
     let attempts = 0;

@@ -261,7 +261,12 @@ export const getUser = async (db: Database, id: string) => (await db.select().fr
 export const codeFor = (groupedSecret: string, at: Date) => totpCode(base32Decode(groupedSecret), at);
 
 /** Enables 2FA through the API for a logged-in agent; returns the secret and the recovery codes. */
-export async function enableTotp(agent: Agent) {
+export async function enableTotp(agent: Agent, password = STRONG_PASSWORD) {
+  // Outside the mandatory setup step the server asks who is there first: the session stays elevated for 10 minutes.
+  if ((await agent.get('/api/auth/me')).body.step === 'done') {
+    const reauth = await agent.post('/api/auth/reauth', { password });
+    if (reauth.status !== 200) throw new Error(`reauth failed: ${JSON.stringify(reauth.body)}`);
+  }
   const setup = await agent.post('/api/auth/2fa/setup');
   const secret = setup.body.secret as string;
   const confirm = await agent.post('/api/auth/2fa/confirm', { code: codeFor(secret, agent.clock.now()) });

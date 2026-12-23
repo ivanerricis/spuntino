@@ -263,6 +263,37 @@ describe('add_email step', () => {
     expect(await screen.findByRole('heading', { name: 'Attiva la verifica in due passaggi' })).toBeInTheDocument();
   });
 
+  it('correcting the address asks for the password, then keeps the new one', async () => {
+    let posts = 0;
+    let me: Me = { ...NO_EMAIL, twoFactorEnabled: false };
+    const fixed: Me = { ...PENDING, pendingEmail: 'mario@giusta.it' };
+    mockApi({
+      'GET /api/auth/me': () => json(me),
+      'POST /api/auth/email': () => {
+        posts += 1;
+        if (posts === 1) return json({ outcome: 'sent', me: PENDING });
+        if (posts === 2) return apiError(403, 'auth.reauth_required');
+        me = fixed;
+        return json({ outcome: 'sent', me: fixed });
+      },
+      // The account is already past the first access for the server.
+      'POST /api/auth/reauth': () => json({ ...PENDING, twoFactorEnabled: false }),
+    });
+    openAt('/');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Email' }), 'mario@nuova.it');
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi email' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ho sbagliato indirizzo' }));
+    await userEvent.clear(emailBox());
+    await userEvent.type(emailBox(), 'mario@giusta.it');
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi email' }));
+    const reauth = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.type(within(reauth).getByLabelText('Password'), 'la mia password');
+    await userEvent.click(within(reauth).getByRole('button', { name: 'Conferma' }));
+    const banner = await screen.findByRole('region', { name: 'Email' });
+    await waitFor(() => expect(banner).toHaveTextContent('mario@giusta.it'));
+    expect(posts).toBe(3);
+  });
+
   it('"saved" (no SMTP) goes straight in', async () => {
     const fetchMock = mockApi(
       {
