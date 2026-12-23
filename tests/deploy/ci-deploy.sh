@@ -29,10 +29,18 @@ fail() {
   exit 1
 }
 
+step "Porte 80 e 443 libere"
+# Now and then something on the runner's image already listens on 443, and Caddy cannot start: say who, then stop it.
+sudo ss -ltnp '( sport = :80 or sport = :443 )'
+sudo fuser -k -v 80/tcp 443/tcp || true
+
 step "Installazione da una release estratta"
 tar -xzf "$archive" -C "$work"
 sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --admin ciadmin --yes |
-  tee "$work/install.log"
+  tee "$work/install.log" || {
+  sudo ss -ltnp '( sport = :80 or sport = :443 )' >&2
+  fail "installazione"
+}
 [ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "symlink current"
 [ -f "/opt/spuntino/releases/$version/deploy/cloudflare-tunnel.sh" ] || fail "cloudflare-tunnel.sh manca nella release"
 [ "$(sudo stat -c '%U:%G %a' /etc/spuntino/app.env)" = "root:spuntino 640" ] || fail "permessi di app.env"
