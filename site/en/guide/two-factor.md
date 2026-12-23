@@ -23,6 +23,10 @@ At your first sign-in, or from **Settings → Security → 2FA → Turn on**:
 2. Type the 6-digit code the app shows you.
 3. Save the **10 recovery codes**: copy them or download them as a file, and keep them somewhere safe (a password manager is just right). Each code works **only once**, and we will not show them to you again.
 
+## Changing phone
+
+From **Settings → Security → 2FA → Change phone**, administrators included. We ask for your password and code (or a recovery code, if you no longer have the old phone). Your previous app and recovery codes stop working, your other devices are signed out, and you set up the new phone right away: until you do, you cannot use the rest of the app.
+
 ## New recovery codes
 
 If you run out of codes, or think someone has seen them, create new ones from **Settings → Security → 2FA → New recovery codes**: the old ones stop working.

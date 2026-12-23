@@ -4,13 +4,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
+
 ### Corretto
+- **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
+- **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
+- **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.
+- **Eliminazione annullata all'ultimo momento:** se l'annullamento arriva mentre parte la pulizia, l'account e i suoi luoghi restano.
 - **Configurazione sbagliata:** se `app.env` non è valido (anche un `DATABASE_URL` scritto male), il servizio si ferma con un errore e resta fermo, invece di riavviarsi all'infinito. Un database solo non ancora raggiungibile continua a far riprovare. Dopo aver corretto `app.env` serve `sudo systemctl restart spuntino`.
 - **Un aggiornamento alla volta:** aggiornamento dal pannello, `update.sh` e `rollback.sh` non possono più sovrapporsi. Il secondo si ferma subito con un messaggio.
 - **Rollback ripetuto:** un secondo `rollback.sh` non torna più alla versione appena lasciata.
 - **Versioni più vecchie:** `update.sh` rifiuta una versione precedente a quella installata, a meno di usare `--allow-downgrade`. Come le due correzioni qui sopra, vale dall'aggiornamento successivo a quello che la installa, perché lavorano sempre gli script della versione attiva: dopo un rollback a una versione più vecchia queste protezioni non ci sono.
 - **Guide nei messaggi:** l'installazione, il tunnel Cloudflare e le unità di systemd rimandano alla documentazione online, non a un file che sul server non c'è.
 - **Errori di backup e ripristino da riga di comando:** `spuntino backup` scrive il motivo in italiano ed esce con un errore, anche per un backup pianificato non riuscito. Non vengono mai stampati query, dati o password.
+
+### Sicurezza
+- **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.
+- **Sessioni:** una sessione già chiusa o già usata non può più essere rinnovata da una richiesta arrivata nello stesso momento.
+- **Link di conferma dell'email:** cambiando o reimpostando la password (dal profilo, via email, dall'amministrazione o da riga di comando) l'indirizzo in attesa di conferma viene scartato e il suo link non vale più.
+- **Log del server:** gli errori del database non riportano più la richiesta né i dati che conteneva.
+- **Ultimo amministratore:** due richieste inviate nello stesso momento non possono più lasciare il server senza amministratori.
+- **Azioni sul proprio account:** il blocco delle azioni di amministrazione su se stessi vale comunque venga scritto l'identificativo dell'account.
+- **Password SMTP:** cambiando il server di posta va scritta di nuovo, così quella salvata non viene mai mandata a un altro server.
 
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.

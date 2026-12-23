@@ -5,6 +5,7 @@ import type { EmailSettingsDto } from '@shared/email';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLog, authThrottle, emailSettings, emailTokens, sessions, users } from '../../src/server/db/schema';
 import type { MailTransportFactory, OutgoingMail } from '../../src/server/email/mailer';
+import { resetPassword } from '../../src/server/auth/users';
 import { runMaintenance } from '../../src/server/maintenance';
 import { elevate, loginAdmin } from './helpers/api';
 import {
@@ -451,6 +452,83 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
       expect((await reset(token)).body.error?.code).toBe('auth.token_invalid');
     });
 
+    describe('a confirmation link sent before a password change', () => {
+      /** An account with a confirmed address and a link waiting for another one. */
+      async function withPendingAddress() {
+        const u = await signedIn();
+        await elevate(u.agent, u.password);
+        const pendingEmail = newAddress();
+        await addEmail(u.agent, pendingEmail);
+        return { ...u, pendingEmail, link: tokenFrom((await mailsTo(pendingEmail)).at(-1)) };
+      }
+      type Pending = Awaited<ReturnType<typeof withPendingAddress>>;
+
+      const changes: [string, (u: Pending) => Promise<unknown>][] = [
+        [
+          'from the profile',
+          (u) => u.agent.post('/api/auth/password', { currentPassword: u.password, newPassword: NEW_STRONG_PASSWORD }),
+        ],
+        ['through the reset email', async (u) => reset(await resetToken(u.email!))],
+        [
+          'by an admin',
+          async (u) => {
+            const admin = await loginAdmin(t);
+            await elevate(admin.agent, admin.password, admin.secret);
+            expect((await admin.agent.post(`/api/admin/users/${u.id}/reset-password`)).status).toBe(200);
+          },
+        ],
+        ['from the command line', (u) => resetPassword(t.db, u.username, t.clock.now())],
+      ];
+
+      it.each(changes)(
+        'dies with a change %s',
+        async (_how, change) => {
+          const u = await withPendingAddress();
+          await change(u);
+
+          const row = await getUser(t.db, u.id);
+          expect(row).toMatchObject({ email: u.email, pendingEmail: null });
+          const tokens = await t.db.select().from(emailTokens).where(eq(emailTokens.userId, u.id));
+          expect(tokens.filter((x) => x.kind === 'verify_email').every((x) => x.usedAt !== null)).toBe(true);
+          expect((await verify(u.link)).body.error?.code).toBe('auth.token_invalid');
+          expect((await getUser(t.db, u.id)).email).toBe(u.email);
+        },
+        20_000,
+      ); // many Argon2 hashes
+
+      it('leaves the address an admin typed for a new user, through the forced first change', async () => {
+        const admin = await loginAdmin(t);
+        await elevate(admin.agent, admin.password, admin.secret);
+        const username = uniqueName();
+        const email = newAddress();
+        const created = await admin.agent.post<{ temporaryPassword: string }>('/api/admin/users', {
+          username,
+          email,
+          role: 'user',
+        });
+        const agent = t.agent();
+        await agent.login(username, created.body.temporaryPassword);
+        const changed = await agent.post('/api/auth/password', {
+          currentPassword: created.body.temporaryPassword,
+          newPassword: NEW_STRONG_PASSWORD,
+        });
+        expect(changed.body).toMatchObject({ step: 'done', me: { email } });
+        expect((await agent.post('/api/auth/email/resend')).body).toMatchObject({ outcome: 'sent' });
+        const link = tokenFrom((await mailsTo(email)).at(-1));
+        expect((await verify(link)).status).toBe(200);
+      }, 20_000); // many Argon2 hashes
+
+      it('asks for an address again when the pending one was the only one', async () => {
+        const u = await signedIn({ email: null });
+        await addEmail(u.agent, newAddress());
+        const res = await u.agent.post('/api/auth/password', {
+          currentPassword: u.password,
+          newPassword: NEW_STRONG_PASSWORD,
+        });
+        expect(res.body.step).toBe('add_email');
+      }, 20_000); // many Argon2 hashes
+    });
+
     it('purges old links with the daily maintenance', async () => {
       const u = await createUser(t.db);
       await resetToken(u.email!);
@@ -513,6 +591,17 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
       });
       expect(removed.body.passwordSet).toBe(false);
       expect(await stored()).toBeNull();
+
+      // Another server never receives the saved password: it must be typed again (or removed).
+      await admin.agent.put('/api/admin/settings/email', settings);
+      const other = { ...rest, host: 'mail.other.test' };
+      const moved = await admin.agent.put('/api/admin/settings/email', other);
+      expect(moved.status).toBe(400);
+      expect(moved.body.error?.fields).toEqual({ password: 'admin.email.errors.password_again' });
+      expect((await t.db.select().from(emailSettings))[0]!.host).toBe(settings.host);
+      const sameHost = { ...rest, host: settings.host.toUpperCase() };
+      expect((await admin.agent.put('/api/admin/settings/email', sameHost)).status).toBe(200);
+      expect((await admin.agent.put('/api/admin/settings/email', { ...other, password: 'x' })).status).toBe(200);
 
       const invalid = await admin.agent.put('/api/admin/settings/email', { ...rest, host: 'not a host' });
       expect(invalid.body.error?.fields).toEqual({ host: 'admin.email.errors.host_invalid' });

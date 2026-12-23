@@ -51,6 +51,7 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 | Sessione rubata prima del reset | Impostata la nuova password, tutte le sessioni vengono chiuse |
 | Casella email violata | La 2FA resta: all'accesso serve ancora il codice |
 | Indirizzo sbagliato o di altri | Con l'SMTP attivo un indirizzo nuovo vale solo dopo il link di conferma. Cambiarlo richiede password e codice |
+| Cambio di indirizzo chiesto da chi conosceva la vecchia password | Cambiando o reimpostando la password, l'indirizzo in attesa di conferma viene scartato e il suo link non vale più |
 
 ::: warning
 **La casella email conta.** Per gli account con la 2FA (obbligatoria per gli admin) l'email da sola non basta per entrare. Per gli account **senza 2FA**, invece, chi controlla la casella può reimpostare la password ed entrare. Attiva la 2FA e proteggi la casella.
@@ -62,7 +63,7 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 |---|---|
 | Furto della sessione | Token casuale da 256 bit, salvato sul server solo come hash. Cookie `__Host-` con `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Token nuovo a ogni login, dopo la 2FA, dopo la riconferma e dopo il cambio password |
 | Sessioni dimenticate | Scadenza dopo 14 giorni di inattività e al massimo dopo 30. Elenco dei dispositivi con chiusura singola o di tutti gli altri. Cambio password, reset, disattivazione e cambio di ruolo scollegano tutto |
-| Azioni delicate con una sessione rubata | Riconferma con password e codice, valida 10 minuti, per le azioni sensibili e per tutte le modifiche degli admin |
+| Azioni delicate con una sessione rubata | Riconferma con password e codice (o codice di recupero monouso), valida 10 minuti, per le azioni sensibili e per tutte le modifiche degli admin |
 | CSRF | Ogni richiesta che modifica dati deve arrivare con un `Origin` uguale ad `APP_BASE_URL`; API solo JSON |
 | XSS | React fa l'escaping; nessun HTML inserito a mano; testi solo semplici. CSP `default-src 'self'` senza script inline, `frame-ancestors 'none'` |
 | Header di sicurezza | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; le risposte dell'API non vanno in cache |

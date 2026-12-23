@@ -103,7 +103,7 @@ Le domande sono numerate per area. Te le pongo con il questionario, quattro alla
 | P6 | Gestisce categorie e sottocategorie? | No, solo l'admin |
 | P7 | L'admin gestisce utenti, ruoli, categorie, luoghi, recensioni e moderazione? | Sì |
 | P8 | L'admin può cancellare un utente? Cosa succede ai suoi dati? | Sì. Le recensioni vengono anonimizzate ("utente eliminato") e i luoghi restano; in alternativa, cancellazione a cascata |
-| P9 | L'admin può resettare la 2FA? Con quale procedura? | Sì: riautenticazione dell'admin (password + TOTP), motivazione obbligatoria, revoca di tutte le sessioni dell'utente, nuova configurazione 2FA obbligatoria al login, voce nell'audit log |
+| P9 | L'admin può resettare la 2FA? Con quale procedura? | Sì: riautenticazione dell'admin (password + TOTP o codice di recupero), motivazione obbligatoria, revoca di tutte le sessioni dell'utente, nuova configurazione 2FA obbligatoria al login, voce nell'audit log |
 | P10 | L'admin vede l'audit log? Per quanto tempo? | Sì, conservazione 365 giorni, in sola lettura |
 | P11 | L'admin fa backup manuali, configura gli automatici e ripristina? | Sì, ogni operazione richiede la riautenticazione |
 | P12 | L'admin può esportare dati o backup? | Collegata a D-B2 |
@@ -297,7 +297,7 @@ Ruoli: **visitatore** (non autenticato), **utente**, **admin**. Il moderatore no
 Legenda:
 - ✅ consentito
 - ❌ negato
-- 🔐 serve la riautenticazione (password + TOTP, valida 10 minuti)
+- 🔐 serve la riautenticazione (password + TOTP o codice di recupero, valida 10 minuti)
 - 📝 registrato nell'audit log
 
 | Risorsa / azione | Visitatore | Utente | Admin |
@@ -386,7 +386,7 @@ L'autorizzazione si applica **sul server**, in un unico modulo `can(user, action
 | Timeout di inattività | 14 giorni (pensato per la PWA sul telefono) | 14 giorni (era 30 minuti; confermato per la v1.0) |
 | Durata massima assoluta | 30 giorni | 30 giorni (era 12 ore; confermato per la v1.0) |
 | Rinnovo | "Sliding": `idle_expires_at` si aggiorna al massimo una volta ogni 10 minuti | uguale |
-| Elevazione per le azioni sensibili | 10 minuti dopo la riautenticazione (password + TOTP) | uguale |
+| Elevazione per le azioni sensibili | 10 minuti dopo la riautenticazione (password + TOTP o codice di recupero) | uguale |
 
 **Regole di comportamento:**
 - **Login:** si crea sempre una **nuova** sessione (contro la session fixation). Una sessione con la sola password è "parziale": può solo completare la 2FA e scade in 5 minuti.
