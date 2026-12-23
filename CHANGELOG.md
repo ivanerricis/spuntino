@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.5.0] - 2026-12-23
+Ricerca con i locali in Italia e più vicini per primi, cambio del telefono per la 2FA, avviso prima di uscire senza salvare, e molte correzioni a sicurezza, backup, aggiornamenti e interfaccia.
+
+### Note di migrazione
+- Migrazione `0013_status_before_deletion`: ricorda com'era un account prima della richiesta di eliminazione. Si applica da sola all'avvio. Nessuna variabile nuova.
+- Chi non ha ancora confermato l'email vede un avviso: senza conferma non riceve il link per reimpostare la password.
+- Con `app.env` non valido il servizio ora si ferma invece di riprovare. Se dopo l'aggiornamento non parte, il motivo è in `sudo journalctl -u spuntino -n 40`.
+- Più di 5 accessi giusti nello stesso momento dallo stesso indirizzo possono ricevere "troppi tentativi": basta riprovare poco dopo.
+
 ### Aggiunto
 - **Ricerca più vicina a te:** cercando un locale, i risultati in Italia vengono prima di quelli all'estero. Con "Mostra prima i più vicini a me" l'ordine tiene conto anche della tua posizione, approssimata e mai salvata.
 - **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
