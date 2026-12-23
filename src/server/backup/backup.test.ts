@@ -132,6 +132,11 @@ describe('PostgreSQL tools', () => {
     expect(step.env).toEqual({ PGUSER: 'spuntino', PGPASSWORD: 'pw', PGDATABASE: 'spuntino_x' });
   });
 
+  // Exits at once, but a grandchild keeps its stderr open, so 'close' comes much later.
+  const holdStderr =
+    "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 1500)'], " +
+    "{ stdio: ['ignore', 'ignore', 'inherit'], detached: true, windowsHide: true }); process.exit(3)";
+
   it('classifies failures', async () => {
     await expect(
       runPipeline([{ step: { command: 'spuntino-no-such-tool', args: [] }, failCode: 'database' }], {
@@ -191,9 +196,6 @@ describe('PostgreSQL tools', () => {
     expect(out).toBe('CIAO');
     // The step that fails first is the cause, even when its 'close' comes last: here a grandchild keeps the first
     // step's stderr open, as can happen with age, and the second step fails only because its input ended.
-    const holdStderr =
-      "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 800)'], " +
-      "{ stdio: ['ignore', 'ignore', 'inherit'] }); process.exit(3)";
     await expect(
       runPipeline(
         [
@@ -213,7 +215,28 @@ describe('PostgreSQL tools', () => {
     expect(classifyError(Object.assign(new Error('x'), { code: 'EACCES' })).code).toBe('permission');
     expect(classifyError(new BackupError('busy')).code).toBe('busy');
     expect(classifyError('?').code).toBe('unknown');
-  });
+  }, 20_000);
+
+  it('blames the step that failed by itself, whatever the order of the exits', async () => {
+    // The exits can be seen in the wrong order: the reader first, then the step that left it without input.
+    const node = (code: string) => ({ command: process.execPath, args: ['-e', code] });
+    const pair = (first: string, second: string) =>
+      runPipeline(
+        [
+          { step: node(first), failCode: 'encrypt' },
+          { step: node(second), failCode: 'invalid_archive' },
+        ],
+        { timeoutMs: 10_000 },
+      );
+    await expect(pair('setTimeout(() => process.exit(3), 250)', holdStderr)).rejects.toMatchObject({ code: 'encrypt' });
+    // A writer whose reader failed is not the cause, whether it is killed or stops by itself.
+    await expect(pair('setTimeout(() => {}, 9000)', 'process.exit(4)')).rejects.toMatchObject({
+      code: 'invalid_archive',
+    });
+    await expect(
+      pair("setTimeout(() => { console.error('write EPIPE'); process.exit(1); }, 250)", holdStderr),
+    ).rejects.toMatchObject({ code: 'invalid_archive' });
+  }, 30_000);
 });
 
 describe('environment of the child processes', () => {
