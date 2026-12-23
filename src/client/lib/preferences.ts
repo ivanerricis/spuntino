@@ -19,10 +19,12 @@ export const ACCENTS = [
   'pistacchio',
   'zafferano',
   'cacao',
+  'fragola',
+  'confetto',
 ] as const;
 export type PaletteAccent = (typeof ACCENTS)[number];
-/** "crema" is a warmer light theme, "nero" a pure black dark theme (OLED screens). */
-export const THEMES = ['system', 'light', 'crema', 'dark', 'nero'] as const;
+/** "crema" is a warmer light theme, "rosa" a pastel pink one, "nero" a pure black dark theme (OLED screens). */
+export const THEMES = ['system', 'light', 'crema', 'rosa', 'dark', 'nero'] as const;
 export type ThemePref = (typeof THEMES)[number];
 export type TextSize = 'sm' | 'md' | 'lg' | 'xl';
 /** Shape drawn for ratings; "custom" is the user's uploaded image. */
@@ -72,6 +74,8 @@ export const THEME_PRESETS = [
   { id: 'classico', theme: 'system', accent: 'arancio', rating: 'star' },
   { id: 'trattoria', theme: 'crema', accent: 'pomodoro', rating: 'pizza' },
   { id: 'gelateria', theme: 'light', accent: 'lampone', rating: 'heart' },
+  { id: 'fragola', theme: 'light', accent: 'fragola', rating: 'heart' },
+  { id: 'zucchero', theme: 'rosa', accent: 'confetto', rating: 'heart' },
   { id: 'orto', theme: 'crema', accent: 'basilico', rating: 'fork' },
   { id: 'enoteca', theme: 'dark', accent: 'melanzana', rating: 'star' },
   { id: 'notte', theme: 'nero', accent: 'zafferano', rating: 'fire' },
@@ -185,7 +189,8 @@ function applyNow(prefs: Preferences, root: HTMLElement) {
   const resolved = resolveTheme(prefs.theme);
   root.classList.toggle('dark', resolved === 'dark');
   // The alternative backgrounds sit on top of the light or dark tokens.
-  if (prefs.theme === 'crema' || prefs.theme === 'nero') root.setAttribute('data-theme', prefs.theme);
+  if (prefs.theme === 'crema' || prefs.theme === 'rosa' || prefs.theme === 'nero')
+    root.setAttribute('data-theme', prefs.theme);
   else root.removeAttribute('data-theme');
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (meta) meta.content = prefs.theme === 'system' ? 'light dark' : resolved;

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, lt, ne, sql, type SQL } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import type { z } from 'zod';
 import {
@@ -26,7 +26,7 @@ import type { Database } from '../db/client';
 import { runMigrations } from '../db/migrate';
 import { decrypt, encrypt } from '../auth/secret-box';
 import { appSettings, backupCopies, backupDestinations, backupRuns, backupSettings, sessions } from '../db/schema';
-import type { OvertureService } from '../overture/service';
+import { resetRegions, type OvertureService } from '../overture/service';
 import { APP_VERSION } from '../version';
 import { deriveAgeKeyPair, type AgeKeyPair } from './age-key';
 import {
@@ -61,7 +61,13 @@ function afterUnlock<T>(outcome: Promise<T>, lock: Promise<unknown>): Promise<T>
 }
 const LOCAL_DESTINATION = 'Locale';
 const FAILED_RUNS_KEEP_DAYS = 90;
+/** Safety copies made before a restore, kept on top of `keepLast`: failed restores must not push out real backups. */
+const SAFETY_COPIES_KEEP = 3;
 const RESTORE_STATUS_KEEP = 20;
+const RESTORE_STAGING = '.spuntino-restore-';
+const PREVIOUS_UPLOADS = '.pre-restore-';
+/** Remote copies being downloaded do not hold the lock: only a file this old is certainly abandoned. */
+const FETCHED_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Drops what the dump recreates: the app's tables, sequences and enum types in `public`, and the `drizzle`
@@ -678,12 +684,15 @@ export class BackupService {
     const destinations = (await this.remoteDestinations()).filter((d) => d.enabled);
     const results: BackupOutcome['copies'] = [];
     for (const dest of destinations) {
-      const [copy] = await this.deps.db
-        .insert(backupCopies)
-        .values({ runId, destinationId: dest.id, startedAt: this.now() })
-        .returning({ id: backupCopies.id });
+      let copyId: string | null = null;
       let attempts = 0;
       try {
+        // Inside the try: the destination may have been deleted in the meantime.
+        const [copy] = await this.deps.db
+          .insert(backupCopies)
+          .values({ runId, destinationId: dest.id, startedAt: this.now() })
+          .returning({ id: backupCopies.id });
+        copyId = copy!.id;
         const remote = this.remote(dest);
         await withRetry(
           async () => {
@@ -695,7 +704,7 @@ export class BackupService {
         await this.deps.db
           .update(backupCopies)
           .set({ status: 'success', verifiedAt: this.now(), attempts })
-          .where(eq(backupCopies.id, copy!.id));
+          .where(eq(backupCopies.id, copyId));
         results.push({ destinationId: dest.id, status: 'success', errorCode: null });
       } catch (err) {
         const e = classifyError(err);
@@ -703,10 +712,13 @@ export class BackupService {
           { runId, destination: dest.name, code: e.code, detail: e.detail, attempts },
           'copia remota non riuscita',
         );
-        await this.deps.db
-          .update(backupCopies)
-          .set({ status: 'failed', attempts, errorCode: e.code })
-          .where(eq(backupCopies.id, copy!.id));
+        if (copyId !== null) {
+          await this.deps.db
+            .update(backupCopies)
+            .set({ status: 'failed', attempts, errorCode: e.code })
+            .where(eq(backupCopies.id, copyId))
+            .catch((dbErr: unknown) => this.deps.logger.error({ err: dbErr }, 'esito della copia non registrato'));
+        }
         results.push({ destinationId: dest.id, status: 'failed', errorCode: e.code });
       }
     }
@@ -754,7 +766,6 @@ export class BackupService {
     return row!.id;
   }
 
-  /** Runs inside the lock. Never throws: the outcome is written to backup_runs and the audit log. */
   /**
    * Names have one-second resolution: two backups in the same second (a manual one right after another, the
    * safety copy of a restore) would share a file, and retention or the NAS would then lose both. Moves on by a
@@ -773,7 +784,10 @@ export class BackupService {
     }
   }
 
-  /** `retention: false` for the safety copy of a restore: pruning then could delete the backup being restored. */
+  /**
+   * Runs inside the lock. Never throws: the outcome is written to backup_runs and the audit log.
+   * `retention: false` for the safety copy of a restore: pruning then could delete the backup being restored.
+   */
   private async performBackup(
     runId: string,
     trigger: BackupTrigger,
@@ -786,6 +800,8 @@ export class BackupService {
     const fileName = await this.freeFileName(startedAt, trigger);
     const finalFile = path.join(backupDir, fileName);
     const partFile = `${finalFile}.part`;
+    let sizeBytes: number;
+    let sha256: string;
     try {
       await mkdir(staging, { recursive: true });
       await mkdir(uploadsDir, { recursive: true });
@@ -840,31 +856,12 @@ export class BackupService {
       // 4. Read it back: decrypt with our key and list the contents.
       await verifyArchive(finalFile, this.keys.identity);
 
-      const sizeBytes = (await stat(finalFile)).size;
-      const sha256 = await sha256File(finalFile);
+      sizeBytes = (await stat(finalFile)).size;
+      sha256 = await sha256File(finalFile);
       await this.deps.db
         .update(backupRuns)
         .set({ status: 'success', finishedAt: this.now(), fileName, sizeBytes, sha256 })
         .where(eq(backupRuns.id, runId));
-      // 5. Copies on the NAS (3-2-1). The safety copy of a restore stays local: a NAS that is down must
-      //    not block or slow down a restore. A failed copy does not fail the backup: it is reported apart.
-      const copies = trigger === 'pre_restore' ? [] : await this.copyToDestinations(runId, finalFile, fileName, sha256);
-      if (retention) await this.applyRetention();
-      const failedCopies = copies.filter((c) => c.status === 'failed').length;
-      await audit(this.deps.db, {
-        actorId,
-        action: 'backup.created',
-        targetType: 'backup',
-        targetId: runId,
-        result: failedCopies > 0 ? 'error' : 'ok',
-        metadata: { trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
-        at: this.now(),
-      });
-      this.deps.logger.info(
-        { runId, trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
-        'backup completato',
-      );
-      return { runId, status: 'success', errorCode: null, fileName, copies };
     } catch (err) {
       const e = classifyError(err);
       this.deps.logger.error({ runId, trigger, code: e.code, detail: e.detail }, 'backup non riuscito');
@@ -888,22 +885,59 @@ export class BackupService {
     } finally {
       await rm(staging, { recursive: true, force: true }).catch(() => {});
     }
+
+    // The backup is good from here on: nothing below may delete it or report it as failed.
+    const { logger } = this.deps;
+    // 5. Copies on the NAS (3-2-1). The safety copy of a restore stays local: a NAS that is down must
+    //    not block or slow down a restore. A failed copy does not fail the backup: it is reported apart.
+    let copies: BackupOutcome['copies'] = [];
+    let copiesError = false;
+    if (trigger !== 'pre_restore') {
+      try {
+        copies = await this.copyToDestinations(runId, finalFile, fileName, sha256);
+      } catch (err) {
+        copiesError = true;
+        logger.error({ runId, err }, 'copie remote non riuscite');
+      }
+    }
+    if (retention) {
+      await this.applyRetention().catch((err: unknown) =>
+        logger.error({ runId, err }, 'pulizia dei backup non riuscita'),
+      );
+    }
+    const failedCopies = copies.filter((c) => c.status === 'failed').length;
+    await audit(this.deps.db, {
+      actorId,
+      action: 'backup.created',
+      targetType: 'backup',
+      targetId: runId,
+      result: failedCopies > 0 || copiesError ? 'error' : 'ok',
+      metadata: { trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
+      at: this.now(),
+    }).catch((err: unknown) => logger.error({ runId, err }, 'backup non annotato nel registro'));
+    logger.info({ runId, trigger, fileName, sizeBytes, copies: copies.length, failedCopies }, 'backup completato');
+    return { runId, status: 'success', errorCode: null, fileName, copies };
   }
 
   /**
    * Keeps the newest `keepLast` successful backups on each destination: locally, and on every active NAS or cloud
-   * among its verified copies. A run leaves the history once no copy of it is left anywhere. Failed runs
+   * among its verified copies. Safety copies of a restore (local only) have a limit of their own. A run leaves the history once no copy of it is left anywhere. Failed runs
    * leave the history after 90 days. A destination that cannot be reached keeps its old copies until the next time.
    */
   async applyRetention(): Promise<number> {
     const { keepLast } = await this.loadSettings();
     const destinationId = await this.localDestinationId();
-    const old = await this.deps.db
-      .select({ id: backupRuns.id, fileName: backupRuns.fileName })
-      .from(backupRuns)
-      .where(and(eq(backupRuns.status, 'success'), eq(backupRuns.destinationId, destinationId)))
-      .orderBy(desc(backupRuns.startedAt))
-      .offset(keepLast);
+    const beyond = (kind: SQL, keep: number) =>
+      this.deps.db
+        .select({ id: backupRuns.id, fileName: backupRuns.fileName })
+        .from(backupRuns)
+        .where(and(eq(backupRuns.status, 'success'), eq(backupRuns.destinationId, destinationId), kind))
+        .orderBy(desc(backupRuns.startedAt))
+        .offset(keep);
+    const old = [
+      ...(await beyond(ne(backupRuns.trigger, 'pre_restore'), keepLast)),
+      ...(await beyond(eq(backupRuns.trigger, 'pre_restore'), SAFETY_COPIES_KEEP)),
+    ];
     for (const run of old) {
       if (run.fileName) await rm(this.filePath(run.fileName), { force: true });
     }
@@ -962,7 +996,8 @@ export class BackupService {
   /**
    * Cleans up after a crash, when nobody holds the lock (no backup or restore can be running anywhere):
    * runs left "running" become "interrupted", and a maintenance flag left by a restore is cleared, otherwise
-   * the API would answer 503 forever. Runs at server start and at every scheduler check. Returns the runs fixed.
+   * the API would answer 503 forever. Temporary files (some hold the database in clear) are removed, and a photo
+   * folder swap cut in half is completed. Runs at server start and at every scheduler check. Returns the runs fixed.
    */
   async markInterrupted(): Promise<number> {
     try {
@@ -983,12 +1018,65 @@ export class BackupService {
           .returning({ id: appSettings.id });
         if (cleared.length > 0)
           this.deps.logger.warn({}, 'manutenzione rimasta attiva dopo un ripristino interrotto: disattivata');
+        await this.cleanLeftovers().catch((err: unknown) =>
+          this.deps.logger.error({ err }, 'file temporanei dei backup non rimossi'),
+        );
         return rows.length;
       });
     } catch (err) {
       if (err instanceof BackupError && err.code === 'busy') return 0;
       throw err;
     }
+  }
+
+  /** Files of a backup or restore that crashed. Only under the lock: nobody else can be using them. */
+  private async cleanLeftovers(): Promise<void> {
+    const { backupDir, uploadsDir, logger } = this.deps;
+    const drop = (target: string) => rm(target, { recursive: true, force: true });
+    const list = (dir: string) => readdir(dir, { withFileTypes: true }).catch(() => []);
+    let removed = 0;
+    for (const { name } of await list(backupDir)) {
+      const file = path.join(backupDir, name);
+      let stale =
+        name.startsWith('.staging-') || (name.startsWith('spuntino-') && name.endsWith(`${ARCHIVE_EXT}.part`));
+      if (name.startsWith('.fetch-')) {
+        const info = await stat(file).catch(() => null);
+        stale = info !== null && this.now().getTime() - info.mtimeMs > FETCHED_FILE_MAX_AGE_MS;
+      }
+      if (!stale) continue;
+      await drop(file);
+      removed++;
+    }
+
+    const parent = path.dirname(uploadsDir);
+    const entries = (await list(parent)).map((e) => e.name);
+    const previousPrefix = `${path.basename(uploadsDir)}${PREVIOUS_UPLOADS}`;
+    // A crash between the two renames: the database is already the restored one, so its photos go in place.
+    for (const name of entries.filter((n) => n.startsWith(previousPrefix))) {
+      const previous = path.join(parent, name);
+      const staging = path.join(parent, `${RESTORE_STAGING}${name.slice(previousPrefix.length)}`);
+      const restored = (await list(staging)).find((e) => e.isDirectory());
+      const source = restored ? path.join(staging, restored.name) : previous;
+      if (await hasNoFiles(uploadsDir)) {
+        await drop(uploadsDir);
+        await rename(source, uploadsDir);
+        logger.warn({}, 'cartella delle foto sistemata dopo un ripristino interrotto');
+      } else if (restored) {
+        // New photos were saved in the meantime: a person has to look, nothing is deleted.
+        logger.error({ previous, staging }, 'ripristino interrotto: cartelle delle foto da controllare a mano');
+        await rm(path.join(staging, DUMP), { force: true });
+        await rm(path.join(staging, 'restore.sql'), { force: true });
+        entries.splice(entries.indexOf(path.basename(staging)), 1);
+        continue;
+      }
+      await drop(previous);
+      removed++;
+    }
+    for (const name of entries.filter((n) => n.startsWith(RESTORE_STAGING))) {
+      await drop(path.join(parent, name));
+      removed++;
+    }
+    if (removed > 0) logger.warn({ removed }, 'file temporanei di un backup o ripristino interrotto rimossi');
   }
 
   /** One scheduler check: starts the scheduled backup when it is due. Returns the run id, if any. */
@@ -1068,7 +1156,7 @@ export class BackupService {
     opts: { actorId: string | null; ipPrefix?: string | null },
   ): Promise<RestoreStatus> {
     const { db, uploadsDir, logger } = this.deps;
-    const staging = path.join(path.dirname(uploadsDir), `.spuntino-restore-${restoreId}`);
+    const staging = path.join(path.dirname(uploadsDir), `${RESTORE_STAGING}${restoreId}`);
     let file: string;
     let label: string;
     let committed = false;
@@ -1141,8 +1229,16 @@ export class BackupService {
       committed = true;
 
       // From here on the database IS the backup: a failure is reported as such (committed: true).
+      // The rest still runs before the failure is reported, so photos and history match the database.
       const migrated = order < 0;
-      if (migrated) await (this.deps.migrate ?? runMigrations)(this.deps.databaseUrl);
+      let failure: unknown = null;
+      if (migrated) {
+        try {
+          await (this.deps.migrate ?? runMigrations)(this.deps.databaseUrl);
+        } catch (err) {
+          failure = err;
+        }
+      }
 
       // Best effort: a failure here leaves a usable app, so it is logged and the restore goes on.
       const bestEffort = async (what: string, fn: () => Promise<unknown>) => {
@@ -1169,16 +1265,24 @@ export class BackupService {
       // Photos: swap folders (same file system, so rename is atomic per folder).
       const restoredUploads = path.join(staging, manifest.uploadsEntry);
       if (!existsSync(restoredUploads)) await mkdir(restoredUploads, { recursive: true });
-      const previous = `${uploadsDir}.pre-restore-${restoreId}`;
+      const previous = `${uploadsDir}${PREVIOUS_UPLOADS}${restoreId}`;
       if (existsSync(uploadsDir)) await rename(uploadsDir, previous);
-      await rename(restoredUploads, uploadsDir);
-      await rm(previous, { recursive: true, force: true });
+      try {
+        await rename(restoredUploads, uploadsDir);
+      } catch (err) {
+        // Never without a photo folder.
+        if (existsSync(previous)) await rename(previous, uploadsDir);
+        throw err;
+      }
+      await bestEffort('pulizia delle foto di prima', () => rm(previous, { recursive: true, force: true }));
 
       // The venues are not in the backup: every picked region is imported again.
-      if (this.deps.overture) await bestEffort('dati Overture', () => this.deps.overture!.resetAfterRestore());
+      // From the CLI there is no service to import them now: the server does at its next check.
+      await bestEffort('dati Overture', () => this.deps.overture?.resetAfterRestore() ?? resetRegions(db));
 
       // Everyone signs in again (the restored sessions table is empty anyway).
       await bestEffort('chiusura delle sessioni', () => db.delete(sessions));
+      if (failure !== null) throw failure;
       await bestEffort('registro', () =>
         audit(db, {
           actorId: opts.actorId,
@@ -1218,6 +1322,18 @@ export class BackupService {
       await this.applyRetention().catch((err: unknown) => logger.error({ err }, 'pulizia dei backup non riuscita'));
     }
   }
+}
+
+/** True for a missing folder too. Stops at the first file. */
+async function hasNoFiles(dir: string): Promise<boolean> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  for (const e of entries) {
+    if (!e.isDirectory() || !(await hasNoFiles(path.join(dir, e.name)))) return false;
+  }
+  return true;
 }
 
 /** Checks the scheduler once a minute (first check after `firstDelayMs`). Returns a stop function. */

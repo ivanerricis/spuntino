@@ -65,10 +65,11 @@ export async function resetPassword(db: Database, rawUsername: string, now: Date
   await db.transaction(async (tx) => {
     await tx
       .update(users)
-      .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now })
+      .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now, pendingEmail: null })
       .where(eq(users.id, user.id));
     await deleteAllSessions(tx, user.id);
     await invalidateTokens(tx, user.id, 'reset_password', now);
+    await invalidateTokens(tx, user.id, 'verify_email', now);
   });
   await resetKey(db, keys.loginUser(user.id));
   await audit(db, {

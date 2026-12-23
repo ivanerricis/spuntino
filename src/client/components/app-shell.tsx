@@ -38,7 +38,7 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
       {/* First stop for keyboard users (WCAG 2.4.1): straight to the page content, past the navigation. */}
       <a
         href="#main"
-        className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground outline-none focus-visible:translate-y-0 focus-visible:ring-3 focus-visible:ring-ring/60 motion-safe:transition-transform"
+        className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-primary-fill px-4 py-3 font-semibold text-primary-foreground outline-none focus-visible:translate-y-0 focus-visible:ring-3 focus-visible:ring-ring/60 motion-safe:transition-transform"
       >
         {t('nav.skipToContent')}
       </a>

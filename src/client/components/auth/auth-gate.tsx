@@ -36,6 +36,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [welcome, setWelcome] = useState<'no' | 'pending' | 'done'>('no');
   const step = me.data?.step;
   if (welcome === 'no' && (step === 'change_password' || step === 'setup_2fa')) setWelcome('pending');
+  // Someone already in (a changed phone sends them back to the 2FA setup) is not new here; signing out starts over.
+  if (welcome === 'no' && step === 'done') setWelcome('done');
+  if (welcome === 'done' && me.data === null) setWelcome('no');
 
   // A sign-in screen message is old news once someone is in.
   if (step === 'done' && notice) setNotice(undefined);
@@ -83,7 +86,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (me.isError) {
+  // Only when there is nothing to show: a failed background refetch keeps the page (and what is being typed).
+  // The rule for every page: block on isLoadingError, never on isError. me.data === null means signed out.
+  if (me.isLoadingError) {
     // Offline the app shell still opens (service worker), but nothing can be shown without the server.
     return (
       <div className="grid min-h-dvh place-items-center px-4">

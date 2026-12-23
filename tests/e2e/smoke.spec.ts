@@ -107,6 +107,18 @@ test.describe('shell & appearance', () => {
     await presets.getByRole('radio', { name: 'Trattoria' }).click();
     await expect(html).not.toHaveClass(/dark/);
     await expect(html).toHaveAttribute('data-theme', 'crema');
+
+    await presets.getByRole('radio', { name: 'Zucchero filato' }).click();
+    await expect(html).toHaveAttribute('data-theme', 'rosa');
+    await expect(html).toHaveAttribute('data-accent', 'confetto');
+    await page.reload();
+    await expect(html).toHaveAttribute('data-theme', 'rosa');
+    await expect(html).toHaveAttribute('data-accent', 'confetto');
+    await presets.getByRole('radio', { name: 'Fragola' }).click();
+    await expect(html).not.toHaveAttribute('data-theme');
+    await expect(html).toHaveAttribute('data-accent', 'fragola');
+    await expect(html).toHaveAttribute('data-rating', 'heart');
+    await presets.getByRole('radio', { name: 'Trattoria' }).click();
     await page.getByRole('button', { name: 'Ripristina predefinite' }).click();
     await expect(html).not.toHaveAttribute('data-theme');
   });

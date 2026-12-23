@@ -9,9 +9,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         // Semibold: regular-weight text on the accent colour reads poorly, above all on the dark themes.
-        default: 'bg-primary font-semibold text-primary-foreground hover:bg-primary/90',
+        default: 'bg-primary-fill font-semibold text-primary-foreground hover:bg-primary-fill/90',
         destructive:
-          'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40',
+          'bg-destructive-fill font-semibold text-white hover:bg-destructive-fill/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
         outline:
           'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',

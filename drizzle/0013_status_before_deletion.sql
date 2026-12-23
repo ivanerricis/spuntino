@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "status_before_deletion" "user_status";

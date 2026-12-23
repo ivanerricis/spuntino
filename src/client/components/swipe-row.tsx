@@ -11,8 +11,8 @@ export interface SwipeAction {
 }
 
 const TONES = {
-  primary: 'bg-primary text-primary-foreground',
-  destructive: 'bg-destructive text-white',
+  primary: 'bg-primary-fill text-primary-foreground',
+  destructive: 'bg-destructive-fill text-white',
 } as const;
 
 /**

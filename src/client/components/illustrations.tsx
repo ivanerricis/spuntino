@@ -263,7 +263,7 @@ export function LoginArt(props: ArtProps) {
         stroke="var(--foreground)"
         strokeWidth={3}
       />
-      <circle cx={160} cy={26} r={13} fill="var(--primary)" stroke="var(--foreground)" strokeWidth={3} />
+      <circle cx={160} cy={26} r={13} fill="var(--primary-fill)" stroke="var(--foreground)" strokeWidth={3} />
       <path d="M154 26 L158.5 30.5 L166.5 21.5" fill="none" stroke="var(--primary-foreground)" strokeWidth={3.5} />
     </Art>
   );
@@ -302,6 +302,73 @@ export function WelcomeArt(props: ArtProps) {
         strokeWidth={2.5}
       />
       <path d="M30 40 V50 M25 45 H35 M210 64 V72 M206 68 H214" fill="none" stroke="var(--primary)" strokeWidth={3} />
+    </Art>
+  );
+}
+
+/** Email steps: a letter with Spuntino's pin coming out of its envelope. */
+export function MailArt(props: ArtProps) {
+  return (
+    <Art wide {...props}>
+      <ellipse cx={120} cy={106} rx={104} ry={11} fill="var(--accent)" />
+      <path d="M76 52 L120 22 L164 52 V104 H76 Z" fill="var(--star)" stroke="var(--foreground)" strokeWidth={3} />
+      <rect x={88} y={14} width={64} height={70} rx={6} fill="var(--card)" stroke="var(--foreground)" strokeWidth={3} />
+      <path
+        d="M120 56 C120 56 107 43 107 34 A13 13 0 1 1 133 34 C133 43 120 56 120 56 Z"
+        fill="var(--primary)"
+        stroke="var(--foreground)"
+        strokeWidth={3}
+      />
+      <circle cx={120} cy={34} r={5} fill="var(--card)" />
+      <path
+        d="M76 52 L120 82 L164 52 V98 Q164 104 158 104 H82 Q76 104 76 98 Z"
+        fill="var(--star)"
+        stroke="var(--foreground)"
+        strokeWidth={3}
+      />
+      <path d="M79 102 L108 75 M161 102 L132 75" fill="none" stroke="var(--foreground)" strokeWidth={3} />
+      <path d="M28 74 C40 60 50 84 62 70" fill="none" stroke="var(--primary)" strokeWidth={3.5} strokeDasharray="1 8" />
+      <path d="M186 40 V50 M181 45 H191 M206 72 V80 M202 76 H210" fill="none" stroke="var(--primary)" strokeWidth={3} />
+    </Art>
+  );
+}
+
+/** New password: a padlock and its key. */
+export function PasswordArt(props: ArtProps) {
+  return (
+    <Art wide {...props}>
+      <ellipse cx={120} cy={106} rx={104} ry={11} fill="var(--accent)" />
+      <path
+        d="M82 54 V38 A20 20 0 0 1 122 38 V54 H112 V38 A10 10 0 0 0 92 38 V54 Z"
+        fill="var(--card)"
+        stroke="var(--foreground)"
+        strokeWidth={3}
+      />
+      <rect
+        x={68}
+        y={52}
+        width={68}
+        height={54}
+        rx={12}
+        fill="var(--primary)"
+        stroke="var(--foreground)"
+        strokeWidth={3}
+      />
+      <path
+        d="M102 70 A6 6 0 0 1 105 81 L107 92 H97 L99 81 A6 6 0 0 1 102 70 Z"
+        fill="var(--card)"
+        stroke="var(--foreground)"
+        strokeWidth={2.5}
+      />
+      <path
+        d="M171 86 V48 H181 V86 Z M181 50 H192 V58 H187 V64 H192 V72 H181"
+        fill="var(--star)"
+        stroke="var(--foreground)"
+        strokeWidth={3}
+      />
+      <circle cx={176} cy={90} r={15} fill="var(--star)" stroke="var(--foreground)" strokeWidth={3} />
+      <circle cx={176} cy={90} r={5} fill="var(--card)" stroke="var(--foreground)" strokeWidth={2.5} />
+      <path d="M40 46 V56 M35 51 H45 M150 24 V32 M146 28 H154" fill="none" stroke="var(--primary)" strokeWidth={3} />
     </Art>
   );
 }

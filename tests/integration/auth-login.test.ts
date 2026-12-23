@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { randomInt } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hash } from '@node-rs/argon2';
-import { hashToken } from '../../src/server/auth/sessions';
+import { hashToken, loadSession, rotateSession } from '../../src/server/auth/sessions';
 import { auditLog, authThrottle, sessions, users } from '../../src/server/db/schema';
-import { DAY, MIN, STRONG_PASSWORD, createUser, getUser, makeTestApp, type TestApp } from './helpers/auth';
+import { DAY, MIN, STRONG_PASSWORD, createUser, getUser, makeTestApp, uniqueName, type TestApp } from './helpers/auth';
 import { setupAuthDatabase, testDatabaseUrl } from './helpers/db';
 
 describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout: 30_000 }, () => {
@@ -84,8 +85,54 @@ describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout
     expect((await t.agent().login(u.username, u.password)).status).toBe(429);
     t.clock.advance(10 * MIN + 1000);
     expect((await a.login(u.username, u.password)).status).toBe(200);
-    const audit = await t.db.select().from(auditLog).where(eq(auditLog.action, 'auth.login_locked'));
-    expect(audit.length).toBeGreaterThan(0);
+    // One entry for the lock, none for the two refused requests.
+    const audit = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'auth.login_locked'), eq(auditLog.targetId, u.id)));
+    expect(audit.map((r) => [r.actorId, r.targetType, r.metadata])).toEqual([[null, 'user', { scope: 'login' }]]);
+  });
+
+  it('writes no lock entry when the fifth attempt is the right password', async () => {
+    const u = await createUser(t.db);
+    const a = t.agent();
+    for (let i = 0; i < 4; i++) await a.login(u.username, 'wrong password 123');
+    expect((await a.login(u.username, u.password)).status).toBe(200);
+    const audit = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'auth.login_locked'), eq(auditLog.targetId, u.id)));
+    expect(audit).toHaveLength(0);
+  });
+
+  it('caps the entries for names of nobody, never those of real accounts', async () => {
+    const unknown = () => eq(authThrottle.key, 'audit:unknown-login');
+    // A network of its own, so the rows of this test can be told apart.
+    const ip = `172.${randomInt(16, 32)}.${randomInt(256)}.9`;
+    const rows = () =>
+      t.db
+        .select()
+        .from(auditLog)
+        .where(eq(auditLog.ipPrefix, ip.replace(/9$/, '0/24')));
+    await t.db.delete(authThrottle).where(unknown());
+    // One entry left in the window (the limit is 50).
+    await t.db.insert(authThrottle).values({ key: 'audit:unknown-login', failures: 49, windowStart: t.clock.now() });
+    try {
+      const a = t.agent({ ip });
+      for (let i = 0; i < 4; i++) expect((await a.login(uniqueName('nobody'))).status).toBe(401);
+      expect((await rows()).map((r) => r.action)).toEqual(['auth.login']);
+      const u = await createUser(t.db);
+      // The fifth failure of this network locks it: a real account, so both entries are written.
+      await a.login(u.username, 'wrong password 123');
+      expect((await rows()).filter((r) => r.targetId === u.id).map((r) => r.action)).toEqual([
+        'auth.login',
+        'auth.login_locked',
+      ]);
+      expect((await a.login(u.username)).status).toBe(429);
+      expect(await rows()).toHaveLength(3);
+    } finally {
+      await t.db.delete(authThrottle).where(unknown());
+    }
   });
 
   it('starts a new window after 10 minutes without reaching the limit', async () => {
@@ -119,6 +166,41 @@ describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout
     const u = await createUser(t.db);
     expect((await neighbour.login(u.username, u.password)).status).toBe(429);
     await t.db.delete(authThrottle).where(eq(authThrottle.key, 'login:ip:198.51.100.0/24'));
+  });
+
+  it('lets at most 5 of many simultaneous wrong passwords reach the check', async () => {
+    const u = await createUser(t.db);
+    const a = t.agent();
+    const replies = await Promise.all(Array.from({ length: 25 }, () => a.login(u.username, 'wrong password 123')));
+    const statuses = replies.map((r) => r.status);
+    expect(statuses.filter((s) => s === 401)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(20);
+    expect(replies.find((r) => r.status === 429)!.body.error?.retryAfter).toBe(600);
+    // Refused requests neither count nor extend the lock.
+    t.clock.advance(9 * MIN);
+    expect((await a.login(u.username, u.password)).body.error?.retryAfter).toBe(60);
+    t.clock.advance(MIN + 1000);
+    expect((await a.login(u.username, u.password)).status).toBe(200);
+  });
+
+  it('does not lock an IP after correct logins, nor give back its failures', async () => {
+    const a = t.agent();
+    const u = await createUser(t.db);
+    for (let i = 0; i < 6; i++) expect((await a.login(u.username)).status, `login ${i}`).toBe(200);
+    // Four failures, then the right password as 5th attempt: the lock it set is taken back.
+    for (let i = 0; i < 4; i++) await a.login(`ghost${i}${u.username}`, 'wrong password 123');
+    expect((await a.login(u.username)).status).toBe(200);
+    expect((await a.login(`ghost5${u.username}`, 'wrong password 123')).status).toBe(401);
+    expect((await a.login(u.username)).status).toBe(429);
+  });
+
+  it('a locked account gives the IP its reservation back', async () => {
+    const victim = await createUser(t.db);
+    const u = await createUser(t.db);
+    for (let i = 0; i < 5; i++) await t.agent().login(victim.username, 'wrong password 123');
+    const a = t.agent();
+    for (let i = 0; i < 6; i++) expect((await a.login(victim.username)).status).toBe(429);
+    expect((await a.login(u.username)).status).toBe(200);
   });
 
   it('rehashes the password at login when the Argon2 parameters changed', async () => {
@@ -327,6 +409,46 @@ describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout
       expect((await t.agent().login(u.username, u.password)).status).toBe(401);
       expect((await t.agent().login(u.username, 'Zr4$hN8e-Wq3y@cLd')).status).toBe(200);
       expect(STRONG_PASSWORD).not.toBe('Zr4$hN8e-Wq3y@cLd');
+    });
+
+    it('never locks because of new passwords refused by the policy', async () => {
+      const u = await createUser(t.db, { mustChangePassword: true });
+      const a = t.agent();
+      await a.login(u.username);
+      const change = (newPassword: string) =>
+        a.post('/api/auth/password', { currentPassword: u.password, newPassword });
+      for (let i = 0; i < 7; i++) expect((await change('short')).status, `try ${i}`).toBe(400);
+      expect((await change('Zr4$hN8e-Wq3y@cLd')).status).toBe(200);
+    });
+
+    it('a session revoked in the meantime changes nothing and is not brought back', async () => {
+      const u = await createUser(t.db);
+      const a = t.agent();
+      await a.login(u.username);
+      const state = await loadSession(t.db, a.cookie!.split('=')[1]!, t.clock.now());
+      await t.db.delete(sessions).where(eq(sessions.userId, u.id));
+      await expect(rotateSession(t.db, state!, { now: t.clock.now() })).rejects.toMatchObject({
+        status: 401,
+        code: 'auth.unauthenticated',
+      });
+      expect(await t.db.select().from(sessions).where(eq(sessions.userId, u.id))).toHaveLength(0);
+    });
+
+    it('lets only one of two simultaneous changes from two sessions through', async () => {
+      const u = await createUser(t.db);
+      const a = t.agent();
+      const b = t.agent();
+      await a.login(u.username);
+      await b.login(u.username);
+      const replies = await Promise.all(
+        [a, b].map((agent, i) =>
+          agent.post('/api/auth/password', { currentPassword: u.password, newPassword: `Zr4$hN8e-Wq3y@cLd${i}` }),
+        ),
+      );
+      expect(replies.map((r) => r.status).sort()).toEqual([200, 401]);
+      const winner = replies.findIndex((r) => r.status === 200);
+      expect((await t.agent().login(u.username, `Zr4$hN8e-Wq3y@cLd${winner}`)).status).toBe(200);
+      expect(await t.db.select().from(sessions).where(eq(sessions.userId, u.id))).toHaveLength(2);
     });
 
     it('rejects a pwned password when HIBP is enabled and accepts when it is unreachable', async () => {

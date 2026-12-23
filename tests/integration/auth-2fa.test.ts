@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { generateTemporaryPassword, createAdmin, resetPassword, UserCommandError } from '../../src/server/auth/users';
 import { auditLog, authThrottle, recoveryCodes, sessions, totpCredentials } from '../../src/server/db/schema';
@@ -34,6 +34,8 @@ describe.skipIf(!testDatabaseUrl)('auth: 2FA, recovery codes, reauth, admin boot
     const a = t.agent();
     await a.login(u.username);
     const { secret, recoveryCodes } = await enableTotp(a);
+    // The elevation used to turn it on is over.
+    t.clock.advance(11 * MIN);
     return { u, secret, recoveryCodes, a };
   }
   const challenge = async (u: { username: string; password: string }, agent: Agent = t.agent()) => {
@@ -178,6 +180,71 @@ describe.skipIf(!testDatabaseUrl)('auth: 2FA, recovery codes, reauth, admin boot
     expect((await retry.post('/api/auth/2fa', { code: codeFor(secret, t.clock.now()) })).status).toBe(200);
   });
 
+  const failedCodes = async (userId: string) =>
+    (await t.db.select().from(auditLog).where(eq(auditLog.actorId, userId))).filter(
+      (r) => r.action === 'auth.2fa_failed',
+    ).length;
+
+  it('checks at most 5 of many simultaneous wrong codes', async () => {
+    const { u } = await userWith2fa();
+    const a = await challenge(u);
+    const cookie = a.cookie;
+    const replies = await Promise.all(
+      Array.from({ length: 25 }, () => {
+        const same = t.agent();
+        same.cookie = cookie;
+        return same.post('/api/auth/2fa', { code: '000000' });
+      }),
+    );
+    // Exactly the five reserved attempts are verified; the rest is refused (429, or the challenge is gone already).
+    expect(await failedCodes(u.id)).toBe(5);
+    expect(replies.filter((r) => r.status !== 401 && r.status !== 429)).toEqual([]);
+  });
+
+  it('lets one challenge become only one session, however many right codes arrive at once', async () => {
+    const { u, recoveryCodes: codes } = await userWith2fa();
+    const cookie = (await challenge(u)).cookie;
+    const before = (await t.db.select().from(sessions).where(eq(sessions.userId, u.id))).length;
+    const replies = await Promise.all(
+      codes.slice(0, 4).map((recoveryCode) => {
+        const same = t.agent();
+        same.cookie = cookie;
+        return same.post('/api/auth/2fa', { recoveryCode });
+      }),
+    );
+    expect(replies.filter((r) => r.status === 200)).toHaveLength(1);
+    for (const r of replies.filter((r) => r.status !== 200)) {
+      expect([r.status, r.body.error?.code]).toEqual([401, 'auth.challenge_expired']);
+    }
+    // The partial session is gone, one full session took its place.
+    expect(await t.db.select().from(sessions).where(eq(sessions.userId, u.id))).toHaveLength(before);
+  });
+
+  it('counts wrong reauth codes even with refused password changes in between', async () => {
+    const { u, a } = await userWith2fa();
+    for (let i = 0; i < 5; i++) {
+      const res = await a.post('/api/auth/reauth', { password: u.password, code: '000000' });
+      expect(res.status).toBe(401);
+      if (i < 4) {
+        const change = await a.post('/api/auth/password', { currentPassword: u.password, newPassword: 'short' });
+        expect(change.status).toBe(400);
+      }
+    }
+    expect((await a.post('/api/auth/reauth', { password: u.password, code: '000000' })).status).toBe(429);
+  });
+
+  it.each([
+    ['reauth', { password: 'wrong password 123' }],
+    ['password', { currentPassword: 'wrong password 123', newPassword: NEW_STRONG_PASSWORD }],
+  ])('POST /%s checks at most 5 simultaneous wrong passwords', async (route, body) => {
+    const u = await createUser(t.db);
+    const a = t.agent();
+    await a.login(u.username);
+    const replies = await Promise.all(Array.from({ length: 20 }, () => a.post(`/api/auth/${route}`, body)));
+    expect(replies.filter((r) => r.status === 401)).toHaveLength(5);
+    expect(replies.filter((r) => r.status === 429)).toHaveLength(15);
+  });
+
   it('the partial session expires after 5 minutes; POST /2fa without one is challenge_expired', async () => {
     const { u, secret } = await userWith2fa();
     const a = await challenge(u);
@@ -251,11 +318,99 @@ describe.skipIf(!testDatabaseUrl)('auth: 2FA, recovery codes, reauth, admin boot
     expect(locked.body.error?.code).toBe('auth.too_many_attempts');
   });
 
+  it('accepts a recovery code to re-authenticate, once, and only after the right password', async () => {
+    const { u, recoveryCodes: codes, a } = await userWith2fa();
+    const reauth = (body: Record<string, string>) => a.post('/api/auth/reauth', body);
+    const unused = async () =>
+      (await t.db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, u.id))).filter((r) => r.usedAt === null)
+        .length;
+
+    const wrong = await reauth({ password: 'wrong password 123', recoveryCode: codes[0]! });
+    expect(wrong.body.error?.code).toBe('auth.invalid_credentials');
+    expect(await unused()).toBe(10);
+    const both = await reauth({ password: u.password, code: '000000', recoveryCode: codes[0]! });
+    expect([both.status, both.body.error?.fields]).toEqual([400, { recoveryCode: 'auth.errors.invalid' }]);
+
+    const ok = await reauth({ password: u.password, recoveryCode: codes[0]!.toLowerCase() });
+    expect(ok.status).toBe(200);
+    expect(ok.body.elevatedUntil).not.toBeNull();
+    expect(await unused()).toBe(9);
+    const actions = (await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id))).map((r) => r.action);
+    expect(actions).toContain('auth.recovery_code_used');
+
+    const reused = await reauth({ password: u.password, recoveryCode: codes[0]! });
+    expect([reused.status, reused.body.error?.code]).toEqual([401, 'auth.invalid_code']);
+    // Same limit as the app code: the refused reuse was the first failure.
+    for (let i = 0; i < 4; i++)
+      expect((await reauth({ password: u.password, recoveryCode: codes[0]! })).status).toBe(401);
+    expect((await reauth({ password: u.password, recoveryCode: codes[1]! })).status).toBe(429);
+    expect(await unused()).toBe(9);
+  });
+
+  it('ignores a recovery code when 2FA is off', async () => {
+    const u = await createUser(t.db);
+    const a = t.agent();
+    await a.login(u.username);
+    const res = await a.post('/api/auth/reauth', { password: u.password, recoveryCode: 'ABCDE-FGH2J' });
+    expect(res.status).toBe(200);
+    const actions = (await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id))).map((r) => r.action);
+    expect(actions).not.toContain('auth.recovery_code_used');
+    const replace = await a.post('/api/auth/2fa/replace');
+    expect([replace.status, replace.body.error?.code]).toEqual([409, 'auth.2fa_not_enabled']);
+  });
+
+  it.each(['user', 'admin'] as const)(
+    'replaces the phone of an account (%s)',
+    async (role) => {
+      const { u, secret, recoveryCodes: oldCodes, a } = await userWith2fa(role);
+      const other = await challenge(u);
+      expect((await other.post('/api/auth/2fa', { code: codeFor(secret, t.clock.now()) })).status).toBe(200);
+
+      const early = await a.post('/api/auth/2fa/replace');
+      expect(early.body.error?.code).toBe('auth.reauth_required');
+      // A lost phone: a recovery code is enough to get here.
+      await a.post('/api/auth/reauth', { password: u.password, recoveryCode: oldCodes[0] });
+      const partial = await challenge(u);
+      expect((await partial.post('/api/auth/2fa/replace')).body.error?.code).toBe('auth.step_required');
+      expect((await a.post('/api/auth/2fa/replace')).status).toBe(204);
+
+      expect((await other.get('/api/auth/me')).status).toBe(401);
+      expect((await partial.get('/api/auth/me')).status).toBe(401);
+      expect((await a.get('/api/auth/me')).body).toMatchObject({
+        step: 'setup_2fa',
+        twoFactorEnabled: false,
+        elevatedUntil: null,
+      });
+      expect(await t.db.select().from(totpCredentials).where(eq(totpCredentials.userId, u.id))).toHaveLength(0);
+      expect(await t.db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, u.id))).toHaveLength(0);
+      for (const url of ['/api/auth/sessions', '/api/places']) {
+        expect((await a.get(url)).body.error?.code).toBe('auth.step_required');
+      }
+      expect((await a.post('/api/auth/2fa/replace')).body.error?.code).toBe('auth.step_required');
+      // The next login is held at the same step.
+      const again = t.agent();
+      expect((await again.login(u.username, u.password)).body.step).toBe('setup_2fa');
+
+      const fresh = await enableTotp(a);
+      expect(fresh.status).toBe(200);
+      expect(fresh.secret).not.toBe(secret);
+      expect((await a.get('/api/auth/me')).body).toMatchObject({ step: 'done', twoFactorEnabled: true });
+      const login = await challenge(u);
+      expect((await login.post('/api/auth/2fa', { recoveryCode: oldCodes[1] })).status).toBe(401);
+      expect((await login.post('/api/auth/2fa', { recoveryCode: fresh.recoveryCodes[0] })).status).toBe(200);
+      const actions = (await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id))).map((r) => r.action);
+      expect(actions).toContain('auth.2fa_replaced');
+    },
+    60_000,
+  ); // about fifty Argon2 hashes: slow on a loaded machine
+
   it('refuses to disable 2FA or regenerate recovery codes without a recent reauth', async () => {
     const u = await createUser(t.db);
     const a = t.agent();
     await a.login(u.username);
     await enableTotp(a);
+    // The elevation used to turn it on is over.
+    t.clock.advance(11 * MIN);
     const denied = await a.post('/api/auth/2fa/disable');
     expect(denied.status).toBe(403);
     expect(denied.body.error?.code).toBe('auth.reauth_required');
@@ -286,6 +441,119 @@ describe.skipIf(!testDatabaseUrl)('auth: 2FA, recovery codes, reauth, admin boot
     expect(plain.body.step).toBe('done');
     const audit = await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id));
     expect(audit.map((r) => r.action)).toEqual(expect.arrayContaining(['auth.2fa_disabled', 'auth.reauth']));
+  });
+
+  it('asks who is there before turning 2FA on, and closes the other sessions once it is confirmed', async () => {
+    const u = await createUser(t.db);
+    const [a, other] = [t.agent(), t.agent()];
+    await a.login(u.username);
+    await other.login(u.username);
+    const refused = await a.post('/api/auth/2fa/setup');
+    expect([refused.status, refused.body.error?.code]).toEqual([403, 'auth.reauth_required']);
+    expect(await t.db.select().from(totpCredentials).where(eq(totpCredentials.userId, u.id))).toHaveLength(0);
+
+    expect((await a.post('/api/auth/reauth', { password: u.password })).status).toBe(200);
+    const setup = await a.post('/api/auth/2fa/setup');
+    expect(setup.status).toBe(200);
+    // Scanning may outlast the elevation: the confirmation does not ask again.
+    t.clock.advance(11 * MIN);
+    expect((await other.get('/api/auth/me')).status).toBe(200);
+    const ok = await a.post('/api/auth/2fa/confirm', { code: codeFor(setup.body.secret!, t.clock.now()) });
+    expect(ok.status).toBe(200);
+    expect((await other.get('/api/auth/me')).status).toBe(401);
+    expect((await a.get('/api/auth/me')).body).toMatchObject({ step: 'done', twoFactorEnabled: true });
+    const rows = await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id));
+    expect(rows.find((r) => r.action === 'auth.sessions_revoked')?.metadata).toEqual({ count: 1 });
+  });
+
+  /** Makes one statement on the account's rows fail, to check that nothing else is written either. */
+  async function failingOn(table: 'sessions' | 'recovery_codes', userId: string, run: () => Promise<void>) {
+    const name = `fail_${table}_${userId.replaceAll('-', '')}`;
+    await t.db.execute(
+      sql.raw(`create function ${name}() returns trigger language plpgsql as $$ begin raise exception 'test'; end $$`),
+    );
+    await t.db.execute(
+      sql.raw(
+        `create trigger ${name} before delete on ${table} for each row when (old.user_id = '${userId}') execute function ${name}()`,
+      ),
+    );
+    try {
+      await run();
+    } finally {
+      await t.db.execute(sql.raw(`drop function ${name}() cascade`));
+    }
+  }
+
+  it('enables 2FA all or nothing', async () => {
+    const u = await createUser(t.db, { mustSetup2fa: true });
+    const [a, other] = [t.agent(), t.agent()];
+    await a.login(u.username);
+    await other.login(u.username);
+    const setup = await a.post('/api/auth/2fa/setup');
+    // The last write of the confirmation (closing the other session) fails.
+    await failingOn('sessions', u.id, async () => {
+      const res = await a.post('/api/auth/2fa/confirm', { code: codeFor(setup.body.secret!, t.clock.now()) });
+      expect(res.status).toBe(500);
+    });
+    const [cred] = await t.db.select().from(totpCredentials).where(eq(totpCredentials.userId, u.id));
+    expect(cred!.confirmedAt).toBeNull();
+    expect((await getUser(t.db, u.id)).mustSetup2fa).toBe(true);
+    expect(await t.db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, u.id))).toHaveLength(0);
+    expect(await t.db.select().from(sessions).where(eq(sessions.userId, u.id))).toHaveLength(2);
+    const actions = (await t.db.select().from(auditLog).where(eq(auditLog.actorId, u.id))).map((r) => r.action);
+    expect(actions).not.toContain('auth.2fa_enabled');
+  });
+
+  it('never confirms a secret from a setup restarted while the code was being confirmed', async () => {
+    const u = await createUser(t.db, { mustSetup2fa: true });
+    const a = t.agent();
+    await a.login(u.username);
+    const setup = await a.post('/api/auth/2fa/setup');
+    const cred = async () => (await t.db.select().from(totpCredentials).where(eq(totpCredentials.userId, u.id)))[0]!;
+    const confirm = a.post('/api/auth/2fa/confirm', { code: codeFor(setup.body.secret!, t.clock.now()) });
+    // The code is accepted, then the recovery codes take a while to hash.
+    while ((await cred()).lastUsedStep === null) await new Promise((r) => setTimeout(r, 2));
+    expect((await a.post('/api/auth/2fa/setup')).status).toBe(200);
+    const res = await confirm;
+    expect([res.status, res.body.error?.code]).toEqual([409, 'auth.2fa_not_pending']);
+    expect((await cred()).confirmedAt).toBeNull();
+    expect((await getUser(t.db, u.id)).mustSetup2fa).toBe(true);
+  });
+
+  it('disables 2FA all or nothing', async () => {
+    const { u, secret, a } = await userWith2fa();
+    await a.post('/api/auth/reauth', { password: u.password, code: codeFor(secret, t.clock.now()) });
+    await failingOn('recovery_codes', u.id, async () => {
+      expect((await a.post('/api/auth/2fa/disable')).status).toBe(500);
+    });
+    expect(await t.db.select().from(totpCredentials).where(eq(totpCredentials.userId, u.id))).toHaveLength(1);
+    expect((await a.post('/api/auth/2fa/disable')).status).toBe(204);
+  });
+
+  it('logs one lock entry when a lock starts on a code or password check, none for refused requests', async () => {
+    const { u, a } = await userWith2fa();
+    const locks = () =>
+      t.db
+        .select()
+        .from(auditLog)
+        .where(and(eq(auditLog.action, 'auth.login_locked'), eq(auditLog.targetId, u.id)));
+    const change = { currentPassword: 'wrong password 123', newPassword: NEW_STRONG_PASSWORD };
+    for (let i = 0; i < 5; i++) expect((await a.post('/api/auth/password', change)).status).toBe(401);
+    for (let i = 0; i < 3; i++) {
+      expect((await a.post('/api/auth/reauth', { password: 'x', code: '000000' })).status).toBe(429);
+    }
+    expect((await locks()).map((r) => r.metadata)).toEqual([{ scope: 'password' }]);
+
+    const pending = await createUser(t.db, { mustSetup2fa: true });
+    const b = t.agent();
+    await b.login(pending.username);
+    await b.post('/api/auth/2fa/setup');
+    for (let i = 0; i < 7; i++) await b.post('/api/auth/2fa/confirm', { code: '000000' });
+    const rows = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'auth.login_locked'), eq(auditLog.targetId, pending.id)));
+    expect(rows.map((r) => r.metadata)).toEqual([{ scope: '2fa' }]);
   });
 
   it('an admin can never disable 2FA, elevated or not', async () => {

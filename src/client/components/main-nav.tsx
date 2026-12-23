@@ -93,7 +93,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
                   'grid place-items-center rounded-full transition-colors',
                   variant === 'bottom' ? 'h-8 w-14' : 'size-8',
                   primary
-                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    ? 'bg-primary-fill text-primary-foreground shadow-sm'
                     : variant === 'bottom' && isActive && 'bg-accent text-primary',
                   variant === 'side' && isActive && !primary && 'text-primary',
                 )}

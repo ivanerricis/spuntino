@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
+import { MailArt } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authApi, errorText } from '@/lib/auth';
@@ -40,7 +41,11 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout title={t('auth.recovery.forgotTitle')} intro={sent ? undefined : t('auth.recovery.forgotIntro')}>
+    <AuthLayout
+      art={MailArt}
+      title={t('auth.recovery.forgotTitle')}
+      intro={sent ? undefined : t('auth.recovery.forgotIntro')}
+    >
       {sent ? (
         <p role="status" className="text-center text-pretty">
           {t('auth.recovery.sent')}

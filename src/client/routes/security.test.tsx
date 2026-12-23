@@ -142,6 +142,139 @@ describe('Security page', () => {
     expect(screen.getByText('Attiva')).toBeInTheDocument();
   });
 
+  it('asks for the password before showing the setup, and closing that leaves it', async () => {
+    let elevated = false;
+    const off: Me = { ...ME, twoFactorEnabled: false };
+    openSecurity({
+      'GET /api/auth/me': () => json(off),
+      'POST /api/auth/2fa/setup': () =>
+        elevated
+          ? json({ otpauthUri: 'otpauth://totp/x', qrSvg: '<svg></svg>', secret: 'ABCD EFGH' })
+          : err(403, 'auth.reauth_required'),
+      'POST /api/auth/reauth': () => {
+        elevated = true;
+        return json(off);
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Attiva' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    expect(await screen.findByRole('button', { name: 'Attiva' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Attiva' }));
+    dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'la mia password lunga');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Conferma' }));
+    await waitFor(() => expect(screen.getByLabelText('Codice a 6 cifre')).toBeEnabled());
+  });
+
+  it('accepts a recovery code instead of the app code', async () => {
+    let elevated = false;
+    let attempts = 0;
+    const fetchMock = openSecurity({
+      'POST /api/auth/2fa/disable': () =>
+        elevated ? new Response(null, { status: 204 }) : err(403, 'auth.reauth_required'),
+      'POST /api/auth/reauth': () => {
+        attempts += 1;
+        if (attempts === 1) {
+          const fields = { recoveryCode: 'auth.errors.recovery_format' };
+          return json({ error: { code: 'validation', message: 'x', requestId: 'r', fields } }, 400);
+        }
+        elevated = true;
+        return json(ME);
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Disattiva' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'la mia password lunga');
+    await userEvent.type(within(dialog).getByLabelText('Codice a 6 cifre'), '123');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Usa un codice di recupero/ }));
+    expect(within(dialog).queryByLabelText('Codice a 6 cifre')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Codice di recupero')).toHaveFocus();
+
+    // Switching back and forth empties both code fields; the password stays.
+    await userEvent.type(within(dialog).getByLabelText('Codice di recupero'), 'abc');
+    await userEvent.click(within(dialog).getByRole('button', { name: "Usa il codice dell'app" }));
+    expect(within(dialog).getByLabelText('Codice a 6 cifre')).toHaveValue('');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Usa un codice di recupero/ }));
+    expect(within(dialog).getByLabelText('Codice di recupero')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Password')).toHaveValue('la mia password lunga');
+
+    const confirm = within(dialog).getByRole('button', { name: 'Conferma' });
+    // Only spaces passes the browser's own "required" check.
+    await userEvent.type(within(dialog).getByLabelText('Codice di recupero'), '   ');
+    await userEvent.click(confirm);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Campo obbligatorio');
+    await userEvent.clear(within(dialog).getByLabelText('Codice di recupero'));
+    await userEvent.type(within(dialog).getByLabelText('Codice di recupero'), 'abc');
+    await userEvent.click(confirm);
+    expect(await within(dialog).findByText('Il codice di recupero ha 10 caratteri.')).toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByLabelText('Codice di recupero'));
+    await userEvent.type(within(dialog).getByLabelText('Codice di recupero'), 'abcde-fgh2j');
+    await userEvent.click(confirm);
+    expect(await screen.findByText('Verifica in due passaggi disattivata.')).toBeInTheDocument();
+    const calls = fetchMock.mock.calls.filter(([u]) => u === '/api/auth/reauth');
+    expect(JSON.parse(String(calls.at(-1)![1]!.body))).toEqual({
+      password: 'la mia password lunga',
+      recoveryCode: 'abcde-fgh2j',
+    });
+  });
+
+  it('forgets password, code and error when the confirmation is closed', async () => {
+    openSecurity({
+      'POST /api/auth/2fa/disable': () => err(403, 'auth.reauth_required'),
+      'POST /api/auth/reauth': () => err(401, 'auth.invalid_credentials'),
+    });
+    const open = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Disattiva' }));
+      return screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    };
+    let dialog = await open();
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'sbagliata');
+    await userEvent.type(within(dialog).getByLabelText('Codice a 6 cifre'), '123456');
+    await waitFor(() => expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/^$/));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    dialog = await open();
+    expect(within(dialog).getByLabelText('Password')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Codice a 6 cifre')).toHaveValue('');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/^$/);
+  });
+
+  it.each(['user', 'admin'] as const)('changes phone after a confirmation, then asks to set up (%s)', async (role) => {
+    let step: Me['step'] = 'done';
+    let elevated = false;
+    const fetchMock = openSecurity({
+      'GET /api/auth/me': () => json({ ...ME, role, step, twoFactorEnabled: step === 'done' }),
+      'POST /api/auth/2fa/replace': () => {
+        if (!elevated) return err(403, 'auth.reauth_required');
+        step = 'setup_2fa';
+        return new Response(null, { status: 204 });
+      },
+      'POST /api/auth/reauth': () => {
+        elevated = true;
+        return json({ ...ME, role });
+      },
+    });
+    const replaced = () => fetchMock.mock.calls.filter(([u]) => u === '/api/auth/2fa/replace');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambia telefono' }));
+    let confirm = await screen.findByRole('alertdialog', { name: 'Cambiare telefono?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Annulla' }));
+    expect(replaced()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cambia telefono' }));
+    confirm = await screen.findByRole('alertdialog');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Continua' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'la mia password lunga');
+    await userEvent.type(within(dialog).getByLabelText('Codice a 6 cifre'), '123456');
+    // AuthGate takes over: the security page is gone.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cambia telefono' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Dispositivi' })).not.toBeInTheDocument());
+    expect(replaced()).toHaveLength(2);
+  });
+
   it('checks the new password live and blocks a password that breaks the rules', async () => {
     const fetchMock = openSecurity({}, 'password');
     await userEvent.type(await screen.findByLabelText('Password attuale'), 'vecchia password');

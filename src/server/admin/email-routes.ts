@@ -69,6 +69,15 @@ export function createEmailAdminRoutes({ db, config, now, secretKey }: AuthDeps,
     allow(c, true);
     const body = await parseBody(c, emailSettingsRequest);
     const before = toDto(await mail.settings());
+    // The saved password belongs to that server: never send it to another one unless it is typed again.
+    if (
+      before.passwordSet &&
+      body.password === undefined &&
+      before.host !== null &&
+      before.host.toLowerCase() !== body.host.toLowerCase()
+    ) {
+      throw new ApiException(400, 'validation', { fields: { password: 'admin.email.errors.password_again' } });
+    }
     const values = {
       enabled: body.enabled,
       host: body.host,
@@ -111,7 +120,8 @@ export function createEmailAdminRoutes({ db, config, now, secretKey }: AuthDeps,
       await mail.send('test', to, prefs?.locale === 'en' ? 'en' : 'it');
     } catch (err) {
       await log(c, 'email.test_sent', 'error', null);
-      throw new ApiException(502, 'email.send_failed', {
+      // Not 502: Cloudflare replaces 502 and 504 answers with a page of its own, and the reason would be lost.
+      throw new ApiException(422, 'email.send_failed', {
         detail: sendErrorDetail(err, [settings.username]),
       });
     }

@@ -23,7 +23,7 @@ Press **New user**, then:
 | **Disable / Enable** | The user can no longer sign in; their data stays |
 | **Reset password** | The current password stops working, the user gets a new temporary password, all devices are signed out |
 | **Reset 2FA** | Removes the authenticator app and recovery codes, signs out all devices. You must give a **Reason** (e.g. "lost phone"), which goes into the log. At the next sign-in the user sets up 2FA again (mandatory for admins) |
-| **Delete account** | The account is disabled right away and **deleted with all its data after 30 days**. Until then there is **Cancel deletion** |
+| **Delete account** | The account is disabled right away and **deleted with all its data after 30 days**. Until then there is **Cancel deletion**: the account goes back to how it was, so a disabled one stays disabled |
 | **View places** | Read only; every view stays in the activity log |
 
 ::: warning Warning

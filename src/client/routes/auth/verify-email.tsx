@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { SpuntinoLoader } from '@/components/spuntino-loader';
+import { MailArt, NotFoundArt } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
 import { ApiRequestError } from '@/lib/api';
 import { ME_KEY, authApi, errorText, useMe } from '@/lib/auth';
@@ -57,7 +58,7 @@ export function VerifyEmailPage() {
   const bad = state.kind !== 'loading' && state.kind !== 'ok';
 
   return (
-    <AuthLayout title={t(title)}>
+    <AuthLayout art={state.kind === 'invalid' || state.kind === 'expired' ? NotFoundArt : MailArt} title={t(title)}>
       {state.kind === 'loading' ? (
         <div className="flex justify-center">
           <SpuntinoLoader />

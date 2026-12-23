@@ -70,6 +70,31 @@ test.describe('places', () => {
     await expect(page.getByText(title).first()).toBeVisible();
   });
 
+  test('the buttons of the visit dialog stay at the bottom after choosing a receipt', async ({ page }, info) => {
+    await page.goto('/aggiungi');
+    await page.getByRole('textbox', { name: 'Nome', exact: true }).fill(unique('Scontrino', info.project.name));
+    await page.getByRole('combobox', { name: /Categoria/ }).click();
+    await page.getByRole('option', { name: 'Pizzeria' }).click();
+    await page.getByRole('button', { name: 'Salva il luogo' }).click();
+    await page
+      .getByRole('button', { name: /Segna .*visitato/ })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Aggiungi dettagli' }).click();
+    // Coming back from the camera or the file picker, the browser focuses the hidden inputs.
+    const inputs = dialog.locator('input[type="file"]');
+    await expect(inputs).toHaveCount(2);
+    for (const input of await inputs.all()) {
+      await input.focus();
+      const gap = await dialog.evaluate((el) => {
+        const footer = el.querySelector('[data-slot="dialog-footer"]')!;
+        return el.getBoundingClientRect().bottom - footer.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeLessThanOrEqual(2);
+    }
+  });
+
   test('visits: tick with details, add a second visit, see the average and the top 3', async ({ page }, info) => {
     const title = unique('Trattoria Visite', info.project.name);
     await page.goto('/aggiungi');

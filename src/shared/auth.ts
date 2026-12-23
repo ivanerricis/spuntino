@@ -68,8 +68,17 @@ export const changePasswordRequest = z.strictObject({
   currentPassword: currentPasswordSchema,
   newPassword: newPasswordSchema,
 });
-/** Re-authentication for sensitive actions: password, plus a TOTP code when 2FA is on. */
-export const reauthRequest = z.strictObject({ password: currentPasswordSchema, code: totpCodeSchema.optional() });
+/** Re-authentication for sensitive actions: password, plus a TOTP or a recovery code (not both) when 2FA is on. */
+export const reauthRequest = z
+  .strictObject({
+    password: currentPasswordSchema,
+    code: totpCodeSchema.optional(),
+    recoveryCode: recoveryCodeSchema.optional(),
+  })
+  .refine((body) => body.code === undefined || body.recoveryCode === undefined, {
+    path: ['recoveryCode'],
+    message: 'auth.errors.invalid',
+  });
 export const confirmTotpRequest = z.strictObject({ code: totpCodeSchema });
 /** Interface language saved on the account (applies on every device). */
 export const ACCOUNT_LOCALES = ['it', 'en'] as const;
@@ -78,8 +87,8 @@ export const localeRequest = z.strictObject({ locale: z.enum(ACCOUNT_LOCALES) })
 
 /**
  * POST /api/auth/email: the add_email step and the profile. With SMTP configured the address waits as
- * pendingEmail until its link is opened; without SMTP it is saved at once, unverified. From the profile
- * (an email already set) the session must be elevated (re-authentication).
+ * pendingEmail until its link is opened; without SMTP it is saved at once, unverified. Past the first access
+ * (an email already set, or one still pending) the session must be elevated (re-authentication).
  */
 export const addEmailRequest = z.strictObject({ email: emailSchema });
 /** POST /api/auth/forgot-password (public): always 200, same body, whether or not the account exists. */

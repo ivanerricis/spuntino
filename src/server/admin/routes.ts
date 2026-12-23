@@ -1,6 +1,6 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
   ACCOUNT_DELETION_DAYS,
@@ -65,6 +65,8 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   r.use('*', requireAuth);
 
   const me = (c: C) => c.get('auth')!;
+  /** PostgreSQL accepts UUIDs in any case: normalized, so that comparing them with the caller's id is safe. */
+  const idParam = (c: C) => (c.req.param('id') ?? '').toLowerCase();
   /** Permission + elevation for a change. */
   const allow = (c: C, action: Action) => {
     const auth = me(c);
@@ -117,14 +119,6 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     if (!u) throw new ApiException(404, 'not_found');
     return u;
   }
-  /** Other active admins besides `exceptId`: the last one can never be demoted, disabled or deleted. */
-  async function otherActiveAdmins(exceptId: string): Promise<number> {
-    const [row] = await db
-      .select({ n: count() })
-      .from(users)
-      .where(and(eq(users.role, 'admin'), eq(users.status, 'active'), sql`${users.id} <> ${exceptId}`));
-    return row?.n ?? 0;
-  }
   const notSelf = (c: C, id: string) => {
     if (me(c).user.id === id) throw new ApiException(409, 'self_action');
   };
@@ -143,7 +137,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   r.get('/users/:id', async (c) => {
     allowRead(c);
-    return c.json(await oneUser(c.req.param('id'), me(c).user.id));
+    return c.json(await oneUser(idParam(c), me(c).user.id));
   });
 
   r.post('/users', async (c) => {
@@ -180,16 +174,12 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   });
 
   r.patch('/users/:id', async (c) => {
-    const id = c.req.param('id');
+    const id = idParam(c);
     const body = await parseBody(c, updateUserRequest);
     allow(c, body.role ? 'user.change_role' : 'user.disable');
     const target = await oneUser(id, me(c).user.id);
     notSelf(c, id);
     if (target.status === 'pending_deletion') throw new ApiException(409, 'self_action');
-    const losesAdmin =
-      target.role === 'admin' && target.status === 'active' && (body.role === 'user' || body.status === 'disabled');
-    if (losesAdmin && (await otherActiveAdmins(id)) === 0) throw new ApiException(409, 'last_admin');
-
     const patch: Partial<typeof users.$inferInsert> = {};
     if (body.role && body.role !== target.role) {
       patch.role = body.role;
@@ -199,7 +189,14 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     if (body.status && body.status !== target.status) patch.status = body.status;
     if (Object.keys(patch).length) {
       await db.transaction(async (tx) => {
-        await tx.update(users).set(patch).where(eq(users.id, id));
+        if (patch.role === 'user' || patch.status === 'disabled') await assertNotLastAdmin(tx, id);
+        const [changed] = await tx
+          .update(users)
+          .set(patch)
+          // A deletion requested in the meantime wins.
+          .where(and(eq(users.id, id), ne(users.status, 'pending_deletion')))
+          .returning({ id: users.id });
+        if (!changed) throw new ApiException(409, 'self_action');
         // Session lifetimes depend on the role; a disabled account must be out at once.
         await deleteAllSessions(tx, id);
       });
@@ -211,7 +208,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   r.post('/users/:id/reset-password', async (c) => {
     allow(c, 'user.reset_password');
-    const id = c.req.param('id');
+    const id = idParam(c);
     await oneUser(id, me(c).user.id); // 404 for an unknown id
     notSelf(c, id); // own password: Settings → Security
     const temporaryPassword = generateTemporaryPassword();
@@ -219,10 +216,11 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     await db.transaction(async (tx) => {
       await tx
         .update(users)
-        .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now() })
+        .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now(), pendingEmail: null })
         .where(eq(users.id, id));
       await deleteAllSessions(tx, id);
       await invalidateTokens(tx, id, 'reset_password', now());
+      await invalidateTokens(tx, id, 'verify_email', now());
     });
     await resetKey(db, keys.loginUser(id));
     await log(c, 'auth.password_reset', id, { via: 'admin' });
@@ -231,18 +229,19 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   r.post('/users/:id/reset-2fa', async (c) => {
     allow(c, 'user.reset_2fa');
-    const id = c.req.param('id');
+    const id = idParam(c);
     const body = await parseBody(c, reset2faRequest);
     const target = await oneUser(id, me(c).user.id);
     notSelf(c, id);
     await db.transaction(async (tx) => {
-      await tx.delete(totpCredentials).where(eq(totpCredentials.userId, id));
-      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, id));
+      // The account first, like the other 2FA writes: two at once wait for each other instead of deadlocking.
       // Admins must configure it again at their next login; users may (reminder).
       await tx
         .update(users)
         .set({ mustSetup2fa: target.role === 'admin' })
         .where(eq(users.id, id));
+      await tx.delete(totpCredentials).where(eq(totpCredentials.userId, id));
+      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, id));
       await deleteAllSessions(tx, id);
     });
     await log(c, 'user.2fa_reset', id, { reason: body.reason });
@@ -251,13 +250,10 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   r.post('/users/:id/delete', async (c) => {
     allow(c, 'user.delete');
-    const id = c.req.param('id');
+    const id = idParam(c);
     const target = await oneUser(id, me(c).user.id);
     notSelf(c, id); // own account: Profile → delete account
     if (target.status === 'pending_deletion') return c.json(target);
-    if (target.role === 'admin' && target.status === 'active' && (await otherActiveAdmins(id)) === 0) {
-      throw new ApiException(409, 'last_admin');
-    }
     const t = now();
     await scheduleAccountDeletion(db, id, t);
     await log(c, 'user.deletion_requested', id, { via: 'admin', purgeAfter: purgeDate(t).toISOString() });
@@ -266,13 +262,19 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   r.post('/users/:id/cancel-deletion', async (c) => {
     allow(c, 'user.delete');
-    const id = c.req.param('id');
+    const id = idParam(c);
     const target = await oneUser(id, me(c).user.id);
     if (target.status !== 'pending_deletion') return c.json(target);
     await db
       .update(users)
-      .set({ status: 'active', deletionRequestedAt: null, purgeAfter: null })
-      .where(eq(users.id, id));
+      // An account that was disabled stays disabled: enabling it is a separate decision.
+      .set({
+        status: sql`coalesce(${users.statusBeforeDeletion}, 'active')`,
+        statusBeforeDeletion: null,
+        deletionRequestedAt: null,
+        purgeAfter: null,
+      })
+      .where(and(eq(users.id, id), eq(users.status, 'pending_deletion')));
     await log(c, 'user.deletion_cancelled', id);
     return c.json(await oneUser(id, me(c).user.id));
   });
@@ -280,7 +282,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   /** Read-only list of a user's places (trash excluded). Every view is audited. */
   r.get('/users/:id/places', async (c) => {
     allowRead(c);
-    const id = c.req.param('id');
+    const id = idParam(c);
     const user = await oneUser(id, me(c).user.id);
     const rows = await db
       .select({
@@ -503,14 +505,34 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
 export const purgeDate = (t: Date) => new Date(t.getTime() + ACCOUNT_DELETION_DAYS * DAY_MS);
 
+/**
+ * The last active admin can never be demoted, disabled or deleted. Locks the active admins, always in the same order,
+ * so two requests at the same moment cannot both count the other one. Call it in the transaction that makes the change.
+ */
+export async function assertNotLastAdmin(tx: Pick<Database, 'select'>, id: string): Promise<void> {
+  const admins = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.role, 'admin'), eq(users.status, 'active')))
+    .orderBy(users.id)
+    .for('update');
+  if (admins.length === 1 && admins[0]!.id === id) throw new ApiException(409, 'last_admin');
+}
+
 /** Disables the account now (sessions revoked) and schedules its purge; used by admins and by the user. */
 export async function scheduleAccountDeletion(db: Database, id: string, t: Date): Promise<Date> {
   const after = purgeDate(t);
   await db.transaction(async (tx) => {
+    await assertNotLastAdmin(tx, id);
     await tx
       .update(users)
-      .set({ status: 'pending_deletion', deletionRequestedAt: t, purgeAfter: after })
-      .where(eq(users.id, id));
+      .set({
+        status: 'pending_deletion',
+        statusBeforeDeletion: sql`${users.status}`,
+        deletionRequestedAt: t,
+        purgeAfter: after,
+      })
+      .where(and(eq(users.id, id), ne(users.status, 'pending_deletion')));
     await deleteAllSessions(tx, id);
   });
   return after;

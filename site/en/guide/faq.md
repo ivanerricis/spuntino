@@ -13,7 +13,7 @@ Almost always the phone's clock is wrong by a few minutes. Turn on automatic dat
 
 ## I have lost my phone.
 
-Sign in with a recovery code, then turn [2FA](/en/guide/two-factor) off and on again from your new phone. If you no longer have your recovery codes either, ask the administrator to reset your 2FA: you will set it up again at your next sign-in.
+Sign in with a recovery code, then go to **Settings → Security → 2FA → Change phone** and set up [2FA](/en/guide/two-factor) on your new phone. When asked to confirm it is you, tap **No phone? Use a recovery code** and use another one. If you no longer have your recovery codes either, ask the administrator to reset your 2FA: you will set it up again at your next sign-in.
 
 ## "Too many attempts. Try again in a few minutes."
 

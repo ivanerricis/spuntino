@@ -14,6 +14,7 @@ import { chromium, request, type Browser, type Page } from '@playwright/test';
 import postgres from 'postgres';
 import sharp from 'sharp';
 import type { UpdateOverview } from '../src/shared/updates';
+import { loadTestEnv } from './test-env';
 import { base32Encode } from '../src/server/auth/base32';
 import { hashPassword } from '../src/server/auth/password';
 import { encrypt, keyFromBase64 } from '../src/server/auth/secret-box';
@@ -138,6 +139,7 @@ const LABELS = {
 } as const;
 
 function databaseUrls(): { admin: string; name: string; url: string } {
+  loadTestEnv();
   const base = process.env.TEST_DATABASE_URL;
   if (!base) throw new Error('TEST_DATABASE_URL mancante (vedi .env.example)');
   const u = new URL(base);
@@ -334,7 +336,7 @@ async function shoot(
     });
     await page.goto(url);
     await page.locator('h1').first().waitFor();
-    await page.waitForFunction('!document.querySelector(\'[aria-busy="true"]\')');
+    await page.locator('[aria-busy="true"]').first().waitFor({ state: 'detached' });
     await opts.act?.(page);
     await page.evaluate('document.fonts.ready.then(() => true)');
     await page.waitForTimeout(400);

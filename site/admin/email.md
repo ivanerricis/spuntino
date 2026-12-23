@@ -16,7 +16,7 @@ Vai in **Impostazioni → Amministrazione → Email**:
 - **Invio email attivo:** accende o spegne l'invio. Spento, i valori restano salvati;
 - **Server:** il nome del server SMTP;
 - **Sicurezza** e **Porta:** STARTTLS (587), TLS (465) oppure nessuna. Senza cifratura utente, password e link viaggiano in chiaro: usala solo su una rete locale fidata;
-- **Utente** e **Password:** quelli del servizio SMTP. La password viene salvata cifrata (AES-256-GCM) e non viene mai mostrata. Lascia il campo vuoto per tenere quella salvata;
+- **Utente** e **Password:** quelli del servizio SMTP. La password viene salvata cifrata (AES-256-GCM) e non viene mai mostrata. Lascia il campo vuoto per tenere quella salvata. Se cambi **Server** va scritta di nuovo, così non viene mai mandata a un server diverso;
 - **Indirizzo mittente** e **Nome mittente:** indirizzo e nome che vedono i destinatari.
 
 Salvare e mandare l'email di prova chiedono di confermare di nuovo password e codice.

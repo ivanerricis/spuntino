@@ -11,7 +11,7 @@ Qui trovi come tenere al sicuro il tuo account e come scaricare o cancellare i t
 
 In **Impostazioni → Sicurezza** trovi:
 
-- **2FA:** attivarla, disattivarla (gli amministratori non possono) e creare nuovi codici di recupero;
+- **2FA:** attivarla, disattivarla (gli amministratori non possono), cambiare telefono e creare nuovi codici di recupero;
 - **Password:** cambiarla. Gli altri dispositivi vengono scollegati;
 - **Dispositivi collegati:** dove sei entrato e quando hai usato Spuntino l'ultima volta. Puoi chiudere una sessione oppure **Esci da tutti gli altri dispositivi**.
 
@@ -21,7 +21,7 @@ Se vedi un dispositivo che non riconosci, chiudi la sessione e cambia subito la 
 
 ## Email
 
-L'email si cambia dal tuo profilo: ti chiediamo di confermare di nuovo password e codice. Con le email attive il nuovo indirizzo vale solo dopo che hai aperto il link di conferma; nel frattempo continua a funzionare quello vecchio.
+L'email si cambia dal tuo profilo: ti chiediamo di confermare di nuovo password e codice, anche se l'indirizzo di prima non è ancora confermato. Con le email attive il nuovo indirizzo vale solo dopo che hai aperto il link di conferma; nel frattempo continua a funzionare quello vecchio. Se prima di aprire il link cambi o reimposti la password, la richiesta viene annullata: ripeti il cambio dell'email.
 
 ## I tuoi dati
 

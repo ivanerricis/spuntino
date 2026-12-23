@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { VisitDto } from '@shared/visits';
+import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { useFormat } from '@/lib/format';
@@ -110,7 +111,9 @@ export function PlaceDetailPage() {
       </LoadingBlock>
     );
   }
-  if (query.isError || !query.data) {
+  // A failed refetch keeps the page, unless the answer is that the place no longer exists.
+  const gone = query.error instanceof ApiRequestError && query.error.status === 404;
+  if (!query.data || gone) {
     return (
       <div className="space-y-4 text-center">
         <p>{t('places.detail.notFound')}</p>
@@ -162,7 +165,7 @@ export function PlaceDetailPage() {
         <div className="flex flex-wrap items-center gap-3">
           {visited ? (
             <>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-fill px-3 py-1 text-sm font-semibold text-primary-foreground">
                 <CheckCircle aria-hidden weight="fill" className="size-4" />
                 {t('places.status.visited')}
               </span>

@@ -31,6 +31,12 @@ sudo /opt/spuntino/current/deploy/update.sh v1.2.0     # una versione precisa
 4. controlla che risponda su `/readyz`;
 5. **se la nuova versione non parte, torna da sola alla precedente**. Se nel frattempo aveva modificato il database, ripristina il backup del punto 2.
 
+Se qualcos'altro va storto dopo l'arresto (per esempio il disco è pieno o cade la connessione SSH), lo script rimette in servizio la versione di prima. Spuntino resta fermo, con un messaggio, solo se il database va ripristinato e il ripristino non riesce.
+
+Parte un solo aggiornamento o rollback alla volta, anche tra pannello e terminale: il secondo si ferma subito con un messaggio e non cambia nulla.
+
+Una versione più vecchia di quella installata viene rifiutata. Per tornare indietro usa il [rollback](#rollback). Se devi installarla comunque, aggiungi `--allow-downgrade`: il database **non** torna indietro.
+
 Le note di ogni release dicono se le migrazioni sono compatibili con la versione precedente.
 
 ## Come funziona l'aggiornamento dal pannello {#panel}
@@ -62,6 +68,8 @@ Per tornare alla versione precedente (deve essere ancora in `/opt/spuntino/relea
 sudo /opt/spuntino/current/deploy/rollback.sh            # la versione da cui si era aggiornato
 sudo /opt/spuntino/current/deploy/rollback.sh v1.1.0     # una versione precisa
 ```
+
+Ripetendo il comando si va ancora più indietro: i rollback precedenti non contano come aggiornamenti. Per rifare l'ultimo passo in avanti usa `update.sh` con il numero di versione.
 
 ::: warning
 Se la versione attuale aveva aggiunto migrazioni, il database torna allo stato del backup `pre_update` fatto prima di quell'aggiornamento. **Quello che è stato salvato dopo l'aggiornamento va perso**, e lo script chiede conferma.

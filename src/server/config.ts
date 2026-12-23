@@ -17,7 +17,13 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     TRUST_PROXY: z.enum(['none', 'loopback', 'cloudflare']).default('none'),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-    DATABASE_URL: z.string().min(1).optional(),
+    // A malformed URL must be a configuration error, not an endless retry. The value is never echoed.
+    DATABASE_URL: z
+      .string()
+      .refine((v) => /^postgres(ql)?:\/\//.test(v) && URL.canParse(v), {
+        message: 'DATABASE_URL non valida (es. postgres://utente@localhost/spuntino)',
+      })
+      .optional(),
     /**
      * 32 random bytes, base64. Encrypts TOTP secrets, SMB passwords and cloud configurations at rest (AES-256-GCM).
      * Generate with: openssl rand -base64 32
@@ -103,6 +109,8 @@ const envSchema = z
         message: 'RCLONE_TOOLS_DOCKER è solo per lo sviluppo: in produzione si usa il pacchetto Debian rclone',
       });
     }
+    // Not a URL at all: already reported above, and new URL would throw something else than a ConfigError.
+    if (!URL.canParse(env.APP_BASE_URL)) return;
     const url = new URL(env.APP_BASE_URL);
     if (env.NODE_ENV === 'production' && url.protocol !== 'https:') {
       ctx.addIssue({

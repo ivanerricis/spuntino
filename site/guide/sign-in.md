@@ -29,4 +29,4 @@ Se le email non sono attive (o non hai un indirizzo confermato), chiedi all'ammi
 
 ## Conferma per le operazioni delicate
 
-Alcune operazioni delicate (per esempio disattivare la 2FA o eliminare l'account) chiedono di confermare di nuovo password e codice. La conferma vale 10 minuti.
+Alcune operazioni delicate (per esempio disattivare la 2FA o eliminare l'account) chiedono di confermare di nuovo password e codice. Se non hai il telefono, puoi usare un codice di recupero al posto del codice dell'app. La conferma vale 10 minuti.

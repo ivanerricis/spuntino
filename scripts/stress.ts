@@ -19,6 +19,7 @@ import { base32Encode } from '../src/server/auth/base32';
 import { hashPassword } from '../src/server/auth/password';
 import { encrypt, keyFromBase64 } from '../src/server/auth/secret-box';
 import { totpCode } from '../src/server/auth/totp';
+import { loadTestEnv } from './test-env';
 import { createDatabase } from '../src/server/db/client';
 import { uuidv7 } from '../src/server/db/ids';
 import { runMigrations } from '../src/server/db/migrate';
@@ -38,6 +39,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const PASSWORD = 'stress test password for local runs';
 const SECRET_KEY = randomBytes(32).toString('base64');
 
+loadTestEnv();
 const base = process.env.TEST_DATABASE_URL;
 if (!base) throw new Error('TEST_DATABASE_URL is required (see .env.example)');
 const target = new URL(base);

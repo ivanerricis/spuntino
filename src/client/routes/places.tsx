@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { PLACE_SORTS, type PlaceListQuery, type PlaceSort, type PlaceStatus } from '@shared/places';
+import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
 import { CategoryIcon } from '@/components/places/category-icon';
@@ -37,7 +38,7 @@ import { useCategoryTree } from '@/lib/categories';
 import { useFormat } from '@/lib/format';
 import { listParams, placesApi, PLACES_KEY, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
-import { useDebounced } from '@/lib/use-debounced';
+import { errorText } from '@/lib/auth';
 import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 
@@ -102,19 +103,33 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const minRating =
     minRatingParam >= 0.5 && minRatingParam <= 5 && Number.isInteger(minRatingParam * 2) ? minRatingParam : undefined;
 
-  const [search, setSearch] = useState(params.get('q') ?? '');
-  const q = useDebounced(search.trim(), 250);
+  // The URL holds the search in force; the field runs ahead of it by the debounce. `own` is what the field
+  // last wrote there: any other value came from a link or back/forward, and the field follows it.
+  const urlQ = params.get('q') ?? '';
+  const [search, setSearch] = useState(urlQ);
+  const [sync, setSync] = useState({ url: urlQ, own: urlQ });
+  if (urlQ !== sync.url) {
+    setSync({ url: urlQ, own: urlQ });
+    if (urlQ !== sync.own) setSearch(urlQ);
+  }
   useEffect(() => {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (q) next.set('q', q);
-        else next.delete('q');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [q, setParams]);
+    const typed = search.trim();
+    if (typed === urlQ) return;
+    const timer = setTimeout(() => {
+      setSync((current) => ({ ...current, own: typed }));
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (typed) next.set('q', typed);
+          else next.delete('q');
+          return next;
+        },
+        { replace: true },
+      );
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, urlQ, setParams]);
+  const q = urlQ.trim();
 
   const query: PlaceListQuery = {
     q: q || undefined,
@@ -313,13 +328,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             )}
           </ul>
         </LoadingBlock>
-      ) : list.isError ? (
-        <div className="space-y-3 rounded-2xl border border-dashed p-6 text-center">
-          <p>{t('places.list.error')}</p>
-          <Button variant="secondary" onClick={() => void list.refetch()}>
-            {t('common.retry')}
-          </Button>
-        </div>
+      ) : list.isLoadingError ? (
+        <LoadError onRetry={() => void list.refetch()}>{t('places.list.error')}</LoadError>
       ) : items.length === 0 ? (
         filtered ? (
           <EmptyState art={NoResultsArt} title={t('places.list.noResultsTitle')}>
@@ -359,6 +369,11 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
               );
             })}
           </ul>
+          {list.isFetchNextPageError ? (
+            <p role="alert" className="mt-4 text-center text-destructive">
+              {errorText(t, list.error)}
+            </p>
+          ) : null}
           {list.hasNextPage ? (
             <div className="mt-4 text-center">
               <Button
@@ -408,7 +423,7 @@ function Filters({
         {activeCount ? (
           <span
             aria-hidden
-            className="grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground"
+            className="grid size-5 place-items-center rounded-full bg-primary-fill text-xs text-primary-foreground"
           >
             {activeCount}
           </span>

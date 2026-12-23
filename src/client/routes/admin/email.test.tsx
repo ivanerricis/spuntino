@@ -71,6 +71,18 @@ describe('Admin: email', () => {
     expect(lastSave(fetchMock).password).toBeNull();
   });
 
+  it('asks for the password again when the server changes', async () => {
+    open({
+      [`PUT ${URL}`]: () => apiError(400, 'validation', { password: 'admin.email.errors.password_again' }),
+    });
+    const password = await screen.findByLabelText('Password');
+    expect(password).toHaveAttribute('placeholder', 'Salvata: lasciala vuota per non cambiarla');
+    await userEvent.type(host(), '.other');
+    expect(password).not.toHaveAttribute('placeholder');
+    await save();
+    expect(await screen.findByText('Hai cambiato server: scrivi di nuovo la password.')).toBeInTheDocument();
+  });
+
   it('follows the usual port of the security mode, but keeps a custom one', async () => {
     open();
     await screen.findByRole('textbox', { name: 'Porta' });
@@ -111,7 +123,7 @@ describe('Admin: email', () => {
                 error: { code: 'email.send_failed', message: 'x', detail: '535 Authentication failed' },
               }),
               // With the version header: the answer is Spuntino's, not a proxy saying it is down.
-              { status: 502, headers: { 'content-type': 'application/json', 'X-Spuntino-Version': '0.0.0-test' } },
+              { status: 422, headers: { 'content-type': 'application/json', 'X-Spuntino-Version': '0.0.0-test' } },
             )
           : json({ ok: true }),
     });
