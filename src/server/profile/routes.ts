@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { deleteAccountRequest } from '@shared/admin';
 import { avatarRequest, profileRequest, type ProfileDto } from '@shared/profile';
@@ -335,13 +335,6 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
     const body = await parseBody(c, deleteAccountRequest);
     if (body.username !== auth.user.username) {
       throw new ApiException(400, 'validation', { fields: { username: 'admin.errors.confirm_username' } });
-    }
-    if (auth.user.role === 'admin') {
-      const [others] = await db
-        .select({ n: count() })
-        .from(users)
-        .where(and(eq(users.role, 'admin'), eq(users.status, 'active'), ne(users.id, auth.user.id)));
-      if (!others?.n) throw new ApiException(409, 'last_admin');
     }
     const t = now();
     const purgeAfter = await scheduleAccountDeletion(db, auth.user.id, t);

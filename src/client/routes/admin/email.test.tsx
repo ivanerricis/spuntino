@@ -71,6 +71,18 @@ describe('Admin: email', () => {
     expect(lastSave(fetchMock).password).toBeNull();
   });
 
+  it('asks for the password again when the server changes', async () => {
+    open({
+      [`PUT ${URL}`]: () => apiError(400, 'validation', { password: 'admin.email.errors.password_again' }),
+    });
+    const password = await screen.findByLabelText('Password');
+    expect(password).toHaveAttribute('placeholder', 'Salvata: lasciala vuota per non cambiarla');
+    await userEvent.type(host(), '.other');
+    expect(password).not.toHaveAttribute('placeholder');
+    await save();
+    expect(await screen.findByText('Hai cambiato server: scrivi di nuovo la password.')).toBeInTheDocument();
+  });
+
   it('follows the usual port of the security mode, but keeps a custom one', async () => {
     open();
     await screen.findByRole('textbox', { name: 'Porta' });

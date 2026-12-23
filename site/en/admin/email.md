@@ -16,7 +16,7 @@ Go to **Settings → Administration → Email**:
 - **Email sending on:** turns sending on or off. When off, the values stay saved;
 - **Server:** the name of the SMTP server;
 - **Security** and **Port:** STARTTLS (587), TLS (465) or none. Without encryption, user, password and links travel in clear text: use it only on a trusted local network;
-- **User** and **Password:** those of the SMTP service. The password is stored encrypted (AES-256-GCM) and is never shown. Leave the field empty to keep the stored one;
+- **User** and **Password:** those of the SMTP service. The password is stored encrypted (AES-256-GCM) and is never shown. Leave the field empty to keep the stored one. If you change **Server** you must type it again, so it is never sent to a different server;
 - **Sender address** and **Sender name:** the address and name recipients see.
 
 Saving and sending the test email ask you to confirm password and code again.

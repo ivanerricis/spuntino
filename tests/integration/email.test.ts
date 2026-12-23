@@ -592,6 +592,17 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
       expect(removed.body.passwordSet).toBe(false);
       expect(await stored()).toBeNull();
 
+      // Another server never receives the saved password: it must be typed again (or removed).
+      await admin.agent.put('/api/admin/settings/email', settings);
+      const other = { ...rest, host: 'mail.other.test' };
+      const moved = await admin.agent.put('/api/admin/settings/email', other);
+      expect(moved.status).toBe(400);
+      expect(moved.body.error?.fields).toEqual({ password: 'admin.email.errors.password_again' });
+      expect((await t.db.select().from(emailSettings))[0]!.host).toBe(settings.host);
+      const sameHost = { ...rest, host: settings.host.toUpperCase() };
+      expect((await admin.agent.put('/api/admin/settings/email', sameHost)).status).toBe(200);
+      expect((await admin.agent.put('/api/admin/settings/email', { ...other, password: 'x' })).status).toBe(200);
+
       const invalid = await admin.agent.put('/api/admin/settings/email', { ...rest, host: 'not a host' });
       expect(invalid.body.error?.fields).toEqual({ host: 'admin.email.errors.host_invalid' });
       const audit = await t.db.select().from(auditLog).where(eq(auditLog.action, 'email.configured'));
