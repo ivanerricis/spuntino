@@ -102,6 +102,8 @@ export const users = pgTable(
     /** Deletion requested (by the user or an admin): account disabled now, purged at purge_after unless cancelled. */
     deletionRequestedAt: tz('deletion_requested_at'),
     purgeAfter: tz('purge_after'),
+    /** Status to go back to when the deletion is cancelled; null outside a pending deletion. */
+    statusBeforeDeletion: userStatus('status_before_deletion'),
     // Optional profile (docs/analisi.md §22.9): visible only to the user and to admins.
     displayName: varchar('display_name', { length: 40 }),
     firstName: varchar('first_name', { length: 60 }),

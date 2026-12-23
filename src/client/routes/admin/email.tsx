@@ -100,6 +100,8 @@ function EmailSettings({ saved }: { saved: EmailSettingsDto }) {
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const dirty = JSON.stringify(form) !== JSON.stringify(formFrom(saved));
 
+  const otherServer = form.host.trim().toLowerCase() !== (saved.host ?? '').toLowerCase();
+
   const setSecurity = (security: SmtpSecurity) =>
     setForm((f) => {
       // Follow the usual port, but keep one typed by hand (e.g. 2525).
@@ -238,7 +240,10 @@ function EmailSettings({ saved }: { saved: EmailSettingsDto }) {
                 value={form.password}
                 disabled={form.removePassword}
                 onChange={(e) => set('password', e.target.value)}
-                placeholder={saved.passwordSet && !form.removePassword ? t('admin.email.passwordSaved') : undefined}
+                placeholder={
+                  // Another server needs the password again (the saved one is never sent elsewhere).
+                  saved.passwordSet && !form.removePassword && !otherServer ? t('admin.email.passwordSaved') : undefined
+                }
                 // Not "current-password": the browser must not fill it with the login password.
                 autoComplete="new-password"
                 className="h-11"

@@ -573,6 +573,7 @@
         "port_invalid": "La porta va da 1 a 65535.",
         "username_invalid": "Al massimo 254 caratteri.",
         "password_invalid": "Al massimo 512 caratteri.",
+        "password_again": "Hai cambiato server: scrivi di nuovo la password.",
         "from_name_invalid": "Al massimo 80 caratteri."
       }
     }
