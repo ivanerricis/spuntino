@@ -327,7 +327,6 @@ function okProcess(stdout: string): tools.RunningStep {
     child: { stdin: new PassThrough(), stdout: out, exitCode: 0 } as unknown as ChildProcess,
     done,
     stderr: () => '',
-    exitOrder: () => 1,
   };
 }
 
@@ -339,6 +338,5 @@ function fakeProcess(stderr: string): tools.RunningStep {
     child: { stdin: new PassThrough(), stdout: new PassThrough(), exitCode: 1 } as unknown as ChildProcess,
     done,
     stderr: () => stderr,
-    exitOrder: () => 1,
   };
 }

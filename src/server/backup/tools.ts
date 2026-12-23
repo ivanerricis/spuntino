@@ -69,12 +69,7 @@ export interface RunningStep {
   child: ChildProcess;
   done: Promise<void>;
   stderr: () => string;
-  /** Order in which the process exited, among every step started (Infinity while it runs). */
-  exitOrder: () => number;
 }
-
-/** Counts process exits: 'exit' follows the real order, 'close' also waits for the stdio pipes and does not. */
-let exits = 0;
 
 /** Maps Node's spawn / fs errors to a backup error code. */
 export function classifyError(err: unknown): BackupError {
@@ -102,10 +97,6 @@ export function startStep(step: Step, failCode: BackupErrorCode, timeoutMs: numb
   child.stderr!.on('data', (chunk: Buffer) => {
     stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_KEEP);
   });
-  let exitOrder = Infinity;
-  child.on('exit', () => {
-    exitOrder = ++exits;
-  });
   const done = new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
@@ -131,7 +122,7 @@ export function startStep(step: Step, failCode: BackupErrorCode, timeoutMs: numb
   });
   // A closed pipe on stdin (process exited early) must not crash the server: the exit code tells the story.
   child.stdin!.on('error', () => {});
-  return { child, done, stderr: () => stderr, exitOrder: () => exitOrder };
+  return { child, done, stderr: () => stderr };
 }
 
 function tail(text: string): string {
@@ -222,19 +213,18 @@ export async function runPipeline(
     }),
   );
   const results = await Promise.allSettled(watched);
-  // The cause is the step that failed first on its own: the next ones often fail only because their input
-  // stopped (a wrong key makes age exit, then tar reads an empty archive). Steps we killed don't count, and
-  // without a failed step (a missing input file) the first error stands.
-  let cause = firstError;
-  let causeOrder = Infinity;
-  running.forEach((r, i) => {
-    const result = results[i]!;
-    if (result.status === 'rejected' && !killedByUs.has(r.child) && r.exitOrder() < causeOrder) {
-      causeOrder = r.exitOrder();
-      cause = result.reason;
-    }
-  });
-  const failure = results.some((r) => r.status === 'rejected') ? classifyError(cause) : null;
+  // The cause is the earliest step of the pipeline that failed on its own: the next ones often fail only because
+  // their input stopped (a wrong key makes age exit, then tar reads an empty archive). The order of the exits
+  // does not tell: two processes ending together are reported in any order. Steps we killed don't count, nor
+  // those that failed because their reader had gone. Without any, the first error stands (a missing input file).
+  const stopped = ({ child, stderr }: RunningStep) =>
+    // One that had already exited by itself when we killed it has an exit code, not our signal.
+    (killedByUs.has(child) && child.signalCode === 'SIGKILL') ||
+    child.signalCode === 'SIGPIPE' ||
+    /broken pipe|EPIPE/i.test(stderr());
+  const cause = running.findIndex((r, i) => results[i]!.status === 'rejected' && !stopped(r));
+  const reason = cause === -1 ? firstError : (results[cause] as PromiseRejectedResult).reason;
+  const failure = results.some((r) => r.status === 'rejected') ? classifyError(reason) : null;
   if (options.inspect) {
     // A timeout stays a timeout: the process was killed, its stderr says nothing about why.
     const judged =

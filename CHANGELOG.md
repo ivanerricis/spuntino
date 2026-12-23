@@ -15,6 +15,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Cloudflare e Caddy:** l'installazione rifiuta la combinazione, che permetteva di falsificare l'indirizzo IP e aggirare i limiti di tentativi.
 
 ### Corretto
+- **Backup di un'altra chiave:** aprendo un backup creato con una `APP_SECRET_KEY` diversa, il motivo indicato è sempre quello giusto. A volte compariva "archivio non valido".
 - **Guida, chiave dei backup:** il comando per salvare la chiave e aprire un backup a mano non lascia più file leggibili dagli altri utenti del computer.
 - **Guida, conferma degli amministratori:** le modifiche alle categorie comuni non chiedono di nuovo password e codice, e ora la guida lo dice.
 
