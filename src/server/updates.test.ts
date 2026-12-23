@@ -103,7 +103,7 @@ describe('UPDATE_CHECK_REPO', () => {
   const prod = {
     NODE_ENV: 'production',
     APP_BASE_URL: 'https://spuntino.example',
-    DATABASE_URL: 'postgres://x@/y',
+    DATABASE_URL: 'postgres://x@localhost/y',
     APP_SECRET_KEY: Buffer.alloc(32, 1).toString('base64'),
   };
 
