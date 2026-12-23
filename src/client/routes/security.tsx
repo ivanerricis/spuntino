@@ -20,6 +20,16 @@ import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { RecoveryCodes } from '@/components/auth/recovery-codes';
 import { TwoFactorSetup } from '@/components/auth/two-factor-setup';
 import { PageHeader } from '@/components/page-header';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { RowsSkeleton } from '@/components/loading-skeletons';
@@ -122,6 +132,7 @@ function TwoFactorSection({ me }: { me: Me }) {
   const { run, dialogProps } = useReauth();
   const [mode, setMode] = useState<'idle' | 'setup' | 'codes'>('idle');
   const [codes, setCodes] = useState<string[]>([]);
+  const [confirmPhone, setConfirmPhone] = useState(false);
   const refreshMe = () => qc.invalidateQueries({ queryKey: ME_KEY });
 
   const guarded = async (action: () => Promise<void>) => {
@@ -135,6 +146,29 @@ function TwoFactorSection({ me }: { me: Me }) {
   return (
     <Section icon={me.twoFactorEnabled ? ShieldCheck : ShieldWarning} title={t('auth.ui.twoFactorSection')}>
       <ReauthDialog {...dialogProps} />
+      <AlertDialog open={confirmPhone} onOpenChange={setConfirmPhone}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('auth.ui.changePhoneTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('auth.ui.changePhoneText')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-11">{t('auth.ui.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-11"
+              onClick={() =>
+                void guarded(async () => {
+                  await authApi.replace2fa();
+                  // The account is now at the setup step: AuthGate shows it.
+                  await refreshMe();
+                })
+              }
+            >
+              {t('auth.ui.changePhoneConfirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {mode === 'setup' ? (
         <TwoFactorSetup
           onDone={() => {
@@ -169,6 +203,10 @@ function TwoFactorSection({ me }: { me: Me }) {
           <div className="flex flex-wrap gap-3">
             {me.twoFactorEnabled ? (
               <>
+                <Button variant="outline" className="h-11" onClick={() => setConfirmPhone(true)}>
+                  <DeviceMobile aria-hidden className="size-5" />
+                  {t('auth.ui.changePhone')}
+                </Button>
                 <Button
                   variant="outline"
                   className="h-11"

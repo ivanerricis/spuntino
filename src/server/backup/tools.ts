@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import type { BackupErrorCode } from '@shared/backup';
+import { databaseErrorSummary } from '../logger';
 
 /** A classified backup failure. `detail` goes only to the server log, never to the client or the database. */
 export class BackupError extends Error {
@@ -79,7 +80,8 @@ let exits = 0;
 export function classifyError(err: unknown): BackupError {
   if (err instanceof BackupError) return err;
   const code = (err as NodeJS.ErrnoException | undefined)?.code;
-  const message = err instanceof Error ? err.message : String(err);
+  // The detail ends up in the logs: a database error would carry the query and its values.
+  const message = databaseErrorSummary(err) ?? (err instanceof Error ? err.message : String(err));
   if (code === 'ENOSPC') return new BackupError('disk_full', message);
   if (code === 'EACCES' || code === 'EPERM') return new BackupError('permission', message);
   if (code === 'ENOENT') return new BackupError('not_found', message);

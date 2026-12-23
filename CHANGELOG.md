@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
+
+### Corretto
+- **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
+- **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
+
+### Sicurezza
+- **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.
+- **Sessioni:** una sessione già chiusa o già usata non può più essere rinnovata da una richiesta arrivata nello stesso momento.
+- **Link di conferma dell'email:** cambiando o reimpostando la password (dal profilo, via email, dall'amministrazione o da riga di comando) l'indirizzo in attesa di conferma viene scartato e il suo link non vale più.
+- **Log del server:** gli errori del database non riportano più la richiesta né i dati che conteneva.
+
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.
 

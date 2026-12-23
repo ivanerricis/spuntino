@@ -25,7 +25,7 @@ import { buildMe } from './me';
 import { checkPasswordPolicy } from './password-policy';
 import { hashPassword } from './password';
 import { deleteAllSessions, loadSession } from './sessions';
-import { firstLock, keys, lockedFor, recordFailure, resetKey } from './throttle';
+import { keys, reserveAttempts, resetKey } from './throttle';
 import type { AuthState } from './types';
 
 /** Email address of the account, confirmation links and password reset by email. */
@@ -80,10 +80,11 @@ export function createEmailRoutes(deps: AuthDeps, mail: EmailService) {
 
   /** Caps the emails one account can cause (the address is chosen freely by its user). */
   async function countSend(userId: string): Promise<void> {
-    const key = keys.emailSend(userId);
-    const wait = await lockedFor(db, key, now());
-    if (wait !== null) throw new ApiException(429, 'auth.too_many_attempts', { retryAfter: wait });
-    await recordFailure(db, key, now());
+    // Every send counts, so the reservation is never given back.
+    const reservation = await reserveAttempts(db, [keys.emailSend(userId)], now());
+    if (!reservation.ok) {
+      throw new ApiException(429, 'auth.too_many_attempts', { retryAfter: reservation.retryAfter });
+    }
   }
 
   /**
@@ -183,10 +184,9 @@ export function createEmailRoutes(deps: AuthDeps, mail: EmailService) {
     const info = requestInfo(c, config);
     const byEmail = isEmailIdentifier(body.identifier);
     const identifier = byEmail ? normalizeEmail(body.identifier) : normalizeUsername(body.identifier);
-    const limitKeys = [keys.forgotIdentifier(identifier), ...(info.prefix ? [keys.forgotIp(info.prefix)] : [])];
+    const limitKeys = [...(info.prefix ? [keys.forgotIp(info.prefix)] : []), keys.forgotIdentifier(identifier)];
     // Over the limit the answer stays the same: nothing is sent.
-    if ((await firstLock(db, limitKeys, now())) === null) {
-      for (const key of limitKeys) await recordFailure(db, key, now());
+    if ((await reserveAttempts(db, limitKeys, now())).ok) {
       // Everything that depends on the account happens after the answer, so its timing says nothing.
       mail.background(async () => {
         if (!(await mail.enabled())) return;
@@ -226,11 +226,12 @@ export function createEmailRoutes(deps: AuthDeps, mail: EmailService) {
       if (!(await consumeToken(tx, row.id, t))) throw new ApiException(400, 'auth.token_invalid');
       await tx
         .update(users)
-        .set({ passwordHash, passwordChangedAt: t, mustChangePassword: false })
+        .set({ passwordHash, passwordChangedAt: t, mustChangePassword: false, pendingEmail: null })
         .where(eq(users.id, user.id));
       // Signed out everywhere; no session is created, so 2FA is still asked at the next login.
       await deleteAllSessions(tx, user.id);
       await invalidateTokens(tx, user.id, 'reset_password', t);
+      await invalidateTokens(tx, user.id, 'verify_email', t);
     });
     await resetKey(db, keys.loginUser(user.id));
     if (c.get('auth')?.user.id === user.id) clearSessionCookie(c, config);
