@@ -216,10 +216,11 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     await db.transaction(async (tx) => {
       await tx
         .update(users)
-        .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now() })
+        .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now(), pendingEmail: null })
         .where(eq(users.id, id));
       await deleteAllSessions(tx, id);
       await invalidateTokens(tx, id, 'reset_password', now());
+      await invalidateTokens(tx, id, 'verify_email', now());
     });
     await resetKey(db, keys.loginUser(id));
     await log(c, 'auth.password_reset', id, { via: 'admin' });

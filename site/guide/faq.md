@@ -13,7 +13,7 @@ Quasi sempre l'orologio del telefono è sbagliato di qualche minuto. Attiva data
 
 ## Ho perso il telefono.
 
-Accedi con un codice di recupero, poi disattiva e riattiva la [2FA](/guide/two-factor) dal nuovo telefono. Se non hai più nemmeno i codici di recupero, chiedi all'amministratore di reimpostare la tua 2FA: al prossimo accesso la configurerai di nuovo.
+Accedi con un codice di recupero, poi vai in **Impostazioni → Sicurezza → 2FA → Cambia telefono** e configura la [2FA](/guide/two-factor) sul nuovo telefono. Quando ti chiede di confermare chi sei, tocca **Non hai il telefono? Usa un codice di recupero** e usane un altro. Se non hai più nemmeno i codici di recupero, chiedi all'amministratore di reimpostare la tua 2FA: al prossimo accesso la configurerai di nuovo.
 
 ## "Troppi tentativi. Riprova tra qualche minuto."
 

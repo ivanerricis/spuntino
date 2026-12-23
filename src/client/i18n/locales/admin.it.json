@@ -170,6 +170,7 @@
           "login_locked": "Accesso bloccato",
           "2fa_enabled": "2FA attivata",
           "2fa_disabled": "2FA disattivata",
+          "2fa_replaced": "Telefono per la 2FA cambiato",
           "2fa_failed": "Codice 2FA errato",
           "recovery_code_used": "Codice di recupero usato",
           "recovery_codes_regenerated": "Nuovi codici di recupero",

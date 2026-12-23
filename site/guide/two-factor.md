@@ -23,6 +23,10 @@ Al primo accesso, oppure da **Impostazioni → Sicurezza → 2FA → Attiva**:
 2. Scrivi il codice a 6 cifre che l'app ti mostra.
 3. Salva i **10 codici di recupero**: copiali o scaricali come file, e mettili in un posto sicuro (il gestore di password va benissimo). Ogni codice vale **una volta sola**, e non te li mostreremo più.
 
+## Cambiare telefono
+
+Da **Impostazioni → Sicurezza → 2FA → Cambia telefono**, anche se sei amministratore. Ti chiediamo password e codice (o un codice di recupero, se il vecchio telefono non ce l'hai più). L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e configuri subito il nuovo telefono: finché non lo fai non puoi usare il resto dell'app.
+
 ## Nuovi codici di recupero
 
 Se finisci i codici, o pensi che qualcuno li abbia visti, creane di nuovi da **Impostazioni → Sicurezza → 2FA → Nuovi codici di recupero**: quelli vecchi smettono di funzionare.

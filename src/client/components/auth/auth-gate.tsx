@@ -36,6 +36,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [welcome, setWelcome] = useState<'no' | 'pending' | 'done'>('no');
   const step = me.data?.step;
   if (welcome === 'no' && (step === 'change_password' || step === 'setup_2fa')) setWelcome('pending');
+  // Someone already in (a changed phone sends them back to the 2FA setup) is not new here; signing out starts over.
+  if (welcome === 'no' && step === 'done') setWelcome('done');
+  if (welcome === 'done' && me.data === null) setWelcome('no');
 
   // A sign-in screen message is old news once someone is in.
   if (step === 'done' && notice) setNotice(undefined);

@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { loadTestEnv } from './scripts/test-env';
 import { E2E_BASE_URL, E2E_PORT, E2E_SECRET_KEY, STORAGE_STATE, e2eDatabaseUrl } from './tests/e2e/e2e-env';
+
+loadTestEnv();
 
 // Loopback, not a .test host (not resolvable); the domain still reaches the app only through APP_BASE_URL.
 export default defineConfig({

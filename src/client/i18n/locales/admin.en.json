@@ -170,6 +170,7 @@
           "login_locked": "Sign-in locked",
           "2fa_enabled": "2FA turned on",
           "2fa_disabled": "2FA turned off",
+          "2fa_replaced": "Phone for 2FA changed",
           "2fa_failed": "Wrong 2FA code",
           "recovery_code_used": "Recovery code used",
           "recovery_codes_regenerated": "New recovery codes",

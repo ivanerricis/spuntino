@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me } from '@shared/auth';
@@ -9,6 +10,7 @@ beforeAll(() => {
   initI18n('it');
 });
 afterEach(async () => {
+  focusManager.setFocused(undefined);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.history.pushState({}, '', '/');
@@ -354,5 +356,49 @@ describe('Profile: email', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Rimanda il link' }));
     expect(await screen.findByText('Troppi tentativi. Riprova tra qualche minuto.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rimanda il link' })).toBeEnabled();
+  });
+});
+
+describe('Welcome step', () => {
+  // The step changes on the server; coming back to the tab makes the app ask again.
+  const flow = (start: Me['step']) => {
+    const state: { step: Me['step'] | null } = { step: start };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    mockApi({
+      'GET /api/auth/me': () =>
+        state.step ? json({ ...ME, step: state.step }) : apiError(401, 'auth.unauthenticated'),
+    });
+    openAt('/');
+    return async (step: Me['step'] | null) => {
+      state.step = step;
+      // Past the freshness of the data, then back to the tab.
+      vi.setSystemTime(Date.now() + 3_600_000);
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+    };
+  };
+  const setup = () => screen.findByRole('heading', { name: 'Attiva la verifica in due passaggi' });
+
+  it('is offered at the end of a first access, also after someone else signed out here', async () => {
+    const go = flow('done');
+    await screen.findByRole('heading', { name: 'I tuoi luoghi' });
+    await go(null);
+    await screen.findByRole('button', { name: 'Accedi' });
+    await go('setup_2fa');
+    await setup();
+    await go('done');
+    expect(await screen.findByRole('heading', { name: i18n.t('welcome.title') })).toBeInTheDocument();
+  });
+
+  it('is not offered to someone already in who changes phone', async () => {
+    const go = flow('done');
+    await screen.findByRole('heading', { name: 'I tuoi luoghi' });
+    await go('setup_2fa');
+    await setup();
+    await go('done');
+    expect(await screen.findByRole('heading', { name: 'I tuoi luoghi' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: i18n.t('welcome.title') })).not.toBeInTheDocument();
   });
 });

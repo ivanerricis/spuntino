@@ -53,6 +53,7 @@ export const authApi = {
   setup2fa: () => apiSend<TotpSetupResponse>('POST', '/api/auth/2fa/setup'),
   confirm2fa: (code: string) => apiSend<RecoveryCodesResponse>('POST', '/api/auth/2fa/confirm', { code }),
   disable2fa: () => apiSend<void>('POST', '/api/auth/2fa/disable'),
+  replace2fa: () => apiSend<void>('POST', '/api/auth/2fa/replace'),
   regenerateCodes: () => apiSend<RecoveryCodesResponse>('POST', '/api/auth/2fa/recovery-codes'),
   reauth: (body: ReauthRequest) => apiSend<Me>('POST', '/api/auth/reauth', body),
   logout: () => apiSend<void>('POST', '/api/auth/logout'),
