@@ -218,6 +218,9 @@ describe.skipIf(!enabled)('backup copies on the NAS', () => {
     expect((await done).copies[0]?.status).toBe('success');
     const ok = await database.db.select().from(backupCopies).where(eq(backupCopies.status, 'success'));
     expect(ok).toHaveLength(1);
-    expect((await readdir(backupDir)).filter((f) => f.endsWith('.tar.age'))).toHaveLength(1);
+    // Here too, plus the safety copy of the restore above, which has its own limit.
+    const files = (await readdir(backupDir)).filter((f) => f.endsWith('.tar.age'));
+    expect(files.filter((f) => f.includes('-manual.'))).toHaveLength(1);
+    expect(files).toHaveLength(2);
   }, 120_000);
 });

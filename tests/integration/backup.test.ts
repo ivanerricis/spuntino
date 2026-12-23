@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import postgres from 'postgres';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAdmin } from '../../src/server/auth/users';
 import { BackupService } from '../../src/server/backup/service';
 import { createDatabase } from '../../src/server/db/client';
@@ -13,6 +13,7 @@ import { runMigrations } from '../../src/server/db/migrate';
 import {
   appSettings,
   auditLog,
+  backupDestinations,
   backupRuns,
   categories,
   overturePlaces,
@@ -194,17 +195,19 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       names.add((await done).fileName);
     }
     expect(names.size).toBe(2);
+    // The safety copy of the first test's restore is kept on top of the limit.
     const files = (await readdir(backupDir)).filter((f) => f.endsWith('.tar.age'));
-    expect(files).toHaveLength(2);
+    expect(files.filter((f) => f.includes('-manual.'))).toHaveLength(2);
+    expect(files).toHaveLength(3);
     const ok = await database.db.select().from(backupRuns).where(eq(backupRuns.status, 'success'));
-    expect(ok).toHaveLength(2);
+    expect(ok.map((r) => r.trigger).sort()).toEqual(['manual', 'manual', 'pre_restore']);
     const overview = await service.overview();
-    expect(overview.runs.filter((r) => r.available)).toHaveLength(2);
+    expect(overview.runs.filter((r) => r.available)).toHaveLength(3);
     expect(overview.destination.path).toBe(backupDir);
   }, 180_000);
 
-  it('restores the oldest backup even when the safety copy pushes it past the limit', async () => {
-    // keepLast is still 2 and there are exactly 2 backups: the pre_restore copy makes 3.
+  it('restores the oldest backup and keeps the safety copy on top of the limit', async () => {
+    // keepLast is still 2 and there are exactly 2 backups.
     const oldest = await database.db
       .select({ id: backupRuns.id })
       .from(backupRuns)
@@ -213,9 +216,63 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       .limit(1);
     const { done } = await service.restore({ runId: oldest[0]!.id }, { actorId: null });
     await expect(done).resolves.toEqual({ status: 'success', errorCode: null, committed: true });
-    // Pruning ran afterwards: the limit holds again.
-    expect((await readdir(backupDir)).filter((f) => f.endsWith('.tar.age'))).toHaveLength(2);
+    const files = (await readdir(backupDir)).filter((f) => f.endsWith('.tar.age'));
+    expect(files.filter((f) => f.includes('-manual.'))).toHaveLength(2);
+    expect(files.filter((f) => f.includes('pre'))).toHaveLength(2); // this one and the first test's
   }, 180_000);
+
+  it('failed restores never push out the real backups, and keep only the last 3 safety copies', async () => {
+    const real = async () =>
+      (
+        await database.db
+          .select({ fileName: backupRuns.fileName })
+          .from(backupRuns)
+          .where(and(eq(backupRuns.status, 'success'), ne(backupRuns.trigger, 'pre_restore')))
+          .orderBy(asc(backupRuns.startedAt))
+      ).map((r) => r.fileName!);
+    const before = await real();
+    expect(before).toHaveLength(2);
+    const junk = path.join(root, 'junk.tar.age');
+    await writeFile(junk, 'not a backup');
+    for (let i = 0; i < 4; i++) {
+      const { done } = await service.restore({ file: junk }, { actorId: null });
+      await expect(done).resolves.toMatchObject({ status: 'failed', committed: false });
+    }
+    expect(await real()).toEqual(before);
+    for (const name of before) expect(existsSync(path.join(backupDir, name))).toBe(true);
+    const safety = await database.db.select().from(backupRuns).where(eq(backupRuns.trigger, 'pre_restore'));
+    expect(safety).toHaveLength(3);
+
+    // The next backup drops only the oldest real one.
+    const { done } = await service.backup({ trigger: 'manual' });
+    const next = await done;
+    expect(await real()).toEqual([before[1], next.fileName]);
+  }, 240_000);
+
+  it.each(['copyToDestinations', 'applyRetention'] as const)(
+    'a finished backup survives an error in %s',
+    async (step) => {
+      const spy = vi.spyOn(service as unknown as Record<typeof step, () => Promise<never>>, step);
+      spy.mockRejectedValueOnce(new Error('boom'));
+      try {
+        const { runId, done } = await service.backup({ trigger: 'manual' });
+        const outcome = await done;
+        expect(spy).toHaveBeenCalledOnce();
+        expect(outcome).toMatchObject({ status: 'success', errorCode: null });
+        expect(existsSync(path.join(backupDir, outcome.fileName!))).toBe(true);
+        const [run] = await database.db.select().from(backupRuns).where(eq(backupRuns.id, runId));
+        expect(run).toMatchObject({ status: 'success', errorCode: null });
+        const [entry] = await database.db.select().from(auditLog).where(eq(auditLog.targetId, runId));
+        expect(entry).toMatchObject({
+          action: 'backup.created',
+          result: step === 'copyToDestinations' ? 'error' : 'ok',
+        });
+      } finally {
+        spy.mockRestore();
+      }
+    },
+    120_000,
+  );
 
   it('clears a maintenance flag left by a crashed restore', async () => {
     await database.db
@@ -235,6 +292,119 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     const [row] = await database.db.select({ since: appSettings.maintenanceSince }).from(appSettings);
     expect(row!.since).toBeNull();
   });
+
+  /** A service of its own, without the Overture one (like the CLI). */
+  const bare = (over: Partial<ConstructorParameters<typeof BackupService>[0]> = {}) =>
+    new BackupService({
+      db: database.db,
+      logger: silent,
+      databaseUrl: url,
+      secretKey,
+      backupDir,
+      uploadsDir,
+      dockerContainer: pgToolsDocker,
+      ...over,
+    });
+
+  it('removes the temporary files of a crash, but not a download in progress', async () => {
+    const lib = path.dirname(uploadsDir);
+    const kept = await readdir(backupDir);
+    await mkdir(path.join(backupDir, '.staging-x'));
+    await writeFile(path.join(backupDir, '.staging-x', 'db.dump'), 'plaintext');
+    await writeFile(path.join(backupDir, 'spuntino-20260101-000000-manual.tar.age.part'), 'half');
+    await writeFile(path.join(backupDir, '.fetch-new.tar.age'), 'downloading');
+    await writeFile(path.join(backupDir, '.fetch-old.tar.age'), 'abandoned');
+    const old = new Date(Date.now() - 25 * 3_600_000);
+    await utimes(path.join(backupDir, '.fetch-old.tar.age'), old, old);
+    await writeFile(path.join(backupDir, 'notes.txt'), 'of the admin');
+    await mkdir(path.join(lib, '.spuntino-restore-x', 'uploads'), { recursive: true });
+    await writeFile(path.join(lib, '.spuntino-restore-x', 'restore.sql'), 'plaintext');
+
+    await bare().markInterrupted();
+    expect((await readdir(backupDir)).sort()).toEqual([...kept, '.fetch-new.tar.age', 'notes.txt'].sort());
+    expect(await readdir(lib)).toEqual(['uploads']);
+    expect(await readFile(path.join(uploadsDir, 'places', 'photo.webp'), 'utf8')).toBe('original');
+    await rm(path.join(backupDir, '.fetch-new.tar.age'));
+    await rm(path.join(backupDir, 'notes.txt'));
+  });
+
+  it('completes a photo swap cut in half, and never deletes photos it cannot place', async () => {
+    const lib = path.dirname(uploadsDir);
+    const half = async (id: string) => {
+      await mkdir(path.join(lib, `uploads.pre-restore-${id}`), { recursive: true });
+      await writeFile(path.join(lib, `uploads.pre-restore-${id}`, 'a.webp'), 'before');
+      await mkdir(path.join(lib, `.spuntino-restore-${id}`, 'uploads'), { recursive: true });
+      await writeFile(path.join(lib, `.spuntino-restore-${id}`, 'uploads', 'a.webp'), 'restored');
+      await writeFile(path.join(lib, `.spuntino-restore-${id}`, 'db.dump'), 'plaintext');
+    };
+    const aside = path.join(root, 'aside');
+    await rename(uploadsDir, aside);
+    await half('1');
+    await bare().markInterrupted();
+    expect(await readFile(path.join(uploadsDir, 'a.webp'), 'utf8')).toBe('restored');
+    expect(await readdir(lib)).toEqual(['uploads']);
+
+    // A crash after the swap: only the old photos are left to remove.
+    const previous = path.join(lib, 'uploads.pre-restore-3');
+    await mkdir(previous);
+    await writeFile(path.join(previous, 'a.webp'), 'before');
+    await bare().markInterrupted();
+    expect(await readFile(path.join(uploadsDir, 'a.webp'), 'utf8')).toBe('restored');
+    expect(await readdir(lib)).toEqual(['uploads']);
+
+    // No photo folder and nothing restored to put there: the previous one comes back.
+    await rename(uploadsDir, previous);
+    await bare().markInterrupted();
+    expect(await readFile(path.join(uploadsDir, 'a.webp'), 'utf8')).toBe('restored');
+    expect(await readdir(lib)).toEqual(['uploads']);
+
+    // Photos saved after the crash: both folders stay, only the database in clear goes.
+    await half('2');
+    await bare().markInterrupted();
+    expect(await readFile(path.join(uploadsDir, 'a.webp'), 'utf8')).toBe('restored');
+    expect((await readdir(lib)).sort()).toEqual(['.spuntino-restore-2', 'uploads', 'uploads.pre-restore-2']);
+    expect(await readdir(path.join(lib, '.spuntino-restore-2'))).toEqual(['uploads']);
+
+    await rm(lib, { recursive: true });
+    await mkdir(lib);
+    await rename(aside, uploadsDir);
+  });
+
+  it('a failed migration after the restore still leaves photos, history and venues in line', async () => {
+    const { done } = await bare().backup({ trigger: 'manual' });
+    const { runId } = await done;
+    await writeFile(path.join(uploadsDir, 'places', 'photo.webp'), 'changed');
+    const newer = path.join(root, 'newer-release');
+    await mkdir(path.join(newer, 'meta'), { recursive: true });
+    await writeFile(
+      path.join(newer, 'meta', '_journal.json'),
+      JSON.stringify({ entries: [{ idx: 0, tag: '9999_future' }] }),
+    );
+    const migrate = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    const { done: restored } = await bare({ migrationsDir: newer, migrate }).restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'failed', committed: true });
+    expect(migrate).toHaveBeenCalledOnce();
+    expect(await readFile(path.join(uploadsDir, 'places', 'photo.webp'), 'utf8')).toBe('original');
+    expect(await readdir(path.dirname(uploadsDir))).toEqual(['uploads']);
+    // The safety copy made by this very restore is in the history.
+    const [latest] = await database.db.select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(1);
+    expect(latest).toMatchObject({ trigger: 'pre_restore', status: 'success' });
+  }, 180_000);
+
+  it('a restore without the Overture service (CLI) marks the regions to import again', async () => {
+    await database.db
+      .update(overtureRegions)
+      .set({ release: '2026-12-16.0', count: 1, status: 'ok', importedAt: new Date() });
+    const { done } = await bare().backup({ trigger: 'manual' });
+    const { runId } = await done;
+    const { done: restored } = await bare().restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'success' });
+    expect(await database.db.select().from(overtureRegions)).toEqual([
+      { region: 'IT-34', release: null, count: 0, importedAt: null, status: 'pending', errorCode: null },
+    ]);
+  }, 180_000);
 
   it('the restore cleanup knows every kind of object the migrations create', async () => {
     // CLEAN_SQL drops tables, sequences and enums. A function, view or domain added by a future migration
@@ -256,6 +426,48 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     );
     expect([...others]).toEqual([]);
   });
+
+  it('a destination deleted while the backup runs fails its copy, not the backup', async () => {
+    const [gone] = await database.db
+      .insert(backupDestinations)
+      .values({ kind: 'smb', name: 'NAS tolto', smbHost: 'nas.test', smbShare: 'x', smbUsername: 'x' })
+      .returning();
+    const spy = vi.spyOn(service as unknown as { remoteDestinations: () => Promise<unknown[]> }, 'remoteDestinations');
+    spy.mockImplementationOnce(async () => {
+      await database.db.delete(backupDestinations).where(eq(backupDestinations.id, gone!.id));
+      return [gone];
+    });
+    try {
+      const { runId, done } = await service.backup({ trigger: 'manual' });
+      const outcome = await done;
+      expect(outcome).toMatchObject({ status: 'success', copies: [{ destinationId: gone!.id, status: 'failed' }] });
+      expect(existsSync(path.join(backupDir, outcome.fileName!))).toBe(true);
+      const [entry] = await database.db.select().from(auditLog).where(eq(auditLog.targetId, runId));
+      expect(entry).toMatchObject({ action: 'backup.created', result: 'error' });
+    } finally {
+      spy.mockRestore();
+    }
+  }, 120_000);
+
+  it('a finished backup survives an activity log that cannot be written', async () => {
+    const spy = vi.spyOn(service as unknown as { applyRetention: () => Promise<number> }, 'applyRetention');
+    // The last step before the log entry.
+    spy.mockImplementationOnce(async () => {
+      await database.db.execute(sql`ALTER TABLE audit_log RENAME TO audit_log_away`);
+      return 0;
+    });
+    try {
+      const { runId, done } = await service.backup({ trigger: 'manual' });
+      const outcome = await done;
+      expect(outcome).toMatchObject({ status: 'success', errorCode: null });
+      expect(existsSync(path.join(backupDir, outcome.fileName!))).toBe(true);
+      const [run] = await database.db.select().from(backupRuns).where(eq(backupRuns.id, runId));
+      expect(run).toMatchObject({ status: 'success' });
+    } finally {
+      spy.mockRestore();
+      await database.db.execute(sql`ALTER TABLE IF EXISTS audit_log_away RENAME TO audit_log`);
+    }
+  }, 120_000);
 
   it('refuses a backup made by a newer release and changes nothing', async () => {
     const { done } = await service.backup({ trigger: 'manual' });

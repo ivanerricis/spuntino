@@ -169,6 +169,13 @@ export interface OvertureServiceDeps {
   now?: () => Date;
 }
 
+/** Every picked region is imported again at the next check (a backup holds the regions, not their venues). */
+export async function resetRegions(db: Database): Promise<void> {
+  await db
+    .update(overtureRegions)
+    .set({ release: null, status: 'pending', count: 0, importedAt: null, errorCode: null });
+}
+
 /**
  * Extra venues from Overture Maps, imported region by region from the releases the repository publishes
  * (src/shared/overture.ts). One import at a time; an import is all or nothing, so a failure keeps the old data.
@@ -425,9 +432,7 @@ export class OvertureService {
 
   /** After a restore the venues are gone (they are not in backups): mark every region to import again. */
   async resetAfterRestore(): Promise<void> {
-    await this.deps.db
-      .update(overtureRegions)
-      .set({ release: null, status: 'pending', count: 0, importedAt: null, errorCode: null });
+    await resetRegions(this.deps.db);
     this.syncInBackground();
   }
 }
