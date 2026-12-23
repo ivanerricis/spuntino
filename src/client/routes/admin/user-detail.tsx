@@ -116,7 +116,7 @@ function UserDetail({ id }: { id: string }) {
       </LoadingBlock>
     );
   }
-  if (user.isError) return <p>{errorText(t, user.error)}</p>;
+  if (user.isLoadingError) return <p>{errorText(t, user.error)}</p>;
   const u = user.data;
   const busy = act.isPending;
 
@@ -292,10 +292,7 @@ function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="h-11">{t('common.cancel')}</AlertDialogCancel>
-          <AlertDialogAction
-            className={destructive ? 'h-11 bg-destructive text-white hover:bg-destructive/90' : 'h-11'}
-            onClick={onConfirm}
-          >
+          <AlertDialogAction variant={destructive ? 'destructive' : 'default'} className="h-11" onClick={onConfirm}>
             {action}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -382,11 +379,7 @@ function Reset2faDialog({
             )}
           </FormField>
           <DialogFooter>
-            <Button
-              type="submit"
-              className="h-11 bg-destructive text-white hover:bg-destructive/90"
-              disabled={reset.isPending}
-            >
+            <Button type="submit" variant="destructive" className="h-11" disabled={reset.isPending}>
               {t('admin.users.reset2fa')}
             </Button>
           </DialogFooter>
@@ -418,7 +411,7 @@ function UserPlaces({ user }: { user: AdminUserDto }) {
         </Button>
       ) : places.isPending ? (
         <Skeleton className="h-24 rounded-2xl" />
-      ) : places.isError ? (
+      ) : places.isLoadingError ? (
         <p>{errorText(t, places.error)}</p>
       ) : places.data.items.length === 0 ? (
         <p className="text-muted-foreground">{t('admin.users.noPlaces')}</p>

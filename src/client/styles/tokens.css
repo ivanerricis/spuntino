@@ -21,6 +21,9 @@
   --border: oklch(0.9 0.02 60);
   --input: oklch(0.86 0.025 60);
   --destructive: oklch(0.55 0.21 27);
+  /* Red filled buttons and labels with white text: one shade for both themes (>= 4.5:1, hover included).
+     --destructive is for text and borders: white on its dark-theme shade is only 3.1:1. */
+  --destructive-fill: oklch(0.544 0.199 27);
   --success: oklch(0.52 0.14 150);
   --warning: oklch(0.56 0.12 75);
   /* colore principale: sovrascritto da [data-accent] */

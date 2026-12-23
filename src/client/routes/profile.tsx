@@ -58,7 +58,7 @@ export function ProfilePage() {
             <Skeleton className="h-96 rounded-2xl" />
           </div>
         </LoadingBlock>
-      ) : profile.isError ? (
+      ) : profile.isLoadingError ? (
         <p>{errorText(t, profile.error)}</p>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">

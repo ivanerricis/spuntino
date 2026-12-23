@@ -50,7 +50,7 @@ export function OvertureCard() {
         <LoadingBlock>
           <Skeleton className="mt-4 h-64 rounded-2xl" />
         </LoadingBlock>
-      ) : q.isError ? (
+      ) : q.isLoadingError ? (
         <p className="mt-4">{errorText(t, q.error)}</p>
       ) : (
         <OvertureBody data={q.data} />

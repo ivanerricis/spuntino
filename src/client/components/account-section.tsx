@@ -132,11 +132,7 @@ function DeleteAccountDialog({ open, username, onClose }: { open: boolean; usern
               <Button type="button" variant="outline" className="h-11" onClick={close}>
                 {t('common.cancel')}
               </Button>
-              <Button
-                type="submit"
-                className="h-11 bg-destructive text-white hover:bg-destructive/90"
-                disabled={!matches || remove.isPending}
-              >
+              <Button type="submit" variant="destructive" className="h-11" disabled={!matches || remove.isPending}>
                 {t('account.confirm')}
               </Button>
             </DialogFooter>
