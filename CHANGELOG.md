@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.
+- **Eliminazione annullata all'ultimo momento:** se l'annullamento arriva mentre parte la pulizia, l'account e i suoi luoghi restano.
+
+### Sicurezza
+- **Ultimo amministratore:** due richieste inviate nello stesso momento non possono più lasciare il server senza amministratori.
+- **Azioni sul proprio account:** il blocco delle azioni di amministrazione su se stessi vale comunque venga scritto l'identificativo dell'account.
+- **Password SMTP:** cambiando il server di posta va scritta di nuovo, così quella salvata non viene mai mandata a un altro server.
+
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.
 
