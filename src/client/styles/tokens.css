@@ -39,10 +39,6 @@
   /* tipografia */
   --font-sans: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
   --font-heading: 'Fredoka Variable', 'Nunito Variable', ui-rounded, system-ui, sans-serif;
-  /* densità */
-  --control-h: 2.75rem; /* 44px: target touch minimo */
-  --gap: 1rem;
-  --pad-card: 1.25rem;
   /* movimento */
   --dur-fast: 150ms;
   --dur-base: 220ms;
@@ -211,17 +207,6 @@ html[data-text='lg'] {
 }
 html[data-text='xl'] {
   font-size: 125%;
-}
-/* densità compatta: meno spazio, ma target touch di 44px restano su schermi touch */
-[data-density='compact'] {
-  --control-h: 2.25rem;
-  --gap: 0.625rem;
-  --pad-card: 0.875rem;
-}
-@media (pointer: coarse) {
-  [data-density='compact'] {
-    --control-h: 2.75rem;
-  }
 }
 /* alto contrasto */
 [data-contrast='high'] {

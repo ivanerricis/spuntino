@@ -93,6 +93,9 @@ describe('Security page', () => {
     expect(screen.getByText('Firefox · Android')).toBeInTheDocument();
     expect(screen.getByText(/3 ore fa/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi la sessione di Firefox · Android' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Chiudi sessione' }),
+    );
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([u, i]) => u === '/api/auth/sessions/s2' && i?.method === 'DELETE')).toBe(true),
     );
@@ -111,6 +114,9 @@ describe('Security page', () => {
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Nuovi codici di recupero' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Crea nuovi codici' }),
+    );
     const dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
     await userEvent.type(within(dialog).getByLabelText('Password'), 'la mia password lunga');
     await userEvent.type(within(dialog).getByLabelText('Codice a 6 cifre'), '123456'); // submits by itself
@@ -136,10 +142,44 @@ describe('Security page', () => {
   it('cancelling the confirmation does nothing', async () => {
     openSecurity({ 'POST /api/auth/2fa/disable': () => err(403, 'auth.reauth_required') });
     await userEvent.click(await screen.findByRole('button', { name: 'Disattiva' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Disattiva 2FA' }),
+    );
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('Attiva')).toBeInTheDocument();
+  });
+
+  it('asks before anything that cannot be taken back, and cancelling does nothing', async () => {
+    const posted = () => fetchMock.mock.calls.filter(([, i]) => i?.method && i.method !== 'GET').map(([u]) => u);
+    const fetchMock = openSecurity(
+      { 'POST /api/auth/logout-others': () => new Response(null, { status: 204 }) },
+      'dispositivi',
+    );
+    const ask = async (button: string, title: string) => {
+      const trigger = await screen.findByRole('button', { name: button });
+      await userEvent.click(trigger);
+      const confirm = await screen.findByRole('alertdialog', { name: title });
+      expect(posted()).toEqual([]);
+      return { trigger, confirm };
+    };
+    const cancel = async (button: string, title: string) => {
+      const { trigger, confirm } = await ask(button, title);
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(trigger).toHaveFocus());
+    };
+    await cancel('Chiudi la sessione di Firefox · Android', 'Chiudere la sessione di Firefox · Android?');
+    await cancel('Esci da tutti gli altri dispositivi', 'Scollegare gli altri dispositivi?');
+    await userEvent.click(screen.getByRole('link', { name: '2FA' }));
+    await cancel('Nuovi codici di recupero', 'Creare nuovi codici?');
+    await cancel('Disattiva', 'Disattivare la verifica in due passaggi?');
+    expect(posted()).toEqual([]);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Dispositivi' }));
+    const { confirm } = await ask('Esci da tutti gli altri dispositivi', 'Scollegare gli altri dispositivi?');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Scollega' }));
+    await waitFor(() => expect(posted()).toEqual(['/api/auth/logout-others']));
   });
 
   it('accepts a recovery code instead of the app code', async () => {
@@ -159,6 +199,9 @@ describe('Security page', () => {
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Disattiva' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Disattiva 2FA' }),
+    );
     const dialog = await screen.findByRole('dialog', { name: 'Conferma che sei tu' });
     await userEvent.type(within(dialog).getByLabelText('Password'), 'la mia password lunga');
     await userEvent.type(within(dialog).getByLabelText('Codice a 6 cifre'), '123');
@@ -201,6 +244,9 @@ describe('Security page', () => {
     });
     const open = async () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Disattiva' }));
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Disattiva 2FA' }),
+      );
       return screen.findByRole('dialog', { name: 'Conferma che sei tu' });
     };
     let dialog = await open();

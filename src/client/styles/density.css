@@ -1,0 +1,49 @@
+/*
+ * "Densità: compatta" (Aspetto): less room inside cards and between blocks. "Comoda" has no rule here, so it is
+ * the plain Tailwind classes of the pages. Only spacing changes: controls keep their height, so touch targets
+ * stay at least 44px. In the utilities layer to beat the classes it replaces; :where() keeps the gaps of the
+ * lists weak, so a child's own margin still wins.
+ */
+@layer utilities {
+  /* Cards, unless they were built without padding or gap (lists of rows). */
+  [data-density='compact'] [data-slot='card']:not(.p-0, .py-0) {
+    padding-block: 0.875rem;
+  }
+  [data-density='compact'] [data-slot='card']:not(.p-0, .px-0) {
+    padding-inline: 0.875rem;
+  }
+  [data-density='compact'] [data-slot='card']:not(.gap-0, .gap-1) {
+    gap: 0.625rem;
+  }
+  /* Rows of those lists: at least 44px tall, as the settings links are. */
+  [data-density='compact'] [data-slot='card'].divide-y > a {
+    min-height: 3.25rem;
+    padding-block: 0.375rem;
+  }
+  [data-density='compact'] main ul.divide-y > li {
+    padding-block: 0.375rem;
+  }
+  /* Boxed rows outside Card: places, visits, trash. */
+  [data-density='compact'] main .rounded-2xl:is(.p-3, .p-4) {
+    padding: 0.5rem;
+  }
+  [data-density='compact'] main .rounded-2xl > .p-3 {
+    padding: 0.5rem;
+  }
+  [data-density='compact'] main :is(ul, ol).gap-3 {
+    gap: 0.5rem;
+  }
+  /* Space between sections and between the items of a stack. */
+  :where([data-density='compact'] main .space-y-3) > :where(:not(:last-child)) {
+    margin-block-end: 0.5rem;
+  }
+  :where([data-density='compact'] main .space-y-4) > :where(:not(:last-child)) {
+    margin-block-end: 0.625rem;
+  }
+  :where([data-density='compact'] main .space-y-5) > :where(:not(:last-child)) {
+    margin-block-end: 0.75rem;
+  }
+  :where([data-density='compact'] main .space-y-6) > :where(:not(:last-child)) {
+    margin-block-end: 1rem;
+  }
+}

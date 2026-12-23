@@ -1,5 +1,5 @@
 import { FunnelSimple, MagnifyingGlass, Plus, Rows, SquaresFour, Trash, X } from '@phosphor-icons/react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
@@ -100,8 +100,12 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const categoryId = params.get('categoria') ?? undefined;
   const city = params.get('citta') ?? undefined;
   const minRatingParam = Number(params.get('voto'));
+  // Places still to visit have no rating: there the filter is neither applied nor shown. It stays in the URL.
+  const ratingApplies = status !== 'to_visit';
   const minRating =
-    minRatingParam >= 0.5 && minRatingParam <= 5 && Number.isInteger(minRatingParam * 2) ? minRatingParam : undefined;
+    ratingApplies && minRatingParam >= 0.5 && minRatingParam <= 5 && Number.isInteger(minRatingParam * 2)
+      ? minRatingParam
+      : undefined;
 
   // The URL holds the search in force; the field runs ahead of it by the debounce. `own` is what the field
   // last wrote there: any other value came from a link or back/forward, and the field follows it.
@@ -136,13 +140,15 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
     status,
     categoryId,
     city,
-    minRating: status === 'to_visit' ? undefined : minRating,
+    minRating,
     sort,
   };
   const list = useInfiniteQuery({
     queryKey: [...PLACES_KEY, 'list', listParams(query)],
     queryFn: ({ pageParam }) => placesApi.list({ ...query, offset: pageParam, limit: PAGE }),
     initialPageParam: 0,
+    // Changing a filter keeps the list on screen until the new one arrives (marked busy), instead of a skeleton.
+    placeholderData: keepPreviousData,
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, p) => n + p.items.length, 0);
       return loaded < last.total ? loaded : undefined;
@@ -160,6 +166,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
       { replace: true },
     );
 
+  const updating = list.isPlaceholderData;
   const first = list.data?.pages[0];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const total = first?.total ?? 0;
@@ -182,7 +189,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         <div className="space-y-1">
           <h1 className="font-heading text-3xl font-semibold text-balance">{title}</h1>
           <p className="h-6 text-muted-foreground" aria-live="polite">
-            {first
+            {first && !updating
               ? filtered
                 ? t('places.list.results', { count: total })
                 : t('places.list.count', { count: ownTotal })
@@ -228,7 +235,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
           <ViewMenu value={prefs.listView} onChange={(listView) => setPreferences({ listView })} />
           <Filters
             activeCount={activeFilters}
-            showRating={status !== 'to_visit'}
+            showRating={ratingApplies}
             values={{ categoryId, city, minRating, sort }}
             defaultSort={prefs.sort}
             onApply={(v) =>
@@ -238,7 +245,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                   const set = (k: string, val: string | undefined) => (val ? next.set(k, val) : next.delete(k));
                   set('categoria', v.categoryId);
                   set('citta', v.city);
-                  set('voto', v.minRating ? String(v.minRating) : undefined);
+                  if (ratingApplies) set('voto', v.minRating ? String(v.minRating) : undefined);
                   // The device's default order needs no parameter; any other is kept in the URL.
                   set('ordine', v.sort === prefs.sort ? undefined : v.sort);
                   return next;
@@ -303,7 +310,12 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
 
       {showTop && top.data ? <TopPlaces items={top.data.items} categoryOf={(id) => tree.byId.get(id)} /> : null}
 
-      {list.isPending ? (
+      <p role="status" className="sr-only">
+        {updating ? t('places.list.updating') : ''}
+      </p>
+
+      {/* An empty previous answer is not worth keeping: "no places" would flash while a filter is removed. */}
+      {list.isPending || (updating && items.length === 0) ? (
         <LoadingBlock>
           <ul className={cn('grid gap-3', GRID[prefs.listView])}>
             {[0, 1, 2, 3].map((i) =>
@@ -355,7 +367,11 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         )
       ) : (
         <>
-          <ul className={cn('grid gap-3', GRID[prefs.listView])} aria-label={title}>
+          <ul
+            className={cn('grid gap-3', GRID[prefs.listView], updating && 'opacity-60')}
+            aria-label={title}
+            aria-busy={updating}
+          >
             {items.map((place) => {
               const category = tree.byId.get(place.categoryId);
               return (
@@ -380,7 +396,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                 variant="secondary"
                 className="h-11"
                 onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
+                disabled={list.isFetchingNextPage || updating}
               >
                 {t('places.list.more')}
               </Button>

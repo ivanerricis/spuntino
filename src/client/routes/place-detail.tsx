@@ -42,6 +42,7 @@ import { useCategoryTree } from '@/lib/categories';
 import { useFormat } from '@/lib/format';
 import { invalidatePlaces, mapsUrl, placesApi, useClearVisits, useDeleteVisit, usePlace } from '@/lib/places';
 import { usePreferences } from '@/lib/preferences';
+import { undoRemove } from '@/lib/undo-remove';
 import { useMapConfig } from '@/lib/profile';
 
 const PlaceMap = lazy(() => import('@/components/places/place-map'));
@@ -71,9 +72,7 @@ export function PlaceDetailPage() {
       toast.success(t('trash.moved', { name: query.data?.name ?? '' }), {
         action: {
           label: t('trash.undo'),
-          onClick: () => {
-            void placesApi.restore(placeId).then((p) => invalidatePlaces(qc, p));
-          },
+          onClick: () => undoRemove(qc, t, placeId),
         },
       });
     },

@@ -19,6 +19,7 @@ import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { PageHeader } from '@/components/page-header';
 import { CategorySelect } from '@/components/places/category-select';
+import { LeaveGuard } from '@/components/places/leave-guard';
 import { MapPickerDialog } from '@/components/places/map-picker';
 import { PhotoManager, QueuedPhotoGrid } from '@/components/places/photo-manager';
 import { PlaceLookup } from '@/components/places/place-lookup';
@@ -180,7 +181,10 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
   const navigate = useNavigate();
   const qc = useQueryClient();
   const editing = Boolean(place);
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(place, homeCity));
+  // The form as it opened: a later refetch of the place does not count as something typed.
+  const [initial] = useState<Draft>(() => draftFrom(place, homeCity));
+  const [draft, setDraft] = useState<Draft>(initial);
+  const savedRef = useRef(false);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -189,6 +193,8 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
     draft.status === 'visited' ? VISIT_PHOTOS_MAX : PLACE_PHOTOS_MAX,
     draft.status === 'visited' ? 'apiErrors.visit_photos_limit' : 'apiErrors.photos_limit',
   );
+
+  const dirty = queue.queued.length > 0 || JSON.stringify(draft) !== JSON.stringify(initial);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -257,6 +263,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
           firstVisit ? placesApi.uploadVisitPhoto(firstVisit.id, file) : placesApi.uploadPhoto(saved.id, file),
         );
       }
+      savedRef.current = true;
       await invalidatePlaces(qc, saved);
       if (files.length) await qc.invalidateQueries({ queryKey: ['places', 'detail', saved.id] });
       if (failed) toast.error(t('photos.someFailed', { count: failed }));
@@ -277,6 +284,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
 
   return (
     <>
+      <LeaveGuard dirty={dirty} saved={savedRef} />
       <PageHeader title={editing ? t('places.form.editTitle') : t('pages.add.title')}>
         {editing ? null : t('places.form.intro')}
       </PageHeader>

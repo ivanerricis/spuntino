@@ -5,11 +5,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Uscire senza salvare:** se lasci il modulo di un luogo con modifiche non salvate (un link, il tasto Indietro, la chiusura della scheda), Spuntino chiede conferma.
+- **Conferme nella sicurezza:** scollegare i dispositivi, creare nuovi codici di recupero e disattivare la 2FA chiedono conferma.
+- **Schermata di errore:** se una pagina non si riesce a mostrare, invece del bianco compaiono un messaggio, "Ricarica" e il link alla pagina iniziale.
 - **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
 - **Email non confermata:** se il tuo indirizzo non è ancora confermato, un avviso in alto lo ricorda e porta al profilo. Senza conferma, il link per reimpostare la password non viene mandato.
 - **Disegni nelle schermate di accesso:** password dimenticata, nuova password, aggiungi e conferma email.
 
 ### Corretto
+- **Esci:** se il server non chiude la sessione, resti collegato e compare l'errore, invece di sembrare uscito.
+- **Densità compatta:** ora riduce davvero gli spazi. Pulsanti e campi restano grandi uguale.
+- **Filtro del voto:** in "Da visitare" non compare più un filtro che non ha effetto.
+- **Filtri dell'elenco:** cambiando filtro l'elenco resta al suo posto finché arriva quello nuovo.
+- **Categorie comuni:** spostati i luoghi, gli elenchi si aggiornano; tocchi veloci sulle frecce non perdono più passaggi.
+- **Annulla eliminazione:** se il ripristino non riesce compare l'errore, con "Riprova".
+- **Ultimo passo del primo accesso:** "Salta" funziona sempre, anche se il profilo non si carica. I campi partono dai valori già presenti e non li cancellano.
 - **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
 - **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
 - **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.

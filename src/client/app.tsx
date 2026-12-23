@@ -1,8 +1,9 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { createBrowserRouter, Route, RouterProvider, Routes } from 'react-router';
 import { AppShell } from '@/components/app-shell';
 import { AuthGate } from '@/components/auth/auth-gate';
+import { ErrorBoundary, ErrorScreen } from '@/components/error-screen';
 import { UpdatePrompt } from '@/components/pwa-update';
 import { RestoreWatcher } from '@/components/restore-watcher';
 import { Toaster } from '@/components/ui/sonner';
@@ -29,6 +30,40 @@ import { SettingsPage } from '@/routes/settings';
 import { ApiRequestError } from '@/lib/api';
 import { handleAuthError } from '@/lib/auth';
 
+/** Everything that depends on the address. */
+function Pages() {
+  return (
+    <AuthGate>
+      <AppShell>
+        <Routes>
+          <Route index element={<HomePage />} />
+          <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
+          <Route path="aggiungi" element={<AddPlacePage />} />
+          <Route path="luoghi/:id" element={<PlaceDetailPage />} />
+          <Route path="luoghi/:id/modifica" element={<EditPlacePage />} />
+          <Route path="cestino" element={<TrashPage />} />
+          <Route path="traguardi" element={<AchievementsPage />} />
+          <Route path="profilo" element={<ProfilePage />} />
+          <Route path="impostazioni" element={<SettingsPage />} />
+          <Route path="impostazioni/aspetto" element={<AppearancePage />} />
+          <Route path="impostazioni/sicurezza/:section?" element={<SecurityPage />} />
+          <Route path="impostazioni/categorie" element={<MyCategoriesPage />} />
+          <Route path="impostazioni/categorie-comuni" element={<CommonCategoriesPage />} />
+          <Route path="impostazioni/amministrazione" element={<AdminSummaryPage />} />
+          <Route path="impostazioni/amministrazione/utenti" element={<AdminUsersPage />} />
+          <Route path="impostazioni/amministrazione/utenti/:id" element={<AdminUserPage />} />
+          <Route path="impostazioni/amministrazione/registro" element={<AdminAuditPage />} />
+          <Route path="impostazioni/amministrazione/mappe" element={<AdminMapsPage />} />
+          <Route path="impostazioni/amministrazione/email" element={<AdminEmailPage />} />
+          <Route path="impostazioni/amministrazione/backup" element={<AdminBackupPage />} />
+          <Route path="impostazioni/amministrazione/aggiornamenti" element={<AdminUpdatesPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AppShell>
+    </AuthGate>
+  );
+}
+
 export function App() {
   const [queryClient] = useState(() => {
     // Any call answering "session expired" or "finish the sign-in step first" sends the user back to the gate.
@@ -45,44 +80,22 @@ export function App() {
     });
     return client;
   });
+  // A data router, so a form can hold a navigation back (useBlocker). It catches the render errors of the pages
+  // itself, hence the errorElement besides the boundary around the providers.
+  const [router] = useState(() =>
+    createBrowserRouter([{ path: '*', element: <Pages />, errorElement: <ErrorScreen /> }]),
+  );
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <BrowserRouter>
-          <AuthGate>
-            <AppShell>
-              <Routes>
-                <Route index element={<HomePage />} />
-                <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
-                <Route path="aggiungi" element={<AddPlacePage />} />
-                <Route path="luoghi/:id" element={<PlaceDetailPage />} />
-                <Route path="luoghi/:id/modifica" element={<EditPlacePage />} />
-                <Route path="cestino" element={<TrashPage />} />
-                <Route path="traguardi" element={<AchievementsPage />} />
-                <Route path="profilo" element={<ProfilePage />} />
-                <Route path="impostazioni" element={<SettingsPage />} />
-                <Route path="impostazioni/aspetto" element={<AppearancePage />} />
-                <Route path="impostazioni/sicurezza/:section?" element={<SecurityPage />} />
-                <Route path="impostazioni/categorie" element={<MyCategoriesPage />} />
-                <Route path="impostazioni/categorie-comuni" element={<CommonCategoriesPage />} />
-                <Route path="impostazioni/amministrazione" element={<AdminSummaryPage />} />
-                <Route path="impostazioni/amministrazione/utenti" element={<AdminUsersPage />} />
-                <Route path="impostazioni/amministrazione/utenti/:id" element={<AdminUserPage />} />
-                <Route path="impostazioni/amministrazione/registro" element={<AdminAuditPage />} />
-                <Route path="impostazioni/amministrazione/mappe" element={<AdminMapsPage />} />
-                <Route path="impostazioni/amministrazione/email" element={<AdminEmailPage />} />
-                <Route path="impostazioni/amministrazione/backup" element={<AdminBackupPage />} />
-                <Route path="impostazioni/amministrazione/aggiornamenti" element={<AdminUpdatesPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </AppShell>
-          </AuthGate>
-        </BrowserRouter>
-        {/* Outside the gate: a restore signs everybody out while it is being followed. */}
-        <RestoreWatcher />
-        <UpdatePrompt />
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+          {/* Outside the gate: a restore signs everybody out while it is being followed. */}
+          <RestoreWatcher />
+          <UpdatePrompt />
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }

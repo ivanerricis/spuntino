@@ -15,6 +15,8 @@ In **Impostazioni → Sicurezza** trovi:
 - **Password:** cambiarla. Gli altri dispositivi vengono scollegati;
 - **Dispositivi collegati:** dove sei entrato e quando hai usato Spuntino l'ultima volta. Puoi chiudere una sessione oppure **Esci da tutti gli altri dispositivi**.
 
+Prima di chiudere sessioni, creare nuovi codici di recupero o disattivare la 2FA, Spuntino ti chiede conferma.
+
 ::: warning
 Se vedi un dispositivo che non riconosci, chiudi la sessione e cambia subito la password.
 :::

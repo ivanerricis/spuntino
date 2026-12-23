@@ -29,6 +29,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -46,6 +47,40 @@ function Section({ icon: IconCmp, title, children }: { icon: typeof Key; title: 
       </h2>
       {children}
     </Card>
+  );
+}
+
+/** A step before an action that cannot be taken back. The focus goes back to the trigger on closing. */
+function Confirm({
+  trigger,
+  title,
+  text,
+  action,
+  onConfirm,
+}: {
+  trigger: ReactNode;
+  title: string;
+  text: string;
+  action: string;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{text}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="h-11">{t('auth.ui.cancel')}</AlertDialogCancel>
+          <AlertDialogAction className="h-11" onClick={onConfirm}>
+            {action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -207,34 +242,42 @@ function TwoFactorSection({ me }: { me: Me }) {
                   <DeviceMobile aria-hidden className="size-5" />
                   {t('auth.ui.changePhone')}
                 </Button>
-                <Button
-                  variant="outline"
-                  className="h-11"
-                  onClick={() =>
+                <Confirm
+                  title={t('auth.ui.newCodesTitle')}
+                  text={t('auth.ui.newCodesText')}
+                  action={t('auth.ui.newCodesConfirm')}
+                  onConfirm={() =>
                     void guarded(async () => {
                       const res = await authApi.regenerateCodes();
                       setCodes(res.recoveryCodes);
                       setMode('codes');
                     })
                   }
-                >
-                  <Key aria-hidden className="size-5" />
-                  {t('auth.ui.newCodes')}
-                </Button>
+                  trigger={
+                    <Button variant="outline" className="h-11">
+                      <Key aria-hidden className="size-5" />
+                      {t('auth.ui.newCodes')}
+                    </Button>
+                  }
+                />
                 {me.role === 'admin' ? null : (
-                  <Button
-                    variant="outline"
-                    className="h-11 text-destructive"
-                    onClick={() =>
+                  <Confirm
+                    title={t('auth.ui.disable2faTitle')}
+                    text={t('auth.ui.disable2faText')}
+                    action={t('auth.ui.disable2faConfirm')}
+                    onConfirm={() =>
                       void guarded(async () => {
                         await authApi.disable2fa();
                         await refreshMe();
                         toast.success(t('auth.ui.twoFactorDisabled'));
                       })
                     }
-                  >
-                    {t('auth.ui.disable2fa')}
-                  </Button>
+                    trigger={
+                      <Button variant="outline" className="h-11 text-destructive">
+                        {t('auth.ui.disable2fa')}
+                      </Button>
+                    }
+                  />
                 )}
               </>
             ) : (
@@ -348,35 +391,45 @@ function SessionsSection() {
                   </p>
                 </div>
                 {s.current ? null : (
-                  <Button
-                    variant="ghost"
-                    className="h-11 shrink-0"
-                    aria-label={t('auth.ui.closeSessionOf', { device: device.label })}
-                    onClick={() => void revoke(s)}
-                  >
-                    {t('auth.ui.closeSession')}
-                  </Button>
+                  <Confirm
+                    title={t('auth.ui.closeSessionTitle', { device: device.label })}
+                    text={t('auth.ui.closeSessionText')}
+                    action={t('auth.ui.closeSessionConfirm')}
+                    onConfirm={() => void revoke(s)}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        className="h-11 shrink-0"
+                        aria-label={t('auth.ui.closeSessionOf', { device: device.label })}
+                      >
+                        {t('auth.ui.closeSession')}
+                      </Button>
+                    }
+                  />
                 )}
               </li>
             );
           })}
         </ul>
       )}
-      <Button
-        variant="outline"
-        className="h-11"
-        disabled={others === 0}
-        onClick={() =>
+      <Confirm
+        title={t('auth.ui.logoutOthersTitle')}
+        text={t('auth.ui.logoutOthersText')}
+        action={t('auth.ui.logoutOthersConfirm')}
+        onConfirm={() =>
           void authApi
             .logoutOthers()
             .then(() => toast.success(t('auth.ui.othersClosed')))
             .catch((err: unknown) => toast.error(errorText(t, err)))
             .finally(() => void refresh())
         }
-      >
-        <SignOut aria-hidden className="size-5" />
-        {t('auth.ui.logoutOthers')}
-      </Button>
+        trigger={
+          <Button variant="outline" className="h-11" disabled={others === 0}>
+            <SignOut aria-hidden className="size-5" />
+            {t('auth.ui.logoutOthers')}
+          </Button>
+        }
+      />
     </Section>
   );
 }

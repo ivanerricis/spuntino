@@ -22,7 +22,7 @@ Usa il pulsante **Aggiungi**.
 - **Note:** chi te l'ha consigliato, cosa vuoi provare. Valgono per ogni luogo, anche dopo le visite.
 - **Foto:** fino a 10 per luogo (JPEG, PNG o WebP, al massimo 10 MB ciascuna). Togliamo posizione e dati della fotocamera prima di salvarle.
 
-Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comunque.
+Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comunque. Se esci dal modulo senza salvare, ti chiediamo conferma.
 
 ## Altre azioni nella scheda del luogo
 

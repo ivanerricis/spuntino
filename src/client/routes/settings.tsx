@@ -17,8 +17,7 @@ import {
   Trash,
   type Icon,
 } from '@phosphor-icons/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { VersionInfo } from '@shared/api-types';
@@ -29,8 +28,9 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LanguageToggle } from '@/components/language-toggle';
 import { apiFetch } from '@/lib/api';
-import { authApi, signedOut, useMe } from '@/lib/auth';
+import { useMe } from '@/lib/auth';
 import { docsUrl } from '@/lib/docs';
+import { useLogout } from '@/lib/use-logout';
 import { ADMIN_PATH } from '@/routes/admin/shared';
 
 export function SettingsPage() {
@@ -205,21 +205,9 @@ function SettingsLink({ to, icon: IconCmp, title, hint }: { to: string; icon: Ic
 
 function LogoutButton() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
-  const [pending, setPending] = useState(false);
+  const { pending, logout } = useLogout();
   return (
-    <Button
-      variant="outline"
-      className="h-11 w-full sm:w-auto"
-      disabled={pending}
-      onClick={() => {
-        setPending(true);
-        void authApi
-          .logout()
-          .catch(() => undefined) // signed out locally either way
-          .finally(() => signedOut(qc));
-      }}
-    >
+    <Button variant="outline" className="h-11 w-full sm:w-auto" disabled={pending} onClick={logout}>
       <SignOut aria-hidden className="size-5" />
       {t('auth.ui.logout')}
     </Button>

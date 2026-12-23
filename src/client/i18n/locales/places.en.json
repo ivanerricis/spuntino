@@ -62,7 +62,8 @@
       "error": "Couldn't load your places.",
       "noResultsTitle": "No places found",
       "noResultsText": "Try a different search or remove a filter.",
-      "addFirst": "Add a place"
+      "addFirst": "Add a place",
+      "updating": "Updating the list…"
     },
     "filters": {
       "open": "Filters",
@@ -105,7 +106,11 @@
       "similarMore_one": "and {{count}} more",
       "similarMore_other": "and {{count}} more",
       "visitsHint": "This edits the place. Visits are managed from the place page.",
-      "visitsLink": "Open the place page"
+      "visitsLink": "Open the place page",
+      "leaveTitle": "Leave without saving?",
+      "leaveText": "What you typed will be lost.",
+      "leaveStay": "Stay here",
+      "leaveConfirm": "Leave without saving"
     },
     "detail": {
       "backToList": "Back to places",
@@ -260,7 +265,8 @@
     "deleted": "Place deleted forever",
     "purgeOn": "Deleted automatically on {{date}}",
     "emptyTitle": "The trash is empty",
-    "emptyText": "When you delete a place, it ends up here for 30 days."
+    "emptyText": "When you delete a place, it ends up here for 30 days.",
+    "undoFailed": "Could not restore it. The place is in the trash."
   },
   "categories": {
     "cibo": "Food",

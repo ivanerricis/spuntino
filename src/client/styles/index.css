@@ -4,6 +4,7 @@
 @import '@fontsource-variable/nunito';
 @import '@fontsource-variable/atkinson-hyperlegible-next';
 @import './tokens.css';
+@import './density.css';
 
 @custom-variant dark (&:is(.dark *));
 

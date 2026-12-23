@@ -32,7 +32,8 @@ import {
 } from '@/components/ui/select';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
-import { categoriesApi, CATEGORIES_KEY, useCategoryTree } from '@/lib/categories';
+import { categoriesApi, useCategoryTree } from '@/lib/categories';
+import { invalidatePlaces } from '@/lib/places';
 import { cn } from '@/lib/utils';
 import { CategoryIcon } from './category-icon';
 
@@ -144,7 +145,7 @@ export function PersonalCategoryDialog({
         ? categoriesApi.updatePersonal(category.id, { name, icon })
         : categoriesApi.createPersonal({ parentId, name, icon }),
     onSuccess: async (saved) => {
-      await qc.invalidateQueries({ queryKey: CATEGORIES_KEY });
+      await invalidatePlaces(qc);
       toast.success(t(category ? 'categories.saved' : 'categories.created', { name: saved.name }));
       onCreated?.(saved);
       onOpenChange(false);

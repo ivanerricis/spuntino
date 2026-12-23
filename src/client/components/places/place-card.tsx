@@ -9,6 +9,7 @@ import { SwipeRow } from '@/components/swipe-row';
 import { errorText } from '@/lib/auth';
 import { useFormat } from '@/lib/format';
 import { invalidatePlaces, placesApi } from '@/lib/places';
+import { undoRemove } from '@/lib/undo-remove';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { CategoryIcon } from './category-icon';
@@ -46,7 +47,7 @@ export function PlaceCard({
       toast.success(t('trash.moved', { name: place.name }), {
         action: {
           label: t('trash.undo'),
-          onClick: () => void placesApi.restore(place.id).then((p) => invalidatePlaces(qc, p)),
+          onClick: () => undoRemove(qc, t, place.id),
         },
       });
     },
