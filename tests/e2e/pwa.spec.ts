@@ -27,6 +27,17 @@ test.describe('installable PWA', () => {
     expect(sw.headers()['cache-control']).toBe('no-cache');
   });
 
+  test('page loads ask the server, so their headers are never the ones of the installation', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    const sentAt = async () => Date.parse((await (await page.reload())!.allHeaders())['date']!);
+    const first = await sentAt();
+    await page.waitForTimeout(1500);
+    expect(await sentAt()).toBeGreaterThan(first);
+  });
+
   test('opens offline from the service worker and says so, then recovers', async ({ page, context }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'I tuoi luoghi' })).toBeVisible();

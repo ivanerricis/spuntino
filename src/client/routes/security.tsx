@@ -321,7 +321,7 @@ function SessionsSection() {
       <p className="text-pretty text-muted-foreground">{t('auth.ui.sessionsIntro')}</p>
       {sessions.isPending ? (
         <RowsSkeleton rows={2} />
-      ) : sessions.isError ? (
+      ) : sessions.isLoadingError ? (
         <p role="alert" className="text-destructive">
           {errorText(t, sessions.error)}
         </p>

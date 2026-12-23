@@ -12,6 +12,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
 - **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.
 - **Eliminazione annullata all'ultimo momento:** se l'annullamento arriva mentre parte la pulizia, l'account e i suoi luoghi restano.
+- **Niente più testo perso se la connessione va e viene:** se l'aggiornamento dei dati in sottofondo non riesce (per esempio tornando sull'app dopo un po'), la pagina e il modulo che stai compilando restano aperti. L'errore a tutto schermo compare solo quando non c'è ancora niente da mostrare. Se intanto un luogo è stato eliminato altrove, la sua pagina lo dice.
+- **Elenco e registro attività:** se il caricamento delle righe successive non riesce, quelle già caricate restano e compare il motivo.
+- **Aggiungi un luogo:** se le impostazioni della mappa non si caricano, il modulo non torna più di continuo alla schermata di caricamento.
+- **Categorie comuni:** cambiando solo l'icona di una categoria predefinita il nome resta tradotto. Nella finestra di modifica, il campo italiano e quello inglese mostrano ciascuno la propria lingua.
+- **Ricerca nell'elenco:** toccando "Luoghi" o il logo dopo una ricerca, il campo si svuota e torna l'elenco completo; il tasto Indietro riporta la ricerca di prima.
+- **Cestino e categorie:** se il caricamento non riesce compare l'errore con il pulsante "Riprova", invece di un elenco che sembra vuoto.
+- **Pulsanti rossi:** le conferme di eliminazione e lo scorrimento rosso hanno la scritta bianca leggibile anche nel tema scuro.
+- **Mappa nell'app installata:** dopo che l'amministratore cambia il server delle mappe, riaprendo l'app la mappa si vede. Prima restava vuota fino a un aggiornamento di Spuntino.
 - **Configurazione sbagliata:** se `app.env` non è valido (anche un `DATABASE_URL` scritto male), il servizio si ferma con un errore e resta fermo, invece di riavviarsi all'infinito. Un database solo non ancora raggiungibile continua a far riprovare. Dopo aver corretto `app.env` serve `sudo systemctl restart spuntino`.
 - **Un aggiornamento alla volta:** aggiornamento dal pannello, `update.sh` e `rollback.sh` non possono più sovrapporsi. Il secondo si ferma subito con un messaggio.
 - **Rollback ripetuto:** un secondo `rollback.sh` non torna più alla versione appena lasciata.

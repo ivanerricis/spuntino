@@ -130,7 +130,8 @@ export function AddPlacePage() {
   const profile = useProfile();
   // The lookup box at the top depends on the map settings: waiting for them keeps it from pushing the form down.
   const mapConfig = useMapConfig();
-  if (profile.isPending || mapConfig.isPending) return <FormSkeleton />;
+  // Only the first answer: asking again after an error goes back to "pending" and would replace the open form.
+  if (!profile.isFetched || !mapConfig.isFetched) return <FormSkeleton />;
   return <PlaceForm homeCity={profile.data?.homeCity ?? null} />;
 }
 
@@ -139,7 +140,8 @@ export function EditPlacePage() {
   const { id } = useParams();
   const place = usePlace(id);
   if (place.isPending) return <FormSkeleton />;
-  if (place.isError || !place.data) {
+  // With data the form stays even if reading again fails (404 too): saving will report it.
+  if (!place.data) {
     return (
       <div className="space-y-4 text-center">
         <p>{t('places.detail.notFound')}</p>
