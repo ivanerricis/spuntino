@@ -111,7 +111,8 @@ export function createEmailAdminRoutes({ db, config, now, secretKey }: AuthDeps,
       await mail.send('test', to, prefs?.locale === 'en' ? 'en' : 'it');
     } catch (err) {
       await log(c, 'email.test_sent', 'error', null);
-      throw new ApiException(502, 'email.send_failed', {
+      // Not 502: Cloudflare replaces 502 and 504 answers with a page of its own, and the reason would be lost.
+      throw new ApiException(422, 'email.send_failed', {
         detail: sendErrorDetail(err, [settings.username]),
       });
     }

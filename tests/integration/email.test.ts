@@ -544,7 +544,8 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
 
       smtpFailure = `535 bad credentials for mailer (${SMTP_PASSWORD})`;
       const failed = await test(to);
-      expect(failed.status).toBe(502);
+      // Never 502 or 504: Cloudflare would replace the answer, reason included.
+      expect(failed.status).toBe(422);
       expect(failed.body.error).toMatchObject({
         code: 'email.send_failed',
         detail: '535 bad credentials for *** (***)',

@@ -11,6 +11,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Ripristini e backup da tenere:** i backup di sicurezza creati prima di un ripristino non contano più nel numero di **Backup da tenere**, quindi qualche ripristino non riuscito non elimina i backup veri. Restano gli ultimi 3, in più rispetto al limite.
 - **Ripristino interrotto o riuscito solo in parte:** se dopo il ripristino del database non riesce un passaggio, foto, cronologia dei backup e locali Overture vengono comunque allineati ai dati ripristinati. Se il server si spegne mentre cambia la cartella delle foto, al riavvio il cambio viene completato.
 - **Ripristino da riga di comando:** i locali di Overture vengono importati di nuovo, invece di restare vuoti fino ai dati del mese dopo.
+- **Email di prova:** se l'invio non riesce, con Cloudflare davanti ora si legge il motivo dato dal server di posta. Prima compariva un messaggio generico di Cloudflare.
 
 ### Sicurezza
 - **Pubblicazione delle release:** la compilazione e la pubblicazione su GitHub sono separate, e solo la seconda ha il permesso di pubblicare. I componenti usati sono fissati a una versione precisa.

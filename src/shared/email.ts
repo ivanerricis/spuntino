@@ -60,7 +60,7 @@ export interface EmailSettingsDto {
   updatedAt: string | null;
 }
 
-/** POST /api/admin/settings/email/test → 200 { ok: true } or 502 { code: 'email.send_failed', detail } */
+/** POST /api/admin/settings/email/test → 200 { ok: true } or 422 { code: 'email.send_failed', detail } */
 export interface EmailTestResponse {
   ok: true;
 }
