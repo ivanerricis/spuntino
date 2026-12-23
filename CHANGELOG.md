@@ -8,6 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
 
 ### Corretto
+- **Verifica in due passaggi:** attivazione, disattivazione e nuovi codici di recupero avvengono per intero o per niente, senza stati a metà se qualcosa si interrompe.
 - **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
 - **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
 
@@ -16,6 +17,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Sessioni:** una sessione già chiusa o già usata non può più essere rinnovata da una richiesta arrivata nello stesso momento.
 - **Link di conferma dell'email:** cambiando o reimpostando la password (dal profilo, via email, dall'amministrazione o da riga di comando) l'indirizzo in attesa di conferma viene scartato e il suo link non vale più.
 - **Log del server:** gli errori del database non riportano più la richiesta né i dati che conteneva.
+- **Email non ancora confermata:** dopo il primo accesso, aggiungere o correggere l'indirizzo chiede di nuovo la password (e il codice, se hai la 2FA). Vale anche per correggerlo dalla schermata di benvenuto.
+- **Attivazione della 2FA:** fuori dal passaggio obbligatorio chiede di nuovo la password, e alla conferma gli altri dispositivi vengono scollegati.
+- **Caricamenti senza accesso:** foto e scontrini vengono rifiutati prima di leggere il file, se la sessione non è valida o l'accesso non è completo.
+- **Registro attività:** un blocco per troppi tentativi compare una volta sola, quando scatta, e non a ogni richiesta rifiutata. Gli accessi falliti con nomi che non esistono hanno un limite comune di 50 ogni 10 minuti.
 
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.

@@ -113,8 +113,9 @@ export function createEmailRoutes(deps: AuthDeps, mail: EmailService) {
     const auth = need(c.get('auth'));
     const { email } = await parseBody(c, addEmailRequest);
     const user = await account(auth.user.id);
-    // Changing the address of an account takes over its recovery: ask who is there again.
-    if (user.email !== null) assertElevated(auth, now());
+    // The address takes over the account's recovery: ask who is there again. Only the first access goes without:
+    // no address at all yet, or an admin correcting the pending one before the 2FA setup (no re-authentication there).
+    if (user.email !== null || auth.step === 'done') assertElevated(auth, now());
     const enabled = await mail.enabled();
     let outcome: AddEmailResponse['outcome'] = enabled ? 'sent' : 'saved';
     if (email === user.email && (user.emailVerifiedAt !== null || !enabled)) {

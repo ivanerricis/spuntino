@@ -15,13 +15,15 @@ Un'app di autenticazione, per esempio Aegis (Android), 2FAS, Google Authenticato
 
 ## Come si attiva
 
-Al primo accesso, oppure da **Impostazioni → Sicurezza → 2FA → Attiva**:
+Al primo accesso, oppure da **Impostazioni → Sicurezza → 2FA → Attiva** (qui ti chiediamo di nuovo la password):
 
 1. Nell'app di autenticazione aggiungi un account inquadrando il codice QR.
    - Sul telefono puoi toccare **Apri nell'app di autenticazione**.
    - Se non riesci a inquadrarlo, tocca **Non riesci a inquadrarlo?** e copia la chiave nell'app.
 2. Scrivi il codice a 6 cifre che l'app ti mostra.
 3. Salva i **10 codici di recupero**: copiali o scaricali come file, e mettili in un posto sicuro (il gestore di password va benissimo). Ogni codice vale **una volta sola**, e non te li mostreremo più.
+
+Dopo la conferma del codice gli altri dispositivi collegati vengono scollegati.
 
 ## Cambiare telefono
 
