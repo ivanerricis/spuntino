@@ -142,7 +142,7 @@ export function SettingsPage() {
           <p className="flex h-6 items-center text-sm text-muted-foreground" data-testid="version">
             {version.isPending ? (
               <Skeleton className="h-4 w-28" />
-            ) : version.isError ? (
+            ) : version.isLoadingError ? (
               t('pages.settings.versionError')
             ) : (
               <>

@@ -69,7 +69,7 @@ function Audit() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
         <div className="space-y-2">
-          <label htmlFor={userId} className="text-base font-medium">
+          <label htmlFor={userId} className="block text-base font-medium">
             {t('admin.audit.filterUser')}
           </label>
           <Input
@@ -112,7 +112,7 @@ function Audit() {
             ))}
           </Card>
         </LoadingBlock>
-      ) : log.isError ? (
+      ) : log.isLoadingError ? (
         <p>{errorText(t, log.error)}</p>
       ) : entries.length === 0 ? (
         <p className="py-6 text-center text-muted-foreground">{t('admin.audit.empty')}</p>
@@ -125,6 +125,11 @@ function Audit() {
               ))}
             </ol>
           </Card>
+          {log.isFetchNextPageError ? (
+            <p role="alert" className="text-center text-destructive">
+              {errorText(t, log.error)}
+            </p>
+          ) : null}
           {log.hasNextPage ? (
             <Button
               variant="outline"

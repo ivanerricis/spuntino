@@ -3,7 +3,7 @@
 # it never reads what is inside the request file. Local changes go in a drop-in (systemctl edit spuntino-update).
 [Unit]
 Description=Spuntino: aggiornamento all'ultima release pubblicata
-Documentation=https://github.com/ivanerricis/spuntino/blob/main/docs/installazione.md
+Documentation=https://ivanerricis.github.io/spuntino/install/update
 After=network-online.target
 Wants=network-online.target
 

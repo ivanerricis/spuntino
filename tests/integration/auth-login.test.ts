@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { randomInt } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hash } from '@node-rs/argon2';
 import { hashToken, loadSession, rotateSession } from '../../src/server/auth/sessions';
 import { auditLog, authThrottle, sessions, users } from '../../src/server/db/schema';
-import { DAY, MIN, STRONG_PASSWORD, createUser, getUser, makeTestApp, type TestApp } from './helpers/auth';
+import { DAY, MIN, STRONG_PASSWORD, createUser, getUser, makeTestApp, uniqueName, type TestApp } from './helpers/auth';
 import { setupAuthDatabase, testDatabaseUrl } from './helpers/db';
 
 describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout: 30_000 }, () => {
@@ -84,8 +85,54 @@ describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout
     expect((await t.agent().login(u.username, u.password)).status).toBe(429);
     t.clock.advance(10 * MIN + 1000);
     expect((await a.login(u.username, u.password)).status).toBe(200);
-    const audit = await t.db.select().from(auditLog).where(eq(auditLog.action, 'auth.login_locked'));
-    expect(audit.length).toBeGreaterThan(0);
+    // One entry for the lock, none for the two refused requests.
+    const audit = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'auth.login_locked'), eq(auditLog.targetId, u.id)));
+    expect(audit.map((r) => [r.actorId, r.targetType, r.metadata])).toEqual([[null, 'user', { scope: 'login' }]]);
+  });
+
+  it('writes no lock entry when the fifth attempt is the right password', async () => {
+    const u = await createUser(t.db);
+    const a = t.agent();
+    for (let i = 0; i < 4; i++) await a.login(u.username, 'wrong password 123');
+    expect((await a.login(u.username, u.password)).status).toBe(200);
+    const audit = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'auth.login_locked'), eq(auditLog.targetId, u.id)));
+    expect(audit).toHaveLength(0);
+  });
+
+  it('caps the entries for names of nobody, never those of real accounts', async () => {
+    const unknown = () => eq(authThrottle.key, 'audit:unknown-login');
+    // A network of its own, so the rows of this test can be told apart.
+    const ip = `172.${randomInt(16, 32)}.${randomInt(256)}.9`;
+    const rows = () =>
+      t.db
+        .select()
+        .from(auditLog)
+        .where(eq(auditLog.ipPrefix, ip.replace(/9$/, '0/24')));
+    await t.db.delete(authThrottle).where(unknown());
+    // One entry left in the window (the limit is 50).
+    await t.db.insert(authThrottle).values({ key: 'audit:unknown-login', failures: 49, windowStart: t.clock.now() });
+    try {
+      const a = t.agent({ ip });
+      for (let i = 0; i < 4; i++) expect((await a.login(uniqueName('nobody'))).status).toBe(401);
+      expect((await rows()).map((r) => r.action)).toEqual(['auth.login']);
+      const u = await createUser(t.db);
+      // The fifth failure of this network locks it: a real account, so both entries are written.
+      await a.login(u.username, 'wrong password 123');
+      expect((await rows()).filter((r) => r.targetId === u.id).map((r) => r.action)).toEqual([
+        'auth.login',
+        'auth.login_locked',
+      ]);
+      expect((await a.login(u.username)).status).toBe(429);
+      expect(await rows()).toHaveLength(3);
+    } finally {
+      await t.db.delete(authThrottle).where(unknown());
+    }
   });
 
   it('starts a new window after 10 minutes without reaching the limit', async () => {

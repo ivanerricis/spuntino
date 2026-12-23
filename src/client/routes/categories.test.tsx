@@ -201,3 +201,53 @@ describe('Shared categories (admin)', () => {
     });
   });
 });
+
+describe('Editing a built-in shared category', () => {
+  /** Opens the dialog of the built-in "Gelateria" and returns the dialog with what will be PATCHed. */
+  async function editGelateria(lang: 'it' | 'en') {
+    const fetchMock = mockApi(
+      {
+        'GET /api/admin/categories': () => json({ categories: [CIBO, GELATO] }),
+        [`PATCH /api/admin/categories/${GELATO.id}`]: (init) => json({ ...GELATO, ...(bodyOf(init) as object) }),
+      },
+      { ...ADMIN, locale: lang },
+    );
+    await i18n.changeLanguage(lang);
+    openAt('/impostazioni/categorie-comuni');
+    await userEvent.click(await screen.findByRole('button', { name: /(azioni|actions).*(Gelateria|Ice cream shop)/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^(Modifica|Edit)$/ }));
+    const dialog = await screen.findByRole('dialog');
+    const [name, nameEn] = within(dialog).getAllByRole('textbox') as [HTMLInputElement, HTMLInputElement];
+    const save = () => userEvent.click(within(dialog).getByRole('button', { name: /^(Salva|Save)$/ }));
+    const sent = async () => {
+      const path = `/api/admin/categories/${GELATO.id}`;
+      await waitFor(() => expect(calls(fetchMock, 'PATCH', path)).toHaveLength(1));
+      return bodyOf(calls(fetchMock, 'PATCH', path)[0]![1]);
+    };
+    return { dialog, name, nameEn, save, sent };
+  }
+
+  it('changing only the icon sends only the icon, so the translation stays', async () => {
+    const { dialog, save, sent } = await editGelateria('it');
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Museo' }));
+    await save();
+    expect(await sent()).toEqual({ icon: 'Bank' });
+  });
+
+  it('shows each language in its own field, also with the app in English', async () => {
+    const { name, nameEn, save, sent } = await editGelateria('en');
+    expect(name).toHaveValue('Gelateria');
+    expect(nameEn).toHaveValue('Ice cream shop');
+    await userEvent.type(name, ' ');
+    await save();
+    expect(await sent()).toEqual({ icon: 'IceCream' });
+  });
+
+  it('changing only the English name sends both names', async () => {
+    const { nameEn, save, sent } = await editGelateria('it');
+    await userEvent.clear(nameEn);
+    await userEvent.type(nameEn, 'Gelato shop');
+    await save();
+    expect(await sent()).toEqual({ name: 'Gelateria', nameEn: 'Gelato shop', icon: 'IceCream' });
+  });
+});

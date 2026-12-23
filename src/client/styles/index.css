@@ -30,6 +30,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-fill: var(--destructive-fill);
   --color-success: var(--success);
   --color-star: var(--star);
   --color-warning: var(--warning);
@@ -45,6 +46,8 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
+    /* The scrollbar's room is always there: a page that gets shorter (a filter) does not slide sideways. */
+    scrollbar-gutter: stable;
     /* Focused elements are scrolled clear of the fixed bottom navigation (WCAG 2.4.11). */
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
@@ -57,6 +60,10 @@
     @apply bg-background font-sans text-foreground antialiased;
     min-height: 100dvh;
     overflow-wrap: break-word;
+  }
+  /* An open menu or dialog hides the scrollbar, but its room stays (above): no extra margin on top of it. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
   }
   h1,
   h2,

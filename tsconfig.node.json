@@ -9,6 +9,7 @@
     "src/server",
     "src/cli",
     "src/shared",
+    "src/client/lib/color.ts",
     "tests/integration",
     "scripts/**/*.ts",
     "vite.config.ts",

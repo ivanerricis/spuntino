@@ -1,5 +1,5 @@
 import { absoluteUrl } from '../config';
-import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import QRCode from 'qrcode';
 import { z } from 'zod';
@@ -29,15 +29,20 @@ import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
 import { base32Decode, base32Encode, groupBy4 } from './base32';
-import { ELEVATION_MS, MAX_TOTP_ATTEMPTS_PER_CHALLENGE } from './constants';
+import {
+  ELEVATION_MS,
+  MAX_TOTP_ATTEMPTS_PER_CHALLENGE,
+  THROTTLE_MAX_FAILURES,
+  UNKNOWN_LOGIN_AUDIT_MAX,
+} from './constants';
 import { clearSessionCookie, readToken, requestInfo, writeSessionCookie, type AuthDeps } from './context';
 import { checkPasswordPolicy } from './password-policy';
 import { hashPassword, needsRehash, verifyDummy, verifyPassword } from './password';
 import { buildMe } from './me';
-import { consumeRecoveryCode, replaceRecoveryCodes } from './recovery-codes';
+import { consumeRecoveryCode, newRecoveryCodes, saveRecoveryCodes } from './recovery-codes';
 import { decrypt, encrypt } from './secret-box';
 import { createSession, deleteOtherSessions, deleteSession, hashToken, loadSession, rotateSession } from './sessions';
-import { keys, refundAttempt, reserveAttempts, resetKey } from './throttle';
+import { keys, refundAttempt, reserveAttempt, reserveAttempts, resetKey } from './throttle';
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp';
 import type { AuthState } from './types';
 
@@ -64,19 +69,36 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     buildMe(db, state, { now: now(), reminder, emailEnabled: await mail.enabled() });
 
   /** Counts the attempt before anything is verified (see throttle.ts); refuses it when a key is locked. */
-  async function reserve(lockKeys: string[], actorId: string | null, prefix: string | null, scope: string) {
+  async function reserve(lockKeys: string[]) {
     const reservation = await reserveAttempts(db, lockKeys, now());
     if (reservation.ok) return reservation.attempts;
-    await audit(db, {
-      actorId,
-      action: 'auth.login_locked',
-      ipPrefix: prefix,
-      result: 'denied',
-      metadata: { scope },
-      at: now(),
-    });
     throw new ApiException(429, 'auth.too_many_attempts', { retryAfter: reservation.retryAfter });
   }
+
+  /**
+   * Call after a FAILED attempt: writes one entry when it is the one that locked a key.
+   * Refused requests write nothing, so a locked client cannot fill the log.
+   */
+  async function noteLock(
+    attempts: Map<string, number>,
+    entry: { actorId: string | null; userId: string | null; prefix: string | null; scope: string },
+  ) {
+    if (![...attempts.values()].some((n) => n >= THROTTLE_MAX_FAILURES)) return;
+    await audit(db, {
+      actorId: entry.actorId,
+      action: 'auth.login_locked',
+      targetType: entry.userId ? 'user' : null,
+      targetId: entry.userId,
+      ipPrefix: entry.prefix,
+      result: 'denied',
+      metadata: { scope: entry.scope },
+      at: now(),
+    });
+  }
+
+  /** Row lock on the account, taken first by the 2FA writes (then credentials and codes, then sessions). */
+  const lockUser = (tx: Pick<typeof db, 'select'>, userId: string) =>
+    tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
 
   /** Checks a TOTP code and, when valid, stores its step so it cannot be replayed. */
   async function checkTotp(userId: string, code: string): Promise<boolean> {
@@ -130,22 +152,26 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     const userKey = user ? keys.loginUser(user.id) : keys.loginUnknown(identifier);
     const ipKey = info.prefix ? keys.loginIp(info.prefix) : null;
     // Locked requests never reach the password check. IP first: a locked IP never touches the account's counter.
-    await reserve(ipKey ? [ipKey, userKey] : [userKey], null, info.prefix, 'login');
+    const attempts = await reserve(ipKey ? [ipKey, userKey] : [userKey]);
 
     // Unknown users cost the same hashing time as wrong passwords.
     let valid = false;
     if (user) valid = await verifyPassword(user.passwordHash, body.password);
     else await verifyDummy(body.password);
     if (!user || !valid || user.status !== 'active') {
-      await audit(db, {
-        actorId: null,
-        action: 'auth.login',
-        targetType: user ? 'user' : null,
-        targetId: user?.id ?? null,
-        ipPrefix: info.prefix,
-        result: 'denied',
-        at: now(),
-      });
+      // Names of nobody can be invented without end: their entries share one cap, accounts are always logged.
+      if (user || (await reserveAttempt(db, keys.auditUnknown, now(), UNKNOWN_LOGIN_AUDIT_MAX)) !== null) {
+        await audit(db, {
+          actorId: null,
+          action: 'auth.login',
+          targetType: user ? 'user' : null,
+          targetId: user?.id ?? null,
+          ipPrefix: info.prefix,
+          result: 'denied',
+          at: now(),
+        });
+        await noteLock(attempts, { actorId: null, userId: user?.id ?? null, prefix: info.prefix, scope: 'login' });
+      }
       throw new ApiException(401, 'auth.invalid_credentials');
     }
 
@@ -194,7 +220,7 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     const info = requestInfo(c, config);
     const userKey = keys.twoFaUser(auth.user.id);
     const sessionKey = keys.twoFaSession(auth.sessionId);
-    const attempts = await reserve([userKey, sessionKey], auth.user.id, info.prefix, '2fa');
+    const attempts = await reserve([userKey, sessionKey]);
 
     const t = now();
     const valid =
@@ -203,6 +229,7 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
         : await checkTotp(auth.user.id, body.code);
     if (!valid) {
       await log(c, auth.user.id, 'auth.2fa_failed', { result: 'denied' });
+      await noteLock(attempts, { actorId: auth.user.id, userId: auth.user.id, prefix: info.prefix, scope: '2fa' });
       if (attempts.get(sessionKey)! >= MAX_TOTP_ATTEMPTS_PER_CHALLENGE) {
         await deleteSession(db, auth.sessionId);
         await resetKey(db, sessionKey);
@@ -240,10 +267,11 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     const body = await parseBody(c, changePasswordRequest);
     const info = requestInfo(c, config);
     const limitKey = keys.reauthUser(auth.user.id);
-    await reserve([limitKey], auth.user.id, info.prefix, 'password');
+    const attempts = await reserve([limitKey]);
 
     const [user] = await db.select().from(users).where(eq(users.id, auth.user.id));
     if (!user || !(await verifyPassword(user.passwordHash, body.currentPassword))) {
+      await noteLock(attempts, { actorId: auth.user.id, userId: auth.user.id, prefix: info.prefix, scope: 'password' });
       throw new ApiException(401, 'auth.invalid_credentials');
     }
     // Right password: a new one refused by the policy is not a failed attempt. Only this attempt is given
@@ -322,10 +350,11 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     if (auth.totpConfirmed && body.code === undefined && body.recoveryCode === undefined) {
       throw new ApiException(400, 'validation', { fields: { code: 'auth.errors.required' } });
     }
-    await reserve([limitKey], auth.user.id, info.prefix, 'reauth');
+    const attempts = await reserve([limitKey]);
 
     const fail = async (code: 'auth.invalid_credentials' | 'auth.invalid_code'): Promise<never> => {
       await log(c, auth.user.id, 'auth.reauth', { result: 'denied' });
+      await noteLock(attempts, { actorId: auth.user.id, userId: auth.user.id, prefix: info.prefix, scope: 'reauth' });
       throw new ApiException(401, code);
     };
     const [user] = await db.select().from(users).where(eq(users.id, auth.user.id));
@@ -359,6 +388,8 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
   r.post('/2fa/setup', async (c) => {
     const auth = need(c.get('auth'));
     if (auth.totpConfirmed) throw new ApiException(409, 'auth.2fa_already_enabled');
+    // A session left open must not be enough to bind somebody else's phone. The mandatory step has just signed in.
+    if (auth.step !== 'setup_2fa') assertElevated(auth, now());
     const secret = generateTotpSecret();
     const base32 = base32Encode(secret);
     const values = { secretEnc: encrypt(secretKey, base32), confirmedAt: null, lastUsedStep: null, createdAt: now() };
@@ -387,15 +418,36 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
       .from(totpCredentials)
       .where(eq(totpCredentials.userId, auth.user.id));
     if (!cred) throw new ApiException(409, 'auth.2fa_not_pending');
-    await reserve([limitKey], auth.user.id, info.prefix, '2fa');
+    const attempts = await reserve([limitKey]);
     if (!(await checkTotp(auth.user.id, body.code))) {
+      await noteLock(attempts, { actorId: auth.user.id, userId: auth.user.id, prefix: info.prefix, scope: '2fa' });
       throw new ApiException(401, 'auth.invalid_code');
     }
     await resetKey(db, limitKey);
-    await db.update(totpCredentials).set({ confirmedAt: now() }).where(eq(totpCredentials.userId, auth.user.id));
-    await db.update(users).set({ mustSetup2fa: false }).where(eq(users.id, auth.user.id));
-    const codes = await replaceRecoveryCodes(db, auth.user.id);
+    // Hashed before the transaction: slow, and nothing needs to be locked meanwhile.
+    const { codes, hashes } = await newRecoveryCodes();
+    const revoked = await db.transaction(async (tx) => {
+      await tx.update(users).set({ mustSetup2fa: false }).where(eq(users.id, auth.user.id));
+      // A setup restarted since the check has a new secret nobody scanned: its lastUsedStep is empty.
+      const confirmed = await tx
+        .update(totpCredentials)
+        .set({ confirmedAt: now() })
+        .where(
+          and(
+            eq(totpCredentials.userId, auth.user.id),
+            isNull(totpCredentials.confirmedAt),
+            isNotNull(totpCredentials.lastUsedStep),
+          ),
+        )
+        .returning({ userId: totpCredentials.userId });
+      if (confirmed.length === 0) throw new ApiException(409, 'auth.2fa_not_pending');
+      await saveRecoveryCodes(tx, auth.user.id, hashes);
+      // Sessions opened with the password alone do not survive the second factor.
+      return deleteOtherSessions(tx, auth.user.id, auth.sessionId);
+    });
     await log(c, auth.user.id, 'auth.2fa_enabled');
+    if (revoked.length > 0)
+      await log(c, auth.user.id, 'auth.sessions_revoked', { metadata: { count: revoked.length } });
     return c.json<RecoveryCodesResponse>({ recoveryCodes: codes });
   });
 
@@ -404,8 +456,11 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     if (auth.user.role === 'admin') throw new ApiException(403, 'auth.2fa_required_for_admin');
     assertElevated(auth, now());
     if (!auth.totpConfirmed) throw new ApiException(409, 'auth.2fa_not_enabled');
-    await db.delete(totpCredentials).where(eq(totpCredentials.userId, auth.user.id));
-    await db.delete(recoveryCodes).where(eq(recoveryCodes.userId, auth.user.id));
+    await db.transaction(async (tx) => {
+      await lockUser(tx, auth.user.id);
+      await tx.delete(totpCredentials).where(eq(totpCredentials.userId, auth.user.id));
+      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, auth.user.id));
+    });
     await log(c, auth.user.id, 'auth.2fa_disabled');
     return c.body(null, 204);
   });
@@ -416,9 +471,9 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     assertElevated(auth, now());
     if (!auth.totpConfirmed) throw new ApiException(409, 'auth.2fa_not_enabled');
     await db.transaction(async (tx) => {
+      await tx.update(users).set({ mustSetup2fa: true }).where(eq(users.id, auth.user.id));
       await tx.delete(totpCredentials).where(eq(totpCredentials.userId, auth.user.id));
       await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, auth.user.id));
-      await tx.update(users).set({ mustSetup2fa: true }).where(eq(users.id, auth.user.id));
       await deleteOtherSessions(tx, auth.user.id, auth.sessionId);
       // The setup step also reaches the email routes: it starts without the elevation used here.
       await tx.update(sessions).set({ elevatedUntil: null }).where(eq(sessions.id, auth.sessionId));
@@ -431,7 +486,11 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     const auth = need(c.get('auth'));
     assertElevated(auth, now());
     if (!auth.totpConfirmed) throw new ApiException(409, 'auth.2fa_not_enabled');
-    const codes = await replaceRecoveryCodes(db, auth.user.id);
+    const { codes, hashes } = await newRecoveryCodes();
+    await db.transaction(async (tx) => {
+      await lockUser(tx, auth.user.id);
+      await saveRecoveryCodes(tx, auth.user.id, hashes);
+    });
     await log(c, auth.user.id, 'auth.recovery_codes_regenerated');
     return c.json<RecoveryCodesResponse>({ recoveryCodes: codes });
   });

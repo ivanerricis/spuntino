@@ -236,13 +236,14 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     const target = await oneUser(id, me(c).user.id);
     notSelf(c, id);
     await db.transaction(async (tx) => {
-      await tx.delete(totpCredentials).where(eq(totpCredentials.userId, id));
-      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, id));
+      // The account first, like the other 2FA writes: two at once wait for each other instead of deadlocking.
       // Admins must configure it again at their next login; users may (reminder).
       await tx
         .update(users)
         .set({ mustSetup2fa: target.role === 'admin' })
         .where(eq(users.id, id));
+      await tx.delete(totpCredentials).where(eq(totpCredentials.userId, id));
+      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, id));
       await deleteAllSessions(tx, id);
     });
     await log(c, 'user.2fa_reset', id, { reason: body.reason });

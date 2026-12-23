@@ -22,6 +22,7 @@ import {
 } from '@shared/categories';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
+import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { CategoriesArt } from '@/components/illustrations';
 import { PageHeader } from '@/components/page-header';
@@ -86,7 +87,7 @@ function BackToSettings() {
 export function MyCategoriesPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { tree, nameOf, isPending } = useCategoryTree();
+  const { tree, nameOf, isPending, isLoadingError, error, refetch } = useCategoryTree();
   const [editing, setEditing] = useState<CategoryDto | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CategoryDto | null>(null);
 
@@ -126,6 +127,8 @@ export function MyCategoriesPage() {
 
       {isPending ? (
         <RowsSkeleton rows={3} />
+      ) : isLoadingError ? (
+        <LoadError onRetry={() => void refetch()}>{errorText(t, error)}</LoadError>
       ) : personal.length === 0 ? (
         <EmptyState
           art={CategoriesArt}
@@ -253,10 +256,7 @@ function DeleteDialog({
         <AlertDialogFooter>
           <AlertDialogCancel className="h-11">{inUse ? t('common.close') : t('common.cancel')}</AlertDialogCancel>
           {inUse ? null : (
-            <AlertDialogAction
-              className="h-11 bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => category && onConfirm(category)}
-            >
+            <AlertDialogAction variant="destructive" className="h-11" onClick={() => category && onConfirm(category)}>
               {t('categories.delete')}
             </AlertDialogAction>
           )}
@@ -408,6 +408,8 @@ export function CommonCategoriesPage() {
           <Skeleton className="h-6 w-40" />
           <RowsSkeleton rows={4} />
         </div>
+      ) : list.isLoadingError ? (
+        <LoadError onRetry={() => void list.refetch()}>{errorText(t, list.error)}</LoadError>
       ) : (
         <div className="space-y-4">
           {tree.macros.map((macro, mi) => {
@@ -461,7 +463,8 @@ export function CommonCategoriesPage() {
           <AlertDialogFooter>
             <AlertDialogCancel className="h-11">{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              className="h-11 bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive"
+              className="h-11"
               onClick={() => deleting && mutate.mutate({ kind: 'delete', c: deleting })}
             >
               {t('categories.delete')}
@@ -513,21 +516,29 @@ function CommonCategoryDialog({
   onClose: () => void;
   onSaved: () => Promise<unknown>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const uid = useId();
   const nameOf = useCategoryName();
-  const [name, setName] = useState(category ? (category.name ?? nameOf(category)) : '');
-  const [nameEn, setNameEn] = useState(category?.nameEn ?? '');
+  // Built-in names come from the translations: each field takes its own language, whatever the UI one.
+  const [initial] = useState(() => ({
+    name: category?.nameKey ? i18n.getFixedT('it')(category.nameKey) : (category?.name ?? ''),
+    nameEn: category?.nameKey ? i18n.getFixedT('en')(category.nameKey) : (category?.nameEn ?? ''),
+  }));
+  const [name, setName] = useState(initial.name);
+  const [nameEn, setNameEn] = useState(initial.nameEn);
   const [icon, setIcon] = useState<CategoryIconName>((category?.icon as CategoryIconName) ?? 'ForkKnife');
   const [fields, setFields] = useState<Record<string, string>>({});
+  // Sending a name drops a built-in translation, so names go only when changed, and then both
+  // (the English one alone would stay hidden behind the translation).
+  const renamed = name.trim() !== initial.name.trim() || nameEn.trim() !== initial.nameEn.trim();
   const mutation = useMutation({
     mutationFn: () =>
       category
-        ? categoriesApi.adminUpdate(category.id, { name, nameEn, icon })
+        ? categoriesApi.adminUpdate(category.id, renamed ? { name, nameEn, icon } : { icon })
         : categoriesApi.adminCreate({ parentId, name, nameEn, icon }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await onSaved();
-      toast.success(t('categories.saved', { name }));
+      toast.success(t('categories.saved', { name: nameOf(saved) }));
       onClose();
     },
     onError: (err) => {

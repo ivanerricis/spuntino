@@ -189,6 +189,8 @@
       "none": "No email.",
       "change": "Change email",
       "banner": "Confirm your email: we sent a link to {{email}}.",
+      "bannerUnconfirmed": "{{email}} is not confirmed: until it is, you cannot reset your password by email.",
+      "bannerConfirm": "Confirm it from your profile",
       "dismiss": "Close the email notice",
       "state": {
         "pending": "To be confirmed",

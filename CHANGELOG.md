@@ -6,12 +6,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ### Aggiunto
 - **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
+- **Email non confermata:** se il tuo indirizzo non è ancora confermato, un avviso in alto lo ricorda e porta al profilo. Senza conferma, il link per reimpostare la password non viene mandato.
+- **Disegni nelle schermate di accesso:** password dimenticata, nuova password, aggiungi e conferma email.
 
 ### Corretto
 - **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
 - **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
 - **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.
 - **Eliminazione annullata all'ultimo momento:** se l'annullamento arriva mentre parte la pulizia, l'account e i suoi luoghi restano.
+- **Niente più testo perso se la connessione va e viene:** se l'aggiornamento dei dati in sottofondo non riesce (per esempio tornando sull'app dopo un po'), la pagina e il modulo che stai compilando restano aperti. L'errore a tutto schermo compare solo quando non c'è ancora niente da mostrare. Se intanto un luogo è stato eliminato altrove, la sua pagina lo dice.
+- **Elenco e registro attività:** se il caricamento delle righe successive non riesce, quelle già caricate restano e compare il motivo.
+- **Aggiungi un luogo:** se le impostazioni della mappa non si caricano, il modulo non torna più di continuo alla schermata di caricamento.
+- **Categorie comuni:** cambiando solo l'icona di una categoria predefinita il nome resta tradotto. Nella finestra di modifica, il campo italiano e quello inglese mostrano ciascuno la propria lingua.
+- **Ricerca nell'elenco:** toccando "Luoghi" o il logo dopo una ricerca, il campo si svuota e torna l'elenco completo; il tasto Indietro riporta la ricerca di prima.
+- **Cestino e categorie:** se il caricamento non riesce compare l'errore con il pulsante "Riprova", invece di un elenco che sembra vuoto.
+- **Pulsanti rossi:** le conferme di eliminazione e lo scorrimento rosso hanno la scritta bianca leggibile anche nel tema scuro.
+- **Mappa nell'app installata:** dopo che l'amministratore cambia il server delle mappe, riaprendo l'app la mappa si vede. Prima restava vuota fino a un aggiornamento di Spuntino.
+- **Configurazione sbagliata:** se `app.env` non è valido (anche un `DATABASE_URL` scritto male), il servizio si ferma con un errore e resta fermo, invece di riavviarsi all'infinito. Un database solo non ancora raggiungibile continua a far riprovare. Dopo aver corretto `app.env` serve `sudo systemctl restart spuntino`.
+- **Un aggiornamento alla volta:** aggiornamento dal pannello, `update.sh` e `rollback.sh` non possono più sovrapporsi. Il secondo si ferma subito con un messaggio.
+- **Rollback ripetuto:** un secondo `rollback.sh` non torna più alla versione appena lasciata.
+- **Versioni più vecchie:** `update.sh` rifiuta una versione precedente a quella installata, a meno di usare `--allow-downgrade`. Come le due correzioni qui sopra, vale dall'aggiornamento successivo a quello che la installa, perché lavorano sempre gli script della versione attiva: dopo un rollback a una versione più vecchia queste protezioni non ci sono.
+- **Guide nei messaggi:** l'installazione, il tunnel Cloudflare e le unità di systemd rimandano alla documentazione online, non a un file che sul server non c'è.
+- **Errori di backup e ripristino da riga di comando:** `spuntino backup` scrive il motivo in italiano ed esce con un errore, anche per un backup pianificato non riuscito. Non vengono mai stampati query, dati o password.
+- **Verifica in due passaggi:** attivazione, disattivazione e nuovi codici di recupero avvengono per intero o per niente, senza stati a metà se qualcosa si interrompe.
+- **Menu a tendina:** si aprono sotto il campo invece di coprirlo, con voci più grandi e facili da toccare.
+- **Pagina ferma:** sul computer, cambiando un filtro o aprendo una finestra la pagina non si sposta più di lato quando la barra di scorrimento compare o sparisce.
 - **Copia locale danneggiata:** se il file di un backup è danneggiato, ripristino e download usano la copia sul NAS o sul cloud. L'errore compare solo se nessuna copia è integra; il file danneggiato non viene toccato.
 - **Aggiornamento mai partito:** se il server non prende in carico la richiesta entro 5 minuti, la pagina Aggiornamenti lo dice e permette di riprovare, invece di restare in attesa per sempre.
 - **Errori del server con dati insoliti:** identificativi o date non validi, caratteri non ammessi e nomi molto lunghi non finiscono più in un errore interno.
@@ -24,6 +43,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Ultimo amministratore:** due richieste inviate nello stesso momento non possono più lasciare il server senza amministratori.
 - **Azioni sul proprio account:** il blocco delle azioni di amministrazione su se stessi vale comunque venga scritto l'identificativo dell'account.
 - **Password SMTP:** cambiando il server di posta va scritta di nuovo, così quella salvata non viene mai mandata a un altro server.
+- **Email non ancora confermata:** dopo il primo accesso, aggiungere o correggere l'indirizzo chiede di nuovo la password (e il codice, se hai la 2FA). Vale anche per correggerlo dalla schermata di benvenuto.
+- **Attivazione della 2FA:** fuori dal passaggio obbligatorio chiede di nuovo la password, e alla conferma gli altri dispositivi vengono scollegati.
+- **Caricamenti senza accesso:** foto e scontrini vengono rifiutati prima di leggere il file, se la sessione non è valida o l'accesso non è completo.
+- **Registro attività:** un blocco per troppi tentativi compare una volta sola, quando scatta, e non a ogni richiesta rifiutata. Gli accessi falliti con nomi che non esistono hanno un limite comune di 50 ogni 10 minuti.
 - **Ripristino e registro attività:** le voci scritte dopo il backup ripristinato restano nel registro, invece di sparire.
 - **Ripristino e link via email:** dopo un ripristino i link per reimpostare la password o confermare l'indirizzo non valgono più, anche se al momento del backup erano ancora validi.
 
