@@ -136,7 +136,9 @@ if ! id "$SERVICE_USER" >/dev/null 2>&1; then
   useradd --system --home-dir /var/lib/spuntino --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
 fi
 install -d -m 0755 "$APP_ROOT" "$RELEASES"
-install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_USER" /var/lib/spuntino /var/lib/spuntino/uploads /var/backups/spuntino
+# Both parents are root's. Inside /var/lib/spuntino the service user decides what each name is (see make_user_dir).
+install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_USER" /var/lib/spuntino /var/backups/spuntino
+make_user_dir /var/lib/spuntino/uploads
 install -d -m 0750 -o root -g "$SERVICE_USER" /etc/spuntino
 
 # --- Database (local socket, peer authentication: no password anywhere) ------------------------------

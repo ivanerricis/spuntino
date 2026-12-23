@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Sicurezza
+- **Cartelle del servizio:** durante installazione e aggiornamento le cartelle delle richieste di aggiornamento e delle foto sono create dall'utente `spuntino` e non più da root: un'app compromessa non può più farsi consegnare un'altra cartella del server mettendo un collegamento al loro posto.
+
+### Corretto
+- **Aggiornamento interrotto:** se qualcosa va storto dopo l'arresto del servizio (disco pieno, connessione SSH caduta, Ctrl+C, nuova versione che non si avvia), `update.sh` e `rollback.sh` rimettono in servizio la versione di prima invece di lasciare Spuntino spento. Resta fermo, con un messaggio, solo se il database non si può ripristinare in sicurezza. Durante un aggiornamento lavorano gli script della versione già presente: per `update.sh` e per le cartelle del servizio queste correzioni valgono dall'aggiornamento successivo a quello che le installa.
+
 ## [1.4.0] - 2026-12-23
 Documentazione online, due temi nuovi e il controllo immediato degli aggiornamenti. Nessuna migrazione del database e nessuna modifica alla configurazione.
 
