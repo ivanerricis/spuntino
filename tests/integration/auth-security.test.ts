@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { purgeAuditOlderThan } from '../../src/server/audit/audit';
 import { hashToken, purgeExpiredSessions } from '../../src/server/auth/sessions';
-import { keys, purgeThrottle, recordFailure } from '../../src/server/auth/throttle';
+import { keys, purgeThrottle, reserveAttempt } from '../../src/server/auth/throttle';
 import { auditLog, authThrottle, sessions } from '../../src/server/db/schema';
 import { DAY, HOUR, STRONG_PASSWORD, codeFor, createUser, enableTotp, makeTestApp, type TestApp } from './helpers/auth';
 import { setupAuthDatabase, testDatabaseUrl } from './helpers/db';
@@ -216,8 +216,8 @@ describe.skipIf(!testDatabaseUrl)('auth: HTTP hardening, cookies, logs, cleanup'
 
       const stale = keys.loginUser(`stale${Date.now()}`);
       const fresh = keys.loginUser(`fresh${Date.now()}`);
-      await recordFailure(t.db, stale, past(25 * HOUR));
-      await recordFailure(t.db, fresh, past(23 * HOUR));
+      await reserveAttempt(t.db, stale, past(25 * HOUR));
+      await reserveAttempt(t.db, fresh, past(23 * HOUR));
       await purgeThrottle(t.db, now);
       expect(await t.db.select().from(authThrottle).where(eq(authThrottle.key, stale))).toHaveLength(0);
       expect(await t.db.select().from(authThrottle).where(eq(authThrottle.key, fresh))).toHaveLength(1);

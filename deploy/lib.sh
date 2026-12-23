@@ -17,6 +17,7 @@ UPDATE_REQUEST="$UPDATE_REQUEST_DIR/request"
 UPDATE_STATE=/var/lib/spuntino-update
 # Its presence keeps the update from the admin panel off across updates.
 NO_PANEL_UPDATE=/etc/spuntino/no-panel-update
+ROLLBACK_DOCS=https://ivanerricis.github.io/spuntino/install/update#rollback
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mAttenzione:\033[0m %s\n' "$*" >&2; }
@@ -26,6 +27,16 @@ die() {
 }
 
 require_root() { [ "$(id -u)" -eq 0 ] || die "esegui con sudo"; }
+
+# Signals end the script through its EXIT trap, which puts the service back. After a dropped SSH session (or a
+# closed pipe) there is nowhere left to write: the output goes to a file.
+catch_signals() {
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exec >>"$APP_ROOT/update-recovery.log" 2>&1; exit 129' HUP PIPE
+}
+# For the steps that must not be cut halfway (the recovery itself, a database restore).
+ignore_signals() { trap '' INT TERM HUP PIPE; }
 
 # Value of a variable in app.env (no shell evaluation of the file).
 env_value() {
@@ -83,7 +94,11 @@ verify_archive() {
 extract_release() {
   local archive="$1" tmp version
   tmp="$(mktemp -d "$APP_ROOT/.extract.XXXXXX")"
-  tar -xzf "$archive" -C "$tmp" --no-same-owner
+  # Every step checks itself: errexit does not apply inside $(extract_release ...).
+  tar -xzf "$archive" -C "$tmp" --no-same-owner || {
+    rm -rf "$tmp"
+    die "estrazione non riuscita: spazio su disco o archivio rovinato"
+  }
   local top
   top="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
   [ -f "$top/VERSION" ] && [ -x "$top/node/bin/node" ] && [ -f "$top/dist/server/main.js" ] ||
@@ -93,17 +108,16 @@ extract_release() {
   if [ -d "$RELEASES/$version" ]; then
     rm -rf "$tmp"
   else
-    chown -R root:root "$top"
-    chmod -R go-w "$top"
-    mv "$top" "$RELEASES/$version"
+    { chown -R root:root "$top" && chmod -R go-w "$top" && mv "$top" "$RELEASES/$version"; } ||
+      die "installazione della release $version non riuscita"
     rmdir "$tmp"
   fi
   printf '%s' "$version"
 }
 
 switch_to() {
-  ln -sfn "releases/$1" "$CURRENT.new"
-  mv -T "$CURRENT.new" "$CURRENT"
+  ln -sfn "releases/$1" "$CURRENT.new" &&
+    mv -T "$CURRENT.new" "$CURRENT"
 }
 
 # Waits for /readyz (database reachable, migrations applied). Migrations can take a while on big databases.
@@ -126,6 +140,25 @@ cli_of() {
     "$RELEASES/$version/dist/server/cli.js" "$@"
 }
 
+# restore_backup <version> <file>: a restore must not be cut halfway. It runs in its own session, out of reach of
+# Ctrl+C and of a closing terminal (Node does not keep the signals the script ignores), and its output is captured
+# so that a dead terminal cannot break it either.
+restore_backup() {
+  local out code=0
+  out="$(setsid -w runuser -u "$SERVICE_USER" -- "$RELEASES/$1/node/bin/node" --env-file="$ENV_FILE" \
+    "$RELEASES/$1/dist/server/cli.js" backup restore "$2" 2>&1)" || code=$?
+  printf '%s\n' "$out" || true
+  return "$code"
+}
+
+# make_user_dir <folder>: a folder inside one the service user owns, made as that user. Done by root, a link put
+# there in the meantime would hand over any folder of the system. Never fatal.
+make_user_dir() {
+  # shellcheck disable=SC2016 # expanded by the inner shell
+  runuser -u "$SERVICE_USER" -- sh -c 'mkdir -p -- "$1" && chmod 0750 -- "$1" && [ -w "$1" ]' sh "$1" ||
+    warn "$1 non è una cartella utilizzabile da $SERVICE_USER: controllala con sudo ls -ld $1"
+}
+
 # install_system_files <version>: the systemd units and the CLI wrapper of that release, the packages it needs,
 # plus the folders of the update from the admin panel. Releases older than 1.2 have no updater: it is switched off with them, as it is when the
 # admin created $NO_PANEL_UPDATE.
@@ -137,9 +170,12 @@ install_system_files() {
     bash "$dir/ensure-packages.sh" || warn "pacchetti di sistema non installati: l'aggiornamento prosegue"
   fi
   if [ ! -e "$NO_PANEL_UPDATE" ] && [ -f "$dir/spuntino-update.path" ] && [ -f "$dir/update-runner.sh" ]; then
-    # The request folder is the service user's: never follow a link it may have put in its place.
-    [ -L "$UPDATE_REQUEST_DIR" ] && rm -f -- "$UPDATE_REQUEST_DIR"
-    install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_USER" "$UPDATE_REQUEST_DIR"
+    # Never keep a link (or a file) in place of the request folder; an empty one left by root is made again.
+    # shellcheck disable=SC2016 # expanded by the inner shell
+    runuser -u "$SERVICE_USER" -- sh -c \
+      'if [ -L "$1" ] || [ ! -d "$1" ]; then rm -f -- "$1"; elif [ ! -O "$1" ]; then rmdir -- "$1"; fi' \
+      sh "$UPDATE_REQUEST_DIR" || true
+    make_user_dir "$UPDATE_REQUEST_DIR"
     install -d -m 0750 -o root -g "$SERVICE_USER" "$UPDATE_STATE"
     install -m 0644 "$dir/spuntino-update.service" "$dir/spuntino-update.path" /etc/systemd/system/
     systemctl daemon-reload

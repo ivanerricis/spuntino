@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
-import { eq, like, lt, sql } from 'drizzle-orm';
+import { and, eq, isNull, like, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { authThrottle } from '../db/schema';
 import { THROTTLE_MAX_FAILURES, THROTTLE_RETENTION_MS, THROTTLE_WINDOW_MS } from './constants';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
-/** Seconds to wait when the key is locked, else null. Does not modify anything. */
-export async function lockedFor(db: Database, key: string, now: Date): Promise<number | null> {
+/** Seconds to wait when the key is locked, else null. */
+async function lockedFor(db: Database, key: string, now: Date): Promise<number | null> {
   const [row] = await db
     .select({ lockedUntil: authThrottle.lockedUntil })
     .from(authThrottle)
@@ -16,21 +16,13 @@ export async function lockedFor(db: Database, key: string, now: Date): Promise<n
   return Math.max(1, Math.ceil((row.lockedUntil.getTime() - now.getTime()) / 1000));
 }
 
-/** First locked key among the given ones (the longest wait wins), or null. */
-export async function firstLock(db: Database, keys: string[], now: Date): Promise<number | null> {
-  let wait: number | null = null;
-  for (const key of keys) {
-    const s = await lockedFor(db, key, now);
-    if (s !== null && (wait === null || s > wait)) wait = s;
-  }
-  return wait;
-}
-
 /**
- * Counts a failure in one atomic upsert: a fresh window starts after 10 minutes, the 5th failure
- * in a window locks the key for 10 minutes. Times come from the injected clock, never from the DB.
+ * Counts an attempt BEFORE it is verified, in one atomic upsert, so that simultaneous requests cannot
+ * all pass the check: a fresh window starts after 10 minutes, the 5th attempt in a window locks the key
+ * for 10 minutes. A locked key is left untouched (null: refused). Returns the attempts of the window.
+ * Times come from the injected clock, never from the DB.
  */
-export async function recordFailure(db: Database, key: string, now: Date): Promise<number> {
+export async function reserveAttempt(db: Database, key: string, now: Date): Promise<number | null> {
   const nowIso = now.toISOString();
   const windowMs = THROTTLE_WINDOW_MS;
   const expired = sql`${authThrottle.windowStart} + (${windowMs}::double precision * interval '1 millisecond') <= ${nowIso}::timestamptz`;
@@ -45,9 +37,46 @@ export async function recordFailure(db: Database, key: string, now: Date): Promi
         windowStart: sql`(case when ${expired} then ${nowIso}::timestamptz else ${authThrottle.windowStart} end)`,
         lockedUntil: sql`(case when ${failures} >= ${THROTTLE_MAX_FAILURES} then ${nowIso}::timestamptz + (${windowMs}::double precision * interval '1 millisecond') else null end)`,
       },
+      setWhere: or(isNull(authThrottle.lockedUntil), lte(authThrottle.lockedUntil, now))!,
     })
     .returning({ failures: authThrottle.failures });
-  return row?.failures ?? 1;
+  return row?.failures ?? null;
+}
+
+/** Gives back one reserved attempt that turned out not to be a failure; the lock goes if it falls under the limit. */
+export async function refundAttempt(db: Database, key: string): Promise<void> {
+  await db
+    .update(authThrottle)
+    .set({
+      failures: sql`${authThrottle.failures} - 1`,
+      lockedUntil: sql`(case when ${authThrottle.failures} - 1 < ${THROTTLE_MAX_FAILURES} then null else ${authThrottle.lockedUntil} end)`,
+    })
+    .where(eq(authThrottle.key, key));
+  await db.delete(authThrottle).where(and(eq(authThrottle.key, key), lte(authThrottle.failures, 0)));
+}
+
+export type Reservation =
+  /** `attempts`: by key, including this one. */
+  { ok: true; attempts: Map<string, number> } | { ok: false; retryAfter: number };
+
+/**
+ * Reserves an attempt on every key, in the given order (callers keep it stable). When one is locked the
+ * others are given back and the answer carries the longest wait.
+ */
+export async function reserveAttempts(db: Database, list: string[], now: Date): Promise<Reservation> {
+  const attempts = new Map<string, number>();
+  for (const key of list) {
+    const n = await reserveAttempt(db, key, now);
+    if (n !== null) {
+      attempts.set(key, n);
+      continue;
+    }
+    for (const reserved of attempts.keys()) await refundAttempt(db, reserved);
+    let retryAfter = 1;
+    for (const k of list) retryAfter = Math.max(retryAfter, (await lockedFor(db, k, now)) ?? 0);
+    return { ok: false, retryAfter };
+  }
+  return { ok: true, attempts };
 }
 
 export async function resetKey(db: Database, key: string): Promise<void> {

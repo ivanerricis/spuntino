@@ -21,6 +21,7 @@ import {
 import type { Database } from '../db/client';
 import { appSettings, overturePlaces, overtureRegions } from '../db/schema';
 import { normalizeForSearch } from '../text';
+import { databaseErrorSummary } from '../logger';
 
 const gunzipAsync = promisify(gunzip);
 
@@ -169,6 +170,13 @@ export interface OvertureServiceDeps {
   now?: () => Date;
 }
 
+/** Every picked region is imported again at the next check (a backup holds the regions, not their venues). */
+export async function resetRegions(db: Database): Promise<void> {
+  await db
+    .update(overtureRegions)
+    .set({ release: null, status: 'pending', count: 0, importedAt: null, errorCode: null });
+}
+
 /**
  * Extra venues from Overture Maps, imported region by region from the releases the repository publishes
  * (src/shared/overture.ts). One import at a time; an import is all or nothing, so a failure keeps the old data.
@@ -262,7 +270,7 @@ export class OvertureService {
       return latest;
     } catch (err) {
       logger.warn(
-        { reason: err instanceof Error ? err.message : 'errore' },
+        { reason: databaseErrorSummary(err) ?? (err instanceof Error ? err.message : 'errore') },
         'controllo dei dati Overture non riuscito',
       );
       const [s] = await db
@@ -350,7 +358,12 @@ export class OvertureService {
     } catch (err) {
       const errorCode: OvertureErrorCode = err instanceof OvertureImportError ? err.code : 'unknown';
       logger.warn(
-        { region: code, release, code: errorCode, reason: err instanceof Error ? err.message : 'errore' },
+        {
+          region: code,
+          release,
+          code: errorCode,
+          reason: databaseErrorSummary(err) ?? (err instanceof Error ? err.message : 'errore'),
+        },
         'import dei dati Overture non riuscito',
       );
       // The old data (release, count, venues) stays as it was.
@@ -425,9 +438,7 @@ export class OvertureService {
 
   /** After a restore the venues are gone (they are not in backups): mark every region to import again. */
   async resetAfterRestore(): Promise<void> {
-    await this.deps.db
-      .update(overtureRegions)
-      .set({ release: null, status: 'pending', count: 0, importedAt: null, errorCode: null });
+    await resetRegions(this.deps.db);
     this.syncInBackground();
   }
 }

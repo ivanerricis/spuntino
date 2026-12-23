@@ -50,21 +50,31 @@ export async function purgeDeletedUsers(db: Database, uploadsDir: string, now: D
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.status, 'pending_deletion'), lt(users.purgeAfter, now)));
+  let purged = 0;
   for (const { id } of due) {
     const placeIds = await db.transaction(async (tx) => {
+      // Checked again under a lock: an admin may have cancelled the deletion since the list above.
+      const [still] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, id), eq(users.status, 'pending_deletion'), lt(users.purgeAfter, now)))
+        .for('update');
+      if (!still) return null;
       // places → categories (RESTRICT) and child → parent categories are removed explicitly, in order.
       const removed = await tx.delete(places).where(eq(places.userId, id)).returning({ id: places.id });
       await tx.delete(categories).where(and(eq(categories.ownerId, id), isNotNull(categories.parentId)));
       await tx.delete(categories).where(eq(categories.ownerId, id));
       // Sessions, 2FA, preferences, achievements cascade with the user row.
-      await tx.delete(users).where(and(eq(users.id, id), eq(users.status, 'pending_deletion')));
+      await tx.delete(users).where(eq(users.id, id));
       return removed.map((p) => p.id);
     });
+    if (!placeIds) continue;
+    purged++;
     await Promise.all(placeIds.map((p) => removePlaceFiles(uploadsDir, p)));
     await removeUserFiles(uploadsDir, id);
     await audit(db, { actorId: null, action: 'user.purged', targetType: 'user', targetId: id, at: now });
   }
-  return due.length;
+  return purged;
 }
 
 /** Removes expired sessions, stale throttle rows, old audit entries and expired trash. Idempotent. */

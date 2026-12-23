@@ -3,7 +3,8 @@
 # Uses the artefact built by deploy/package-release.sh in release/ and checks, for real:
 #   install.sh (PostgreSQL, service, Caddy with HTTPS, clock, first admin), login through the proxy,
 #   backups inside the service's sandbox (pg_dump, age, tar, smbclient, rclone), update.sh with a new migration,
-#   rollback.sh with restore, the automatic rollback when the new release does not start, and the packages the
+#   rollback.sh with restore, the automatic rollback when the new release does not start, the previous release back
+#   in service after an error halfway, root never following a link of the service user, and the packages the
 #   service installs by itself (rclone on a server updated from an older release).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
@@ -122,9 +123,12 @@ sudo rm -f /etc/systemd/system/spuntino-sandbox-test.service /var/lib/spuntino/c
 sudo systemctl daemon-reload
 [ -z "$(sudo find /var/backups/spuntino /var/lib/spuntino -not -user spuntino)" ] || fail "file non dell'utente spuntino"
 
-# make_release <version> <migration sql> [broken]: a copy of the artefact with one more migration.
+# make_release <version> <migration sql> [variant]: a copy of the artefact with one more migration.
+#   broken       starts, applies the migrations, then dies
+#   no-start     "systemctl start" itself fails
+#   no-cli       installing its system files fails halfway, after its unit is already in place
 make_release() {
-  local v="$1" sql="$2" broken="${3:-}" dir name tag
+  local v="$1" sql="$2" variant="${3:-}" dir name tag
   name="spuntino-v$v-linux-x64"
   dir="$work/build-$v/$name"
   mkdir -p "$work/build-$v"
@@ -137,11 +141,18 @@ make_release() {
     const fs = require("fs"); const f = process.argv[1]; const j = JSON.parse(fs.readFileSync(f, "utf8"));
     j.entries.push({ idx: j.entries.length, version: "7", when: Date.now(), tag: process.argv[2], breakpoints: true });
     fs.writeFileSync(f, JSON.stringify(j, null, 2));' "$dir/drizzle/meta/_journal.json" "$tag"
-  if [ -n "$broken" ]; then
-    # Applies the migrations, then dies: /readyz never answers.
-    printf '%s\n' 'process.argv.splice(2, 0, "db", "migrate");' 'await import("./cli.js");' 'process.exit(1);' \
-      >"$dir/dist/server/main.js"
-  fi
+  case "$variant" in
+    broken)
+      # Applies the migrations, then dies: /readyz never answers.
+      printf '%s\n' 'process.argv.splice(2, 0, "db", "migrate");' 'await import("./cli.js");' 'process.exit(1);' \
+        >"$dir/dist/server/main.js"
+      ;;
+    no-start) sed -i '/^\[Service\]/a ExecStartPre=/bin/false' "$dir/deploy/spuntino.service" ;;
+    no-cli)
+      echo '# ci-marker' >>"$dir/deploy/spuntino.service"
+      rm "$dir/deploy/spuntino-cli"
+      ;;
+  esac
   tar --owner=0 --group=0 -C "$work/build-$v" -czf "$work/$name.tar.gz" "$name"
   (cd "$work" && sha256sum "$name.tar.gz" >"SHA256SUMS-$v")
 }
@@ -170,6 +181,25 @@ fi
 [ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "non è tornato alla release precedente"
 [ "$(psql_app "select to_regclass('public.ci_broken_probe') is null")" = t ] || fail "database non ripristinato"
 https "https://$DOMAIN/readyz" >/dev/null || fail "readyz dopo il rollback automatico"
+
+# expect_previous <version> <variant> <migration sql>: that update fails and leaves the previous release running.
+expect_previous() {
+  make_release "$1" "$3" "$2"
+  if sudo /opt/spuntino/current/deploy/update.sh --file "$work/spuntino-v$1-linux-x64.tar.gz" --sums "$work/SHA256SUMS-$1"; then
+    fail "update.sh doveva fallire ($2)"
+  fi
+  [ "$(readlink -f /opt/spuntino/current)" = "/opt/spuntino/releases/$version" ] || fail "release attiva ($2)"
+  [ "$(systemctl is-active spuntino)" = active ] || fail "servizio fermo ($2)"
+  https "https://$DOMAIN/readyz" >/dev/null || fail "readyz ($2)"
+}
+
+step "Errore dopo l'arresto e prima del cambio di release: il servizio riparte con la precedente"
+expect_previous 0.99.4 no-cli 'CREATE TABLE "ci_nocli_probe" ("id" integer);'
+! grep -q 'ci-marker' /etc/systemd/system/spuntino.service || fail "unit della nuova release rimasta"
+
+step "\"systemctl start\" della nuova release fallisce: ritorno automatico"
+expect_previous 0.99.5 no-start 'CREATE TABLE "ci_nostart_probe" ("id" integer);'
+! grep -q '^ExecStartPre=/bin/false' /etc/systemd/system/spuntino.service || fail "unit della nuova release rimasta"
 
 step "Checksum errato: rifiutato prima di toccare qualcosa"
 echo "0000000000000000000000000000000000000000000000000000000000000000  spuntino-v0.99.1-linux-x64.tar.gz" >"$work/bad-sums"
@@ -222,6 +252,16 @@ sudo rm /etc/spuntino/no-panel-update
 sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
 [ "$(systemctl is-enabled spuntino-update.path)" = enabled ] || fail "spuntino-update.path non riattivato"
 [ "$(sudo cat /var/lib/spuntino-update/runner)" = v0.99.3 ] || fail "marcatore non ripristinato"
+
+step "Un link al posto della cartella delle richieste: root non consegna cartelle al servizio"
+sudo install -d -o root -g root -m 0755 /var/lib/ci-victim
+sudo rm -rf /var/lib/spuntino/update
+sudo -u spuntino ln -s /var/lib/ci-victim /var/lib/spuntino/update
+sudo /opt/spuntino/current/deploy/update.sh "${same[@]}"
+[ "$(stat -c '%U:%G %a' /var/lib/ci-victim)" = "root:root 755" ] || fail "la cartella di root è passata al servizio"
+sudo test ! -L /var/lib/spuntino/update || fail "il link è rimasto"
+[ "$(sudo stat -c '%U:%G %a' /var/lib/spuntino/update)" = "spuntino:spuntino 750" ] || fail "cartella delle richieste"
+sudo rmdir /var/lib/ci-victim
 
 step "Server senza rclone (aggiornato da una release precedente): il servizio lo installa da sé"
 sudo apt-get remove -y -qq rclone >/dev/null

@@ -4,7 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
+
 ### Corretto
+- **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
+- **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
+- **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.
+- **Eliminazione annullata all'ultimo momento:** se l'annullamento arriva mentre parte la pulizia, l'account e i suoi luoghi restano.
 - **Niente più testo perso se la connessione va e viene:** se l'aggiornamento dei dati in sottofondo non riesce (per esempio tornando sull'app dopo un po'), la pagina e il modulo che stai compilando restano aperti. L'errore a tutto schermo compare solo quando non c'è ancora niente da mostrare. Se intanto un luogo è stato eliminato altrove, la sua pagina lo dice.
 - **Elenco e registro attività:** se il caricamento delle righe successive non riesce, quelle già caricate restano e compare il motivo.
 - **Aggiungi un luogo:** se le impostazioni della mappa non si caricano, il modulo non torna più di continuo alla schermata di caricamento.
@@ -13,6 +20,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Cestino e categorie:** se il caricamento non riesce compare l'errore con il pulsante "Riprova", invece di un elenco che sembra vuoto.
 - **Pulsanti rossi:** le conferme di eliminazione e lo scorrimento rosso hanno la scritta bianca leggibile anche nel tema scuro.
 - **Mappa nell'app installata:** dopo che l'amministratore cambia il server delle mappe, riaprendo l'app la mappa si vede. Prima restava vuota fino a un aggiornamento di Spuntino.
+
+### Sicurezza
+- **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.
+- **Sessioni:** una sessione già chiusa o già usata non può più essere rinnovata da una richiesta arrivata nello stesso momento.
+- **Link di conferma dell'email:** cambiando o reimpostando la password (dal profilo, via email, dall'amministrazione o da riga di comando) l'indirizzo in attesa di conferma viene scartato e il suo link non vale più.
+- **Log del server:** gli errori del database non riportano più la richiesta né i dati che conteneva.
+- **Ultimo amministratore:** due richieste inviate nello stesso momento non possono più lasciare il server senza amministratori.
+- **Azioni sul proprio account:** il blocco delle azioni di amministrazione su se stessi vale comunque venga scritto l'identificativo dell'account.
+- **Password SMTP:** cambiando il server di posta va scritta di nuovo, così quella salvata non viene mai mandata a un altro server.
+
+## [1.4.1] - 2026-12-23
+Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.
+
+### Corretto
+- **Firewall e SSH:** se durante l'installazione attivi il firewall, viene aperta la porta su cui SSH è davvero in ascolto, anche se non è la 22. Prima, con una porta diversa, si rischiava di restare chiusi fuori dal server.
+- **Aggiornamento interrotto:** se qualcosa va storto dopo l'arresto del servizio (disco pieno, connessione SSH caduta, Ctrl+C, nuova versione che non si avvia), `update.sh` e `rollback.sh` rimettono in servizio la versione di prima invece di lasciare Spuntino spento. Resta fermo, con un messaggio, solo se il database non si può ripristinare in sicurezza. Durante un aggiornamento lavorano gli script della versione già presente: per `update.sh` e per le cartelle del servizio queste correzioni valgono dall'aggiornamento successivo a quello che le installa.
+- **Backup riusciti sempre conservati:** se dopo la creazione non riesce la copia su un NAS o sul cloud, la pulizia dei backup vecchi o la scrittura nel registro, il backup appena fatto resta al suo posto. Prima veniva cancellato e segnato come non riuscito.
+- **Ripristini e backup da tenere:** i backup di sicurezza creati prima di un ripristino non contano più nel numero di **Backup da tenere**, quindi qualche ripristino non riuscito non elimina i backup veri. Restano gli ultimi 3, in più rispetto al limite.
+- **Ripristino interrotto o riuscito solo in parte:** se dopo il ripristino del database non riesce un passaggio, foto, cronologia dei backup e locali Overture vengono comunque allineati ai dati ripristinati. Se il server si spegne mentre cambia la cartella delle foto, al riavvio il cambio viene completato.
+- **Ripristino da riga di comando:** i locali di Overture vengono importati di nuovo, invece di restare vuoti fino ai dati del mese dopo.
+- **Email di prova:** se l'invio non riesce, con Cloudflare davanti ora si legge il motivo dato dal server di posta. Prima compariva un messaggio generico di Cloudflare.
+
+### Sicurezza
+- **Pubblicazione delle release:** la compilazione e la pubblicazione su GitHub sono separate, e solo la seconda ha il permesso di pubblicare. I componenti usati sono fissati a una versione precisa.
+- **Cartelle del servizio:** durante installazione e aggiornamento le cartelle delle richieste di aggiornamento e delle foto sono create dall'utente `spuntino` e non più da root: un'app compromessa non può più farsi consegnare un'altra cartella del server mettendo un collegamento al loro posto.
+- **File temporanei dei backup:** quelli lasciati da un backup o un ripristino interrotto, che possono contenere il database non cifrato, vengono eliminati al riavvio.
 
 ## [1.4.0] - 2026-12-23
 Documentazione online, due temi nuovi e il controllo immediato degli aggiornamenti. Nessuna migrazione del database e nessuna modifica alla configurazione.

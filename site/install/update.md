@@ -31,6 +31,8 @@ sudo /opt/spuntino/current/deploy/update.sh v1.2.0     # una versione precisa
 4. controlla che risponda su `/readyz`;
 5. **se la nuova versione non parte, torna da sola alla precedente**. Se nel frattempo aveva modificato il database, ripristina il backup del punto 2.
 
+Se qualcos'altro va storto dopo l'arresto (per esempio il disco è pieno o cade la connessione SSH), lo script rimette in servizio la versione di prima. Spuntino resta fermo, con un messaggio, solo se il database va ripristinato e il ripristino non riesce.
+
 Le note di ogni release dicono se le migrazioni sono compatibili con la versione precedente.
 
 ## Come funziona l'aggiornamento dal pannello {#panel}
