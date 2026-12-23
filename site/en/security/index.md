@@ -51,6 +51,7 @@ To report a vulnerability see [Reporting a vulnerability](/en/security/report). 
 | Session stolen before the reset | Once the new password is set, all sessions are closed |
 | Compromised mailbox | 2FA stays: the code is still needed to sign in |
 | Wrong address or someone else's | With SMTP on, a new address counts only after the confirmation link. Changing it requires password and code |
+| Address change requested by someone who knew the old password | Changing or resetting the password discards the address waiting for confirmation, and its link stops working |
 
 ::: warning Warning
 **Your mailbox matters.** For accounts with 2FA (mandatory for admins), email alone is not enough to get in. For accounts **without 2FA**, however, whoever controls the mailbox can reset the password and sign in. Turn on 2FA and protect your mailbox.
@@ -62,7 +63,7 @@ To report a vulnerability see [Reporting a vulnerability](/en/security/report). 
 |---|---|
 | Session theft | Random 256-bit token, stored on the server only as a hash. `__Host-` cookie with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. New token at every sign-in, after 2FA, after reconfirmation and after a password change |
 | Forgotten sessions | Expiry after 14 days of inactivity and after 30 days at most. List of devices, which you can sign out one by one or all the others at once. Password change, reset, deactivation and role change sign out everything |
-| Sensitive actions with a stolen session | Reconfirmation with password and code, valid for 10 minutes, for sensitive actions and for all changes made by admins |
+| Sensitive actions with a stolen session | Reconfirmation with password and code (or a single-use recovery code), valid for 10 minutes, for sensitive actions and for all changes made by admins |
 | CSRF | Every request that changes data must arrive with an `Origin` equal to `APP_BASE_URL`; JSON-only API |
 | XSS | React does the escaping; no HTML inserted by hand; plain text only. CSP `default-src 'self'` with no inline scripts, `frame-ancestors 'none'` |
 | Security headers | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; API responses are not cached |

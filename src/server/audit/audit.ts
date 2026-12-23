@@ -7,6 +7,7 @@ export type AuditAction =
   | 'auth.login_locked'
   | 'auth.2fa_enabled'
   | 'auth.2fa_disabled'
+  | 'auth.2fa_replaced'
   | 'auth.2fa_failed'
   | 'auth.recovery_code_used'
   | 'auth.recovery_codes_regenerated'

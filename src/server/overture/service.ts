@@ -21,6 +21,7 @@ import {
 import type { Database } from '../db/client';
 import { appSettings, overturePlaces, overtureRegions } from '../db/schema';
 import { normalizeForSearch } from '../text';
+import { databaseErrorSummary } from '../logger';
 
 const gunzipAsync = promisify(gunzip);
 
@@ -262,7 +263,7 @@ export class OvertureService {
       return latest;
     } catch (err) {
       logger.warn(
-        { reason: err instanceof Error ? err.message : 'errore' },
+        { reason: databaseErrorSummary(err) ?? (err instanceof Error ? err.message : 'errore') },
         'controllo dei dati Overture non riuscito',
       );
       const [s] = await db
@@ -350,7 +351,12 @@ export class OvertureService {
     } catch (err) {
       const errorCode: OvertureErrorCode = err instanceof OvertureImportError ? err.code : 'unknown';
       logger.warn(
-        { region: code, release, code: errorCode, reason: err instanceof Error ? err.message : 'errore' },
+        {
+          region: code,
+          release,
+          code: errorCode,
+          reason: databaseErrorSummary(err) ?? (err instanceof Error ? err.message : 'errore'),
+        },
         'import dei dati Overture non riuscito',
       );
       // The old data (release, count, venues) stays as it was.

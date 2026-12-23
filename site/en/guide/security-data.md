@@ -11,7 +11,7 @@ This page shows how to keep your account safe and how to download or delete your
 
 In **Settings → Security** you find:
 
-- **2FA:** turn it on, turn it off (administrators cannot) and create new recovery codes;
+- **2FA:** turn it on, turn it off (administrators cannot), change phone and create new recovery codes;
 - **Password:** change it. Your other devices are signed out;
 - **Signed-in devices:** where you have signed in and when you last used Spuntino. You can close one session or **Sign out of all other devices**.
 
@@ -21,7 +21,7 @@ If you see a device you do not recognise, close its session and change your pass
 
 ## Email
 
-You change your email from your profile: we ask you to confirm your password and code again. With email turned on, the new address only counts once you have opened the confirmation link; until then the old one keeps working.
+You change your email from your profile: we ask you to confirm your password and code again. With email turned on, the new address only counts once you have opened the confirmation link; until then the old one keeps working. If you change or reset your password before opening the link, the request is cancelled: change the email again.
 
 ## Your data
 

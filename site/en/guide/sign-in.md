@@ -29,4 +29,4 @@ If email is not turned on (or you have no confirmed address), ask the administra
 
 ## Confirming sensitive actions
 
-Some sensitive actions (for example turning off 2FA or deleting your account) ask you to confirm your password and code again. The confirmation is valid for 10 minutes.
+Some sensitive actions (for example turning off 2FA or deleting your account) ask you to confirm your password and code again. Without your phone, you can use a recovery code instead of the app code. The confirmation is valid for 10 minutes.

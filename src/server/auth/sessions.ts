@@ -3,6 +3,7 @@ import { and, eq, lte, ne, or } from 'drizzle-orm';
 import type { AuthStep } from '@shared/auth';
 import type { Database } from '../db/client';
 import { sessions, totpCredentials, users } from '../db/schema';
+import { ApiException } from '../http/errors';
 import { PARTIAL_SESSION_MS, SESSION_LIMITS } from './constants';
 import type { AuthState, Role } from './types';
 
@@ -146,9 +147,12 @@ export const deleteOtherSessions = (db: Pick<Database, 'delete'>, userId: string
 export const deleteAllSessions = (db: Pick<Database, 'delete'>, userId: string) =>
   db.delete(sessions).where(eq(sessions.userId, userId)).returning({ id: sessions.id });
 
-/** Replaces the token: new row (same lifetime unless the caller says otherwise), old row deleted. */
+/**
+ * Replaces the token: old row deleted, new row (same lifetime unless the caller says otherwise).
+ * A session already consumed or revoked (by a simultaneous request) is never brought back.
+ */
 export async function rotateSession(
-  db: Database,
+  db: Pick<Database, 'transaction'>,
   state: AuthState,
   opts: {
     now: Date;
@@ -160,7 +164,9 @@ export async function rotateSession(
 ): Promise<IssuedSession> {
   const partial = state.session.mfaVerifiedAt === null && !opts.fresh;
   return db.transaction(async (tx) => {
-    const issued = await createSession(tx, {
+    const consumed = await deleteSession(tx, state.sessionId).returning({ id: sessions.id });
+    if (consumed.length === 0) throw new ApiException(401, 'auth.unauthenticated');
+    return createSession(tx, {
       userId: state.user.id,
       role: state.user.role,
       now: opts.now,
@@ -173,8 +179,6 @@ export async function rotateSession(
         : {}),
       elevatedUntil: opts.elevatedUntil !== undefined ? opts.elevatedUntil : state.session.elevatedUntil,
     });
-    await deleteSession(tx, state.sessionId);
-    return issued;
   });
 }
 
