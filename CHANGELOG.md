@@ -6,6 +6,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ### Aggiunto
 - **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
+- **Email non confermata:** se il tuo indirizzo non è ancora confermato, un avviso in alto lo ricorda e porta al profilo. Senza conferma, il link per reimpostare la password non viene mandato.
+- **Disegni nelle schermate di accesso:** password dimenticata, nuova password, aggiungi e conferma email.
 
 ### Corretto
 - **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
@@ -27,6 +29,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Guide nei messaggi:** l'installazione, il tunnel Cloudflare e le unità di systemd rimandano alla documentazione online, non a un file che sul server non c'è.
 - **Errori di backup e ripristino da riga di comando:** `spuntino backup` scrive il motivo in italiano ed esce con un errore, anche per un backup pianificato non riuscito. Non vengono mai stampati query, dati o password.
 - **Verifica in due passaggi:** attivazione, disattivazione e nuovi codici di recupero avvengono per intero o per niente, senza stati a metà se qualcosa si interrompe.
+- **Menu a tendina:** si aprono sotto il campo invece di coprirlo, con voci più grandi e facili da toccare.
+- **Pagina ferma:** sul computer, cambiando un filtro o aprendo una finestra la pagina non si sposta più di lato quando la barra di scorrimento compare o sparisce.
 
 ### Sicurezza
 - **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.
