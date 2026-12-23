@@ -63,7 +63,7 @@ Lo script chiede quello che manca (come si raggiunge l'app, dominio, firewall) e
 | `--release FILE\|vX.Y.Z` | Un altro archivio o un'altra versione (predefinito: la release in cui si trova lo script) |
 | `--yes` | Non chiede nulla: usa le opzioni date e i valori predefiniti |
 
-Il firewall consente sempre SSH dall'indirizzo da cui stai lanciando lo script, così non resti chiuso fuori.
+Il firewall apre la porta su cui SSH è in ascolto (anche se non è la 22) e la consente sempre dall'indirizzo da cui stai lanciando lo script, così non resti chiuso fuori.
 
 ## Subito dopo
 

@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- **Firewall e SSH:** se durante l'installazione attivi il firewall, viene aperta la porta su cui SSH è davvero in ascolto, anche se non è la 22. Prima, con una porta diversa, si rischiava di restare chiusi fuori dal server.
+
+### Sicurezza
+- **Pubblicazione delle release:** la compilazione e la pubblicazione su GitHub sono separate, e solo la seconda ha il permesso di pubblicare. I componenti usati sono fissati a una versione precisa.
+
 ## [1.4.0] - 2026-12-23
 Documentazione online, due temi nuovi e il controllo immediato degli aggiornamenti. Nessuna migrazione del database e nessuna modifica alla configurazione.
 
