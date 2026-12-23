@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GeocodeResult } from '@shared/profile';
-import { haversineMeters, mergeResults } from './routes';
+import { haversineMeters, listResults, mergeResults, rankResults } from './routes';
 
 const result = (name: string, lat: number, lng: number, over: Partial<GeocodeResult> = {}): GeocodeResult => ({
   label: `${name}, Italia`,
@@ -66,20 +66,50 @@ describe('mergeResults', () => {
     // 0.00136 degrees is about 151 m
     expect(mergeResults(osm, [ov('Bar Luna', 45.00136, 9)])).toHaveLength(2);
   });
+});
 
-  it('caps the list at 8, OpenStreetMap results first', () => {
-    const osm = Array.from({ length: 6 }, (_, i) => result(`Osm ${i}`, 40 + i, 9));
-    const extra = Array.from({ length: 6 }, (_, i) => ov(`Over ${i}`, 30 + i, 9));
-    const merged = mergeResults(osm, extra);
-    expect(merged).toHaveLength(8);
-    expect(merged.slice(0, 6)).toEqual(osm);
-    expect(merged.slice(6).map((r) => r.name)).toEqual(['Over 0', 'Over 1']);
+const at = (name: string, city: string, lat: number, lng: number, country = 'IT') =>
+  result(name, lat, lng, { label: `${name}, ${city}`, city, country });
+const MILAN = { lat: 45.46, lng: 9.19 };
+
+describe('rankResults', () => {
+  const miami = at('Sorbillo Pizzeria', 'Miami Beach', 25.8, -80.1, 'US');
+  const naples = at('Sorbillo', 'Napoli', 40.85, 14.26);
+  const genoa = at('Sorbillo', 'Genova', 44.4, 8.93);
+  const milan = at('Gino Sorbillo', 'Milano', 45.47, 9.2);
+
+  it('puts the Italian results first and otherwise keeps the order', () => {
+    expect(rankResults([miami, naples, genoa], 'sorbillo')).toEqual([naples, genoa, miami]);
+    const unknown = result('Sorbillo', 1, 1);
+    expect(rankResults([miami, unknown, naples], 'sorbillo')).toEqual([unknown, naples, miami]);
+  });
+
+  it('knowing where the user is, puts the closest Italian ones first', () => {
+    expect(rankResults([miami, naples, genoa, milan], 'sorbillo', MILAN)).toEqual([milan, genoa, naples, miami]);
+    // Even from abroad, Italy comes first.
+    expect(rankResults([miami, naples], 'sorbillo', { lat: 25.8, lng: -80.1 })).toEqual([naples, miami]);
+  });
+
+  it('a town in the query counts more than the distance', () => {
+    expect(rankResults([milan, genoa, naples], 'Sorbillo, Napoli', MILAN)).toEqual([naples, milan, genoa]);
+  });
+});
+
+describe('listResults', () => {
+  const osm = Array.from({ length: 12 }, (_, i) => result(`Osm ${i}`, 40 + i / 10, 9));
+  const extra = Array.from({ length: 6 }, (_, i) => ov(`Over ${i}`, 45.4 + i / 100, 9.1));
+
+  it('shows 8 at most: OpenStreetMap first, with room for two Overture venues', () => {
+    const names = listResults(osm, extra, 'x').map((r) => r.name);
+    expect(names).toEqual([...osm.slice(0, 6).map((r) => r.name), 'Over 0', 'Over 1']);
+    expect(listResults(osm, [], 'x')).toEqual(osm.slice(0, 8));
+  });
+
+  it('knowing where the user is, only the distance decides', () => {
     expect(
-      mergeResults(
-        Array.from({ length: 12 }, (_, i) => result(`O${i}`, i, i)),
-        extra,
-      ),
-    ).toHaveLength(8);
-    expect(mergeResults(osm, extra, 3)).toHaveLength(3);
+      listResults(osm, extra, 'x', MILAN)
+        .slice(0, 6)
+        .every((r) => r.source === 'overture'),
+    ).toBe(true);
   });
 });

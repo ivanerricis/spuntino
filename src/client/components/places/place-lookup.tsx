@@ -1,4 +1,4 @@
-import { MagnifyingGlass, MapPinArea, Storefront } from '@phosphor-icons/react';
+import { MagnifyingGlass, MapPinArea, NavigationArrow, Storefront } from '@phosphor-icons/react';
 import { isVenue } from '@/lib/osm-category';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
+import { useNearby } from '@/lib/nearby';
 import { mapApi, useMapConfig } from '@/lib/profile';
 
 /** Pause in typing before asking for suggestions. */
@@ -70,6 +71,7 @@ export function PlaceLookup({
   const { t } = useTranslation();
   const uid = useId();
   const config = useMapConfig();
+  const { near, canAsk, ask } = useNearby();
   const suggestEnabled = config.data?.suggestEnabled ?? false;
   const [q, setQ] = useState(initialQuery);
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
@@ -91,7 +93,7 @@ export function PlaceLookup({
       const ctrl = new AbortController();
       pending.current = ctrl;
       mapApi
-        .suggest(query, ctrl.signal)
+        .suggest(query, near, ctrl.signal)
         .then((res) => {
           if (ctrl.signal.aborted) return;
           setResults(res.results);
@@ -101,7 +103,7 @@ export function PlaceLookup({
         .catch(() => undefined);
     }, SUGGEST_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [q, suggestEnabled]);
+  }, [q, suggestEnabled, near]);
 
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -115,7 +117,7 @@ export function PlaceLookup({
     typed.current = false; // a late suggestion must not replace these results
     setSearching(true);
     try {
-      setResults((await mapApi.geocode(query)).results);
+      setResults((await mapApi.geocode(query, near)).results);
       setSource('search');
       requestAnimationFrame(() => statusRef.current?.focus());
     } catch (e) {
@@ -171,6 +173,12 @@ export function PlaceLookup({
           <span className="max-sm:sr-only">{searching ? t('map.searching') : t('map.lookupAction')}</span>
         </Button>
       </div>
+      {canAsk ? (
+        <Button type="button" variant="ghost" className="h-11 px-2" onClick={ask}>
+          <NavigationArrow aria-hidden weight="duotone" className="size-5" />
+          {t('map.nearbyFirst')}
+        </Button>
+      ) : null}
       {results ? (
         <div className="space-y-1 rounded-xl border p-2">
           <p ref={statusRef} tabIndex={-1} role="status" className="px-2 py-1 text-sm font-medium outline-none">
