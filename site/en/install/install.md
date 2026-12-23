@@ -63,7 +63,7 @@ The script asks for whatever is missing (how the app is reached, domain, firewal
 | `--release FILE\|vX.Y.Z` | Another archive or another version (default: the release the script is in) |
 | `--yes` | Asks nothing: uses the given options and the defaults |
 
-The firewall always allows SSH from the address you are running the script from, so you don't get locked out.
+The firewall opens the port SSH listens on (even if it is not 22) and always allows it from the address you are running the script from, so you don't get locked out.
 
 ## Right after
 
