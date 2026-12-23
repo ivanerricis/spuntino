@@ -5,21 +5,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Aggiunto
-- **Uscire senza salvare:** se lasci il modulo di un luogo con modifiche non salvate (un link, il tasto Indietro, la chiusura della scheda), Spuntino chiede conferma.
-- **Conferme nella sicurezza:** scollegare i dispositivi, creare nuovi codici di recupero e disattivare la 2FA chiedono conferma.
-- **Schermata di errore:** se una pagina non si riesce a mostrare, invece del bianco compaiono un messaggio, "Ricarica" e il link alla pagina iniziale.
 - **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
 - **Email non confermata:** se il tuo indirizzo non è ancora confermato, un avviso in alto lo ricorda e porta al profilo. Senza conferma, il link per reimpostare la password non viene mandato.
 - **Disegni nelle schermate di accesso:** password dimenticata, nuova password, aggiungi e conferma email.
+- **Uscire senza salvare:** se lasci il modulo di un luogo con modifiche non salvate (un link, il tasto Indietro, la chiusura della scheda), Spuntino chiede conferma.
+- **Conferme nella sicurezza:** scollegare i dispositivi, creare nuovi codici di recupero e disattivare la 2FA chiedono conferma.
+- **Schermata di errore:** se una pagina non si riesce a mostrare, invece del bianco compaiono un messaggio, "Ricarica" e il link alla pagina iniziale.
 
 ### Corretto
-- **Esci:** se il server non chiude la sessione, resti collegato e compare l'errore, invece di sembrare uscito.
-- **Densità compatta:** ora riduce davvero gli spazi. Pulsanti e campi restano grandi uguale.
-- **Filtro del voto:** in "Da visitare" non compare più un filtro che non ha effetto.
-- **Filtri dell'elenco:** cambiando filtro l'elenco resta al suo posto finché arriva quello nuovo.
-- **Categorie comuni:** spostati i luoghi, gli elenchi si aggiornano; tocchi veloci sulle frecce non perdono più passaggi.
-- **Annulla eliminazione:** se il ripristino non riesce compare l'errore, con "Riprova".
-- **Ultimo passo del primo accesso:** "Salta" funziona sempre, anche se il profilo non si carica. I campi partono dai valori già presenti e non li cancellano.
 - **Telefono perso:** la conferma per le operazioni delicate accetta anche un codice di recupero, quindi senza telefono non si resta più bloccati.
 - **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
 - **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.
@@ -38,8 +31,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Versioni più vecchie:** `update.sh` rifiuta una versione precedente a quella installata, a meno di usare `--allow-downgrade`. Come le due correzioni qui sopra, vale dall'aggiornamento successivo a quello che la installa, perché lavorano sempre gli script della versione attiva: dopo un rollback a una versione più vecchia queste protezioni non ci sono.
 - **Guide nei messaggi:** l'installazione, il tunnel Cloudflare e le unità di systemd rimandano alla documentazione online, non a un file che sul server non c'è.
 - **Errori di backup e ripristino da riga di comando:** `spuntino backup` scrive il motivo in italiano ed esce con un errore, anche per un backup pianificato non riuscito. Non vengono mai stampati query, dati o password.
+- **Verifica in due passaggi:** attivazione, disattivazione e nuovi codici di recupero avvengono per intero o per niente, senza stati a metà se qualcosa si interrompe.
 - **Menu a tendina:** si aprono sotto il campo invece di coprirlo, con voci più grandi e facili da toccare.
 - **Pagina ferma:** sul computer, cambiando un filtro o aprendo una finestra la pagina non si sposta più di lato quando la barra di scorrimento compare o sparisce.
+- **Esci:** se il server non chiude la sessione, resti collegato e compare l'errore, invece di sembrare uscito.
+- **Densità compatta:** ora riduce davvero gli spazi. Pulsanti e campi restano grandi uguale.
+- **Filtro del voto:** in "Da visitare" non compare più un filtro che non ha effetto.
+- **Filtri dell'elenco:** cambiando filtro l'elenco resta al suo posto finché arriva quello nuovo.
+- **Categorie comuni:** spostati i luoghi, gli elenchi si aggiornano; tocchi veloci sulle frecce non perdono più passaggi.
+- **Annulla eliminazione:** se il ripristino non riesce compare l'errore, con "Riprova".
+- **Ultimo passo del primo accesso:** "Salta" funziona sempre, anche se il profilo non si carica. I campi partono dai valori già presenti e non li cancellano.
 
 ### Sicurezza
 - **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.
@@ -49,6 +50,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Ultimo amministratore:** due richieste inviate nello stesso momento non possono più lasciare il server senza amministratori.
 - **Azioni sul proprio account:** il blocco delle azioni di amministrazione su se stessi vale comunque venga scritto l'identificativo dell'account.
 - **Password SMTP:** cambiando il server di posta va scritta di nuovo, così quella salvata non viene mai mandata a un altro server.
+- **Email non ancora confermata:** dopo il primo accesso, aggiungere o correggere l'indirizzo chiede di nuovo la password (e il codice, se hai la 2FA). Vale anche per correggerlo dalla schermata di benvenuto.
+- **Attivazione della 2FA:** fuori dal passaggio obbligatorio chiede di nuovo la password, e alla conferma gli altri dispositivi vengono scollegati.
+- **Caricamenti senza accesso:** foto e scontrini vengono rifiutati prima di leggere il file, se la sessione non è valida o l'accesso non è completo.
+- **Registro attività:** un blocco per troppi tentativi compare una volta sola, quando scatta, e non a ogni richiesta rifiutata. Gli accessi falliti con nomi che non esistono hanno un limite comune di 50 ogni 10 minuti.
 
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.

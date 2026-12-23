@@ -20,9 +20,15 @@ async function lockedFor(db: Database, key: string, now: Date): Promise<number |
  * Counts an attempt BEFORE it is verified, in one atomic upsert, so that simultaneous requests cannot
  * all pass the check: a fresh window starts after 10 minutes, the 5th attempt in a window locks the key
  * for 10 minutes. A locked key is left untouched (null: refused). Returns the attempts of the window.
- * Times come from the injected clock, never from the DB.
+ * Times come from the injected clock, never from the DB. `max` changes the limit for counters that are not
+ * failed credentials.
  */
-export async function reserveAttempt(db: Database, key: string, now: Date): Promise<number | null> {
+export async function reserveAttempt(
+  db: Database,
+  key: string,
+  now: Date,
+  max = THROTTLE_MAX_FAILURES,
+): Promise<number | null> {
   const nowIso = now.toISOString();
   const windowMs = THROTTLE_WINDOW_MS;
   const expired = sql`${authThrottle.windowStart} + (${windowMs}::double precision * interval '1 millisecond') <= ${nowIso}::timestamptz`;
@@ -35,7 +41,7 @@ export async function reserveAttempt(db: Database, key: string, now: Date): Prom
       set: {
         failures,
         windowStart: sql`(case when ${expired} then ${nowIso}::timestamptz else ${authThrottle.windowStart} end)`,
-        lockedUntil: sql`(case when ${failures} >= ${THROTTLE_MAX_FAILURES} then ${nowIso}::timestamptz + (${windowMs}::double precision * interval '1 millisecond') else null end)`,
+        lockedUntil: sql`(case when ${failures} >= ${max} then ${nowIso}::timestamptz + (${windowMs}::double precision * interval '1 millisecond') else null end)`,
       },
       setWhere: or(isNull(authThrottle.lockedUntil), lte(authThrottle.lockedUntil, now))!,
     })
@@ -107,4 +113,5 @@ export const keys = {
   forgotIp: (ipPrefix: string) => `forgot:ip:${ipPrefix}`,
   forgotIdentifier: (identifier: string) => `forgot:id:${sha256(identifier)}`,
   emailSend: (userId: string) => `email:user:${userId}`,
+  auditUnknown: 'audit:unknown-login',
 };

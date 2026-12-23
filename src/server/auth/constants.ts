@@ -18,6 +18,8 @@ export const ELEVATION_MS = 10 * MIN;
 export const THROTTLE_MAX_FAILURES = 5;
 export const THROTTLE_WINDOW_MS = 10 * MIN;
 export const THROTTLE_RETENTION_MS = DAY;
+/** Audit entries for sign-ins with names of nobody, all addresses together, per window. */
+export const UNKNOWN_LOGIN_AUDIT_MAX = 50;
 
 export const TOTP_STEP_SECONDS = 30;
 export const TOTP_WINDOW = 1;

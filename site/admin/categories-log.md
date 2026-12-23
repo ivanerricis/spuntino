@@ -28,8 +28,9 @@ Accessi e operazioni sensibili degli ultimi **90 giorni**: chi, cosa, su chi, qu
 - La **rete** è l'indirizzo IP accorciato (per esempio `203.0.113.0/24`): basta a riconoscere tentativi ripetuti senza conservare l'IP esatto.
 - Le operazioni fatte dal server ([comandi `spuntino`](/admin/commands), backup automatici) compaiono come **Sistema**.
 - Per le email il registro annota: email aggiunta, email confermata, richiesta di reset, password reimpostata via email, impostazioni email cambiate, email di prova.
+- Gli accessi falliti con nomi utente o email che non esistono hanno un limite comune di 50 ogni 10 minuti; quelli sugli account veri sono sempre registrati.
 - Il registro non contiene mai password, codici 2FA, token, password dei NAS o del server SMTP, configurazioni del cloud.
 
 ### Cosa guardare
 
-Molti **Accesso bloccato** o **Codice 2FA errato** sullo stesso utente, **2FA reimpostata** o **Password reimpostata** che non ricordi di aver fatto, **Luoghi consultati da un admin** inattesi.
+**Accesso bloccato** (una voce per ogni blocco, non per ogni richiesta rifiutata) o molti **Codice 2FA errato** sullo stesso utente, **2FA reimpostata** o **Password reimpostata** che non ricordi di aver fatto, **Luoghi consultati da un admin** inattesi.

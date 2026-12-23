@@ -27,7 +27,12 @@ export function AddEmailStep({ me }: { me: Me }) {
 
   const done = (res: AddEmailResponse, email: string) => {
     setTyped(email);
-    if (res.outcome === 'sent') setSent({ email, me: res.me });
+    // Correcting a pending address asks for the password, and the confirmation already moves the account past
+    // this step (the screen is gone): save the new state now, there is no "Continua" left to press.
+    if (qc.getQueryData<Me | null>(ME_KEY)?.step !== 'add_email') {
+      qc.setQueryData(ME_KEY, res.me);
+      if (res.outcome === 'sent') toast.success(t('auth.email.sentTo', { email }));
+    } else if (res.outcome === 'sent') setSent({ email, me: res.me });
     else qc.setQueryData(ME_KEY, res.me);
   };
 

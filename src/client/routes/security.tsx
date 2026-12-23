@@ -178,6 +178,16 @@ function TwoFactorSection({ me }: { me: Me }) {
     }
   };
 
+  // Closing the password dialog leaves the setup, instead of showing it as an error.
+  const runSetup = async <T,>(action: () => Promise<T>): Promise<T> => {
+    try {
+      return await run(action);
+    } catch (err) {
+      if (err instanceof ReauthCancelled) setMode('idle');
+      throw err;
+    }
+  };
+
   return (
     <Section icon={me.twoFactorEnabled ? ShieldCheck : ShieldWarning} title={t('auth.ui.twoFactorSection')}>
       <ReauthDialog {...dialogProps} />
@@ -206,6 +216,7 @@ function TwoFactorSection({ me }: { me: Me }) {
       </AlertDialog>
       {mode === 'setup' ? (
         <TwoFactorSetup
+          run={runSetup}
           onDone={() => {
             setMode('idle');
             void refreshMe();

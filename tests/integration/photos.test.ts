@@ -8,6 +8,7 @@ import { placePhotos, places } from '../../src/server/db/schema';
 import { removePlaceFiles } from '../../src/server/media/storage';
 import { sniffImage } from '../../src/server/media/images';
 import { createPlace, loginAdmin, loginUser, makeImage, seededSub, setupApi, type ApiFixture } from './helpers/api';
+import { createUser } from './helpers/auth';
 import { testDatabaseUrl } from './helpers/db';
 
 describe('sniffImage', () => {
@@ -174,6 +175,46 @@ describe.skipIf(!testDatabaseUrl)('photos', { timeout: 60_000 }, () => {
     const big = await agent.send('POST', '/api/places', { name: 'x'.repeat(70_000) });
     expect(big.status).toBe(413);
     expect(await filesOf(p.id)).toHaveLength(2);
+  });
+
+  it('never reads an upload without a full session', async () => {
+    const half = await createUser(fx.t.db, { mustChangePassword: true });
+    const partial = fx.t.agent();
+    await partial.login(half.username);
+    for (const [cookie, status] of [
+      [null, 401],
+      [partial.cookie, 403],
+    ] as const) {
+      let reads = 0;
+      // No declared length: this is the body that would be buffered to measure it.
+      const body = new ReadableStream(
+        {
+          pull(controller) {
+            reads += 1;
+            controller.close();
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      const res = await fx.t.app.request('/api/places/x/photos', {
+        method: 'POST',
+        headers: {
+          Origin: new URL(fx.t.config.origin).origin,
+          'Content-Type': 'multipart/form-data; boundary=x',
+          ...(cookie ? { Cookie: cookie } : {}),
+        },
+        body,
+        duplex: 'half',
+      } as RequestInit);
+      expect(res.status).toBe(status);
+      expect(reads).toBe(0);
+    }
+    // A declared oversize is still told apart, from the header alone.
+    const big = await fx.t.agent().raw('POST', '/api/places/x/photos', 'x', {
+      'Content-Type': 'multipart/form-data; boundary=x',
+      'Content-Length': String(UPLOAD_MAX_BYTES * 2),
+    });
+    expect(big.status).toBe(413);
   });
 
   it('allows at most 10 photos, also under concurrency, and leaves no orphan files', async () => {

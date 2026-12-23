@@ -23,7 +23,7 @@ If you see a device you do not recognise, close its session and change your pass
 
 ## Email
 
-You change your email from your profile: we ask you to confirm your password and code again. With email turned on, the new address only counts once you have opened the confirmation link; until then the old one keeps working. If you change or reset your password before opening the link, the request is cancelled: change the email again.
+You change your email from your profile: we ask you to confirm your password and code again, even if the previous address is not confirmed yet. With email turned on, the new address only counts once you have opened the confirmation link; until then the old one keeps working. If you change or reset your password before opening the link, the request is cancelled: change the email again.
 
 ## Your data
 

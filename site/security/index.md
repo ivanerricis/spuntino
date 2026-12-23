@@ -62,8 +62,8 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 | Rischio | Cosa fa Spuntino |
 |---|---|
 | Furto della sessione | Token casuale da 256 bit, salvato sul server solo come hash. Cookie `__Host-` con `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Token nuovo a ogni login, dopo la 2FA, dopo la riconferma e dopo il cambio password |
-| Sessioni dimenticate | Scadenza dopo 14 giorni di inattività e al massimo dopo 30. Elenco dei dispositivi con chiusura singola o di tutti gli altri. Cambio password, reset, disattivazione e cambio di ruolo scollegano tutto |
-| Azioni delicate con una sessione rubata | Riconferma con password e codice (o codice di recupero monouso), valida 10 minuti, per le azioni sensibili e per tutte le modifiche degli admin |
+| Sessioni dimenticate | Scadenza dopo 14 giorni di inattività e al massimo dopo 30. Elenco dei dispositivi con chiusura singola o di tutti gli altri. Cambio password, reset, disattivazione e cambio di ruolo scollegano tutto; l'attivazione della 2FA chiude le altre sessioni |
+| Azioni delicate con una sessione rubata | Riconferma con password e codice (o codice di recupero monouso), valida 10 minuti, per le azioni sensibili (compresi l'attivazione della 2FA e il cambio dell'email) e per tutte le modifiche degli admin |
 | CSRF | Ogni richiesta che modifica dati deve arrivare con un `Origin` uguale ad `APP_BASE_URL`; API solo JSON |
 | XSS | React fa l'escaping; nessun HTML inserito a mano; testi solo semplici. CSP `default-src 'self'` senza script inline, `frame-ancestors 'none'` |
 | Header di sicurezza | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; le risposte dell'API non vanno in cache |
