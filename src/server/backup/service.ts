@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, lt, ne, sql, type SQL } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import type { z } from 'zod';
 import {
@@ -61,6 +61,8 @@ function afterUnlock<T>(outcome: Promise<T>, lock: Promise<unknown>): Promise<T>
 }
 const LOCAL_DESTINATION = 'Locale';
 const FAILED_RUNS_KEEP_DAYS = 90;
+/** Safety copies made before a restore, kept on top of `keepLast`: failed restores must not push out real backups. */
+const SAFETY_COPIES_KEEP = 3;
 const RESTORE_STATUS_KEEP = 20;
 
 /**
@@ -678,12 +680,15 @@ export class BackupService {
     const destinations = (await this.remoteDestinations()).filter((d) => d.enabled);
     const results: BackupOutcome['copies'] = [];
     for (const dest of destinations) {
-      const [copy] = await this.deps.db
-        .insert(backupCopies)
-        .values({ runId, destinationId: dest.id, startedAt: this.now() })
-        .returning({ id: backupCopies.id });
+      let copyId: string | null = null;
       let attempts = 0;
       try {
+        // Inside the try: the destination may have been deleted in the meantime.
+        const [copy] = await this.deps.db
+          .insert(backupCopies)
+          .values({ runId, destinationId: dest.id, startedAt: this.now() })
+          .returning({ id: backupCopies.id });
+        copyId = copy!.id;
         const remote = this.remote(dest);
         await withRetry(
           async () => {
@@ -695,7 +700,7 @@ export class BackupService {
         await this.deps.db
           .update(backupCopies)
           .set({ status: 'success', verifiedAt: this.now(), attempts })
-          .where(eq(backupCopies.id, copy!.id));
+          .where(eq(backupCopies.id, copyId));
         results.push({ destinationId: dest.id, status: 'success', errorCode: null });
       } catch (err) {
         const e = classifyError(err);
@@ -703,10 +708,13 @@ export class BackupService {
           { runId, destination: dest.name, code: e.code, detail: e.detail, attempts },
           'copia remota non riuscita',
         );
-        await this.deps.db
-          .update(backupCopies)
-          .set({ status: 'failed', attempts, errorCode: e.code })
-          .where(eq(backupCopies.id, copy!.id));
+        if (copyId !== null) {
+          await this.deps.db
+            .update(backupCopies)
+            .set({ status: 'failed', attempts, errorCode: e.code })
+            .where(eq(backupCopies.id, copyId))
+            .catch((dbErr: unknown) => this.deps.logger.error({ err: dbErr }, 'esito della copia non registrato'));
+        }
         results.push({ destinationId: dest.id, status: 'failed', errorCode: e.code });
       }
     }
@@ -754,7 +762,6 @@ export class BackupService {
     return row!.id;
   }
 
-  /** Runs inside the lock. Never throws: the outcome is written to backup_runs and the audit log. */
   /**
    * Names have one-second resolution: two backups in the same second (a manual one right after another, the
    * safety copy of a restore) would share a file, and retention or the NAS would then lose both. Moves on by a
@@ -773,7 +780,10 @@ export class BackupService {
     }
   }
 
-  /** `retention: false` for the safety copy of a restore: pruning then could delete the backup being restored. */
+  /**
+   * Runs inside the lock. Never throws: the outcome is written to backup_runs and the audit log.
+   * `retention: false` for the safety copy of a restore: pruning then could delete the backup being restored.
+   */
   private async performBackup(
     runId: string,
     trigger: BackupTrigger,
@@ -786,6 +796,8 @@ export class BackupService {
     const fileName = await this.freeFileName(startedAt, trigger);
     const finalFile = path.join(backupDir, fileName);
     const partFile = `${finalFile}.part`;
+    let sizeBytes: number;
+    let sha256: string;
     try {
       await mkdir(staging, { recursive: true });
       await mkdir(uploadsDir, { recursive: true });
@@ -840,31 +852,12 @@ export class BackupService {
       // 4. Read it back: decrypt with our key and list the contents.
       await verifyArchive(finalFile, this.keys.identity);
 
-      const sizeBytes = (await stat(finalFile)).size;
-      const sha256 = await sha256File(finalFile);
+      sizeBytes = (await stat(finalFile)).size;
+      sha256 = await sha256File(finalFile);
       await this.deps.db
         .update(backupRuns)
         .set({ status: 'success', finishedAt: this.now(), fileName, sizeBytes, sha256 })
         .where(eq(backupRuns.id, runId));
-      // 5. Copies on the NAS (3-2-1). The safety copy of a restore stays local: a NAS that is down must
-      //    not block or slow down a restore. A failed copy does not fail the backup: it is reported apart.
-      const copies = trigger === 'pre_restore' ? [] : await this.copyToDestinations(runId, finalFile, fileName, sha256);
-      if (retention) await this.applyRetention();
-      const failedCopies = copies.filter((c) => c.status === 'failed').length;
-      await audit(this.deps.db, {
-        actorId,
-        action: 'backup.created',
-        targetType: 'backup',
-        targetId: runId,
-        result: failedCopies > 0 ? 'error' : 'ok',
-        metadata: { trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
-        at: this.now(),
-      });
-      this.deps.logger.info(
-        { runId, trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
-        'backup completato',
-      );
-      return { runId, status: 'success', errorCode: null, fileName, copies };
     } catch (err) {
       const e = classifyError(err);
       this.deps.logger.error({ runId, trigger, code: e.code, detail: e.detail }, 'backup non riuscito');
@@ -888,22 +881,59 @@ export class BackupService {
     } finally {
       await rm(staging, { recursive: true, force: true }).catch(() => {});
     }
+
+    // The backup is good from here on: nothing below may delete it or report it as failed.
+    const { logger } = this.deps;
+    // 5. Copies on the NAS (3-2-1). The safety copy of a restore stays local: a NAS that is down must
+    //    not block or slow down a restore. A failed copy does not fail the backup: it is reported apart.
+    let copies: BackupOutcome['copies'] = [];
+    let copiesError = false;
+    if (trigger !== 'pre_restore') {
+      try {
+        copies = await this.copyToDestinations(runId, finalFile, fileName, sha256);
+      } catch (err) {
+        copiesError = true;
+        logger.error({ runId, err }, 'copie remote non riuscite');
+      }
+    }
+    if (retention) {
+      await this.applyRetention().catch((err: unknown) =>
+        logger.error({ runId, err }, 'pulizia dei backup non riuscita'),
+      );
+    }
+    const failedCopies = copies.filter((c) => c.status === 'failed').length;
+    await audit(this.deps.db, {
+      actorId,
+      action: 'backup.created',
+      targetType: 'backup',
+      targetId: runId,
+      result: failedCopies > 0 || copiesError ? 'error' : 'ok',
+      metadata: { trigger, fileName, sizeBytes, copies: copies.length, failedCopies },
+      at: this.now(),
+    }).catch((err: unknown) => logger.error({ runId, err }, 'backup non annotato nel registro'));
+    logger.info({ runId, trigger, fileName, sizeBytes, copies: copies.length, failedCopies }, 'backup completato');
+    return { runId, status: 'success', errorCode: null, fileName, copies };
   }
 
   /**
    * Keeps the newest `keepLast` successful backups on each destination: locally, and on every active NAS or cloud
-   * among its verified copies. A run leaves the history once no copy of it is left anywhere. Failed runs
+   * among its verified copies. Safety copies of a restore (local only) have a limit of their own. A run leaves the history once no copy of it is left anywhere. Failed runs
    * leave the history after 90 days. A destination that cannot be reached keeps its old copies until the next time.
    */
   async applyRetention(): Promise<number> {
     const { keepLast } = await this.loadSettings();
     const destinationId = await this.localDestinationId();
-    const old = await this.deps.db
-      .select({ id: backupRuns.id, fileName: backupRuns.fileName })
-      .from(backupRuns)
-      .where(and(eq(backupRuns.status, 'success'), eq(backupRuns.destinationId, destinationId)))
-      .orderBy(desc(backupRuns.startedAt))
-      .offset(keepLast);
+    const beyond = (kind: SQL, keep: number) =>
+      this.deps.db
+        .select({ id: backupRuns.id, fileName: backupRuns.fileName })
+        .from(backupRuns)
+        .where(and(eq(backupRuns.status, 'success'), eq(backupRuns.destinationId, destinationId), kind))
+        .orderBy(desc(backupRuns.startedAt))
+        .offset(keep);
+    const old = [
+      ...(await beyond(ne(backupRuns.trigger, 'pre_restore'), keepLast)),
+      ...(await beyond(eq(backupRuns.trigger, 'pre_restore'), SAFETY_COPIES_KEEP)),
+    ];
     for (const run of old) {
       if (run.fileName) await rm(this.filePath(run.fileName), { force: true });
     }

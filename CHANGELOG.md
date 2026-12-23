@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- **Backup riusciti sempre conservati:** se dopo la creazione non riesce la copia su un NAS o sul cloud, la pulizia dei backup vecchi o la scrittura nel registro, il backup appena fatto resta al suo posto. Prima veniva cancellato e segnato come non riuscito.
+- **Ripristini e backup da tenere:** i backup di sicurezza creati prima di un ripristino non contano più nel numero di **Backup da tenere**, quindi qualche ripristino non riuscito non elimina i backup veri. Restano gli ultimi 3, in più rispetto al limite.
+
 ## [1.4.0] - 2026-12-23
 Documentazione online, due temi nuovi e il controllo immediato degli aggiornamenti. Nessuna migrazione del database e nessuna modifica alla configurazione.
 
