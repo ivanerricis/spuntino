@@ -37,7 +37,7 @@ async function searchedWith() {
   return async () => {
     await userEvent.type(box, 'da mario{Enter}');
     await waitFor(() => expect(calls(fetchMock, 'GET', '/api/geocode')).toHaveLength(1));
-    return new URL(String(calls(fetchMock, 'GET', '/api/geocode')[0]![0]), 'http://x').searchParams;
+    return new URL(String(calls(fetchMock, 'GET', '/api/geocode')[0]![0]), window.location.href).searchParams;
   };
 }
 
