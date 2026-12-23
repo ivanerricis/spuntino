@@ -7,6 +7,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Corretto
 - **Backup riusciti sempre conservati:** se dopo la creazione non riesce la copia su un NAS o sul cloud, la pulizia dei backup vecchi o la scrittura nel registro, il backup appena fatto resta al suo posto. Prima veniva cancellato e segnato come non riuscito.
 - **Ripristini e backup da tenere:** i backup di sicurezza creati prima di un ripristino non contano più nel numero di **Backup da tenere**, quindi qualche ripristino non riuscito non elimina i backup veri. Restano gli ultimi 3, in più rispetto al limite.
+- **Ripristino interrotto o riuscito solo in parte:** se dopo il ripristino del database non riesce un passaggio, foto, cronologia dei backup e locali Overture vengono comunque allineati ai dati ripristinati. Se il server si spegne mentre cambia la cartella delle foto, al riavvio il cambio viene completato.
+- **Ripristino da riga di comando:** i locali di Overture vengono importati di nuovo, invece di restare vuoti fino ai dati del mese dopo.
+
+### Sicurezza
+- **File temporanei dei backup:** quelli lasciati da un backup o un ripristino interrotto, che possono contenere il database non cifrato, vengono eliminati al riavvio.
 
 ## [1.4.0] - 2026-12-23
 Documentazione online, due temi nuovi e il controllo immediato degli aggiornamenti. Nessuna migrazione del database e nessuna modifica alla configurazione.

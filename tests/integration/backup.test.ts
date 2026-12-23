@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAdmin } from '../../src/server/auth/users';
@@ -291,6 +291,105 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     const [row] = await database.db.select({ since: appSettings.maintenanceSince }).from(appSettings);
     expect(row!.since).toBeNull();
   });
+
+  /** A service of its own, without the Overture one (like the CLI). */
+  const bare = (over: Partial<ConstructorParameters<typeof BackupService>[0]> = {}) =>
+    new BackupService({
+      db: database.db,
+      logger: silent,
+      databaseUrl: url,
+      secretKey,
+      backupDir,
+      uploadsDir,
+      dockerContainer: pgToolsDocker,
+      ...over,
+    });
+
+  it('removes the temporary files of a crash, but not a download in progress', async () => {
+    const lib = path.dirname(uploadsDir);
+    const kept = await readdir(backupDir);
+    await mkdir(path.join(backupDir, '.staging-x'));
+    await writeFile(path.join(backupDir, '.staging-x', 'db.dump'), 'plaintext');
+    await writeFile(path.join(backupDir, 'spuntino-20260101-000000-manual.tar.age.part'), 'half');
+    await writeFile(path.join(backupDir, '.fetch-new.tar.age'), 'downloading');
+    await writeFile(path.join(backupDir, '.fetch-old.tar.age'), 'abandoned');
+    const old = new Date(Date.now() - 25 * 3_600_000);
+    await utimes(path.join(backupDir, '.fetch-old.tar.age'), old, old);
+    await writeFile(path.join(backupDir, 'notes.txt'), 'of the admin');
+    await mkdir(path.join(lib, '.spuntino-restore-x', 'uploads'), { recursive: true });
+    await writeFile(path.join(lib, '.spuntino-restore-x', 'restore.sql'), 'plaintext');
+
+    await bare().markInterrupted();
+    expect((await readdir(backupDir)).sort()).toEqual([...kept, '.fetch-new.tar.age', 'notes.txt'].sort());
+    expect(await readdir(lib)).toEqual(['uploads']);
+    expect(await readFile(path.join(uploadsDir, 'places', 'photo.webp'), 'utf8')).toBe('original');
+    await rm(path.join(backupDir, '.fetch-new.tar.age'));
+    await rm(path.join(backupDir, 'notes.txt'));
+  });
+
+  it('completes a photo swap cut in half, and never deletes photos it cannot place', async () => {
+    const lib = path.dirname(uploadsDir);
+    const half = async (id: string) => {
+      await mkdir(path.join(lib, `uploads.pre-restore-${id}`), { recursive: true });
+      await writeFile(path.join(lib, `uploads.pre-restore-${id}`, 'a.webp'), 'before');
+      await mkdir(path.join(lib, `.spuntino-restore-${id}`, 'uploads'), { recursive: true });
+      await writeFile(path.join(lib, `.spuntino-restore-${id}`, 'uploads', 'a.webp'), 'restored');
+      await writeFile(path.join(lib, `.spuntino-restore-${id}`, 'db.dump'), 'plaintext');
+    };
+    const aside = path.join(root, 'aside');
+    await rename(uploadsDir, aside);
+    await half('1');
+    await bare().markInterrupted();
+    expect(await readFile(path.join(uploadsDir, 'a.webp'), 'utf8')).toBe('restored');
+    expect(await readdir(lib)).toEqual(['uploads']);
+
+    // Photos saved after the crash: both folders stay, only the database in clear goes.
+    await half('2');
+    await bare().markInterrupted();
+    expect(await readFile(path.join(uploadsDir, 'a.webp'), 'utf8')).toBe('restored');
+    expect((await readdir(lib)).sort()).toEqual(['.spuntino-restore-2', 'uploads', 'uploads.pre-restore-2']);
+    expect(await readdir(path.join(lib, '.spuntino-restore-2'))).toEqual(['uploads']);
+
+    await rm(lib, { recursive: true });
+    await mkdir(lib);
+    await rename(aside, uploadsDir);
+  });
+
+  it('a failed migration after the restore still leaves photos, history and venues in line', async () => {
+    const { done } = await bare().backup({ trigger: 'manual' });
+    const { runId } = await done;
+    await writeFile(path.join(uploadsDir, 'places', 'photo.webp'), 'changed');
+    const newer = path.join(root, 'newer-release');
+    await mkdir(path.join(newer, 'meta'), { recursive: true });
+    await writeFile(
+      path.join(newer, 'meta', '_journal.json'),
+      JSON.stringify({ entries: [{ idx: 0, tag: '9999_future' }] }),
+    );
+    const migrate = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    const { done: restored } = await bare({ migrationsDir: newer, migrate }).restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'failed', committed: true });
+    expect(migrate).toHaveBeenCalledOnce();
+    expect(await readFile(path.join(uploadsDir, 'places', 'photo.webp'), 'utf8')).toBe('original');
+    expect(await readdir(path.dirname(uploadsDir))).toEqual(['uploads']);
+    // The safety copy made by this very restore is in the history.
+    const [latest] = await database.db.select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(1);
+    expect(latest).toMatchObject({ trigger: 'pre_restore', status: 'success' });
+  }, 180_000);
+
+  it('a restore without the Overture service (CLI) marks the regions to import again', async () => {
+    await database.db
+      .update(overtureRegions)
+      .set({ release: '2026-12-16.0', count: 1, status: 'ok', importedAt: new Date() });
+    const { done } = await bare().backup({ trigger: 'manual' });
+    const { runId } = await done;
+    const { done: restored } = await bare().restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'success' });
+    expect(await database.db.select().from(overtureRegions)).toEqual([
+      { region: 'IT-34', release: null, count: 0, importedAt: null, status: 'pending', errorCode: null },
+    ]);
+  }, 180_000);
 
   it('the restore cleanup knows every kind of object the migrations create', async () => {
     // CLEAN_SQL drops tables, sequences and enums. A function, view or domain added by a future migration
