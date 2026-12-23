@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { VisitDto } from '@shared/visits';
+import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { useFormat } from '@/lib/format';
@@ -110,7 +111,9 @@ export function PlaceDetailPage() {
       </LoadingBlock>
     );
   }
-  if (query.isError || !query.data) {
+  // A failed refetch keeps the page, unless the answer is that the place no longer exists.
+  const gone = query.error instanceof ApiRequestError && query.error.status === 404;
+  if (!query.data || gone) {
     return (
       <div className="space-y-4 text-center">
         <p>{t('places.detail.notFound')}</p>

@@ -69,6 +69,15 @@ export function createEmailAdminRoutes({ db, config, now, secretKey }: AuthDeps,
     allow(c, true);
     const body = await parseBody(c, emailSettingsRequest);
     const before = toDto(await mail.settings());
+    // The saved password belongs to that server: never send it to another one unless it is typed again.
+    if (
+      before.passwordSet &&
+      body.password === undefined &&
+      before.host !== null &&
+      before.host.toLowerCase() !== body.host.toLowerCase()
+    ) {
+      throw new ApiException(400, 'validation', { fields: { password: 'admin.email.errors.password_again' } });
+    }
     const values = {
       enabled: body.enabled,
       host: body.host,

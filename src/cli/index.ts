@@ -18,6 +18,7 @@ import {
   type Check,
 } from './doctor';
 import { ConfigError, loadConfig } from '../server/config';
+import { cliLogger, failureReason, reasonFor } from './errors';
 import { createDatabase } from '../server/db/client';
 import { runMigrations } from '../server/db/migrate';
 import { runMaintenance } from '../server/maintenance';
@@ -34,10 +35,12 @@ function requireDatabaseUrl(): string {
 }
 
 /** Runs a command with a short-lived connection pool. */
-async function withDatabase(run: (db: ReturnType<typeof createDatabase>['db']) => Promise<void>): Promise<void> {
+async function withDatabase(
+  run: (db: ReturnType<typeof createDatabase>['db'], ping: () => Promise<boolean>) => Promise<void>,
+): Promise<void> {
   const database = createDatabase(requireDatabaseUrl(), { max: 2 });
   try {
-    await run(database.db);
+    await run(database.db, () => database.ping());
   } catch (err) {
     if (err instanceof UserCommandError) {
       const messages = {
@@ -118,10 +121,10 @@ async function backupCommand(action: string | undefined, file: string | undefine
     console.error('APP_SECRET_KEY non impostata');
     process.exit(78);
   }
-  await withDatabase(async (db) => {
+  await withDatabase(async (db, ping) => {
     const service = new BackupService({
       db,
-      logger: { info() {}, warn: console.warn, error() {} },
+      logger: cliLogger(),
       databaseUrl: requireDatabaseUrl(),
       secretKey: keyFromBase64(config.APP_SECRET_KEY!),
       backupDir: config.backupDir,
@@ -151,7 +154,11 @@ async function backupCommand(action: string | undefined, file: string | undefine
           // For a systemd timer, as an alternative to the scheduler inside the server.
           await service.markInterrupted();
           const runId = await service.tick();
-          console.log(runId ? `Backup pianificato eseguito (${runId}).` : 'Nessun backup dovuto.');
+          const run = runId ? (await service.overview()).runs.find((r) => r.id === runId) : undefined;
+          if (run?.status === 'failed') {
+            console.error(`Backup pianificato non riuscito: ${reasonFor(run.errorCode)}`);
+            process.exitCode = 1;
+          } else console.log(runId ? `Backup pianificato eseguito (${runId}).` : 'Nessun backup dovuto.');
           return;
         }
         case 'run': {
@@ -162,7 +169,7 @@ async function backupCommand(action: string | undefined, file: string | undefine
           if (outcome.status === 'success')
             console.log(`Backup creato: ${path.join(config.backupDir, outcome.fileName!)}`);
           else {
-            console.error(`Backup non riuscito: ${outcome.errorCode}`);
+            console.error(`Backup non riuscito: ${reasonFor(outcome.errorCode)}`);
             process.exitCode = 1;
           }
           return;
@@ -176,8 +183,8 @@ async function backupCommand(action: string | undefined, file: string | undefine
           else {
             console.error(
               status.committed
-                ? `Ripristino non completato: ${status.errorCode}. Il database è già stato sostituito: se qualcosa non va, ripristina il backup di sicurezza appena creato (spuntino backup list).`
-                : `Ripristino non riuscito: ${status.errorCode}. Il database non è stato modificato.`,
+                ? `Ripristino non completato: ${reasonFor(status.errorCode)}. Il database è già stato sostituito: se qualcosa non va, ripristina il backup di sicurezza appena creato (spuntino backup list).`
+                : `Ripristino non riuscito: ${reasonFor(status.errorCode)}. Il database non è stato modificato.`,
             );
             process.exitCode = 1;
           }
@@ -190,7 +197,9 @@ async function backupCommand(action: string | undefined, file: string | undefine
         process.exitCode = 75;
         return;
       }
-      throw err;
+      // Never the error itself: its message can hold SQL, row values or secrets.
+      console.error(`Operazione non riuscita: ${await failureReason(err, ping)}`);
+      process.exitCode = 1;
     }
   });
 }

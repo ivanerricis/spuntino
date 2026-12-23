@@ -81,7 +81,7 @@ function BackupLoader() {
       </LoadingBlock>
     );
   }
-  if (q.isError) return <p>{errorText(t, q.error)}</p>;
+  if (q.isLoadingError) return <p>{errorText(t, q.error)}</p>;
   return (
     <div className="space-y-4">
       <RunCard data={q.data} />
@@ -516,11 +516,7 @@ function RestoreDialog({ run: backup, onClose }: { run: BackupRunDto | null; onC
               <Button type="button" variant="outline" className="h-11" onClick={close}>
                 {t('common.cancel')}
               </Button>
-              <Button
-                type="submit"
-                className="h-11 bg-destructive text-white hover:bg-destructive/90"
-                disabled={!matches || restore.isPending}
-              >
+              <Button type="submit" variant="destructive" className="h-11" disabled={!matches || restore.isPending}>
                 {t('admin.backup.restoreConfirm')}
               </Button>
             </DialogFooter>

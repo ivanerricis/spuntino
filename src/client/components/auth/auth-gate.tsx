@@ -86,7 +86,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (me.isError) {
+  // Only when there is nothing to show: a failed background refetch keeps the page (and what is being typed).
+  // The rule for every page: block on isLoadingError, never on isError. me.data === null means signed out.
+  if (me.isLoadingError) {
     // Offline the app shell still opens (service worker), but nothing can be shown without the server.
     return (
       <div className="grid min-h-dvh place-items-center px-4">

@@ -48,7 +48,7 @@ function Summary() {
       </LoadingBlock>
     );
   }
-  if (q.isError) return <p>{errorText(t, q.error)}</p>;
+  if (q.isLoadingError) return <p>{errorText(t, q.error)}</p>;
   const s = q.data;
   const nf = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language);
   const tiles: { icon: Icon; label: string; value: number; detail: string; to?: string; warn?: boolean }[] = [

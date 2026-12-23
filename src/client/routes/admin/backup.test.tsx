@@ -241,12 +241,15 @@ describe('backup page', () => {
     await user.click(confirm);
     expect(await screen.findByRole('dialog', { name: /Ripristino in corso/ })).toBeInTheDocument();
     // Coming back to the tab a minute later refetches everything stale: the 503s must not drop the wait.
+    const meCalls = () => ctl.fetchMock.mock.calls.filter(([u]) => u === '/api/auth/me').length;
+    const before = meCalls();
     vi.setSystemTime(Date.now() + 60_000);
     focusManager.setFocused(false);
     focusManager.setFocused(true);
-    await waitFor(() => expect(screen.getByText(/Non riesco a raggiungere Spuntino/)).toBeInTheDocument(), {
-      timeout: 3500,
-    });
+    // Asked twice (one retry), both 503: the page behind the wait stays, no "server unreachable" screen.
+    await waitFor(() => expect(meCalls()).toBe(before + 2), { timeout: 3500 });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByText(/Non riesco a raggiungere Spuntino/)).toBeNull();
     expect(screen.getByRole('dialog', { name: /Ripristino in corso/ })).toBeInTheDocument();
     expect(
       await screen.findByText('Ripristino completato. Accedi di nuovo.', {}, { timeout: 8000 }),

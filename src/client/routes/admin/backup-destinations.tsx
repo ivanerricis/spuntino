@@ -621,7 +621,8 @@ function DeleteDestinationDialog({
             </Button>
             <Button
               type="button"
-              className="h-11 bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive"
+              className="h-11"
               disabled={remove.isPending}
               onClick={() => destination && remove.mutate(destination.id)}
             >

@@ -574,6 +574,7 @@
         "port_invalid": "The port goes from 1 to 65535.",
         "username_invalid": "At most 254 characters.",
         "password_invalid": "At most 512 characters.",
+        "password_again": "You changed the server: type the password again.",
         "from_name_invalid": "At most 80 characters."
       }
     }

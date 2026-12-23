@@ -131,6 +131,9 @@ describe.skipIf(!testDatabaseUrl)('admin area', { timeout: 30_000 }, () => {
       ['PATCH', `/api/admin/users/${admin.id}`, { role: 'user' }],
       ['PATCH', `/api/admin/users/${admin.id}`, { status: 'disabled' }],
       ['POST', `/api/admin/users/${admin.id}/delete`, undefined],
+      // PostgreSQL would find the same account with the id in capitals.
+      ['PATCH', `/api/admin/users/${admin.id.toUpperCase()}`, { status: 'disabled' }],
+      ['POST', `/api/admin/users/${admin.id.toUpperCase()}/delete`, undefined],
       ['POST', `/api/admin/users/${admin.id}/reset-password`, undefined],
       ['POST', `/api/admin/users/${admin.id}/reset-2fa`, { reason: 'prova prova' }],
     ] as const) {
@@ -191,6 +194,13 @@ describe.skipIf(!testDatabaseUrl)('admin area', { timeout: 30_000 }, () => {
     expect((await u.agent.get('/api/auth/me')).status).toBe(401);
     const back = await admin.agent.post<AdminUserDto>(`/api/admin/users/${u.id}/cancel-deletion`);
     expect(back.body).toMatchObject({ status: 'active', purgeAfter: null });
+
+    // A disabled account goes back to disabled.
+    await admin.agent.patch(`/api/admin/users/${u.id}`, { status: 'disabled' });
+    await admin.agent.post(`/api/admin/users/${u.id}/delete`);
+    const still = await admin.agent.post<AdminUserDto>(`/api/admin/users/${u.id}/cancel-deletion`);
+    expect(still.body).toMatchObject({ status: 'disabled', purgeAfter: null });
+    expect((await fx.t.agent().login(u.username)).status).toBe(401);
 
     await admin.agent.post(`/api/admin/users/${u.id}/delete`);
     // Only the account purge: the whole maintenance run would also expire other test files' sessions.

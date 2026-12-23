@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { TRASH_DAYS } from '@shared/places';
+import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { SwipeRow } from '@/components/swipe-row';
 import { TrashArt } from '@/components/illustrations';
@@ -80,6 +81,8 @@ export function TrashPage() {
 
       {trash.isPending ? (
         <RowsSkeleton rows={2} />
+      ) : trash.isLoadingError ? (
+        <LoadError onRetry={() => void trash.refetch()}>{errorText(t, trash.error)}</LoadError>
       ) : items.length === 0 ? (
         <EmptyState art={TrashArt} title={t('trash.emptyTitle')}>
           {t('trash.emptyText')}
@@ -158,7 +161,8 @@ export function TrashPage() {
           <AlertDialogFooter>
             <AlertDialogCancel className="h-11">{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              className="h-11 bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive"
+              className="h-11"
               onClick={() => {
                 if (confirm?.kind === 'one') action.mutate({ kind: 'forever', id: confirm.id });
                 else if (confirm?.kind === 'all') action.mutate({ kind: 'empty' });
