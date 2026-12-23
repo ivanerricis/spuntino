@@ -346,6 +346,7 @@ describe.skipIf(!testDatabaseUrl)('own account: export and deletion', { timeout:
     const wrong = await u.agent.post('/api/profile/delete-account', { username: 'altro' });
     expect(wrong.body.error?.fields).toEqual({ username: 'admin.errors.confirm_username' });
     const ok = await u.agent.post<{ purgeAfter: string }>('/api/profile/delete-account', { username: u.username });
+    expect(ok.headers.get('clear-site-data')).toBe('"cache"');
     expect(ok.status).toBe(200);
     expect(ok.body.purgeAfter).toBe(new Date(fx.t.clock.now().getTime() + 30 * DAY).toISOString());
     expect((await u.agent.get('/api/auth/me')).status).toBe(401);

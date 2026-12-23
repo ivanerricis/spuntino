@@ -25,7 +25,7 @@ Cosa **non** può fare:
 ## Regole per gli amministratori
 
 - la **verifica in due passaggi è obbligatoria** e non si può disattivare;
-- le azioni delicate (ruoli, reset, eliminazioni, backup, ripristino, NAS e cloud, email, aggiornamento) chiedono di confermare di nuovo password e codice; la conferma vale 10 minuti;
+- le azioni delicate (ruoli, reset, eliminazione degli account, backup, ripristino, NAS e cloud, mappe, email, aggiornamento) chiedono di confermare di nuovo password e codice; la conferma vale 10 minuti. Le modifiche alle categorie comuni non la chiedono;
 - deve restare **almeno un amministratore attivo**: non si può togliere il ruolo, disattivare o eliminare l'ultimo;
 - il tuo account lo gestisci da **Impostazioni → Sicurezza**, non dalla pagina Utenti.
 

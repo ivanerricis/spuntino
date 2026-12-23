@@ -63,10 +63,11 @@ To report a vulnerability see [Reporting a vulnerability](/en/security/report). 
 |---|---|
 | Session theft | Random 256-bit token, stored on the server only as a hash. `__Host-` cookie with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. New token at every sign-in, after 2FA, after reconfirmation and after a password change |
 | Forgotten sessions | Expiry after 14 days of inactivity and after 30 days at most. List of devices, which you can sign out one by one or all the others at once. Password change, reset, deactivation and role change sign out everything; turning on 2FA closes the other sessions |
-| Sensitive actions with a stolen session | Reconfirmation with password and code (or a single-use recovery code), valid for 10 minutes, for sensitive actions (including turning on 2FA and changing the email) and for all changes made by admins |
+| Sensitive actions with a stolen session | Reconfirmation with password and code (or a single-use recovery code), valid for 10 minutes, for sensitive actions (including turning on 2FA and changing the email) and for changes made by admins, except changes to the common categories |
 | CSRF | Every request that changes data must arrive with an `Origin` equal to `APP_BASE_URL`; JSON-only API |
 | XSS | React does the escaping; no HTML inserted by hand; plain text only. CSP `default-src 'self'` with no inline scripts, `frame-ancestors 'none'` |
-| Security headers | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; API responses are not cached |
+| Security headers | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; API responses are not cached, except photos, which the browser keeps so it does not download them again |
+| Photos left in the browser after signing out | On sign out, on account deletion and when the server refuses a closed or expired session, it asks the browser to empty its cache. This works only over HTTPS (or `localhost`) and in browsers that support it; a session left to expire without opening the app again does not empty it. On a shared device, clear the browser cache too |
 | Huge requests | Limit on the size of requests and photos (10 MB) |
 | Spoofed IP to get round the limits | Explicit `TRUST_PROXY`: `none`, `loopback` (Caddy or Nginx on the same machine) or `cloudflare` (only from a local cloudflared). Behind a proxy, only the last address added by the proxy counts |
 

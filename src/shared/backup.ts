@@ -181,8 +181,27 @@ export const CLOUD_CONFIG_MAX = 16 * 1024;
 export const CLOUD_SECTION = 'spuntino';
 
 const SERVER_SIDE_KEYS = ['service_account_file', 'shared_credentials_file', 'profile'];
+/** They choose where rclone sends tokens and requests, so only the service's own addresses are used. */
+const REDIRECT_KEYS = ['auth_url', 'token_url', 'tenant_url', 'download_url', 'sts_endpoint', 'ibm_iam_endpoint'];
+const GOOGLE_TOKEN_HOSTS = ['oauth2.googleapis.com', 'accounts.google.com', 'www.googleapis.com'];
 const RCLONE_KEY = /^[a-z][a-z0-9_]{0,63}$/;
 const CLOUD_PATH_PART = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,99}$/;
+
+/** Inline Google service account: its "token_uri" is where rclone sends the signed request. */
+function googleCredentials(json: string): boolean {
+  try {
+    // Go matches JSON names ignoring case.
+    return Object.entries(JSON.parse(json) as Record<string, unknown>).every(([name, value]) => {
+      // Other credential types (external_account) name their addresses in other fields.
+      if (name.toLowerCase() === 'type') return value === 'service_account';
+      if (name.toLowerCase() !== 'token_uri') return true;
+      const url = new URL(String(value));
+      return url.protocol === 'https:' && GOOGLE_TOKEN_HOSTS.includes(url.host);
+    });
+  } catch {
+    return false;
+  }
+}
 
 export type RcloneSectionResult =
   | { ok: true; backend: CloudBackend; provider: string | null; entries: [string, string][]; text: string }
@@ -229,6 +248,12 @@ export function parseRcloneSection(raw: string): RcloneSectionResult {
     ([k, v]) => SERVER_SIDE_KEYS.includes(k) || (k === 'env_auth' && v.toLowerCase() !== 'false'),
   );
   if (reachesServer) return bad;
+  // Left empty they mean the default address.
+  const redirects = entries.some(
+    ([k, v]) =>
+      v !== '' && (REDIRECT_KEYS.includes(k) || (k === 'service_account_credentials' && !googleCredentials(v))),
+  );
+  if (redirects) return bad;
   const provider = type === 's3' ? (entries.find(([k]) => k === 'provider')?.[1] ?? null) : null;
   const text = [`[${CLOUD_SECTION}]`, ...entries.map(([k, v]) => `${k} = ${v}`)].join('\n') + '\n';
   return { ok: true, backend: type as CloudBackend, provider: provider ? provider.slice(0, 30) : null, entries, text };

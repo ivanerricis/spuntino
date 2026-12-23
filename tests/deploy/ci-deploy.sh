@@ -34,8 +34,15 @@ step "Porte 80 e 443 libere"
 sudo ss -ltnp '( sport = :80 or sport = :443 )'
 sudo fuser -k -v 80/tcp 443/tcp || true
 
-step "Installazione da una release estratta"
+step "Cloudflare insieme a Caddy: rifiutato prima di installare qualcosa"
 tar -xzf "$archive" -C "$work"
+out="$(sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --cloudflare --proxy caddy --no-firewall --yes 2>&1)" &&
+  fail "--cloudflare con --proxy caddy doveva essere rifiutato"
+printf '%s\n' "$out"
+grep -q 'non si possono usare insieme' <<<"$out" || fail "messaggio di --cloudflare con --proxy caddy"
+[ ! -e /etc/spuntino ] && [ ! -e /opt/spuntino ] || fail "qualcosa è stato installato prima del rifiuto"
+
+step "Installazione da una release estratta"
 sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --admin ciadmin --yes |
   tee "$work/install.log" || {
   sudo ss -ltnp '( sport = :80 or sport = :443 )' >&2
@@ -60,6 +67,12 @@ step "Seconda esecuzione: non deve rompere nulla né cambiare la chiave"
 key_before="$(sudo sha256sum /etc/spuntino/app.env)"
 sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --admin ciadmin --yes >/dev/null
 [ "$(sudo sha256sum /etc/spuntino/app.env)" = "$key_before" ] || fail "app.env riscritto"
+# An install for the tunnel, run again without saying so: it would put Caddy in front of TRUST_PROXY=cloudflare.
+sudo sed -i 's/^TRUST_PROXY=.*/TRUST_PROXY=cloudflare/' /etc/spuntino/app.env
+out="$(sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --yes 2>&1)" &&
+  fail "Caddy davanti a TRUST_PROXY=cloudflare doveva essere rifiutato"
+grep -q 'ha TRUST_PROXY=cloudflare' <<<"$out" || fail "messaggio di TRUST_PROXY=cloudflare: $out"
+sudo sed -i 's/^TRUST_PROXY=.*/TRUST_PROXY=loopback/' /etc/spuntino/app.env
 
 step "HTTPS tramite Caddy: health, header, login"
 https "https://$DOMAIN/readyz"

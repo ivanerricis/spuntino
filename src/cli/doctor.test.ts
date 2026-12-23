@@ -90,6 +90,28 @@ describe('doctor', () => {
     expect(tunnelChecks(cfg, active, () => null)[1]).toMatchObject({ status: 'warn' });
   });
 
+  it('fails when Caddy is in front of an app that trusts Cloudflare', () => {
+    const cfg = { TRUST_PROXY: 'cloudflare' as const, APP_BASE_URL: 'https://spuntino.example', PORT: 3000 };
+    const active = runner({ systemctl: { status: 0, stdout: 'active\n' } });
+    const caddy = 'spuntino.example {\n\treverse_proxy 127.0.0.1:3000\n}\n';
+    const names = (file: string | null, run = active) =>
+      tunnelChecks(
+        cfg,
+        run,
+        () => null,
+        () => file,
+      )
+        .filter((c) => c.status === 'fail')
+        .map((c) => c.name);
+    expect(names(caddy)).toContain('proxy davanti all’app');
+    // Another site on another port, no Caddy at all, or a stopped one: nothing to say.
+    expect(names('altro.example {\n\treverse_proxy 127.0.0.1:30001\n}\n')).toEqual([]);
+    expect(names(null)).toEqual([]);
+    expect(names(caddy, runner({ systemctl: { status: 3, stdout: 'inactive\n' } }))).not.toContain(
+      'proxy davanti all’app',
+    );
+  });
+
   it('formats one line per check', () => {
     expect(
       formatChecks([
