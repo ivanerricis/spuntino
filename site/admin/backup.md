@@ -43,9 +43,10 @@ Lo script `update.sh` fa un backup da solo, con la versione ancora installata.
 Solo se serve, per esempio per recuperare una foto.
 
 ```sh
-sudo spuntino backup identity > chiave.txt   # la chiave segreta: trattala come APP_SECRET_KEY
-age -d -i chiave.txt spuntino-AAAAMMGG-hhmmss-manual.tar.age | tar -x
+(umask 077; sudo spuntino backup identity > chiave.txt)   # la chiave segreta: trattala come APP_SECRET_KEY
+mkdir -m 700 estratto
+age -d -i chiave.txt spuntino-AAAAMMGG-hhmmss-manual.tar.age | tar -x -C estratto
 shred -u chiave.txt
 ```
 
-Dentro trovi `manifest.json`, `db.dump` (formato di `pg_dump`) e la cartella `uploads/`.
+`umask 077` e `mkdir -m 700` servono perché gli altri utenti del computer non leggano la chiave e i dati. Quando hai finito, cancella la cartella `estratto`. Nella cartella `estratto` trovi `manifest.json`, `db.dump` (formato di `pg_dump`) e la cartella `uploads/`.

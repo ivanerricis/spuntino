@@ -24,18 +24,25 @@ export const ME_KEY = ['auth', 'me'] as const;
 export const SESSIONS_KEY = ['auth', 'sessions'] as const;
 export const AUTH_CONFIG_KEY = ['auth', 'config'] as const;
 
-/** GET /me: null when signed out (401 is a state, not an error). */
-export async function fetchMe(): Promise<Me | null> {
+/**
+ * GET /me: null when signed out (401 is a state, not an error). A session that ended by itself leaves the same
+ * clean cache as "Esci": only when there was a user, so the first load and the sign-in screen keep theirs.
+ */
+export async function fetchMe(qc: QueryClient): Promise<Me | null> {
   try {
     return await apiFetch<Me>('/api/auth/me');
   } catch (err) {
-    if (err instanceof ApiRequestError && err.status === 401) return null;
+    if (err instanceof ApiRequestError && err.status === 401) {
+      // Here, not in an effect: it runs before the gate renders the sign-in screen and its own queries.
+      if (qc.getQueryData(ME_KEY)) signedOut(qc);
+      return null;
+    }
     throw err;
   }
 }
 
 export function useMe() {
-  return useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000, retry: 1 });
+  return useQuery({ queryKey: ME_KEY, queryFn: ({ client }) => fetchMe(client), staleTime: 60_000, retry: 1 });
 }
 
 export const authApi = {

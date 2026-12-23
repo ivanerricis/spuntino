@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Note di migrazione
+- `install.sh` non accetta più Cloudflare insieme a Caddy. Se hai un server installato così, `sudo spuntino doctor` lo segnala: la guida (Come si raggiunge, Cloudflare Tunnel) dice come sistemarlo.
+- Le copie sul cloud la cui configurazione di rclone contiene `auth_url`, `token_url` o altre righe che cambiano l'indirizzo delle chiavi ora falliscono: incolla di nuovo il blocco senza quelle righe.
+
+### Sicurezza
+- **Foto dopo l'uscita:** uscendo, eliminando l'account o quando il server rifiuta una sessione chiusa o scaduta, il browser viene invitato a svuotare la cache, dove restavano foto e avatar (su HTTPS, nei browser che lo supportano). Le preferenze non si perdono.
+- **Sessione scaduta da sola:** tornando alla schermata di accesso vengono cancellati anche i dati dell'utente di prima tenuti in memoria dall'app.
+- **Configurazione del cloud:** rifiutate le righe che mandano token e richieste a indirizzi scelti da chi ha scritto la configurazione. L'`endpoint` di S3 resta ammesso.
+- **Cloudflare e Caddy:** l'installazione rifiuta la combinazione, che permetteva di falsificare l'indirizzo IP e aggirare i limiti di tentativi.
+
+### Corretto
+- **Backup di un'altra chiave:** aprendo un backup creato con una `APP_SECRET_KEY` diversa, il motivo indicato è sempre quello giusto. A volte compariva "archivio non valido".
+- **Guida, chiave dei backup:** il comando per salvare la chiave e aprire un backup a mano non lascia più file leggibili dagli altri utenti del computer.
+- **Guida, conferma degli amministratori:** le modifiche alle categorie comuni non chiedono di nuovo password e codice, e ora la guida lo dice.
+
 ## [1.5.0] - 2026-12-23
 Ricerca con i locali in Italia e più vicini per primi, cambio del telefono per la 2FA, avviso prima di uscire senza salvare, e molte correzioni a sicurezza, backup, aggiornamenti e interfaccia.
 

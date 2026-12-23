@@ -63,10 +63,11 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 |---|---|
 | Furto della sessione | Token casuale da 256 bit, salvato sul server solo come hash. Cookie `__Host-` con `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Token nuovo a ogni login, dopo la 2FA, dopo la riconferma e dopo il cambio password |
 | Sessioni dimenticate | Scadenza dopo 14 giorni di inattività e al massimo dopo 30. Elenco dei dispositivi con chiusura singola o di tutti gli altri. Cambio password, reset, disattivazione e cambio di ruolo scollegano tutto; l'attivazione della 2FA chiude le altre sessioni |
-| Azioni delicate con una sessione rubata | Riconferma con password e codice (o codice di recupero monouso), valida 10 minuti, per le azioni sensibili (compresi l'attivazione della 2FA e il cambio dell'email) e per tutte le modifiche degli admin |
+| Azioni delicate con una sessione rubata | Riconferma con password e codice (o codice di recupero monouso), valida 10 minuti, per le azioni sensibili (compresi l'attivazione della 2FA e il cambio dell'email) e per le modifiche degli admin, tranne quelle alle categorie comuni |
 | CSRF | Ogni richiesta che modifica dati deve arrivare con un `Origin` uguale ad `APP_BASE_URL`; API solo JSON |
 | XSS | React fa l'escaping; nessun HTML inserito a mano; testi solo semplici. CSP `default-src 'self'` senza script inline, `frame-ancestors 'none'` |
-| Header di sicurezza | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; le risposte dell'API non vanno in cache |
+| Header di sicurezza | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; le risposte dell'API non vanno in cache, tranne le foto, che il browser conserva per non riscaricarle |
+| Foto rimaste nel browser dopo l'uscita | All'uscita, all'eliminazione dell'account e quando il server rifiuta una sessione chiusa o scaduta, chiede al browser di svuotare la cache. Funziona solo su HTTPS (o `localhost`) e nei browser che lo supportano; una sessione lasciata scadere senza riaprire l'app non la svuota. Su un dispositivo condiviso cancella anche la cache dal browser |
 | Richieste enormi | Limite alla dimensione delle richieste e delle foto (10 MB) |
 | IP falsificato per aggirare i limiti | `TRUST_PROXY` esplicito: `none`, `loopback` (Caddy o Nginx sulla stessa macchina) o `cloudflare` (solo da cloudflared in locale). Dietro un proxy conta solo l'ultimo indirizzo aggiunto dal proxy |
 

@@ -85,6 +85,7 @@ export function clockCheck(run: Run = defaultRun, platform: NodeJS.Platform = pr
 /**
  * With TRUST_PROXY=cloudflare: the cloudflared service runs, and the tunnel set up by install.sh serves the
  * domain of APP_BASE_URL on the app's port. A tunnel managed elsewhere (no local config) is noted, not failed.
+ * Caddy must not be in front of the app: it passes on a CF-Connecting-IP forged by the client.
  */
 export function tunnelChecks(
   config: Pick<AppConfig, 'TRUST_PROXY' | 'APP_BASE_URL' | 'PORT'>,
@@ -92,6 +93,13 @@ export function tunnelChecks(
   readConfig: () => string | null = () => {
     try {
       return readFileSync('/etc/cloudflared/config.yml', 'utf8');
+    } catch {
+      return null;
+    }
+  },
+  readCaddyfile: () => string | null = () => {
+    try {
+      return readFileSync('/etc/caddy/Caddyfile', 'utf8');
     } catch {
       return null;
     }
@@ -108,6 +116,14 @@ export function tunnelChecks(
       detail: `cloudflared non attivo (${state}): sudo systemctl status cloudflared`,
     });
   else checks.push({ name: 'tunnel cloudflare', status: 'warn', detail: 'stato di cloudflared non leggibile' });
+
+  const toApp = new RegExp(`^\\s*reverse_proxy\\s.*(127\\.0\\.0\\.1|localhost):${config.PORT}\\b`, 'm');
+  if (toApp.test(readCaddyfile() ?? '') && run('systemctl', ['is-active', 'caddy']).stdout.trim() === 'active')
+    checks.push({
+      name: 'proxy davanti all’app',
+      status: 'fail',
+      detail: 'Caddy con TRUST_PROXY=cloudflare: i limiti di tentativi si possono aggirare (vedi la guida)',
+    });
 
   const yml = readConfig();
   if (yml === null) {

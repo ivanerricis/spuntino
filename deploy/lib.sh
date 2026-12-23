@@ -63,6 +63,19 @@ repo() {
   [ -n "$r" ] && [ "$r" != off ] && printf '%s' "$r" || printf '%s' "$DEFAULT_REPO"
 }
 
+# check_proxy_trust <caddy|none> <cloudflare 0|1>: with TRUST_PROXY=cloudflare the app believes CF-Connecting-IP,
+# which Caddy passes on as the client sent it: anyone could forge their address and dodge the attempt limits.
+check_proxy_trust() {
+  [ "$1" = caddy ] || return 0
+  [ "$2" -eq 0 ] ||
+    die "--cloudflare e --proxy caddy non si possono usare insieme: con Caddy davanti chiunque potrebbe falsificare il proprio indirizzo. Con il tunnel usa --cloudflare senza --proxy; senza Cloudflare togli --cloudflare"
+  case "$(env_value TRUST_PROXY)" in
+    cloudflare*)
+      die "$ENV_FILE ha TRUST_PROXY=cloudflare: con Caddy davanti chiunque potrebbe falsificare il proprio indirizzo. Se usi il tunnel rilancia con --proxy none; se non lo usi più scrivi TRUST_PROXY=loopback in $ENV_FILE e rilancia"
+      ;;
+  esac
+}
+
 valid_version() { [[ "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; }
 
 # version_lt <a> <b>: a is older than b, by the SemVer rules (a pre-release is older than its release).

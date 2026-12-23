@@ -44,6 +44,15 @@ If the name already has an A, AAAA or CNAME record, the script stops without tou
 
 Optional: Cloudflare Access as an extra access layer.
 
+::: warning
+With the tunnel, **do not put Caddy in front of the app**: Caddy passes on the `CF-Connecting-IP` header written by whoever connects, who can then forge their address and get round the attempt limits. `install.sh` refuses `--cloudflare` together with `--proxy caddy`, and also Caddy on a server that already has `TRUST_PROXY=cloudflare`.
+
+If your server is already set up this way (`sudo spuntino doctor` reports **proxy davanti all'app**):
+
+- **You use the tunnel:** point it to `http://127.0.0.1:3000` (in `/etc/cloudflared/config.yml`), then `sudo systemctl restart cloudflared` and `sudo systemctl disable --now caddy`. If you manage the tunnel from the Cloudflare dashboard, change the service address there, then disable Caddy.
+- **You do not use the tunnel** (connections reach Caddy directly): write `TRUST_PROXY=loopback` in `/etc/spuntino/app.env`, then `sudo systemctl restart spuntino`.
+:::
+
 ## Local network only {#local-network}
 
 There are two ways to have HTTPS without exposing the app:

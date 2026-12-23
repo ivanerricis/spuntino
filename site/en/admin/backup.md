@@ -43,9 +43,10 @@ The `update.sh` script makes a backup on its own, with the version still install
 Only if you need to, for example to recover a photo.
 
 ```sh
-sudo spuntino backup identity > chiave.txt   # the secret key: treat it like APP_SECRET_KEY
-age -d -i chiave.txt spuntino-YYYYMMDD-hhmmss-manual.tar.age | tar -x
+(umask 077; sudo spuntino backup identity > chiave.txt)   # the secret key: treat it like APP_SECRET_KEY
+mkdir -m 700 estratto
+age -d -i chiave.txt spuntino-YYYYMMDD-hhmmss-manual.tar.age | tar -x -C estratto
 shred -u chiave.txt
 ```
 
-Inside you find `manifest.json`, `db.dump` (`pg_dump` format) and the `uploads/` folder.
+`umask 077` and `mkdir -m 700` keep other users of the computer from reading the key and the data. When you are done, delete the `estratto` folder. In the `estratto` folder you find `manifest.json`, `db.dump` (`pg_dump` format) and the `uploads/` folder.

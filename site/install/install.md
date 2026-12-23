@@ -56,7 +56,7 @@ Lo script chiede quello che manca (come si raggiunge l'app, dominio, firewall) e
 | `--proxy caddy\|none` | `none` per Nginx o un Caddy configurato a mano |
 | `--tls internal` | Certificato della CA interna di Caddy invece di Let's Encrypt (solo LAN, vedi il modo (b) in [Solo rete locale](/install/reach#local-network)) |
 | `--cloudflare-tunnel` | Crea e avvia il [Cloudflare Tunnel](/install/reach#cloudflare-tunnel), con il record DNS |
-| `--cloudflare` | L'app è dietro un Cloudflare Tunnel che configuri tu: `TRUST_PROXY=cloudflare`, senza Caddy |
+| `--cloudflare` | L'app è dietro un Cloudflare Tunnel che configuri tu: `TRUST_PROXY=cloudflare`, senza Caddy. Non si può usare insieme a `--proxy caddy` |
 | `--firewall` / `--no-firewall` | Configura o salta `ufw` (predefinito: lo chiede) |
 | `--ssh-from RETI` | Reti da cui consentire SSH, separate da virgole (predefinito: la rete da cui sei collegato) |
 | `--no-system-tweaks` | Non tocca orologio e aggiornamenti automatici |

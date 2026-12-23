@@ -37,8 +37,13 @@ export function writeSessionCookie(c: Context, config: AppConfig, token: string,
   });
 }
 
+/**
+ * The current session is over: drops the cookie and asks the browser to empty its HTTP cache, where photos stay
+ * for a year. Only "cache": preferences (localStorage) and the service worker stay. Ignored over plain http.
+ */
 export function clearSessionCookie(c: Context, config: AppConfig): void {
   deleteCookie(c, cookieName(config), { path: '/', secure: isHttps(config) });
+  c.header('Clear-Site-Data', '"cache"');
 }
 
 /** Request facts stored with sessions and audit entries. */

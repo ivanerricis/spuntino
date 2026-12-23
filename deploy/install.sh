@@ -13,7 +13,8 @@
 #   --repo OWNER/NAME    GitHub repository of the releases (default ivanerricis/spuntino)
 #   --proxy caddy|none   caddy (default with --yes) or none (Nginx, your own Caddy: see https://ivanerricis.github.io/spuntino/install/reach)
 #   --tls auto|internal  certificate: auto = Let's Encrypt (default), internal = Caddy's own CA (LAN, tests)
-#   --cloudflare         the app is reached through a Cloudflare Tunnel you set up yourself (TRUST_PROXY=cloudflare)
+#   --cloudflare         the app is reached through a Cloudflare Tunnel you set up yourself (TRUST_PROXY=cloudflare);
+#                        never together with --proxy caddy
 #   --cloudflare-tunnel  also set up that tunnel: installs cloudflared, asks you to authorise the domain in the
 #                        browser, creates the tunnel, its DNS record and the service (implies --proxy none)
 #   --firewall | --no-firewall    ufw: deny incoming, SSH from the LAN, 80/443 for Caddy (default: ask)
@@ -85,6 +86,8 @@ if [ -z "$proxy" ]; then
 fi
 [ "$tunnel" -eq 1 ] && proxy=none
 [[ "$proxy" =~ ^(caddy|none)$ ]] || die "--proxy deve essere caddy o none"
+# Before anything is installed; an existing app.env is never rewritten, so it counts too.
+check_proxy_trust "$proxy" "$cloudflare"
 [[ "$tls" =~ ^(auto|internal)$ ]] || die "--tls deve essere auto o internal"
 [[ "$admin" =~ ^[a-z0-9._-]{3,32}$ ]] || die "nome admin non valido: 3-32 caratteri tra a-z, 0-9, punto, trattino e underscore"
 
