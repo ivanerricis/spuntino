@@ -52,7 +52,7 @@ function EmailLoader() {
       </LoadingBlock>
     );
   }
-  if (q.isError) return <p>{errorText(t, q.error)}</p>;
+  if (q.isLoadingError) return <p>{errorText(t, q.error)}</p>;
   return <EmailSettings saved={q.data} />;
 }
 

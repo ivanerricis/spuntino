@@ -112,7 +112,7 @@ function Audit() {
             ))}
           </Card>
         </LoadingBlock>
-      ) : log.isError ? (
+      ) : log.isLoadingError ? (
         <p>{errorText(t, log.error)}</p>
       ) : entries.length === 0 ? (
         <p className="py-6 text-center text-muted-foreground">{t('admin.audit.empty')}</p>
@@ -125,6 +125,11 @@ function Audit() {
               ))}
             </ol>
           </Card>
+          {log.isFetchNextPageError ? (
+            <p role="alert" className="text-center text-destructive">
+              {errorText(t, log.error)}
+            </p>
+          ) : null}
           {log.hasNextPage ? (
             <Button
               variant="outline"

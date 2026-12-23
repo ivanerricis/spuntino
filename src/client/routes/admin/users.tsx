@@ -117,7 +117,7 @@ function Users() {
             ))}
           </Card>
         </LoadingBlock>
-      ) : list.isError ? (
+      ) : list.isLoadingError ? (
         <p>{errorText(t, list.error)}</p>
       ) : list.data.items.length === 0 ? (
         <p className="py-6 text-center text-muted-foreground">{t('admin.users.empty')}</p>
