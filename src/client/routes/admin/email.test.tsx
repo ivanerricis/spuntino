@@ -111,7 +111,7 @@ describe('Admin: email', () => {
                 error: { code: 'email.send_failed', message: 'x', detail: '535 Authentication failed' },
               }),
               // With the version header: the answer is Spuntino's, not a proxy saying it is down.
-              { status: 502, headers: { 'content-type': 'application/json', 'X-Spuntino-Version': '0.0.0-test' } },
+              { status: 422, headers: { 'content-type': 'application/json', 'X-Spuntino-Version': '0.0.0-test' } },
             )
           : json({ ok: true }),
     });
