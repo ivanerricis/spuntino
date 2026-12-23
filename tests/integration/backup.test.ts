@@ -1,13 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAdmin } from '../../src/server/auth/users';
+import * as archive from '../../src/server/backup/archive';
 import { BackupService } from '../../src/server/backup/service';
+import { BackupError } from '../../src/server/backup/tools';
+import { decrypt } from '../../src/server/auth/secret-box';
 import { createDatabase } from '../../src/server/db/client';
 import { runMigrations } from '../../src/server/db/migrate';
 import {
@@ -15,6 +18,7 @@ import {
   auditLog,
   backupDestinations,
   backupRuns,
+  backupSettings,
   categories,
   emailTokens,
   overturePlaces,
@@ -673,6 +677,209 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     expect((await readdir(backupDir)).filter((f) => f.startsWith('.fetch-'))).toEqual([]);
     await rm(local);
   }, 180_000);
+
+  it('is in maintenance already while the safety copy is made, and leaves it when the copy fails', async () => {
+    const { done } = await bare().backup({ trigger: 'manual' });
+    const { runId } = await done;
+    const flag = async () =>
+      (await database.db.select({ since: appSettings.maintenanceSince }).from(appSettings))[0]!.since;
+    const subject = bare({ maintenanceSettleMs: 1 });
+    const internals = subject as unknown as { performBackup: (...args: unknown[]) => Promise<unknown> };
+    const original = internals.performBackup.bind(subject);
+    const seen: unknown[] = [];
+    const spy = vi.spyOn(internals, 'performBackup').mockImplementation(async (...args) => {
+      seen.push(subject.inMaintenance(), await flag());
+      return original(...args);
+    });
+    await expect((await subject.restore({ runId }, { actorId: null })).done).resolves.toMatchObject({
+      status: 'success',
+    });
+    expect(seen).toEqual([true, expect.any(Date)]);
+    spy.mockRestore();
+
+    // The safety copy holds the flag: restoring it does not leave the app in maintenance.
+    const [safety] = await database.db
+      .select({ id: backupRuns.id })
+      .from(backupRuns)
+      .where(eq(backupRuns.trigger, 'pre_restore'))
+      .orderBy(desc(backupRuns.startedAt))
+      .limit(1);
+    await expect((await bare().restore({ runId: safety!.id }, { actorId: null })).done).resolves.toMatchObject({
+      status: 'success',
+    });
+    expect(await flag()).toBeNull();
+
+    const archiving = vi.spyOn(archive, 'createArchive').mockRejectedValueOnce(new BackupError('disk_full', 'finto'));
+    const failing = bare();
+    const before = await usernames();
+    await expect((await failing.restore({ runId }, { actorId: null })).done).resolves.toEqual({
+      status: 'failed',
+      errorCode: 'disk_full',
+      committed: false,
+    });
+    archiving.mockRestore();
+    expect(failing.inMaintenance()).toBe(false);
+    expect(await flag()).toBeNull();
+    expect(await usernames()).toEqual(before);
+  }, 180_000);
+
+  it('tries once more, dump included, when the photos change while they are archived', async () => {
+    const original = archive.createArchive;
+    const dumps: string[] = [];
+    const spy = vi.spyOn(archive, 'createArchive');
+    spy.mockImplementationOnce(async (opts) => {
+      dumps.push(await archive.sha256File(path.join(opts.stagingDir, archive.DUMP)));
+      await writeFile(opts.outFile, 'half');
+      // A change of the database between the two attempts: the second dump must have it.
+      await createAdmin(database.db, 'frattanto');
+      throw new archive.FilesChangedError('finto');
+    });
+    spy.mockImplementationOnce(async (opts) => {
+      expect(existsSync(opts.outFile)).toBe(false);
+      dumps.push(await archive.sha256File(path.join(opts.stagingDir, archive.DUMP)));
+      await original(opts);
+    });
+    try {
+      const { done } = await bare().backup({ trigger: 'manual' });
+      await expect(done).resolves.toMatchObject({ status: 'success' });
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(dumps[1]).not.toBe(dumps[0]);
+
+      // Twice in a row, or any other failure: reported as before.
+      for (const [error, calls] of [
+        [new archive.FilesChangedError('finto'), 2],
+        [new BackupError('archive', 'finto'), 1],
+        [new BackupError('encrypt', 'finto'), 1],
+      ] as const) {
+        spy.mockReset();
+        spy.mockRejectedValue(error);
+        const { done: failed } = await bare().backup({ trigger: 'manual' });
+        await expect(failed).resolves.toMatchObject({ status: 'failed', errorCode: error.code });
+        expect(spy).toHaveBeenCalledTimes(calls);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  }, 180_000);
+
+  describe('NAS, cloud and schedule of the backup', () => {
+    const OLD = { enabled: true, frequency: 'weekly' as const, timeLocal: '02:15', weekday: 3, keepLast: 1 };
+    const DEFAULTS = { enabled: false, frequency: 'daily' as const, timeLocal: '03:30', weekday: null, keepLast: 7 };
+    const nas = (name: string) => ({
+      kind: 'smb' as const,
+      name,
+      enabled: true,
+      host: 'nas',
+      share: 'backups',
+      path: '',
+      domain: '',
+      username: 'u',
+      password: 'segreta',
+    });
+    const remotes = async () => (await database.db.select().from(backupDestinations)).filter((d) => d.kind !== 'local');
+    const clearRemotes = () => database.db.delete(backupDestinations).where(ne(backupDestinations.kind, 'local'));
+    const offline = {
+      test: async () => {},
+      upload: async () => {},
+      download: async () => {},
+      remove: async () => {},
+    };
+
+    /** A backup of a configured server, as the file a new server would be given. */
+    const oldServer = async () => {
+      await clearRemotes();
+      const old = bare({ smb: offline });
+      await old.createDestination(nas('NAS vecchio'));
+      await database.db
+        .update(backupDestinations)
+        .set({ lastTestAt: new Date(), lastTestOk: true })
+        .where(eq(backupDestinations.name, 'NAS vecchio'));
+      await old.saveSettings(OLD);
+      const { done } = await old.backup({ trigger: 'manual' });
+      const file = path.join(root, `old-${randomBytes(4).toString('hex')}.tar.age`);
+      await copyFile(path.join(backupDir, (await done).fileName!), file);
+      await clearRemotes();
+      return file;
+    };
+    const restore = async (file: string) => (await bare({ smb: offline }).restore({ file }, { actorId: null })).done;
+
+    it('a new server recovers them switched off, and keeps its local backups', async () => {
+      const file = await oldServer();
+      await bare().saveSettings(DEFAULTS);
+      for (let i = 0; i < 2; i++) await (await bare().backup({ trigger: 'manual' })).done;
+      const local = async () => (await readdir(backupDir)).filter((f) => f.endsWith('-manual.tar.age'));
+      const files = await local();
+      const [own] = await database.db.select().from(backupDestinations);
+      const runs = (await database.db.select().from(backupRuns)).length;
+
+      await expect(restore(file)).resolves.toEqual({
+        status: 'success',
+        errorCode: null,
+        committed: true,
+        recoveredOff: true,
+      });
+      const [recovered] = await remotes();
+      expect(recovered).toMatchObject({ name: 'NAS vecchio', enabled: false, lastTestAt: null, lastTestOk: null });
+      expect(decrypt(secretKey, recovered!.smbPasswordEnc!)).toBe('segreta');
+      expect(await bare().loadSettings()).toMatchObject({ ...OLD, enabled: false });
+      const locals = (await database.db.select().from(backupDestinations)).filter((d) => d.kind === 'local');
+      expect(locals).toEqual([own]);
+      // This server's history plus the safety copy; the old keepLast of 1 has not pruned anything.
+      expect(await database.db.select().from(backupRuns)).toHaveLength(runs + 1);
+      expect(await local()).toEqual(files);
+    }, 180_000);
+
+    it('still prunes old safety copies when the backup is no stricter than the server', async () => {
+      await clearRemotes();
+      await bare().saveSettings(DEFAULTS);
+      const { done } = await bare().backup({ trigger: 'manual' });
+      const { runId } = await done;
+      for (let i = 0; i < 5; i++) await (await bare().restore({ runId }, { actorId: null })).done;
+      const safety = await database.db
+        .select()
+        .from(backupRuns)
+        .where(and(eq(backupRuns.trigger, 'pre_restore'), eq(backupRuns.status, 'success')));
+      expect(safety).toHaveLength(3);
+    }, 180_000);
+
+    it('a server with destinations of its own keeps only what it has', async () => {
+      const file = await oldServer();
+      await bare().saveSettings(DEFAULTS);
+      await bare({ smb: offline }).createDestination(nas('NAS nuovo'));
+      await expect(restore(file)).resolves.not.toHaveProperty('recoveredOff');
+      expect(await remotes()).toMatchObject([{ name: 'NAS nuovo', enabled: true }]);
+      expect(await bare().loadSettings()).toMatchObject(DEFAULTS);
+    }, 180_000);
+
+    it('a schedule the server has set for itself is not overwritten', async () => {
+      const file = await oldServer();
+      const mine = { ...DEFAULTS, enabled: true, keepLast: 20 };
+      await bare().saveSettings(mine);
+      await expect(restore(file)).resolves.toMatchObject({ status: 'success', recoveredOff: true });
+      expect(await remotes()).toMatchObject([{ name: 'NAS vecchio', enabled: false }]);
+      expect(await bare().loadSettings()).toMatchObject(mine);
+    }, 180_000);
+
+    it('stay off even when the history cannot be written back', async () => {
+      const file = await oldServer();
+      await bare().saveSettings(DEFAULTS);
+      const real = database.db.transaction.bind(database.db);
+      let calls = 0;
+      // The first transaction is the lock, the second puts the history back.
+      const spy = vi
+        .spyOn(database.db, 'transaction')
+        .mockImplementation(((fn: Parameters<typeof real>[0]) =>
+          ++calls === 2 ? Promise.reject(new Error('boom')) : real(fn)) as typeof real);
+      try {
+        await expect(restore(file)).resolves.toMatchObject({ status: 'success' });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await remotes()).toMatchObject([{ name: 'NAS vecchio', enabled: false }]);
+      expect((await database.db.select().from(backupSettings))[0]).toMatchObject({ enabled: false });
+      await clearRemotes();
+    }, 180_000);
+  });
 
   // Last: it removes the table from this throwaway database.
   it('restores a backup older than the email links table', async () => {

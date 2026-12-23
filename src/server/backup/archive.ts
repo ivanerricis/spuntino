@@ -53,6 +53,29 @@ export async function withSecretFile<T>(content: string, fn: (file: string) => P
   }
 }
 
+/** tar failed only because a photo was added or removed while it was reading: worth one more try. */
+export class FilesChangedError extends BackupError {
+  constructor(detail?: string) {
+    super('archive', detail);
+  }
+}
+
+const CHANGED =
+  /(file changed as we read it|File removed before we read it|File shrank by .*|Cannot (stat|open): No such file or directory)$/;
+
+/**
+ * Judges a failed tar (C locale): exit 1 or 2 where every complaint is about a file that changed or vanished.
+ * One other complaint (permission, disk) and it is a real failure.
+ */
+export function judgeArchive(stderr: string, failure: BackupError | null): BackupError | null {
+  if (failure?.code !== 'archive' || !/^tar -cf uscita [12]:/.test(failure.detail ?? '')) return failure;
+  const complaints = stderr
+    .split(/\r?\n/)
+    .filter((l) => /^(\S*[\\/])?tar(\.exe)?: /.test(l) && !l.includes('Exiting with failure status'));
+  if (complaints.length === 0 || !complaints.every((l) => CHANGED.test(l))) return failure;
+  return new FilesChangedError(failure.detail);
+}
+
 /** tar the staging files and the uploads folder, encrypt to the recipient, write `outFile`. */
 export async function createArchive(opts: {
   stagingDir: string;
@@ -76,12 +99,14 @@ export async function createArchive(opts: {
             path.dirname(opts.uploadsDir),
             path.basename(opts.uploadsDir),
           ],
+          // judgeArchive reads the messages.
+          env: { LC_ALL: 'C' },
         },
         failCode: 'archive',
       },
       { step: { command: 'age', args: ['-r', opts.recipient, '-o', opts.outFile] }, failCode: 'encrypt' },
     ],
-    { timeoutMs: 2 * HOUR },
+    { timeoutMs: 2 * HOUR, inspect: judgeArchive },
   );
 }
 

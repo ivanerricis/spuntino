@@ -19,7 +19,7 @@ This page explains to administrators how to restore a [backup](/en/admin/backup)
 You should also know that:
 
 - before restoring, Spuntino makes a **safety backup** of the current state on its own;
-- during the restore the app shows **Maintenance in progress** to everyone;
+- during the restore the app shows **Maintenance in progress** to everyone, starting before the safety backup;
 - at the end **everyone**, you included, has to sign in again;
 - links received by email (new password, address confirmation) stop working: ask for new ones;
 - the [activity log](/en/admin/categories-log) does not go back: entries written after the backup stay.
@@ -43,6 +43,17 @@ For example on a new server, or with a copy taken from the [NAS](/en/admin/nas) 
    sudo chown spuntino:spuntino /var/backups/spuntino/FILE.tar.age
    sudo spuntino backup restore /var/backups/spuntino/FILE.tar.age
    ```
+
+## NAS, cloud and schedule
+
+A restore normally keeps the destinations and the schedule the server has now. On a server that has none of its own yet, such as a freshly installed one, it takes them from the backup, but **switched off**:
+
+- if the server has no NAS or cloud, it recovers those of the backup, with passwords and keys, disabled;
+- if, in addition, the schedule and the number of backups to keep are still the initial ones, it also recovers those of the backup, with the schedule off.
+
+Switch them back on in [Administration → Backup](/en/admin/backup) **only once the old server is stopped**: two servers writing in the same folder can overwrite or delete each other's backups.
+
+The backup history is not recovered: the files already on the NAS or in the cloud stay where they are, but Spuntino does not list or delete them. To restore one, copy it to the server as explained above.
 
 ## Test restore
 

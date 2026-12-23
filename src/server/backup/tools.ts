@@ -65,6 +65,29 @@ export function pgStep(config: ToolsConfig, tool: PgTool, args: string[]): Step 
 
 const STDERR_KEEP = 2000;
 
+/**
+ * What a child process may see of our environment: never APP_SECRET_KEY, DATABASE_URL or the other settings in
+ * app.env. Upper case here, matched whatever the case (Windows has `Path`, proxies are often lower case).
+ */
+const CHILD_ENV = new Set([
+  ...['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LANGUAGE', 'TZ', 'TMPDIR', 'TEMP', 'TMP'],
+  // Cloud and NAS copies from behind a proxy, or with a private certificate authority.
+  ...['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'SSL_CERT_DIR'],
+  // Windows (development).
+  ...['SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'PATHEXT', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH'],
+  ...['APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'PROGRAMFILES'],
+]);
+/** Locale categories, and where the docker CLI finds the daemon (development). */
+const CHILD_ENV_PREFIXES = ['LC_', 'DOCKER_'];
+
+export function childEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const allowed = Object.entries(process.env).filter(([key]) => {
+    const name = key.toUpperCase();
+    return CHILD_ENV.has(name) || CHILD_ENV_PREFIXES.some((p) => name.startsWith(p));
+  });
+  return { ...Object.fromEntries(allowed), ...extra };
+}
+
 export interface RunningStep {
   child: ChildProcess;
   done: Promise<void>;
@@ -89,7 +112,7 @@ export function classifyError(err: unknown): BackupError {
  */
 export function startStep(step: Step, failCode: BackupErrorCode, timeoutMs: number): RunningStep {
   const child = spawn(step.command, step.args, {
-    env: { ...process.env, ...step.env },
+    env: childEnv(step.env),
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
