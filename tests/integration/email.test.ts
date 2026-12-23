@@ -235,6 +235,11 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
       const [first, second] = [newAddress(), newAddress()];
       await addEmail(u.agent, first);
       const old = tokenFrom((await mailsTo(first))[0]);
+      // With an address waiting the account is past the first access: correcting it asks who is there.
+      const refused = await u.agent.post('/api/auth/email', { email: second });
+      expect([refused.status, refused.body.error?.code]).toEqual([403, 'auth.reauth_required']);
+      expect((await getUser(t.db, u.id)).pendingEmail).toBe(first);
+      await elevate(u.agent, u.password);
       expect((await addEmail(u.agent, second)).status).toBe(200);
       expect((await verify(old)).body.error?.code).toBe('auth.token_invalid');
       expect((await verify(tokenFrom((await mailsTo(second))[0]))).status).toBe(200);

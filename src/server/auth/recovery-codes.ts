@@ -18,14 +18,20 @@ export const formatRecoveryCode = (code: string): string => `${code.slice(0, 5)}
  * the hashes stay useless even if the database leaks together with APP_SECRET_KEY, and rotating the key
  * does not invalidate them. Cost: verifying scans up to 10 hashes, acceptable behind the 2FA rate limit.
  */
-export async function replaceRecoveryCodes(db: Database, userId: string): Promise<string[]> {
+export async function newRecoveryCodes(): Promise<{ codes: string[]; hashes: string[] }> {
   const codes = Array.from({ length: RECOVERY_CODE_COUNT }, generateRecoveryCode);
   const hashes = await Promise.all(codes.map((c) => hashPassword(c)));
-  await db.transaction(async (tx) => {
-    await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
-    await tx.insert(recoveryCodes).values(hashes.map((codeHash) => ({ userId, codeHash })));
-  });
-  return codes.map(formatRecoveryCode);
+  return { codes: codes.map(formatRecoveryCode), hashes };
+}
+
+/** Replaces the account's codes. Call inside a transaction: the old ones must not die alone. */
+export async function saveRecoveryCodes(
+  tx: Pick<Database, 'delete' | 'insert'>,
+  userId: string,
+  hashes: string[],
+): Promise<void> {
+  await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
+  await tx.insert(recoveryCodes).values(hashes.map((codeHash) => ({ userId, codeHash })));
 }
 
 /** Consumes a code (already normalized to 10 uppercase chars). Atomic: a code works exactly once. */

@@ -20,7 +20,7 @@ import { sessionMiddleware, stepGuard } from './auth/middleware';
 import { createAuthRoutes } from './auth/routes';
 import { createCategoryRoutes } from './categories/routes';
 import { createPhotoRoutes } from './media/routes';
-import { uploadAware } from './media/upload';
+import { uploadAware, uploadGuard } from './media/upload';
 import { createCspProvider } from './maps/csp';
 import { createMapRoutes } from './maps/routes';
 import { createPlaceRoutes } from './places/routes';
@@ -164,7 +164,7 @@ export function createApp({
   api.use(maintenanceGuard(backup, db));
   api.route('/maintenance', createMaintenanceRoutes(backup));
   api.use(originCheck(config.origin));
-  // JSON everywhere, except the two upload routes: multipart only, with their own size limit.
+  // JSON everywhere, except the upload routes: multipart only, with their own size limit (uploadGuard, below).
   api.use(uploadAware(jsonOnly, apiBodyLimit));
   if (db && config.APP_SECRET_KEY) {
     const deps: AuthDeps = {
@@ -177,6 +177,8 @@ export function createApp({
     };
     api.use(sessionMiddleware(deps));
     api.use(stepGuard);
+    // Only now may an upload body be read.
+    api.use(uploadGuard);
     const mail = new EmailService({
       ...deps,
       ...(mailTransport ? { transport: mailTransport } : {}),

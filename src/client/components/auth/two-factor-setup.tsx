@@ -14,12 +14,21 @@ import { RecoveryCodes } from './recovery-codes';
  * The codes stay on screen until the user says they saved them: only then `onDone` runs, even though
  * the server already considers the step done.
  */
-export function TwoFactorSetup({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
+export function TwoFactorSetup({
+  onDone,
+  onCancel,
+  run,
+}: {
+  onDone: () => void;
+  onCancel?: () => void;
+  /** From useReauth: outside the mandatory step, starting asks for the password again. */
+  run?: <T>(action: () => Promise<T>) => Promise<T>;
+}) {
   const { t } = useTranslation();
   // POST through useQuery: one request even when React mounts twice, never refetched behind the user's back.
   const setup = useQuery({
     queryKey: ['auth', '2fa-setup'],
-    queryFn: authApi.setup2fa,
+    queryFn: () => (run ? run(authApi.setup2fa) : authApi.setup2fa()),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,

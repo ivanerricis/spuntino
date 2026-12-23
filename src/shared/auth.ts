@@ -87,8 +87,8 @@ export const localeRequest = z.strictObject({ locale: z.enum(ACCOUNT_LOCALES) })
 
 /**
  * POST /api/auth/email: the add_email step and the profile. With SMTP configured the address waits as
- * pendingEmail until its link is opened; without SMTP it is saved at once, unverified. From the profile
- * (an email already set) the session must be elevated (re-authentication).
+ * pendingEmail until its link is opened; without SMTP it is saved at once, unverified. Past the first access
+ * (an email already set, or one still pending) the session must be elevated (re-authentication).
  */
 export const addEmailRequest = z.strictObject({ email: emailSchema });
 /** POST /api/auth/forgot-password (public): always 200, same body, whether or not the account exists. */

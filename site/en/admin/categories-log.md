@@ -28,8 +28,9 @@ Sign-ins and sensitive operations of the last **90 days**: who, what, on whom, w
 - The **network** is the shortened IP address (for example `203.0.113.0/24`): enough to spot repeated attempts without keeping the exact IP.
 - Operations run from the server ([`spuntino` commands](/en/admin/commands), automatic backups) appear as **System**.
 - For email the log records: email added, email confirmed, reset request, password reset by email, email settings changed, test email.
+- Failed sign-ins with usernames or emails that do not exist share a limit of 50 every 10 minutes; those on real accounts are always recorded.
 - The log never contains passwords, 2FA codes, tokens, NAS or SMTP server passwords or cloud configurations.
 
 ### What to look for
 
-Many **Sign-in locked** or **Wrong 2FA code** entries for the same user, a **2FA reset** or **Password reset** you do not remember doing, unexpected **Places viewed by an admin**.
+**Sign-in locked** (one entry per lock, not one per refused request) or many **Wrong 2FA code** entries for the same user, a **2FA reset** or **Password reset** you do not remember doing, unexpected **Places viewed by an admin**.

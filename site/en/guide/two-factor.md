@@ -15,13 +15,15 @@ An authenticator app, for example Aegis (Android), 2FAS, Google Authenticator, M
 
 ## How to turn it on
 
-At your first sign-in, or from **Settings → Security → 2FA → Turn on**:
+At your first sign-in, or from **Settings → Security → 2FA → Turn on** (here we ask for your password again):
 
 1. In the authenticator app, add an account by scanning the QR code.
    - On your phone you can tap **Open in the authenticator app**.
    - If you cannot scan it, tap **Can't scan it?** and copy the key into the app.
 2. Type the 6-digit code the app shows you.
 3. Save the **10 recovery codes**: copy them or download them as a file, and keep them somewhere safe (a password manager is just right). Each code works **only once**, and we will not show them to you again.
+
+Once the code is confirmed, your other signed-in devices are signed out.
 
 ## Changing phone
 
