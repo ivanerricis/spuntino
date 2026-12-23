@@ -13,7 +13,9 @@ require_root
 # Whatever happens, the request goes: otherwise the .path unit would start this service again as soon as it ends.
 # It goes only after "running" is written: the app always sees one or the other, never the previous outcome alone.
 tmp=
-trap 'rm -f -- "$UPDATE_REQUEST" ${tmp:+"$tmp"}' EXIT
+# Removed as the service user: it owns the folder, and could turn it into a link to one of root's.
+remove_request() { runuser -u "$SERVICE_USER" -- rm -f -- "$UPDATE_REQUEST"; }
+trap 'remove_request; [ -z "$tmp" ] || rm -f -- "$tmp"' EXIT
 [ -d "$UPDATE_STATE" ] || die "manca $UPDATE_STATE: lancia di nuovo update.sh per installare l'aggiornamento dal pannello"
 
 exec 9>"$UPDATE_STATE/lock"
@@ -25,7 +27,7 @@ flock -n 9 || {
 from="$(current_version)"
 started="$(date -u +%FT%TZ)"
 write_update_status running "$from" "" "$started" "" ""
-rm -f -- "$UPDATE_REQUEST"
+remove_request
 
 tmp="$(mktemp "$UPDATE_STATE/.log.XXXXXX")"
 # SPUNTINO_UPDATE_ARGS can only come from root-owned unit files (the CI test points it at a local archive).
