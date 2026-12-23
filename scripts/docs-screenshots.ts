@@ -282,6 +282,7 @@ const UPDATES: UpdateOverview = {
   checkEnabled: true,
   runnerInstalled: true,
   pending: false,
+  notPickedUp: null,
   status: null,
   log: null,
   settings: { enabled: true, frequency: 'weekly', timeLocal: '04:30', weekday: 7 },

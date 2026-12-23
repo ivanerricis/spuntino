@@ -468,6 +468,7 @@
       "log": "Dettagli",
       "reload": "Ricarica l'app",
       "reloadHint": "Il server è alla versione {{version}}: ricarica per usarla anche qui.",
+      "notPickedUp": "La richiesta di aggiornamento del {{date}} non è stata presa in carico ed è stata annullata. Puoi riprovare; se succede ancora, controlla sul server: sudo systemctl status spuntino-update.path",
       "schedule": "Aggiornamento programmato",
       "enabledHint": "Nel giorno e all’ora scelti, se è uscita una nuova versione, Spuntino si aggiorna da solo. Scegli un orario in cui nessuno lo usa, lontano da quello dei backup.",
       "scheduleNeedsCheck": "Ora non parte: il controllo delle nuove versioni è spento (UPDATE_CHECK_REPO=off).",

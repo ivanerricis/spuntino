@@ -13,18 +13,22 @@ This page explains to administrators how to restore a [backup](/en/admin/backup)
 
 ::: warning Warning
 - Everything added or changed since then **is lost**.
-- Accounts, passwords and 2FA go back to how they were: anyone created later can no longer sign in.
+- Accounts, passwords and 2FA go back to how they were: anyone created later can no longer sign in. Recovery codes used after the backup work again too.
 :::
 
 You should also know that:
 
 - before restoring, Spuntino makes a **safety backup** of the current state on its own;
 - during the restore the app shows **Maintenance in progress** to everyone;
-- at the end **everyone**, you included, has to sign in again.
+- at the end **everyone**, you included, has to sign in again;
+- links received by email (new password, address confirmation) stop working: ask for new ones;
+- the [activity log](/en/admin/categories-log) does not go back: entries written after the backup stay.
 
 ## Confirming
 
 To confirm, type **RIPRISTINA** (Italian for "restore"). If restoring the database fails, the database is not changed. If a later step fails instead, the page says so: sign in and check, and if something is wrong restore the safety backup made just before.
+
+If the copy on the server is damaged, the one on the [NAS](/en/admin/nas) or in the [cloud](/en/admin/cloud) is used, leaving the damaged file as it is.
 
 A backup made with a newer version of Spuntino is rejected: [update the app first](/en/admin/updates).
 

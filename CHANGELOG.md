@@ -12,6 +12,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Finestra di conferma:** chiudendola, password e codice vengono cancellati.
 - **Annulla cancellazione:** un account che era disattivato prima della richiesta di eliminazione torna disattivato, invece di tornare attivo. Migrazione del database `0013`, applicata da sola con l'aggiornamento.
 - **Eliminazione annullata all'ultimo momento:** se l'annullamento arriva mentre parte la pulizia, l'account e i suoi luoghi restano.
+- **Copia locale danneggiata:** se il file di un backup è danneggiato, ripristino e download usano la copia sul NAS o sul cloud. L'errore compare solo se nessuna copia è integra; il file danneggiato non viene toccato.
+- **Aggiornamento mai partito:** se il server non prende in carico la richiesta entro 5 minuti, la pagina Aggiornamenti lo dice e permette di riprovare, invece di restare in attesa per sempre.
+- **Errori del server con dati insoliti:** identificativi o date non validi, caratteri non ammessi e nomi molto lunghi non finiscono più in un errore interno.
 
 ### Sicurezza
 - **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.
@@ -21,6 +24,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Ultimo amministratore:** due richieste inviate nello stesso momento non possono più lasciare il server senza amministratori.
 - **Azioni sul proprio account:** il blocco delle azioni di amministrazione su se stessi vale comunque venga scritto l'identificativo dell'account.
 - **Password SMTP:** cambiando il server di posta va scritta di nuovo, così quella salvata non viene mai mandata a un altro server.
+- **Ripristino e registro attività:** le voci scritte dopo il backup ripristinato restano nel registro, invece di sparire.
+- **Ripristino e link via email:** dopo un ripristino i link per reimpostare la password o confermare l'indirizzo non valgono più, anche se al momento del backup erano ancora validi.
 
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.

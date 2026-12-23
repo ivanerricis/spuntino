@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { and, desc, eq, inArray, isNotNull, lt, ne, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import type { z } from 'zod';
 import {
@@ -25,7 +25,16 @@ import { audit } from '../audit/audit';
 import type { Database } from '../db/client';
 import { runMigrations } from '../db/migrate';
 import { decrypt, encrypt } from '../auth/secret-box';
-import { appSettings, backupCopies, backupDestinations, backupRuns, backupSettings, sessions } from '../db/schema';
+import {
+  appSettings,
+  auditLog,
+  backupCopies,
+  backupDestinations,
+  backupRuns,
+  backupSettings,
+  sessions,
+  updateSettings,
+} from '../db/schema';
 import { resetRegions, type OvertureService } from '../overture/service';
 import { APP_VERSION } from '../version';
 import { deriveAgeKeyPair, type AgeKeyPair } from './age-key';
@@ -64,10 +73,22 @@ const FAILED_RUNS_KEEP_DAYS = 90;
 /** Safety copies made before a restore, kept on top of `keepLast`: failed restores must not push out real backups. */
 const SAFETY_COPIES_KEEP = 3;
 const RESTORE_STATUS_KEEP = 20;
+/** Rows per INSERT when audit entries are written back: PostgreSQL allows 65534 parameters per statement. */
+const AUDIT_INSERT_CHUNK = 1000;
 const RESTORE_STAGING = '.spuntino-restore-';
 const PREVIOUS_UPLOADS = '.pre-restore-';
 /** Remote copies being downloaded do not hold the lock: only a file this old is certainly abandoned. */
 const FETCHED_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Links sent by email before the restore must not come back to life. Inside the restore transaction, so there is
+ * no moment with the old links live; guarded because an older backup may not have the table.
+ */
+const REVOKE_TOKENS_SQL = `
+DO $$ BEGIN
+  IF to_regclass('public.email_tokens') IS NOT NULL THEN DELETE FROM public.email_tokens; END IF;
+END $$;
+`;
 
 /**
  * Drops what the dump recreates: the app's tables, sequences and enum types in `public`, and the `drizzle`
@@ -361,7 +382,7 @@ export class BackupService {
   /**
    * The archive of a successful run, for downloads and restores: the local file, or else a verified copy
    * fetched from an active NAS or cloud into `fetchDir` (the caller removes it with `cleanup`). Checked against the
-   * run's SHA-256 either way.
+   * run's SHA-256 either way. A damaged local file is left where it is, and the copies are tried instead.
    */
   async runFile(
     runId: string,
@@ -373,11 +394,15 @@ export class BackupService {
     const local = this.filePath(fileName);
     const info = await stat(local).catch(() => null);
     const nothing = async () => {};
+    let damaged = false;
     if (info) {
-      if (run.sha256 && run.sha256 !== (await sha256File(local))) throw new BackupError('checksum');
-      return { file: local, fileName, sizeBytes: info.size, cleanup: nothing };
+      // Unreadable counts as damaged.
+      const intact = !run.sha256 || run.sha256 === (await sha256File(local).catch(() => null));
+      if (intact) return { file: local, fileName, sizeBytes: info.size, cleanup: nothing };
+      damaged = true;
+      this.deps.logger.warn({ runId, fileName }, 'file locale del backup danneggiato: si prova con le copie remote');
     }
-    // Not here any more: a verified copy on an active NAS or cloud.
+    // Not here any more, or damaged: a verified copy on an active NAS or cloud.
     const copies = await this.deps.db
       .select({ destination: backupDestinations })
       .from(backupCopies)
@@ -392,7 +417,9 @@ export class BackupService {
       )
       // Enum order: a NAS copy is tried before a cloud one (closer and faster).
       .orderBy(backupDestinations.kind);
-    if (copies.length === 0) throw new BackupError('not_found', 'file non più presente');
+    if (copies.length === 0) {
+      throw damaged ? new BackupError('checksum') : new BackupError('not_found', 'file non più presente');
+    }
     const dir = fetchDir ?? this.deps.backupDir;
     await mkdir(dir, { recursive: true });
     const file = path.join(dir, `.fetch-${randomUUID()}${ARCHIVE_EXT}`);
@@ -414,7 +441,7 @@ export class BackupService {
         await cleanup();
       }
     }
-    throw classifyError(lastError);
+    throw damaged ? new BackupError('checksum') : classifyError(lastError);
   }
 
   /** Whether a run can be downloaded or restored, without fetching anything from the remote copies. */
@@ -1110,7 +1137,8 @@ export class BackupService {
    * Starts a restore (docs/analisi.md §22.12). Resolves once the lock is held; `done` settles at the end.
    * Steps: pre_restore backup → maintenance (API 503) → decrypt, check entries, manifest and checksums →
    * clean + restore in ONE transaction (a failure changes nothing) → migrations if the backup is older →
-   * backup history kept as it is now → uploads folder swapped → all sessions revoked → audit → maintenance off.
+   * backup history and newer audit entries kept → uploads folder swapped → all sessions and email links revoked →
+   * audit → maintenance off.
    */
   restore(
     source: RestoreSource,
@@ -1202,8 +1230,8 @@ export class BackupService {
         copies: await db.select().from(backupCopies),
       };
 
-      // SQL script from the dump, then BEGIN + clean + script + COMMIT through psql. If the input is cut
-      // short (crash, kill) psql never sees COMMIT and PostgreSQL rolls everything back.
+      // SQL script from the dump, then BEGIN + clean + script + revoke links + COMMIT through psql.
+      // If the input is cut short (crash, kill) psql never sees COMMIT and PostgreSQL rolls everything back.
       const scriptFile = path.join(staging, 'restore.sql');
       await runPipeline(
         [
@@ -1214,11 +1242,19 @@ export class BackupService {
         ],
         { input: createReadStream(dumpFile), output: createWriteStream(scriptFile), timeoutMs: 2 * HOUR },
       );
+      // Read as late as possible. Entries the dump also holds are skipped when written back.
+      const newerAudit = await db
+        .select()
+        .from(auditLog)
+        .where(gte(auditLog.at, new Date(manifest.createdAt)));
+      // The last update run already written to the audit log: going back would write it a second time.
+      const [reported] = await db.select({ at: updateSettings.lastReportedAt }).from(updateSettings);
       const input = Readable.from(
         (async function* () {
           yield 'BEGIN;\n';
           yield CLEAN_SQL;
           for await (const chunk of createReadStream(scriptFile)) yield chunk as Buffer;
+          yield REVOKE_TOKENS_SQL;
           yield '\nCOMMIT;\n';
         })(),
       );
@@ -1261,6 +1297,29 @@ export class BackupService {
           if (keep.copies.length) await tx.insert(backupCopies).values(keep.copies);
         }),
       );
+
+      // The audit log never goes back in time. Its own step: a failure here must not undo the history above.
+      await bestEffort('conservazione del registro attività', () =>
+        db.transaction(async (tx) => {
+          for (let i = 0; i < newerAudit.length; i += AUDIT_INSERT_CHUNK) {
+            await tx
+              .insert(auditLog)
+              .values(newerAudit.slice(i, i + AUDIT_INSERT_CHUNK))
+              .onConflictDoNothing();
+          }
+        }),
+      );
+      // Its own step too: an old backup may not have the table when its migration failed.
+      await bestEffort('esito dell’ultimo aggiornamento', async () => {
+        const at = reported?.at;
+        if (!at) return;
+        // The backup may be older than the row itself.
+        await db.insert(updateSettings).values({ id: 1 }).onConflictDoNothing();
+        await db
+          .update(updateSettings)
+          .set({ lastReportedAt: at, updatedAt: sql`${updateSettings.updatedAt}` })
+          .where(or(isNull(updateSettings.lastReportedAt), lt(updateSettings.lastReportedAt, at)));
+      });
 
       // Photos: swap folders (same file system, so rename is atomic per folder).
       const restoredUploads = path.join(staging, manifest.uploadsEntry);

@@ -468,6 +468,7 @@
       "log": "Details",
       "reload": "Reload the app",
       "reloadHint": "The server runs version {{version}}: reload to use it here too.",
+      "notPickedUp": "The update request of {{date}} was not picked up and has been cancelled. You can try again; if it happens again, check on the server: sudo systemctl status spuntino-update.path",
       "schedule": "Scheduled update",
       "enabledHint": "On the chosen day and time, if a new version is out, Spuntino updates itself. Pick a time when nobody uses it, away from the backups.",
       "scheduleNeedsCheck": "It will not run now: the check for new versions is off (UPDATE_CHECK_REPO=off).",

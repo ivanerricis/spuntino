@@ -16,11 +16,13 @@ import {
   backupDestinations,
   backupRuns,
   categories,
+  emailTokens,
   overturePlaces,
   overtureRegions,
   placeVisits,
   places,
   sessions,
+  updateSettings,
   users,
 } from '../../src/server/db/schema';
 import { OvertureService } from '../../src/server/overture/service';
@@ -581,5 +583,103 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     // The next backup with the real folder works again (and puts the local destination back).
     const { done: again } = await service.backup({ trigger: 'manual' });
     await expect(again).resolves.toMatchObject({ status: 'success' });
+  }, 180_000);
+
+  const token = (userId: string, hash: string) => ({
+    userId,
+    kind: 'reset_password' as const,
+    tokenHash: hash.repeat(64),
+    email: 'anna@example.com',
+    expiresAt: new Date(Date.now() + 3_600_000),
+  });
+
+  it('a restore keeps the newer audit entries and revokes the email links', async () => {
+    const [anna] = await database.db.select().from(users).where(eq(users.username, 'anna'));
+    await database.db.insert(emailTokens).values(token(anna!.id, 'a'));
+    await database.db.insert(updateSettings).values({ id: 1 }).onConflictDoNothing();
+    await database.db.update(updateSettings).set({ lastReportedAt: new Date('2026-01-01T00:00:00Z') });
+    const { done } = await bare().backup({ trigger: 'manual' });
+    const { runId } = await done;
+
+    // After the backup: a user the backup does not know, what they did, and an update already written down.
+    const later = await createAdmin(database.db, 'dopo');
+    const [ghost] = await database.db.select().from(users).where(eq(users.username, later.username));
+    await database.db.insert(emailTokens).values(token(ghost!.id, 'b'));
+    // More than one INSERT when they are written back.
+    await database.db
+      .insert(auditLog)
+      .values(Array.from({ length: 1200 }, () => ({ actorId: ghost!.id, action: 'auth.login', at: new Date() })));
+    const reportedAt = new Date('2026-02-01T00:00:00Z');
+    await database.db.update(updateSettings).set({ lastReportedAt: reportedAt });
+
+    const { done: restored } = await bare().restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'success' });
+    expect(await usernames()).not.toContain('dopo');
+    expect(await database.db.select().from(auditLog).where(eq(auditLog.actorId, ghost!.id))).toHaveLength(1200);
+    expect(await database.db.select().from(emailTokens)).toEqual([]);
+    const [settings] = await database.db.select().from(updateSettings);
+    expect(settings!.lastReportedAt).toEqual(reportedAt);
+  }, 180_000);
+
+  it('a damaged local file: a good remote copy is used, else the checksum error', async () => {
+    const remote = new Map<string, Buffer>();
+    let fail = false;
+    const smb = {
+      test: async () => {},
+      upload: async (_t: unknown, file: string, name: string) => void remote.set(name, await readFile(file)),
+      download: async (_t: unknown, name: string, out: NodeJS.WritableStream) => {
+        if (fail) {
+          // Closed first, as the real client does: an open stream would create the file after its removal.
+          await new Promise<void>((resolve) => out.end(() => resolve()));
+          throw new Error('unreachable');
+        }
+        await new Promise<void>((resolve) => out.end(remote.get(name)!, () => resolve()));
+      },
+      remove: async () => {},
+    };
+    const withNas = bare({ smb, retryDelayMs: 0 });
+    const nas = await withNas.createDestination({
+      kind: 'smb',
+      name: 'NAS finto',
+      enabled: true,
+      host: 'nas',
+      share: 'backups',
+      path: '',
+      domain: '',
+      username: 'u',
+      password: 'p',
+    });
+    const { done } = await withNas.backup({ trigger: 'manual' });
+    const { runId, fileName } = await done;
+    const local = path.join(backupDir, fileName!);
+    const good = await readFile(local);
+    await writeFile(local, 'damaged');
+
+    const fetched = await withNas.runFile(runId);
+    expect(fetched.file).not.toBe(local);
+    expect(await readFile(fetched.file)).toEqual(good);
+    await fetched.cleanup();
+    const { done: restored } = await withNas.restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'success' });
+
+    fail = true;
+    await expect(withNas.runFile(runId)).rejects.toMatchObject({ code: 'checksum' });
+    fail = false;
+    remote.set(fileName!, Buffer.from('damaged too'));
+    await expect(withNas.runFile(runId)).rejects.toMatchObject({ code: 'checksum' });
+    await withNas.deleteDestination(nas.id);
+    await expect(withNas.runFile(runId)).rejects.toMatchObject({ code: 'checksum' });
+    expect(await readFile(local, 'utf8')).toBe('damaged');
+    expect((await readdir(backupDir)).filter((f) => f.startsWith('.fetch-'))).toEqual([]);
+    await rm(local);
+  }, 180_000);
+
+  // Last: it removes the table from this throwaway database.
+  it('restores a backup older than the email links table', async () => {
+    await database.db.execute(sql`DROP TABLE email_tokens`);
+    const { done } = await bare().backup({ trigger: 'manual' });
+    const { runId } = await done;
+    const { done: restored } = await bare().restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'success' });
   }, 180_000);
 });

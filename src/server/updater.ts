@@ -1,4 +1,4 @@
-import { access, readFile, writeFile } from 'node:fs/promises';
+import { access, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
@@ -15,6 +15,8 @@ import { APP_VERSION } from './version';
 const ANNOUNCE_CACHE_MS = 3000;
 /** A run still "running" after this long never finished (reboot, killed unit): shown as interrupted. */
 export const RUN_STALE_MS = 60 * 60 * 1000;
+/** The root unit takes a request at once: one still there after this long is not going to be picked up. */
+export const REQUEST_STALE_MS = 5 * 60 * 1000;
 const LOG_MAX_BYTES = 32 * 1024;
 
 const VERSION = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -55,6 +57,11 @@ export class UpdateService {
     return path.join(this.deps.requestDir, 'request');
   }
 
+  /** An expired request, renamed: the .path unit does not watch it. Its mtime is when it was asked for. */
+  private get expiredPath(): string {
+    return path.join(this.deps.requestDir, 'request.expired');
+  }
+
   /** The root unit is installed: deploy/lib.sh leaves this marker next to the status. */
   async runnerInstalled(): Promise<boolean> {
     return access(path.join(this.deps.stateDir, 'runner')).then(
@@ -63,11 +70,30 @@ export class UpdateService {
     );
   }
 
+  /** A request is waiting for the root unit. One that waited too long is set aside here and no longer counts. */
   async pending(): Promise<boolean> {
-    return access(this.requestPath).then(
-      () => true,
-      () => false,
-    );
+    const info = await stat(this.requestPath).catch(() => null);
+    if (!info) return false;
+    if (this.now().getTime() - info.mtimeMs <= REQUEST_STALE_MS) return true;
+    // A run is going on: the request is the runner's to remove.
+    if ((await this.status())?.state === 'running') return true;
+    try {
+      await rename(this.requestPath, this.expiredPath);
+    } catch (err) {
+      // Gone in the meantime (picked up, or set aside by another call).
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      this.deps.logger.warn({ err }, 'richiesta di aggiornamento scaduta non rimossa');
+      return true;
+    }
+    this.deps.logger.warn({}, 'richiesta di aggiornamento non presa in carico: annullata');
+    return false;
+  }
+
+  /** When the expired request was made, unless a run has started since (status times have whole seconds). */
+  private async notPickedUp(status: UpdateRunStatus | null): Promise<string | null> {
+    const info = await stat(this.expiredPath).catch(() => null);
+    if (!info || (status && Date.parse(status.startedAt) >= info.mtimeMs - 1000)) return null;
+    return info.mtime.toISOString();
   }
 
   /** Last run as the root unit wrote it, or null when there is none (or the file is not ours). */
@@ -156,18 +182,16 @@ export class UpdateService {
       timeLocal: row.timeLocal,
       weekday: row.weekday,
     };
-    const [runnerInstalled, pending, status, log] = await Promise.all([
-      this.runnerInstalled(),
-      this.pending(),
-      this.status(),
-      this.log(),
-    ]);
+    // First: it may set the request aside.
+    const pending = await this.pending();
+    const [runnerInstalled, status, log] = await Promise.all([this.runnerInstalled(), this.status(), this.log()]);
     return {
       currentVersion: APP_VERSION,
       available: this.deps.updates?.available() ?? null,
       checkEnabled: this.deps.updates !== undefined,
       runnerInstalled,
       pending,
+      notPickedUp: pending ? null : await this.notPickedUp(status),
       status,
       log,
       settings,
@@ -184,11 +208,15 @@ export class UpdateService {
   async request(by: string | null): Promise<void> {
     if (!(await this.runnerInstalled())) throw new UpdateBusyError('unavailable');
     if ((await this.pending()) || (await this.status())?.state === 'running') throw new UpdateBusyError('busy');
+    const at = this.now();
+    await rm(this.expiredPath, { force: true });
     await writeFile(this.requestPath, '', { mode: 0o640 });
+    // The expiry is counted on this clock. The runner may have taken the file already.
+    await utimes(this.requestPath, at, at).catch(() => {});
     await this.loadSettings();
     await this.deps.db
       .update(updateSettings)
-      .set({ lastRequestedAt: this.now(), lastRequestedBy: by, ...keepUpdatedAt })
+      .set({ lastRequestedAt: at, lastRequestedBy: by, ...keepUpdatedAt })
       .where(eq(updateSettings.id, 1));
   }
 
@@ -235,6 +263,8 @@ export class UpdateService {
   /** Once a minute: report finished runs, and at the scheduled slot ask for an update when one is out. */
   async tick(): Promise<'requested' | 'nothing_new' | null> {
     await this.reconcile();
+    // Sets aside a request nobody took: left there, it would start an update whenever the unit comes back.
+    await this.pending();
     const s = await this.loadSettings();
     const now = this.now();
     const due = isDue(s, { now, settingsUpdatedAt: s.updatedAt, lastScheduledStart: s.lastScheduledAt });
