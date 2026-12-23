@@ -103,6 +103,15 @@ if [ "$firewall" = ask ]; then
   esac
 fi
 
+# Ports SSH really listens on: the daemon's configuration, the systemd socket (Ubuntu) and this very connection.
+ssh_ports() {
+  {
+    sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }'
+    systemctl show ssh.socket -p Listen --value 2>/dev/null | grep -oE ':[0-9]+ ' | tr -d ': '
+    awk '{ print $3 }' <<<"${SSH_CLIENT:-}"
+  } | grep -xE '[0-9]{1,5}' | sort -nu || true
+}
+
 # SSH allowed from: the address you are connected from (always), plus its /24 unless told otherwise.
 ssh_client="${SSH_CLIENT:-}"
 ssh_client="${ssh_client%% *}"
@@ -136,7 +145,9 @@ if ! id "$SERVICE_USER" >/dev/null 2>&1; then
   useradd --system --home-dir /var/lib/spuntino --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
 fi
 install -d -m 0755 "$APP_ROOT" "$RELEASES"
-install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_USER" /var/lib/spuntino /var/lib/spuntino/uploads /var/backups/spuntino
+# Both parents are root's. Inside /var/lib/spuntino the service user decides what each name is (see make_user_dir).
+install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_USER" /var/lib/spuntino /var/backups/spuntino
+make_user_dir /var/lib/spuntino/uploads
 install -d -m 0750 -o root -g "$SERVICE_USER" /etc/spuntino
 
 # --- Database (local socket, peer authentication: no password anywhere) ------------------------------
@@ -253,9 +264,17 @@ if [ "$firewall" = yes ]; then
   say "Configuro il firewall"
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
-  [ -n "$ssh_client" ] && ufw allow from "$ssh_client" to any port 22 proto tcp comment 'SSH (sessione di installazione)' >/dev/null
+  mapfile -t ports < <(ssh_ports)
+  if [ "${#ports[@]}" -eq 0 ]; then
+    ports=(22)
+    warn "porta di SSH non riconosciuta: apro la 22. Se usi un'altra porta: sudo ufw allow PORTA/tcp"
+  fi
+  say "SSH consentito sulla porta ${ports[*]}"
   IFS=',' read -ra nets <<<"$ssh_from"
-  for net in "${nets[@]}"; do ufw allow from "$net" to any port 22 proto tcp comment 'SSH dalla LAN' >/dev/null; done
+  for port in "${ports[@]}"; do
+    [ -n "$ssh_client" ] && ufw allow from "$ssh_client" to any port "$port" proto tcp comment 'SSH (sessione di installazione)' >/dev/null
+    for net in "${nets[@]}"; do ufw allow from "$net" to any port "$port" proto tcp comment 'SSH dalla LAN' >/dev/null; done
+  done
   if [ "$proxy" = caddy ] && [ "$cloudflare" -eq 0 ]; then
     ufw allow 80/tcp comment 'HTTP (certificato e redirect)' >/dev/null
     ufw allow 443/tcp comment 'HTTPS' >/dev/null

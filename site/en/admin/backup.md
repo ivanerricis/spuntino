@@ -22,7 +22,7 @@ A backup is a single encrypted file (`.tar.age`) with the database and all the p
 ## Automatic backups
 
 - Frequency is every day or every week (with the day), at the time you set in server time.
-- **Backups to keep:** how many successful backups to keep, on the server and on each destination ([NAS](/en/admin/nas) and [cloud](/en/admin/cloud)); older ones are deleted automatically. The default is 7.
+- **Backups to keep:** how many successful backups to keep, on the server and on each destination ([NAS](/en/admin/nas) and [cloud](/en/admin/cloud)); older ones are deleted automatically. The default is 7. The [safety backups](/en/admin/restore) made before a restore do not count: the last 3 are kept, on the server only.
 - The server makes them even when nobody is using the app.
 
 ## History
