@@ -77,6 +77,7 @@ export const adminApi = {
     apiSend<BackupOverview>('PUT', '/api/admin/backups/settings', body),
   runBackup: () => apiSend<{ runId: string }>('POST', '/api/admin/backups/run'),
   updates: () => apiFetch<UpdateOverview>('/api/admin/updates'),
+  checkUpdates: () => apiSend<UpdateOverview>('POST', '/api/admin/updates/check'),
   runUpdate: () => apiSend<UpdateOverview>('POST', '/api/admin/updates/run'),
   saveUpdateSettings: (body: UpdateSettingsRequest) =>
     apiSend<UpdateOverview>('PUT', '/api/admin/updates/settings', body),

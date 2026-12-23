@@ -124,6 +124,11 @@ export class UpdateService {
       .where(eq(updateSettings.id, 1));
   }
 
+  /** Looks for a new release now. False when GitHub did not answer; null when the check is off. */
+  async checkNow(): Promise<boolean | null> {
+    return this.deps.updates ? this.deps.updates.refresh() : null;
+  }
+
   private announcedMemo: { at: number; value: boolean } | null = null;
 
   /**

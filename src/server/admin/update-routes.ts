@@ -40,6 +40,15 @@ export function createUpdateRoutes({ db, config, now }: AuthDeps, service: Updat
     return c.json<UpdateOverview>(await service.overview());
   });
 
+  // Changes nothing on the server: no re-authentication. A failed check is an error, never "up to date".
+  r.post('/check', async (c) => {
+    check(c, false);
+    const ok = await service.checkNow();
+    if (ok === null) throw new ApiException(404, 'not_found');
+    if (!ok) throw new ApiException(503, 'update_check_failed');
+    return c.json<UpdateOverview>(await service.overview());
+  });
+
   r.post('/run', async (c) => {
     check(c, true);
     try {

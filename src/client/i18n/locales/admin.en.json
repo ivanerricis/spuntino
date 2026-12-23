@@ -8,6 +8,7 @@
     "backup_failed": "Backup operation failed.",
     "update_busy": "An update is already running.",
     "update_unavailable": "The update from the admin panel is not installed on this server.",
+    "update_check_failed": "GitHub isn't responding: try again shortly.",
     "email": {
       "send_failed": "Sending failed. Check the email settings.",
       "not_configured": "Email sending is not configured."
@@ -441,6 +442,7 @@
       "available": "Version {{version}} is available.",
       "notes": "What's new",
       "upToDate": "Spuntino is up to date.",
+      "checkNow": "Check now",
       "checkOff": "The check for new versions is off (UPDATE_CHECK_REPO=off).",
       "runNow": "Update now",
       "runHint": "Spuntino makes a backup before updating. The app does not answer for a few minutes; if the new version does not start, it goes back to the previous one by itself.",

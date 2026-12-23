@@ -7,9 +7,9 @@ import type { UpdateOverview } from '@shared/updates';
 import { auditLog, backupRuns, updateSettings } from '../../src/server/db/schema';
 import { createLogger } from '../../src/server/logger';
 import { startUpdateScheduler, UpdateService } from '../../src/server/updater';
-import type { UpdateChecker } from '../../src/server/updates';
+import { UpdateChecker, type UpdateFetch } from '../../src/server/updates';
 import { APP_VERSION } from '../../src/server/version';
-import { HOUR, MIN } from './helpers/auth';
+import { HOUR, makeTestApp, MIN } from './helpers/auth';
 import { elevate, loginAdmin, loginUser, setupApi, type ApiFixture } from './helpers/api';
 import { testDatabaseUrl } from './helpers/db';
 
@@ -50,6 +50,7 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
     await elevate(agent, password);
     for (const [method, url] of [
       ['GET', '/api/admin/updates'],
+      ['POST', '/api/admin/updates/check'],
       ['POST', '/api/admin/updates/run'],
       ['PUT', '/api/admin/updates/settings'],
     ] as const) {
@@ -77,6 +78,34 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
     expect(res.status).toBe(409);
     expect(res.body.error?.code).toBe('update_unavailable');
     expect(await exists(path.join(requestDir, 'request'))).toBe(false);
+  });
+
+  it('looks for a new release when asked, without re-authentication; a failure is an error', async () => {
+    const off = await loginAdmin(fx.t);
+    expect((await off.agent.post('/api/admin/updates/check')).status).toBe(404); // UPDATE_CHECK_REPO off
+
+    let up = false;
+    const fetch: UpdateFetch = async () => ({
+      ok: up,
+      status: up ? 200 : 500,
+      text: async () => JSON.stringify({ tag_name: 'v99.0.0' }),
+    });
+    const checker = () =>
+      new UpdateChecker({ repo: 'o/a', currentVersion: APP_VERSION, logger: createLogger('silent'), fetch });
+    const withChecker = async () => {
+      const t = makeTestApp(fx.t.db, {
+        env: { UPDATE_REQUEST_DIR: requestDir, UPDATE_STATE_DIR: stateDir },
+        updates: checker(),
+      });
+      return (await loginAdmin(t)).agent;
+    };
+    const failed = await (await withChecker()).post('/api/admin/updates/check');
+    expect(failed.status).toBe(503);
+    expect(failed.body.error?.code).toBe('update_check_failed');
+    up = true;
+    const found = await (await withChecker()).post<UpdateOverview>('/api/admin/updates/check');
+    expect(found.status).toBe(200);
+    expect(found.body.available?.version).toBe('99.0.0');
   });
 
   it('leaves an empty request for root, once, and audits who asked', async () => {

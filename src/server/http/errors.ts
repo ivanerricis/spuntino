@@ -43,6 +43,7 @@ export type HttpErrorCode =
   | 'backup_failed'
   | 'update_busy'
   | 'update_unavailable'
+  | 'update_check_failed'
   | 'email.send_failed';
 
 const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
@@ -80,6 +81,7 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   backup_failed: 'Operazione di backup non riuscita.',
   update_busy: 'È già in corso un aggiornamento.',
   update_unavailable: "L'aggiornamento dal pannello non è installato su questo server.",
+  update_check_failed: 'Controllo delle nuove versioni non riuscito.',
   'email.send_failed': "Invio dell'email non riuscito.",
 };
 
