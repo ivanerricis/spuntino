@@ -174,7 +174,12 @@ export function PlaceLookup({
         </Button>
       </div>
       {canAsk ? (
-        <Button type="button" variant="ghost" className="h-11 px-2" onClick={ask}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-auto min-h-11 max-w-full px-2 text-left whitespace-normal"
+          onClick={ask}
+        >
           <NavigationArrow aria-hidden weight="duotone" className="size-5" />
           {t('map.nearbyFirst')}
         </Button>
