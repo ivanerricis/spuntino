@@ -38,6 +38,8 @@ export interface UpdateOverview {
   runnerInstalled: boolean;
   /** A request is waiting for the root unit. */
   pending: boolean;
+  /** When the last request was made, if it expired with nobody picking it up (updater unit off or broken). */
+  notPickedUp: string | null;
   /** Last run, as written by the root unit. */
   status: UpdateRunStatus | null;
   /** Last lines of update.sh's output for that run. */

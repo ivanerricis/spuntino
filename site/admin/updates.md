@@ -22,6 +22,8 @@ Questa pagina spiega agli amministratori come aggiornare Spuntino dall'app. La s
 3. passa alla nuova versione e controlla che risponda;
 4. se non parte, torna da solo alla precedente.
 
+Se il server non prende in carico la richiesta entro 5 minuti (servizio spento o guasto), la richiesta viene annullata: la pagina lo dice e puoi riprovare. Se succede ancora, controlla sul server con `sudo systemctl status spuntino-update.path`.
+
 ::: warning
 Per qualche minuto l'app non risponde, per tutti.
 :::

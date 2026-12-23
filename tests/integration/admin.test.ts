@@ -244,6 +244,38 @@ describe.skipIf(!testDatabaseUrl)('admin area', { timeout: 30_000 }, () => {
     expect((await admin.agent.get<AuditPage>('/api/admin/audit?user=nessuno-cosi')).body.items).toEqual([]);
   });
 
+  it('answers 404 or 400, never 500, to values PostgreSQL would refuse', async () => {
+    const admin = await loginAdmin(fx.t);
+    const u = await loginUser(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    const dashes = '-'.repeat(36);
+    expect((await admin.agent.get(`/api/admin/users/${dashes}`)).status).toBe(404);
+    for (const cursor of [
+      `2026-01-01T00:00:00.000Z_${dashes}`,
+      `+275760-09-13T00:00:00.000Z_${UUID}`,
+      `0000-01-01T00:00:00.000Z_${UUID}`,
+      `2026-13-01T00:00:00.000Z_${UUID}`,
+    ]) {
+      const res = await admin.agent.get(`/api/admin/audit?before=${encodeURIComponent(cursor)}`);
+      expect(res.status, cursor).toBe(400);
+    }
+    expect((await admin.agent.get('/api/admin/users?q=a%00')).status).toBe(400);
+    for (const reason of ['telefono\u0000perso', 'telefono \ud800 perso']) {
+      const res = await admin.agent.post(`/api/admin/users/${u.id}/reset-2fa`, { reason });
+      expect(res.status).toBe(400);
+      expect(res.body.error?.fields).toEqual({ reason: 'auth.errors.invalid' });
+    }
+    expect(await lastAudit('user.2fa_reset', u.id)).toBeUndefined();
+
+    const place = (over: Record<string, unknown>) =>
+      u.agent.post('/api/places', { name: 'Da Gino', categoryId: pizzeria, status: 'to_visit', ...over });
+    expect((await place({ notes: 'a\u0000b' })).status).toBe(400);
+    const visited = { status: 'visited', firstVisit: { rating: 4, visitedOn: '0000-01-01' } };
+    expect((await place(visited)).status).toBe(400);
+    // Valid, though longer than the column once normalized.
+    expect((await place({ name: '…'.repeat(120) })).status).toBe(201);
+  });
+
   it('maps settings: validated, audited, and the CSP follows the tile server', async () => {
     const admin = await loginAdmin(fx.t);
     await elevate(admin.agent, admin.password, admin.secret);

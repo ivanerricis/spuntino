@@ -49,10 +49,13 @@ import type { AppEnv } from '../http/env';
 import { ApiException, dbErrorCode } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
 import { tileOrigin } from '../maps/csp';
+import { idParam as uuidParam, UUID } from '../places/dto';
 import type { UpdateChecker } from '../updates';
 
 type C = Context<AppEnv>;
 const DAY_MS = 86_400_000;
+/** toISOString() of a year 0001-9999. */
+const CURSOR_DATE = /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 /**
  * Administration API (docs/analisi.md §7): users, read-only places of a user, audit log, maps, summary.
@@ -114,8 +117,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     }));
   }
   async function oneUser(id: string, selfId: string): Promise<AdminUserDto> {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiException(404, 'not_found');
-    const [u] = await loadUsers(eq(users.id, id), selfId);
+    const [u] = await loadUsers(eq(users.id, uuidParam(id)), selfId);
     if (!u) throw new ApiException(404, 'not_found');
     return u;
   }
@@ -332,7 +334,8 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     if (q.before) {
       const [at, cid] = q.before.split('_');
       const when = new Date(at ?? '');
-      if (Number.isNaN(when.getTime()) || !cid || !/^[0-9a-f-]{36}$/i.test(cid)) {
+      // Only the form the server writes: JavaScript also reads years that PostgreSQL refuses.
+      if (!CURSOR_DATE.test(at ?? '') || Number.isNaN(when.getTime()) || !cid || !UUID.test(cid)) {
         throw new ApiException(400, 'validation', { fields: { before: 'auth.errors.invalid' } });
       }
       conds.push(or(lt(auditLog.at, when), and(eq(auditLog.at, when), lt(auditLog.id, cid)))!);

@@ -1,4 +1,4 @@
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -37,8 +37,18 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
   beforeEach(async () => {
     await fx.t.db.delete(updateSettings);
     for (const f of ['runner', 'status.json', 'last.log']) await rm(path.join(stateDir, f), { force: true });
-    await rm(path.join(requestDir, 'request'), { force: true });
+    for (const f of ['request', 'request.expired']) {
+      await rm(path.join(requestDir, f), { recursive: true, force: true });
+    }
   });
+
+  /** A request file as old as said, on the app's clock. */
+  const leaveRequest = async (ageMs = 0) => {
+    const file = path.join(requestDir, 'request');
+    await writeFile(file, '');
+    const at = new Date(fx.t.clock.now().getTime() - ageMs);
+    await utimes(file, at, at);
+  };
 
   const status = (s: Record<string, unknown>) => writeFile(path.join(stateDir, 'status.json'), JSON.stringify(s));
   const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -132,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
       return (await agent.get('/api/version')).headers.get('X-App-Update');
     };
     expect(await header()).toBeNull();
-    await writeFile(path.join(requestDir, 'request'), '');
+    await leaveRequest();
     expect(await header()).toBe('running');
     await rm(path.join(requestDir, 'request'));
     await status({
@@ -168,6 +178,65 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
     const admin = await loginAdmin(fx.t);
     await elevate(admin.agent, admin.password, admin.secret);
     expect((await admin.agent.post('/api/admin/updates/run')).body.error?.code).toBe('update_busy');
+  });
+
+  it('gives up on a request nobody picks up: says so and accepts a new one', async () => {
+    await writeFile(path.join(stateDir, 'runner'), 'v1.2.0\n');
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    await leaveRequest(6 * MIN);
+    fx.t.clock.advance(3_100);
+    expect((await admin.agent.get('/api/version')).headers.get('X-App-Update')).toBeNull();
+    const read = async () => (await admin.agent.get<UpdateOverview>('/api/admin/updates')).body;
+    const after = await read();
+    expect(after.pending).toBe(false);
+    expect(after.notPickedUp).not.toBeNull();
+    expect(await exists(path.join(requestDir, 'request'))).toBe(false);
+    // A run started later (from the terminal or by the unit) makes it old news.
+    await status({
+      state: 'succeeded',
+      from: 'v1.1.0',
+      to: 'v1.2.0',
+      startedAt: iso(fx.t.clock.now()),
+      finishedAt: iso(fx.t.clock.now()),
+      exitCode: 0,
+    });
+    expect((await read()).notPickedUp).toBeNull();
+    await rm(path.join(stateDir, 'status.json'));
+
+    await elevate(admin.agent, admin.password, admin.secret);
+    const again = await admin.agent.post<UpdateOverview>('/api/admin/updates/run');
+    expect(again.status).toBe(202);
+    expect(again.body).toMatchObject({ pending: true, notPickedUp: null });
+    expect(await exists(path.join(requestDir, 'request.expired'))).toBe(false);
+  });
+
+  it('keeps an old request while a run is going on, or when it cannot be set aside', async () => {
+    const s = new UpdateService({
+      db: fx.t.db,
+      requestDir,
+      stateDir,
+      logger: createLogger('silent'),
+      now: fx.t.clock.now,
+    });
+    await leaveRequest(6 * MIN);
+    await status({
+      state: 'running',
+      from: 'v1.1.0',
+      to: '',
+      startedAt: iso(fx.t.clock.now()),
+      finishedAt: '',
+      exitCode: null,
+    });
+    expect(await s.pending()).toBe(true);
+    await rm(path.join(stateDir, 'status.json'));
+    // A folder in the way: the rename fails.
+    await mkdir(path.join(requestDir, 'request.expired', 'x'), { recursive: true });
+    expect(await s.pending()).toBe(true);
+    await rm(path.join(requestDir, 'request.expired'), { recursive: true });
+    // The scheduler alone sets it aside too.
+    await s.tick();
+    expect(await exists(path.join(requestDir, 'request'))).toBe(false);
   });
 
   it('reads the outcome root wrote: stale runs are interrupted, foreign content is ignored', async () => {
@@ -329,7 +398,7 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
       const hhmm = `${String(slot.getHours()).padStart(2, '0')}:${String(slot.getMinutes()).padStart(2, '0')}`;
       await s.saveSettings({ enabled: true, frequency: 'daily', timeLocal: hhmm, weekday: null });
       fx.t.clock.advance(6 * MIN);
-      await writeFile(path.join(requestDir, 'request'), '');
+      await leaveRequest();
       expect(await s.tick()).toBeNull();
       expect(checks).toBe(1);
     });

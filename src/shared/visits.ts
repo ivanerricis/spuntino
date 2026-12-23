@@ -31,10 +31,14 @@ export const ratingSchema = z
   .refine((v) => Number.isInteger(v * 2), 'places.errors.rating_required');
 
 /** ISO date (YYYY-MM-DD), a real calendar day, not after tomorrow (time zones). */
-export const visitedOnSchema = z.iso.date('places.errors.date_invalid').refine((v) => {
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  return v <= tomorrow;
-}, 'places.errors.date_future');
+export const visitedOnSchema = z.iso
+  .date('places.errors.date_invalid')
+  // PostgreSQL has no year 0.
+  .refine((v) => !v.startsWith('0000'), 'places.errors.date_invalid')
+  .refine((v) => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    return v <= tomorrow;
+  }, 'places.errors.date_future');
 
 /** Free text that keeps line breaks (only trimmed); empty → null. Used for reviews and place notes. */
 export function longText(max: number, tooLong: string) {
