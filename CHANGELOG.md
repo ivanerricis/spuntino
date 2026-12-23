@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.4.0] - 2026-12-23
+Documentazione online, due temi nuovi e il controllo immediato degli aggiornamenti. Nessuna migrazione del database e nessuna modifica alla configurazione.
+
 ### Aggiunto
 - **Documentazione online:** le guide sono su https://ivanerricis.github.io/spuntino/, in italiano e in inglese, con pagine brevi, ricerca, screenshot e tema chiaro o scuro. I file `docs/utente.md`, `docs/admin.md`, `docs/installazione.md` e `docs/sicurezza.md` ora rimandano lì.
 - **Guida dall'app:** il link in Impostazioni → Informazioni, e quello per le copie sul cloud, aprono il sito nella lingua dell'app.
