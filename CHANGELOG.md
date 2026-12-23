@@ -32,6 +32,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Verifica in due passaggi:** attivazione, disattivazione e nuovi codici di recupero avvengono per intero o per niente, senza stati a metà se qualcosa si interrompe.
 - **Menu a tendina:** si aprono sotto il campo invece di coprirlo, con voci più grandi e facili da toccare.
 - **Pagina ferma:** sul computer, cambiando un filtro o aprendo una finestra la pagina non si sposta più di lato quando la barra di scorrimento compare o sparisce.
+- **Copia locale danneggiata:** se il file di un backup è danneggiato, ripristino e download usano la copia sul NAS o sul cloud. L'errore compare solo se nessuna copia è integra; il file danneggiato non viene toccato.
+- **Aggiornamento mai partito:** se il server non prende in carico la richiesta entro 5 minuti, la pagina Aggiornamenti lo dice e permette di riprovare, invece di restare in attesa per sempre.
+- **Errori del server con dati insoliti:** identificativi o date non validi, caratteri non ammessi e nomi molto lunghi non finiscono più in un errore interno.
 
 ### Sicurezza
 - **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.
@@ -45,6 +48,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Attivazione della 2FA:** fuori dal passaggio obbligatorio chiede di nuovo la password, e alla conferma gli altri dispositivi vengono scollegati.
 - **Caricamenti senza accesso:** foto e scontrini vengono rifiutati prima di leggere il file, se la sessione non è valida o l'accesso non è completo.
 - **Registro attività:** un blocco per troppi tentativi compare una volta sola, quando scatta, e non a ogni richiesta rifiutata. Gli accessi falliti con nomi che non esistono hanno un limite comune di 50 ogni 10 minuti.
+- **Ripristino e registro attività:** le voci scritte dopo il backup ripristinato restano nel registro, invece di sparire.
+- **Ripristino e link via email:** dopo un ripristino i link per reimpostare la password o confermare l'indirizzo non valgono più, anche se al momento del backup erano ancora validi.
 
 ## [1.4.1] - 2026-12-23
 Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.

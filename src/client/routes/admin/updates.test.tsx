@@ -45,6 +45,7 @@ const overview = (over: Partial<UpdateOverview> = {}): UpdateOverview => ({
   checkEnabled: true,
   runnerInstalled: true,
   pending: false,
+  notPickedUp: null,
   status: null,
   log: null,
   settings: { enabled: false, frequency: 'weekly', timeLocal: '04:30', weekday: 7 },
@@ -183,6 +184,40 @@ describe('updates page', () => {
     await new Promise((r) => setTimeout(r, 2500));
     expect(fetchMock.mock.calls.filter(([u]) => u === '/api/admin/updates').length).toBe(polls);
   }, 20_000);
+
+  it('says when the request was not picked up, stops waiting and allows another', async () => {
+    const user = userEvent.setup();
+    let phase: 'idle' | 'pending' | 'expired' = 'idle';
+    open({
+      'GET /api/admin/updates': () =>
+        json(
+          overview({
+            pending: phase === 'pending',
+            notPickedUp: phase === 'expired' ? '2026-12-16T03:30:00.000Z' : null,
+          }),
+        ),
+      'POST /api/admin/updates/run': () => {
+        phase = 'pending';
+        return json(overview({ pending: true }), 202);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Aggiorna ora' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Aggiorna' }));
+    expect(await screen.findByText(/In attesa che il server avvii/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    phase = 'expired';
+    expect(await screen.findByRole('alert', undefined, POLL)).toHaveTextContent(/non è stata presa in carico/);
+    expect(screen.getByRole('button', { name: 'Aggiorna ora' })).toBeEnabled();
+    expect(screen.queryByText(/In attesa che il server avvii/)).toBeNull();
+  }, 20_000);
+
+  it('shows no old warning when there is nothing to retry', async () => {
+    open({
+      'GET /api/admin/updates': () => json(overview({ available: null, notPickedUp: '2026-12-16T03:30:00.000Z' })),
+    });
+    expect(await screen.findByText('Spuntino è aggiornato.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 
   it('cancelling the confirmation sends nothing; a busy server is explained', async () => {
     const user = userEvent.setup();

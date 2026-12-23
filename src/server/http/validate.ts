@@ -11,10 +11,25 @@ function issueKey(issue: z.core.$ZodIssue): string {
   return issue.code === 'too_small' ? 'auth.errors.required' : 'auth.errors.invalid';
 }
 
+/**
+ * Paths of the strings PostgreSQL refuses to store (it answers with an error, hence a 500): NUL characters,
+ * and lone surrogates, which jsonb rejects.
+ */
+function unstorable(value: unknown, path: string[] = []): string[] {
+  if (typeof value === 'string') return value.includes('\0') || !value.isWellFormed() ? [path.join('.') || 'body'] : [];
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([key, v]) => unstorable(v, [...path, key]));
+}
+
 function parseWith<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
   const parsed = schema.safeParse(raw);
-  if (parsed.success) return parsed.data;
   const fields: Record<string, string> = {};
+  if (parsed.success) {
+    const bad = unstorable(parsed.data);
+    if (bad.length === 0) return parsed.data;
+    for (const path of bad) fields[path] = 'auth.errors.invalid';
+    throw new ApiException(400, 'validation', { fields });
+  }
   for (const issue of parsed.error.issues) {
     const path = issue.path.join('.') || 'body';
     fields[path] ??= issueKey(issue);

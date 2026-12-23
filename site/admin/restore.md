@@ -13,18 +13,22 @@ Questa pagina spiega agli amministratori come ripristinare un [backup](/admin/ba
 
 ::: warning
 - Tutto quello che è stato aggiunto o cambiato dopo **va perso**.
-- Account, password e 2FA tornano come erano: chi è stato creato dopo non può più entrare.
+- Account, password e 2FA tornano come erano: chi è stato creato dopo non può più entrare. Anche i codici di recupero usati dopo il backup tornano validi.
 :::
 
 Sappi anche che:
 
 - prima del ripristino Spuntino crea da solo un **backup di sicurezza** dello stato attuale;
 - durante il ripristino l'app mostra **Manutenzione in corso** a tutti;
-- alla fine **tutti**, tu compreso, devono accedere di nuovo.
+- alla fine **tutti**, tu compreso, devono accedere di nuovo;
+- i link ricevuti via email (nuova password, conferma dell'indirizzo) non valgono più: vanno richiesti di nuovo;
+- il [registro attività](/admin/categories-log) non torna indietro: le voci scritte dopo il backup restano.
 
 ## Confermare
 
 Per confermare scrivi **RIPRISTINA**. Se il ripristino del database non riesce, il database non viene modificato. Se invece non riesce un passaggio successivo, la pagina lo dice: accedi e controlla, e se qualcosa non va ripristina il backup di sicurezza creato appena prima.
+
+Se la copia sul server è danneggiata, viene usata quella sul [NAS](/admin/nas) o sul [cloud](/admin/cloud), senza toccare il file danneggiato.
 
 Un backup fatto con una versione più recente di Spuntino viene rifiutato: [aggiorna prima l'app](/admin/updates).
 

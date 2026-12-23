@@ -22,6 +22,8 @@ This page tells administrators how to update Spuntino from the app. The screen s
 3. it switches to the new version and checks that it answers;
 4. if it does not start, it goes back to the previous one by itself.
 
+If the server does not pick up the request within 5 minutes (service off or broken), the request is cancelled: the page says so and you can try again. If it happens again, check on the server with `sudo systemctl status spuntino-update.path`.
+
 ::: warning Warning
 For a few minutes the app does not answer, for everyone.
 :::

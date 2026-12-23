@@ -10,7 +10,7 @@ export type PlaceRow = typeof places.$inferSelect;
 export type PhotoRow = typeof placePhotos.$inferSelect;
 export type VisitRow = typeof placeVisits.$inferSelect;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A malformed id can never match anything: same answer as a missing one. */
 export function idParam(value: string | undefined): string {

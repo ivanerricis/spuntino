@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import {
+  PLACE_NAME_MAX,
   placeCreateInput,
   placeListQuery,
   placeUpdateInput,
@@ -68,7 +69,8 @@ export function createPlaceRoutes(deps: AuthDeps) {
   /** The place's own fields; rating, status, visit count and search text are derived by recomputePlace. */
   const fieldsOf = (body: ReturnType<typeof placeUpdateInput.parse>) => ({
     name: body.name,
-    nameNormalized: normalizeForSearch(body.name),
+    // NFKD can make a name longer than the column ("…" becomes "...").
+    nameNormalized: [...normalizeForSearch(body.name)].slice(0, PLACE_NAME_MAX).join(''),
     categoryId: body.categoryId,
     notes: body.notes,
     address: body.address,

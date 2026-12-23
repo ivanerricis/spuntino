@@ -79,6 +79,8 @@ interface Watch {
   from: string;
   /** Start of the previous run: the end of *that* run must not be taken for the end of this one. */
   prevStartedAt: string | null;
+  /** The expired request shown before this one: only a different one means this one expired. */
+  prevNotPickedUp: string | null;
   at: number;
 }
 const WATCH_KEY = 'spuntino.update';
@@ -132,7 +134,11 @@ function UpdatesLoader() {
   const data = q.data;
   // Over once the server answers again with the end of a run newer than the one before the request.
   const s = data.status;
-  if (watch && !q.isError && !inProgress(data) && s?.finishedAt && s.startedAt !== watch.prevStartedAt) setWatch(null);
+  if (watch && !q.isError && !inProgress(data)) {
+    const finished = s?.finishedAt && s.startedAt !== watch.prevStartedAt;
+    const expired = data.notPickedUp && data.notPickedUp !== watch.prevNotPickedUp;
+    if (finished || expired) setWatch(null);
+  }
   const following = watch !== null || inProgress(data);
   return (
     <div className="space-y-4">
@@ -141,7 +147,12 @@ function UpdatesLoader() {
         offline={following && q.isError}
         following={following}
         onRequested={() =>
-          setWatch({ from: data.currentVersion, prevStartedAt: data.status?.startedAt ?? null, at: Date.now() })
+          setWatch({
+            from: data.currentVersion,
+            prevStartedAt: data.status?.startedAt ?? null,
+            prevNotPickedUp: data.notPickedUp,
+            at: Date.now(),
+          })
         }
         newVersion={first !== null && data.currentVersion !== first ? data.currentVersion : null}
       />
@@ -253,6 +264,16 @@ function VersionCard({
             <ArrowClockwise aria-hidden weight="bold" className="size-5" />
             {t('admin.updates.reload')}
           </Button>
+        </div>
+      ) : null}
+
+      {/* Only next to the button it talks about: after an update from the terminal there is nothing to retry. */}
+      {data.notPickedUp && !following && data.runnerInstalled && data.available ? (
+        <div role="alert" className="flex items-start gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+          <WarningCircle aria-hidden weight="duotone" className="size-5 shrink-0 text-destructive" />
+          <p className="min-w-0 text-pretty break-words">
+            {t('admin.updates.notPickedUp', { date: when(data.notPickedUp) })}
+          </p>
         </div>
       ) : null}
 
