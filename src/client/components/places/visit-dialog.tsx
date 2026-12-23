@@ -183,7 +183,9 @@ export function VisitDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={(e) => void submit(e)} className="flex min-h-0 flex-1 flex-col" noValidate>
-          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pt-1 pb-2">
+          {/* relative: the hidden file inputs are absolute. Without it they stretch the dialog itself, which then
+              scrolls when the focus returns to one of them, leaving a gap under the buttons. */}
+          <div className="relative min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pt-1 pb-2">
             <FormField id={fid('rating')} label={t('places.fields.rating')} error={err('rating')} required>
               {({ id, describedBy, invalid, required }) => (
                 <StarRatingInput
