@@ -19,7 +19,7 @@ Questa pagina spiega agli amministratori come ripristinare un [backup](/admin/ba
 Sappi anche che:
 
 - prima del ripristino Spuntino crea da solo un **backup di sicurezza** dello stato attuale;
-- durante il ripristino l'app mostra **Manutenzione in corso** a tutti;
+- durante il ripristino l'app mostra **Manutenzione in corso** a tutti, a partire da prima del backup di sicurezza;
 - alla fine **tutti**, tu compreso, devono accedere di nuovo;
 - i link ricevuti via email (nuova password, conferma dell'indirizzo) non valgono più: vanno richiesti di nuovo;
 - il [registro attività](/admin/categories-log) non torna indietro: le voci scritte dopo il backup restano.
@@ -43,6 +43,17 @@ Serve per esempio su un server nuovo, o con una copia presa dal [NAS](/admin/nas
    sudo chown spuntino:spuntino /var/backups/spuntino/FILE.tar.age
    sudo spuntino backup restore /var/backups/spuntino/FILE.tar.age
    ```
+
+## NAS, cloud e pianificazione
+
+Il ripristino di solito lascia le destinazioni e la pianificazione che il server ha adesso. Su un server che non ne ha ancora di sue, come uno appena installato, le prende dal backup, ma **spente**:
+
+- se il server non ha NAS né cloud, recupera quelli del backup, con password e chiavi, disattivati;
+- se in più la pianificazione e il numero di backup da conservare sono ancora quelli iniziali, recupera anche quelli del backup, con la pianificazione spenta.
+
+Riaccendili da [Amministrazione → Backup](/admin/backup) **solo quando il vecchio server è fermo**: due server che scrivono nella stessa cartella possono sovrascrivere e cancellare i backup l'uno dell'altro.
+
+La cronologia dei backup non viene recuperata: i file già presenti sul NAS o nel cloud restano dove sono, ma Spuntino non li elenca e non li cancella. Per ripristinarne uno, copialo sul server come spiegato qui sopra.
 
 ## Prova di ripristino
 

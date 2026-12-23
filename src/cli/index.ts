@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { keyFromBase64 } from '../server/auth/secret-box';
 import { UserCommandError, createAdmin, resetPassword } from '../server/auth/users';
-import { BackupService } from '../server/backup/service';
+import { BackupService, MAINTENANCE_FLAG_CACHE_MS } from '../server/backup/service';
 import { BackupError } from '../server/backup/tools';
 import {
   clockCheck,
@@ -132,6 +132,8 @@ async function backupCommand(action: string | undefined, file: string | undefine
       dockerContainer: config.PG_TOOLS_DOCKER,
       smbDockerContainer: config.SMB_TOOLS_DOCKER,
       rcloneDockerContainer: config.RCLONE_TOOLS_DOCKER,
+      // The server process learns of a restore from the database, at most this much later.
+      maintenanceSettleMs: MAINTENANCE_FLAG_CACHE_MS + 500,
     });
     try {
       switch (action) {
@@ -180,7 +182,11 @@ async function backupCommand(action: string | undefined, file: string | undefine
           const { done } = await service.restore({ file: path.resolve(file) }, { actorId: null });
           const status = await done;
           if (status.status === 'success') console.log('Ripristino completato.');
-          else {
+          if (status.recoveredOff)
+            console.log(
+              'NAS, cloud e pianificazione presi dal backup sono spenti: riaccendili in Amministrazione → Backup quando il vecchio server è fermo.',
+            );
+          if (status.status !== 'success') {
             console.error(
               status.committed
                 ? `Ripristino non completato: ${reasonFor(status.errorCode)}. Il database è già stato sostituito: se qualcosa non va, ripristina il backup di sicurezza appena creato (spuntino backup list).`

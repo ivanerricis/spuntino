@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
+import { childEnv } from '../server/backup/tools';
 import type { AppConfig } from '../server/config';
 import { findMigrationsDir } from '../server/db/migrate';
 
@@ -20,7 +21,7 @@ export interface Check {
 type Run = (command: string, args: string[]) => { status: number | null; stdout: string };
 
 const defaultRun: Run = (command, args) => {
-  const r = spawnSync(command, args, { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+  const r = spawnSync(command, args, { encoding: 'utf8', env: childEnv(), timeout: 10_000, windowsHide: true });
   return { status: r.error ? null : r.status, stdout: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 };
 

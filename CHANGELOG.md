@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- **Ripristino:** la manutenzione inizia prima del backup di sicurezza. Prima, quello che veniva scritto durante quel backup andava perso.
+- **Backup mentre si caricano foto:** se una foto viene aggiunta o tolta mentre si crea l'archivio, Spuntino riprova una volta invece di segnare il backup come non riuscito.
+- **Ripristino su un server nuovo:** NAS, cloud e pianificazione vengono recuperati dal backup, ma spenti. Riaccendili quando il vecchio server è fermo, altrimenti i due possono sovrascriversi o cancellarsi i backup a vicenda. Un server che ha già le sue destinazioni le tiene com'erano.
+
+### Sicurezza
+- I programmi usati per backup e ripristino (e da `spuntino doctor`) non ricevono più tutte le variabili di `app.env`, tra cui `APP_SECRET_KEY` e `DATABASE_URL`: solo quelle che servono.
+
 ## [1.5.0] - 2026-12-23
 Ricerca con i locali in Italia e più vicini per primi, cambio del telefono per la 2FA, avviso prima di uscire senza salvare, e molte correzioni a sicurezza, backup, aggiornamenti e interfaccia.
 

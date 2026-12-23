@@ -1,16 +1,17 @@
 import { createReadStream } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { Hono } from 'hono';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bech32Encode, deriveAgeKeyPair } from './age-key';
-import { checkEntries } from './archive';
+import { checkEntries, createArchive, FilesChangedError, judgeArchive } from './archive';
 import { maintenanceGuard, createMaintenanceRoutes } from './routes';
 import type { BackupService } from './service';
 import { backupFileName } from './service';
 import { compareSchemaVersions, isDue, latestSchemaVersion, nextSlot, previousSlot } from './schedule';
-import { BackupError, classifyError, pgEnv, pgStep, runPipeline } from './tools';
+import { BackupError, childEnv, classifyError, pgEnv, pgStep, runPipeline } from './tools';
 
 describe('age key derived from APP_SECRET_KEY', () => {
   it('encodes bech32 like BIP 173', () => {
@@ -212,6 +213,100 @@ describe('PostgreSQL tools', () => {
     expect(classifyError(Object.assign(new Error('x'), { code: 'EACCES' })).code).toBe('permission');
     expect(classifyError(new BackupError('busy')).code).toBe('busy');
     expect(classifyError('?').code).toBe('unknown');
+  });
+});
+
+describe('environment of the child processes', () => {
+  it('passes what the tools need and none of the app settings', async () => {
+    const set = {
+      APP_SECRET_KEY: 'secret',
+      DATABASE_URL: 'postgres://app:secret@db/x',
+      SMTP_PASSWORD: 'secret',
+      PGPASSWORD: 'secret',
+      https_proxy: 'proxy.test:3128',
+      LC_MESSAGES: 'C',
+      DOCKER_HOST: 'tcp://docker',
+    };
+    for (const [name, value] of Object.entries(set)) vi.stubEnv(name, value);
+    try {
+      const out = await runPipeline(
+        [
+          {
+            step: {
+              command: process.execPath,
+              args: ['-e', 'process.stdout.write(JSON.stringify(process.env))'],
+              env: { PGUSER: 'from-the-step' },
+            },
+            failCode: 'unknown',
+          },
+        ],
+        { timeoutMs: 10_000 },
+      );
+      const env = Object.fromEntries(
+        Object.entries(JSON.parse(out) as Record<string, string>).map(([k, v]) => [k.toUpperCase(), v]),
+      );
+      for (const name of ['APP_SECRET_KEY', 'DATABASE_URL', 'SMTP_PASSWORD', 'PGPASSWORD'])
+        expect(env).not.toHaveProperty(name);
+      expect(env).toMatchObject({
+        PGUSER: 'from-the-step',
+        HTTPS_PROXY: 'proxy.test:3128',
+        LC_MESSAGES: 'C',
+        DOCKER_HOST: 'tcp://docker',
+      });
+      expect(env.PATH).toBeTruthy();
+      expect(childEnv()).not.toHaveProperty('APP_SECRET_KEY');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('a photo changing while tar reads it', () => {
+  const failed = (exit: number) => new BackupError('archive', `tar -cf uscita ${exit}: ...`);
+  const judge = (lines: string[], failure: BackupError | null = failed(1)) => judgeArchive(lines.join('\n'), failure);
+
+  it.each([
+    ['tar: uploads/places: file changed as we read it'],
+    ['/usr/bin/tar: uploads/a.webp: File removed before we read it'],
+    ['tar: uploads/a.webp: File shrank by 10 bytes; padding with zeros'],
+    ['tar: uploads/a.webp: Warning: Cannot stat: No such file or directory'],
+    ['tar: uploads/a.webp: Cannot open: No such file or directory'],
+  ])('is worth another try: %s', (line) => {
+    expect(judge([line, 'tar: Exiting with failure status due to previous errors'])).toBeInstanceOf(FilesChangedError);
+    expect(judge([line], failed(2))).toMatchObject({ code: 'archive' });
+  });
+
+  it('every other failure stays as it is', () => {
+    const changed = 'tar: uploads: file changed as we read it';
+    const same = (lines: string[], failure: BackupError) => expect(judge(lines, failure)).toBe(failure);
+    same([changed, 'tar: uploads/a: Cannot open: Permission denied'], failed(2));
+    same(['tar: -: Cannot write: No space left on device'], failed(2));
+    same(['age: error: no space left on device'], failed(1));
+    same([changed], new BackupError('encrypt', 'age -r uscita 1'));
+    same([changed], new BackupError('archive', 'tar -cf uscita SIGKILL: '));
+    expect(judge([changed], null)).toBeNull();
+  });
+
+  it('recognises what the real tar says about a missing file', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'spuntino-tar-test-'));
+    try {
+      await writeFile(path.join(dir, 'manifest.json'), '{}');
+      await writeFile(path.join(dir, 'db.dump'), 'x');
+      const { recipient } = deriveAgeKeyPair(Buffer.alloc(32, 7));
+      // In Italian too: the messages are read in the C locale.
+      vi.stubEnv('LANG', 'it_IT.UTF-8');
+      await expect(
+        createArchive({
+          stagingDir: dir,
+          uploadsDir: path.join(dir, 'gone'),
+          recipient,
+          outFile: path.join(dir, 'out.tar.age'),
+        }),
+      ).rejects.toBeInstanceOf(FilesChangedError);
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

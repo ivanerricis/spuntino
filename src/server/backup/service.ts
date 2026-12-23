@@ -3,6 +3,7 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import type { z } from 'zod';
@@ -42,6 +43,7 @@ import {
   ARCHIVE_EXT,
   ARCHIVE_FORMAT,
   DUMP,
+  FilesChangedError,
   MANIFEST,
   createArchive,
   extractArchive,
@@ -55,6 +57,8 @@ import { createSmbClient, withRetry, type SmbClient, type SmbTarget } from './sm
 import { BackupError, classifyError, pgStep, runPipeline, type ToolsConfig } from './tools';
 
 const HOUR = 60 * 60 * 1000;
+/** How long the API of another process may go on trusting its last read of the maintenance flag. */
+export const MAINTENANCE_FLAG_CACHE_MS = 2000;
 /** One key for every backup and restore, in every process (server and CLI). */
 const LOCK_SQL = sql`select pg_try_advisory_xact_lock(hashtext('spuntino:backup')) as ok`;
 
@@ -89,6 +93,27 @@ DO $$ BEGIN
   IF to_regclass('public.email_tokens') IS NOT NULL THEN DELETE FROM public.email_tokens; END IF;
 END $$;
 `;
+
+/**
+ * A server with no configuration of its own takes the backup's NAS, cloud and schedule, but switched off: the old
+ * server may still be running, and two writing in one folder would overwrite or delete each other's backups.
+ * Inside the restore transaction, so they are never on, not even after a crash. Both tables date from 0001.
+ */
+const RECOVERED_OFF = 'spuntino:recovered-off';
+const DESTINATIONS_OFF_SQL = `
+UPDATE public.backup_destinations SET enabled = false WHERE kind <> 'local';
+`;
+const SCHEDULE_OFF_SQL = `
+SELECT '${RECOVERED_OFF}' FROM public.backup_settings WHERE enabled;
+UPDATE public.backup_settings SET enabled = false;
+`;
+
+/** True while nobody has touched the schedule or the retention (the column defaults in db/schema). */
+function isDefaultSettings(s: typeof backupSettings.$inferSelect | undefined): boolean {
+  return (
+    !s || (!s.enabled && s.frequency === 'daily' && s.timeLocal === '03:30' && s.weekday === null && s.keepLast === 7)
+  );
+}
 
 /**
  * Drops what the dump recreates: the app's tables, sequences and enum types in `public`, and the `drizzle`
@@ -136,6 +161,8 @@ export interface BackupServiceDeps {
   /** Waits between remote retries (tests use 0). */
   retryDelayMs?: number;
   now?: () => Date;
+  /** CLI only: wait this long after switching maintenance on, so the server process has seen the flag. */
+  maintenanceSettleMs?: number;
   /** Injected in tests. */
   migrate?: (url: string) => Promise<void>;
   migrationsDir?: string;
@@ -153,6 +180,9 @@ export interface BackupOutcome {
 }
 
 type RestoreSource = { runId: string } | { file: string };
+
+/** `recoveredOff`: NAS, cloud or schedule came from the backup and are switched off (only set when true). */
+export type RestoreOutcome = RestoreStatus & { recoveredOff?: true };
 
 /** A destination form, already validated by backupDestinationRequest. */
 export type DestinationInput = z.output<typeof backupDestinationRequest>;
@@ -811,6 +841,57 @@ export class BackupService {
     }
   }
 
+  /** Steps 1-3 of a backup: database dump, manifest, encrypted archive in `partFile`. */
+  private async writeArchive(staging: string, partFile: string, trigger: BackupTrigger, startedAt: Date) {
+    const { uploadsDir } = this.deps;
+    const dumpFile = path.join(staging, DUMP);
+
+    // 1. Consistent snapshot of the database (sessions and login throttling are not worth restoring).
+    await runPipeline(
+      [
+        {
+          step: pgStep(this.tools, 'pg_dump', [
+            '-Fc',
+            '--no-owner',
+            '--no-privileges',
+            '--exclude-table-data=sessions',
+            '--exclude-table-data=auth_throttle',
+            // Downloaded again from GitHub after a restore: not worth the size.
+            '--exclude-table-data=overture_places',
+          ]),
+          failCode: 'database',
+        },
+      ],
+      { output: createWriteStream(dumpFile), timeoutMs: 2 * HOUR },
+    );
+
+    // 2. The dump must be readable by pg_restore and contain the users table.
+    const list = await runPipeline(
+      [{ step: pgStep(this.tools, 'pg_restore', ['--list']), failCode: 'verify_failed' }],
+      {
+        input: createReadStream(dumpFile),
+        timeoutMs: HOUR,
+      },
+    );
+    if (!/TABLE DATA public users /.test(list)) throw new BackupError('verify_failed', 'tabella users assente');
+
+    const manifest: Manifest = {
+      format: ARCHIVE_FORMAT,
+      app: 'spuntino',
+      appVersion: APP_VERSION,
+      schemaVersion: latestSchemaVersion(this.deps.migrationsDir),
+      createdAt: startedAt.toISOString(),
+      trigger,
+      dumpSha256: await sha256File(dumpFile),
+      dumpBytes: (await stat(dumpFile)).size,
+      uploadsEntry: path.basename(uploadsDir),
+    };
+    await writeFile(path.join(staging, MANIFEST), JSON.stringify(manifest, null, 2));
+
+    // 3. tar + age, written under a temporary name and renamed only when complete.
+    await createArchive({ stagingDir: staging, uploadsDir, recipient: this.keys.recipient, outFile: partFile });
+  }
+
   /**
    * Runs inside the lock. Never throws: the outcome is written to backup_runs and the audit log.
    * `retention: false` for the safety copy of a restore: pruning then could delete the backup being restored.
@@ -832,52 +913,16 @@ export class BackupService {
     try {
       await mkdir(staging, { recursive: true });
       await mkdir(uploadsDir, { recursive: true });
-      const dumpFile = path.join(staging, DUMP);
-
-      // 1. Consistent snapshot of the database (sessions and login throttling are not worth restoring).
-      await runPipeline(
-        [
-          {
-            step: pgStep(this.tools, 'pg_dump', [
-              '-Fc',
-              '--no-owner',
-              '--no-privileges',
-              '--exclude-table-data=sessions',
-              '--exclude-table-data=auth_throttle',
-              // Downloaded again from GitHub after a restore: not worth the size.
-              '--exclude-table-data=overture_places',
-            ]),
-            failCode: 'database',
-          },
-        ],
-        { output: createWriteStream(dumpFile), timeoutMs: 2 * HOUR },
-      );
-
-      // 2. The dump must be readable by pg_restore and contain the users table.
-      const list = await runPipeline(
-        [{ step: pgStep(this.tools, 'pg_restore', ['--list']), failCode: 'verify_failed' }],
-        {
-          input: createReadStream(dumpFile),
-          timeoutMs: HOUR,
-        },
-      );
-      if (!/TABLE DATA public users /.test(list)) throw new BackupError('verify_failed', 'tabella users assente');
-
-      const manifest: Manifest = {
-        format: ARCHIVE_FORMAT,
-        app: 'spuntino',
-        appVersion: APP_VERSION,
-        schemaVersion: latestSchemaVersion(this.deps.migrationsDir),
-        createdAt: startedAt.toISOString(),
-        trigger,
-        dumpSha256: await sha256File(dumpFile),
-        dumpBytes: (await stat(dumpFile)).size,
-        uploadsEntry: path.basename(uploadsDir),
-      };
-      await writeFile(path.join(staging, MANIFEST), JSON.stringify(manifest, null, 2));
-
-      // 3. tar + age, written under a temporary name and renamed only when complete.
-      await createArchive({ stagingDir: staging, uploadsDir, recipient: this.keys.recipient, outFile: partFile });
+      try {
+        await this.writeArchive(staging, partFile, trigger, startedAt);
+      } catch (err) {
+        if (!(err instanceof FilesChangedError)) throw err;
+        // A photo added or removed meanwhile. The dump is redone too: a photo removed after it would be
+        // referenced by the database and missing from the archive.
+        this.deps.logger.warn({ runId, detail: err.detail }, 'foto cambiate durante il backup: si riprova');
+        await rm(partFile, { force: true });
+        await this.writeArchive(staging, partFile, trigger, startedAt);
+      }
       await rename(partFile, finalFile);
 
       // 4. Read it back: decrypt with our key and list the contents.
@@ -1135,15 +1180,15 @@ export class BackupService {
   // ─── Restore ───────────────────────────────────────────────────────────────
   /**
    * Starts a restore (docs/analisi.md §22.12). Resolves once the lock is held; `done` settles at the end.
-   * Steps: pre_restore backup → maintenance (API 503) → decrypt, check entries, manifest and checksums →
+   * Steps: maintenance (API 503) → pre_restore backup → decrypt, check entries, manifest and checksums →
    * clean + restore in ONE transaction (a failure changes nothing) → migrations if the backup is older →
-   * backup history and newer audit entries kept → uploads folder swapped → all sessions and email links revoked →
-   * audit → maintenance off.
+   * backup history (and, on an unconfigured server, NAS, cloud and schedule recovered switched off) and newer
+   * audit entries kept → uploads folder swapped → all sessions and email links revoked → audit → maintenance off.
    */
   restore(
     source: RestoreSource,
     opts: { actorId: string | null; ipPrefix?: string | null } = { actorId: null },
-  ): Promise<{ restoreId: string; done: Promise<RestoreStatus> }> {
+  ): Promise<{ restoreId: string; done: Promise<RestoreOutcome> }> {
     const restoreId = randomUUID();
     return new Promise((resolve, reject) => {
       let started = false;
@@ -1161,7 +1206,7 @@ export class BackupService {
     });
   }
 
-  private setRestoreStatus(id: string, status: RestoreStatus): void {
+  private setRestoreStatus(id: string, status: RestoreOutcome): void {
     this.restores.set(id, status);
     while (this.restores.size > RESTORE_STATUS_KEEP) this.restores.delete(this.restores.keys().next().value!);
   }
@@ -1182,12 +1227,14 @@ export class BackupService {
     restoreId: string,
     source: RestoreSource,
     opts: { actorId: string | null; ipPrefix?: string | null },
-  ): Promise<RestoreStatus> {
+  ): Promise<RestoreOutcome> {
     const { db, uploadsDir, logger } = this.deps;
     const staging = path.join(path.dirname(uploadsDir), `${RESTORE_STAGING}${restoreId}`);
     let file: string;
     let label: string;
     let committed = false;
+    /** A stricter retention than this server's may be in the database now. */
+    let stricterRetention = false;
     let cleanupSource = async () => {};
     try {
       if ('runId' in source) {
@@ -1202,13 +1249,16 @@ export class BackupService {
         if (!existsSync(file)) throw new BackupError('not_found');
       }
 
-      // A safety copy of the current state first: if it fails, nothing else happens.
+      // Maintenance first: whatever is written after the safety copy would be lost.
+      await this.setMaintenance(true);
+      if (this.deps.maintenanceSettleMs) await sleep(this.deps.maintenanceSettleMs);
+
+      // Then a safety copy of the current state: if it fails, nothing else happens.
       const preRunId = await this.insertRun('pre_restore', opts.actorId);
       const pre = await this.performBackup(preRunId, 'pre_restore', opts.actorId, { retention: false });
       if (pre.status !== 'success')
         throw new BackupError(pre.errorCode ?? 'unknown', 'backup di sicurezza non riuscito');
 
-      await this.setMaintenance(true);
       await rm(staging, { recursive: true, force: true });
       await mkdir(staging, { recursive: true });
       const { uploadsEntry } = await extractArchive(file, this.keys.identity, staging);
@@ -1229,6 +1279,9 @@ export class BackupService {
         runs: await db.select().from(backupRuns),
         copies: await db.select().from(backupCopies),
       };
+      // A server with no configuration of its own (a new one) takes the backup's, switched off.
+      const recoverDestinations = keep.destinations.every((d) => d.kind === 'local');
+      const recoverSettings = recoverDestinations && isDefaultSettings(keep.settings[0]);
 
       // SQL script from the dump, then BEGIN + clean + script + revoke links + COMMIT through psql.
       // If the input is cut short (crash, kill) psql never sees COMMIT and PostgreSQL rolls everything back.
@@ -1255,14 +1308,18 @@ export class BackupService {
           yield CLEAN_SQL;
           for await (const chunk of createReadStream(scriptFile)) yield chunk as Buffer;
           yield REVOKE_TOKENS_SQL;
+          if (recoverDestinations) yield DESTINATIONS_OFF_SQL;
+          if (recoverSettings) yield SCHEDULE_OFF_SQL;
           yield '\nCOMMIT;\n';
         })(),
       );
-      await runPipeline(
+      const printed = await runPipeline(
         [{ step: pgStep(this.tools, 'psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '-']), failCode: 'database' }],
         { input, timeoutMs: 2 * HOUR },
       );
       committed = true;
+      stricterRetention = recoverSettings;
+      let recoveredOff = recoverSettings && printed.includes(RECOVERED_OFF);
 
       // From here on the database IS the backup: a failure is reported as such (committed: true).
       // The rest still runs before the failure is reported, so photos and history match the database.
@@ -1284,19 +1341,42 @@ export class BackupService {
           logger.error({ restoreId, err }, `ripristino: ${what} non riuscito`);
         }
       };
-      await bestEffort('ripristino della cronologia dei backup', () =>
-        db.transaction(async (tx) => {
+      await bestEffort('ripristino della cronologia dei backup', async () => {
+        let recoveredKeep: number | undefined;
+        await db.transaction(async (tx) => {
           // Children first, parents back first (foreign keys): copies → runs → destinations.
           await tx.delete(backupCopies);
           await tx.delete(backupRuns);
-          await tx.delete(backupSettings);
-          await tx.delete(backupDestinations);
+          // The rows just restored stay only where this server has nothing of its own. Runs and copies never
+          // come back: retention would delete the old server's files.
+          if (recoverDestinations) {
+            const own = keep.destinations.map((d) => d.name);
+            await tx
+              .delete(backupDestinations)
+              .where(or(eq(backupDestinations.kind, 'local'), inArray(backupDestinations.name, own)));
+            // The test results were the old server's.
+            const remotes = await tx
+              .update(backupDestinations)
+              .set({ lastTestAt: null, lastTestOk: null, lastTestError: null })
+              .returning({ id: backupDestinations.id });
+            if (remotes.length > 0) recoveredOff = true;
+          } else await tx.delete(backupDestinations);
           if (keep.destinations.length) await tx.insert(backupDestinations).values(keep.destinations);
-          if (keep.settings.length) await tx.insert(backupSettings).values(keep.settings);
+          if (recoverSettings) {
+            const [restored] = await tx.update(backupSettings).set({ updatedAt: this.now() }).returning();
+            if (restored && !isDefaultSettings(restored)) recoveredOff = true;
+            recoveredKeep = restored?.keepLast;
+          } else {
+            await tx.delete(backupSettings);
+            if (keep.settings.length) await tx.insert(backupSettings).values(keep.settings);
+          }
           if (keep.runs.length) await tx.insert(backupRuns).values(keep.runs);
           if (keep.copies.length) await tx.insert(backupCopies).values(keep.copies);
-        }),
-      );
+        });
+        // Only once committed. This server's retention here is the default one (recoverSettings).
+        if (recoveredKeep !== undefined && recoveredKeep >= (keep.settings[0]?.keepLast ?? 7))
+          stricterRetention = false;
+      });
 
       // The audit log never goes back in time. Its own step: a failure here must not undo the history above.
       await bestEffort('conservazione del registro attività', () =>
@@ -1354,7 +1434,12 @@ export class BackupService {
         }),
       );
       logger.info({ restoreId, fileName: label, migrated }, 'ripristino completato');
-      const status: RestoreStatus = { status: 'success', errorCode: null, committed: true };
+      const status: RestoreOutcome = {
+        status: 'success',
+        errorCode: null,
+        committed: true,
+        ...(recoveredOff && { recoveredOff }),
+      };
       this.setRestoreStatus(restoreId, status);
       return status;
     } catch (err) {
@@ -1377,8 +1462,10 @@ export class BackupService {
       await rm(staging, { recursive: true, force: true }).catch(() => {});
       await cleanupSource().catch(() => {});
       await this.setMaintenance(false).catch((err: unknown) => logger.error({ err }, 'manutenzione non disattivata'));
-      // Pruning skipped for the safety copy happens now, when the archive is no longer needed.
-      await this.applyRetention().catch((err: unknown) => logger.error({ err }, 'pulizia dei backup non riuscita'));
+      // Pruning skipped for the safety copy happens now, when the archive is no longer needed. Not right after
+      // taking another server's stricter retention: it would delete local backups this server was keeping.
+      if (!stricterRetention)
+        await this.applyRetention().catch((err: unknown) => logger.error({ err }, 'pulizia dei backup non riuscita'));
     }
   }
 }

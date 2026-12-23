@@ -22,7 +22,7 @@ import { appSettings } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException, apiError } from '../http/errors';
 import { parseBody } from '../http/validate';
-import { DestinationInputError, type BackupService } from './service';
+import { DestinationInputError, MAINTENANCE_FLAG_CACHE_MS, type BackupService } from './service';
 import { BackupError } from './tools';
 
 type C = Context<AppEnv>;
@@ -209,8 +209,6 @@ export function createMaintenanceRoutes(service: BackupService | undefined) {
   return r;
 }
 
-const FLAG_CACHE_MS = 2000;
-
 /**
  * 503 for the whole API while a restore runs: in this process (memory flag) or from the CLI (app_settings,
  * read at most every 2 seconds). The maintenance status routes and /api/version stay reachable.
@@ -222,7 +220,7 @@ export function maintenanceGuard(
   let cached: { at: number; on: boolean } = { at: 0, on: false };
   const dbFlag = async (): Promise<boolean> => {
     if (!db) return false;
-    if (Date.now() - cached.at < FLAG_CACHE_MS) return cached.on;
+    if (Date.now() - cached.at < MAINTENANCE_FLAG_CACHE_MS) return cached.on;
     try {
       const [row] = await db
         .select({ since: appSettings.maintenanceSince })
