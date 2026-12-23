@@ -25,7 +25,7 @@ What they **cannot** do:
 ## Rules for administrators
 
 - **two-step verification is mandatory** and cannot be turned off;
-- sensitive actions (roles, resets, deletions, backups, restore, NAS and cloud, email, update) ask you to confirm password and code again; the confirmation lasts 10 minutes;
+- sensitive actions (roles, resets, account deletion, backups, restore, NAS and cloud, maps, email, update) ask you to confirm password and code again; the confirmation lasts 10 minutes. Changes to the common categories do not ask for it;
 - there must always be **at least one active administrator**: you cannot remove the role from, disable or delete the last one;
 - you manage your own account from **Settings → Security**, not from the Users page.
 

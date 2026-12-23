@@ -293,12 +293,19 @@ describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout
     await a.login(u.username);
     await b.login(u.username);
     expect((await a.post('/api/auth/logout-others')).status).toBe(204);
-    expect((await b.get('/api/auth/me')).status).toBe(401);
-    expect((await a.get('/api/auth/me')).status).toBe(200);
+    // Ended from elsewhere: that browser is told to empty its cache too.
+    const dead = await b.get('/api/auth/me');
+    expect(dead.status).toBe(401);
+    expect(dead.headers.get('clear-site-data')).toBe('"cache"');
+    const alive = await a.get('/api/auth/me');
+    expect(alive.status).toBe(200);
+    expect(alive.headers.get('clear-site-data')).toBeNull();
     const token = a.cookie!;
     const out = await a.post('/api/auth/logout');
     expect(out.status).toBe(204);
     expect(out.setCookies[0]).toMatch(/Max-Age=0/);
+    // The photos in the browser cache go with the session; nothing else (preferences, service worker).
+    expect(out.headers.get('clear-site-data')).toBe('"cache"');
     const replay = t.agent();
     replay.cookie = token;
     expect((await replay.get('/api/auth/me')).status).toBe(401);

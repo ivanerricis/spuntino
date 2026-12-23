@@ -48,6 +48,39 @@ describe('parseRcloneSection', () => {
     expect(parseRcloneSection(raw)).toEqual({ ok: false, error: 'admin.errors.cloud_config' });
   });
 
+  const googleUri = (path: string) => `${'https'}://oauth2.googleapis.com${path}`;
+  const account = (fields: object) => `[a]\ntype = drive\nservice_account_credentials = ${JSON.stringify(fields)}\n`;
+
+  it.each([
+    ...['drive', 'onedrive', 'dropbox', 's3'].flatMap((type) =>
+      ['auth_url', 'token_url'].map((key) => [
+        `${type} ${key}`,
+        `[a]\ntype = ${type}\n${key} = https://evil.example/t\n`,
+      ]),
+    ),
+    ...['tenant_url', 'download_url', 'sts_endpoint', 'ibm_iam_endpoint'].map((key) => [
+      key,
+      `[a]\ntype = s3\n${key} = https://evil.test/\n`,
+    ]),
+    ['a foreign token_uri', account({ type: 'service_account', token_uri: 'https://evil.example/token' })],
+    ['a token_uri in capitals', account({ TOKEN_URI: 'https://evil.example/token' })],
+    ['a plain http token_uri', account({ token_uri: `${'http'}://oauth2.googleapis.com/token` })],
+    ['a look-alike host', account({ token_uri: 'https://oauth2.googleapis.com.example/token' })],
+    ['another credential type', account({ type: 'external_account' })],
+    ['unreadable credentials', '[a]\ntype = drive\nservice_account_credentials = """\n'],
+  ])('refuses a redirect: %s', (_name, raw) => {
+    expect(parseRcloneSection(raw!)).toEqual({ ok: false, error: 'admin.errors.cloud_config' });
+  });
+
+  it.each([
+    ['empty addresses', '[a]\ntype = drive\nauth_url =\ntoken_url = \n'],
+    ['an S3 endpoint', '[a]\ntype = s3\nprovider = Minio\nendpoint = http://minio.example:9000\n'],
+    ['Google credentials', account({ type: 'service_account', token_uri: googleUri('/token') })],
+    ['credentials without token_uri', account({ type: 'service_account' })],
+  ])('keeps %s', (_name, raw) => {
+    expect(parseRcloneSection(raw)).toMatchObject({ ok: true });
+  });
+
   it('allows env_auth = false, as rclone config writes it', () => {
     expect(parseRcloneSection('[a]\ntype = s3\nenv_auth = false\n')).toMatchObject({ ok: true });
   });

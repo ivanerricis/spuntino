@@ -190,7 +190,13 @@ async function save(target: CloudTarget, configFile: string): Promise<void> {
   await target.onConfigChange?.(next).catch(() => {});
 }
 
-function withSession<T>(config: RcloneToolsConfig, target: CloudTarget, fn: (s: Session) => Promise<T>): Promise<T> {
+async function withSession<T>(
+  config: RcloneToolsConfig,
+  target: CloudTarget,
+  fn: (s: Session) => Promise<T>,
+): Promise<T> {
+  // A stored configuration is checked again: it may have been saved before a rule of the parser.
+  if (!parseRcloneSection(target.config).ok) throw new BackupError('cloud_config', 'configurazione non accettata');
   return withSecretFile(target.config, async (configFile) => {
     const container = config.dockerContainer;
     if (!container) {

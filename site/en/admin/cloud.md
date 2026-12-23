@@ -145,6 +145,7 @@ If the bucket is in the European jurisdiction, use the endpoint Cloudflare shows
 
 - **One section only**, including the line with the name in square brackets.
 - Only the types `drive`, `onedrive`, `dropbox` and `s3`.
+- Lines that change where the keys are sent are not allowed: `auth_url`, `token_url`, `tenant_url`, `download_url`, `sts_endpoint`, `ibm_iam_endpoint`, and service account credentials that point outside Google. Empty ones are fine. The S3 `endpoint` is still allowed. This also applies to configurations already saved: the copy fails with `cloud_config` until you paste a block without those lines. If a OneDrive Business setup had added them, removing them is not enough: run `rclone config` again as described in [OneDrive](#onedrive).
 - It is stored **encrypted** and never shown again. Leave the field empty to keep it; to change it, paste a new one.
 
 ::: warning Warning

@@ -145,6 +145,7 @@ Se il bucket è nella giurisdizione europea, usa l'endpoint che ti mostra Cloudf
 
 - **Una sola sezione**, compresa la riga con il nome tra parentesi quadre.
 - Solo i tipi `drive`, `onedrive`, `dropbox` e `s3`.
+- Non sono ammesse le righe che cambiano l'indirizzo a cui vanno le chiavi: `auth_url`, `token_url`, `tenant_url`, `download_url`, `sts_endpoint`, `ibm_iam_endpoint`, e credenziali di un account di servizio che puntano fuori da Google. Vuote non danno problemi. `endpoint` di S3 resta ammesso. Vale anche per le configurazioni già salvate: la copia fallisce con `cloud_config` finché non incolli un blocco senza quelle righe. Se le aveva aggiunte una configurazione OneDrive Business, non basta toglierle: rifai `rclone config` come descritto in [OneDrive](#onedrive).
 - Viene salvata **cifrata** e non viene più mostrata. Lascia il campo vuoto per tenerla; per cambiarla incollane una nuova.
 
 ::: warning

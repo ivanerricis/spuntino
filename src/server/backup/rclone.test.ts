@@ -243,6 +243,19 @@ describe('cloud client', () => {
     }
   });
 
+  it('does not start rclone with a stored configuration that is no longer accepted', async () => {
+    const fake = fakeCloud();
+    try {
+      const stored = { ...target(), config: '[spuntino]\ntype = s3\ntoken_url = https://evil.test/\n' };
+      const client = createCloudClient({ cacheDir });
+      await expect(client.test(stored)).rejects.toMatchObject({ code: 'cloud_config' });
+      await expect(client.remove(stored, NAME)).rejects.toMatchObject({ code: 'cloud_config' });
+      expect(fake.calls).toEqual([]);
+    } finally {
+      fake.restore();
+    }
+  });
+
   it('tests a folder with a probe file and leaves nothing behind; mkdir only where folders exist', async () => {
     const fake = fakeCloud();
     try {
