@@ -2,7 +2,7 @@
 # The app (unprivileged) asks for an update by creating the request file; spuntino-update.service does the rest.
 [Unit]
 Description=Spuntino: richiesta di aggiornamento dal pannello admin
-Documentation=https://github.com/ivanerricis/spuntino/blob/main/docs/installazione.md
+Documentation=https://ivanerricis.github.io/spuntino/install/update
 
 [Path]
 PathExists=/var/lib/spuntino/update/request

@@ -2,7 +2,7 @@
 # Local changes go in a drop-in (systemctl edit spuntino), not here: updates rewrite this file.
 [Unit]
 Description=Spuntino
-Documentation=https://github.com/ivanerricis/spuntino/blob/main/docs/installazione.md
+Documentation=https://ivanerricis.github.io/spuntino/install/files
 After=network-online.target postgresql.service
 Wants=network-online.target postgresql.service
 
@@ -19,6 +19,8 @@ ExecStartPre=-+/bin/bash /opt/spuntino/current/deploy/ensure-packages.sh --detac
 ExecStart=/opt/spuntino/current/node/bin/node --env-file=/etc/spuntino/app.env dist/server/main.js
 Restart=on-failure
 RestartSec=5
+# 78 (EX_CONFIG): wrong configuration. Restarting cannot fix it: the service stays failed, with the reason in the journal.
+RestartPreventExitStatus=78
 TimeoutStopSec=30
 UMask=0027
 

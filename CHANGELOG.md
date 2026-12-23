@@ -24,6 +24,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Cestino e categorie:** se il caricamento non riesce compare l'errore con il pulsante "Riprova", invece di un elenco che sembra vuoto.
 - **Pulsanti rossi:** le conferme di eliminazione e lo scorrimento rosso hanno la scritta bianca leggibile anche nel tema scuro.
 - **Mappa nell'app installata:** dopo che l'amministratore cambia il server delle mappe, riaprendo l'app la mappa si vede. Prima restava vuota fino a un aggiornamento di Spuntino.
+- **Configurazione sbagliata:** se `app.env` non è valido (anche un `DATABASE_URL` scritto male), il servizio si ferma con un errore e resta fermo, invece di riavviarsi all'infinito. Un database solo non ancora raggiungibile continua a far riprovare. Dopo aver corretto `app.env` serve `sudo systemctl restart spuntino`.
+- **Un aggiornamento alla volta:** aggiornamento dal pannello, `update.sh` e `rollback.sh` non possono più sovrapporsi. Il secondo si ferma subito con un messaggio.
+- **Rollback ripetuto:** un secondo `rollback.sh` non torna più alla versione appena lasciata.
+- **Versioni più vecchie:** `update.sh` rifiuta una versione precedente a quella installata, a meno di usare `--allow-downgrade`. Come le due correzioni qui sopra, vale dall'aggiornamento successivo a quello che la installa, perché lavorano sempre gli script della versione attiva: dopo un rollback a una versione più vecchia queste protezioni non ci sono.
+- **Guide nei messaggi:** l'installazione, il tunnel Cloudflare e le unità di systemd rimandano alla documentazione online, non a un file che sul server non c'è.
+- **Errori di backup e ripristino da riga di comando:** `spuntino backup` scrive il motivo in italiano ed esce con un errore, anche per un backup pianificato non riuscito. Non vengono mai stampati query, dati o password.
 
 ### Sicurezza
 - **Troppi tentativi:** il limite di 5 tentativi ora vale anche per le richieste inviate tutte insieme, su accesso, codice 2FA, riconferma, cambio password, password dimenticata e invio delle email di conferma.

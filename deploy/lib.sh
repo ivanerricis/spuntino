@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared by install.sh, update.sh and rollback.sh. Paths follow docs/installazione.md.
+# Shared by install.sh, update.sh and rollback.sh. Paths follow site/install/files.md.
 # Some variables are used only by the scripts that source this file.
 # shellcheck disable=SC2034
 
@@ -18,6 +18,8 @@ UPDATE_STATE=/var/lib/spuntino-update
 # Its presence keeps the update from the admin panel off across updates.
 NO_PANEL_UPDATE=/etc/spuntino/no-panel-update
 ROLLBACK_DOCS=https://ivanerricis.github.io/spuntino/install/update#rollback
+# Shared by update.sh and rollback.sh. In /run, where only root can create files.
+UPDATE_LOCK=/run/spuntino-update.lock
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mAttenzione:\033[0m %s\n' "$*" >&2; }
@@ -27,6 +29,17 @@ die() {
 }
 
 require_root() { [ "$(id -u)" -eq 0 ] || die "esegui con sudo"; }
+
+# One update or rollback at a time, until the script ends (fd 8). Root only (0600): whoever can open the file can
+# lock it. Commands that may leave processes behind get "8>&-".
+take_lock() {
+  local mask
+  mask="$(umask)"
+  umask 077
+  exec 8>>"$UPDATE_LOCK"
+  umask "$mask"
+  flock -n 8 || die "è già in corso un aggiornamento o un rollback: aspetta che finisca e riprova"
+}
 
 # Signals end the script through its EXIT trap, which puts the service back. After a dropped SSH session (or a
 # closed pipe) there is nowhere left to write: the output goes to a file.
@@ -51,6 +64,38 @@ repo() {
 }
 
 valid_version() { [[ "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; }
+
+# version_lt <a> <b>: a is older than b, by the SemVer rules (a pre-release is older than its release).
+version_lt() {
+  local LC_ALL=C a="${1#v}" b="${2#v}" pre_a="" pre_b="" i
+  local -a x y
+  [[ "$a" != *-* ]] || pre_a="${a#*-}"
+  [[ "$b" != *-* ]] || pre_b="${b#*-}"
+  IFS=. read -ra x <<<"${a%%-*}"
+  IFS=. read -ra y <<<"${b%%-*}"
+  for i in 0 1 2; do
+    ((10#${x[i]} == 10#${y[i]})) && continue
+    ((10#${x[i]} < 10#${y[i]}))
+    return
+  done
+  [ -n "$pre_a" ] || return 1
+  [ -n "$pre_b" ] || return 0
+  IFS=. read -ra x <<<"$pre_a"
+  IFS=. read -ra y <<<"$pre_b"
+  for ((i = 0; i < ${#x[@]} && i < ${#y[@]}; i++)); do
+    [ "${x[i]}" != "${y[i]}" ] || continue
+    # Numbers compare as numbers and come before words.
+    if [[ "${x[i]}" =~ ^[0-9]+$ ]]; then
+      [[ "${y[i]}" =~ ^[0-9]+$ ]] || return 0
+      ((10#${x[i]} < 10#${y[i]}))
+      return
+    fi
+    [[ ! "${y[i]}" =~ ^[0-9]+$ ]] || return 1
+    [[ "${x[i]}" < "${y[i]}" ]]
+    return
+  done
+  ((${#x[@]} < ${#y[@]}))
+}
 
 current_version() { basename "$(readlink -f "$CURRENT")"; }
 
@@ -137,12 +182,13 @@ cli_of() {
   local version="$1"
   shift
   runuser -u "$SERVICE_USER" -- "$RELEASES/$version/node/bin/node" --env-file="$ENV_FILE" \
-    "$RELEASES/$version/dist/server/cli.js" "$@"
+    "$RELEASES/$version/dist/server/cli.js" "$@" 8>&-
 }
 
 # restore_backup <version> <file>: a restore must not be cut halfway. It runs in its own session, out of reach of
 # Ctrl+C and of a closing terminal (Node does not keep the signals the script ignores), and its output is captured
-# so that a dead terminal cannot break it either.
+# so that a dead terminal cannot break it either. It keeps the lock on purpose: if the script is killed, no other
+# update may start over a running restore.
 restore_backup() {
   local out code=0
   out="$(setsid -w runuser -u "$SERVICE_USER" -- "$RELEASES/$1/node/bin/node" --env-file="$ENV_FILE" \
@@ -167,7 +213,7 @@ install_system_files() {
   install -m 0644 "$dir/spuntino.service" /etc/systemd/system/spuntino.service
   install -m 0755 "$dir/spuntino-cli" /usr/local/bin/spuntino
   if [ -f "$dir/ensure-packages.sh" ]; then
-    bash "$dir/ensure-packages.sh" || warn "pacchetti di sistema non installati: l'aggiornamento prosegue"
+    bash "$dir/ensure-packages.sh" 8>&- || warn "pacchetti di sistema non installati: l'aggiornamento prosegue"
   fi
   if [ ! -e "$NO_PANEL_UPDATE" ] && [ -f "$dir/spuntino-update.path" ] && [ -f "$dir/update-runner.sh" ]; then
     # Never keep a link (or a file) in place of the request folder; an empty one left by root is made again.
