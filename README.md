@@ -29,10 +29,20 @@ Requisiti: Node.js 24, pnpm, Docker (solo per il database di sviluppo). In alter
 
 ```bash
 pnpm install
-cp .env.example .env   # poi togli il commento a DATABASE_URL e TEST_DATABASE_URL
+cp .env.example .env   # poi compila .env, vedi sotto
 pnpm db:up             # PostgreSQL 17 di sviluppo in Docker, porta 5434
 pnpm dev               # server su 127.0.0.1:3000 (applica le migrazioni), client Vite su http://localhost:5173
-pnpm cli admin create <utente>   # primo admin: stampa una password temporanea, una sola volta
+```
+
+In `.env`, prima di `pnpm dev`:
+
+1. togli il commento alla riga `DATABASE_URL` con la porta 5434 e a `TEST_DATABASE_URL`;
+2. togli il commento ad `APP_SECRET_KEY` e scrivi dopo l'uguale una chiave tua, generata con `node -p "crypto.randomBytes(32).toString('base64')"`.
+
+Lascia acceso `pnpm dev` e in un altro terminale crea il primo admin:
+
+```bash
+pnpm cli admin create <utente>   # stampa una password temporanea, una sola volta
 ```
 
 Al primo accesso l'admin sceglie la lingua, sostituisce la password temporanea, aggiunge la sua email e attiva la verifica in due passaggi (obbligatoria per gli admin). Se resta chiuso fuori: `pnpm cli admin reset-password <utente>`.
@@ -43,7 +53,7 @@ Per provare le email c'è Mailpit in `compose.dev.yaml`: SMTP su `127.0.0.1:1026
 |---|---|
 | `pnpm lint` | ESLint e Prettier |
 | `pnpm typecheck` | Controllo dei tipi TypeScript |
-| `pnpm test` | Test unitari, DOM e di integrazione (Vitest). I test dei backup usano i programmi veri (`pg_dump` 17, `psql`, `age`, `tar`): senza il client PostgreSQL 17 imposta `PG_TOOLS_DOCKER=spuntino-postgres-1` per usare quello del container; se mancano vengono saltati (in CI sono obbligatori) |
+| `pnpm test` | Test unitari, DOM e di integrazione (Vitest). Quelli di integrazione usano `TEST_DATABASE_URL` di `.env`: se manca vengono saltati, con un avviso. I test dei backup usano i programmi veri (`pg_dump` 17, `psql`, `age`, `tar`): senza il client PostgreSQL 17 imposta `PG_TOOLS_DOCKER=spuntino-postgres-1` per usare quello del container; se mancano vengono saltati (in CI sono obbligatori) |
 | `pnpm test:coverage` | Test con copertura |
 | `pnpm build` | Build del client (`dist/client`) e del server (`dist/server`) |
 | `pnpm test:e2e` | Test end-to-end Playwright sulla build, con un database proprio (`<nome>_e2e`, ricavato da `TEST_DATABASE_URL`, che quindi è obbligatoria) e un server sulla porta 4174. La prima volta: `pnpm exec playwright install chromium` |
