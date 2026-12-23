@@ -29,10 +29,11 @@ I token sono in [`tokens.css`](tokens.css); l'anteprima della tavolozza è in [`
 
 ## 2. Colori
 - **Arancio del brand** `#E8571F`: solo per logo e illustrazioni. Sul bianco ha contrasto **3,61:1**, insufficiente per il testo.
-- **Colore principale dell'interfaccia** (`--primary`): in tema chiaro è un arancio più scuro, `#B14700` (5,57:1 con testo bianco). In tema scuro è `#E97236`, con testo Cioccolato (5,51:1).
-- **Tavolozza selezionabile, 10 colori a tema cibo:**
+- **Colore principale dell'interfaccia** (`--primary`): in tema chiaro è un arancio più scuro, `#B14700` (5,57:1 con testo bianco). In tema scuro è `#E97236`, usato per icone, link e illustrazioni.
+- **Fondo dei pulsanti pieni** (`--primary-fill`, classe `bg-primary-fill`): la tonalità del tema chiaro con testo bianco, **anche in tema scuro**. Il testo scuro sull'arancio luminoso rispettava il contrasto, ma si leggeva male. `bg-primary` resta per le superfici senza testo.
+- **Tavolozza selezionabile, 12 colori a tema cibo:**
 
-  | Colore | Chiaro (testo bianco) | Scuro (testo Cioccolato) |
+  | Colore | Chiaro, e fondo dei pulsanti (testo bianco) | Scuro (icone e link) |
   |---|---|---|
   | Arancio | `#B14700` | `#E97236` |
   | Pomodoro | `#CA2626` | `#FF5E54` |
@@ -44,6 +45,8 @@ I token sono in [`tokens.css`](tokens.css); l'anteprima della tavolozza è in [`
   | Pistacchio | `#4F7300` | `#77A134` |
   | Zafferano | `#8E5F00` | `#C08B37` |
   | Cacao | `#8B5E44` | `#BA8A6F` |
+  | Fragola | `#D20036` | `#FF5C67` |
+  | Confetto | `#C60191` | `#FB4FBF` |
 
   **Criterio usato per tutti** (calcolato, non stimato):
   - tema chiaro: contrasto ≥ 5,5:1 con testo bianco;

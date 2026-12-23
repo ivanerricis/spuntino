@@ -408,7 +408,7 @@ function Filters({
         {activeCount ? (
           <span
             aria-hidden
-            className="grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground"
+            className="grid size-5 place-items-center rounded-full bg-primary-fill text-xs text-primary-foreground"
           >
             {activeCount}
           </span>

@@ -23,9 +23,9 @@ All of this is optional, and only you and the administrators can see it. You als
 
 In **Settings → Appearance** (your choices stay on this device):
 
-- **ready-made themes** (Classic, Trattoria, Gelato, Garden, Wine bar, Night): one tap changes background, main colour and rating shape;
-- light, cream, dark, black (pure black, for OLED screens) or system theme;
-- main colour, from ten colours or a custom one (they all stay readable);
+- **ready-made themes** (Classic, Trattoria, Gelato, Strawberry, Cotton candy, Garden, Wine bar, Night): one tap changes background, main colour and rating shape;
+- light, cream, pink, dark, black (pure black, for OLED screens) or system theme;
+- main colour, from twelve colours or a custom one (they all stay readable);
 - text size, from Small to Extra large;
 - comfortable or compact density;
 - high contrast, reduce motion, high-legibility font;

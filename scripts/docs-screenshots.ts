@@ -334,7 +334,7 @@ async function shoot(
     });
     await page.goto(url);
     await page.locator('h1').first().waitFor();
-    await page.waitForFunction('!document.querySelector(\'[aria-busy="true"]\')');
+    await page.locator('[aria-busy="true"]').first().waitFor({ state: 'detached' });
     await opts.act?.(page);
     await page.evaluate('document.fonts.ready.then(() => true)');
     await page.waitForTimeout(400);

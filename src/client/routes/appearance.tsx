@@ -5,6 +5,7 @@ import {
   Coffee,
   Desktop,
   Eyedropper,
+  Flower,
   Moon,
   MoonStars,
   Sun,
@@ -62,9 +63,12 @@ function Choice<T extends string>({
   value,
   options,
   onChange,
+  wrap = false,
 }: {
   label: string;
   value: T;
+  /** Many options: two rows of separate buttons on phones instead of one joined row. */
+  wrap?: boolean;
   options: { value: T; label: string; icon?: Icon; sample?: string }[];
   onChange: (v: T) => void;
 }) {
@@ -75,7 +79,8 @@ function Choice<T extends string>({
       aria-label={label}
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
-      className="w-full"
+      spacing={wrap ? 2 : 0}
+      className={cn('w-full', wrap && 'auto-cols-auto grid-flow-row grid-cols-3 sm:grid-cols-6')}
     >
       {options.map(({ value: v, label: l, icon: IconCmp, sample }) => (
         <ToggleGroupItem
@@ -162,7 +167,7 @@ function AccentPicker({ prefs }: { prefs: Preferences }) {
   );
 }
 
-/** The 11th swatch: a native colour input styled as a swatch; the chosen hue is made accessible in OKLCH. */
+/** The last swatch: a native colour input styled as a swatch; the chosen hue is made accessible in OKLCH. */
 function CustomAccent({ prefs }: { prefs: Preferences }) {
   const { t } = useTranslation();
   const resolved = useResolvedTheme();
@@ -226,7 +231,7 @@ function Preview() {
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-heading text-lg font-semibold">{t('appearance.preview.place')}</h3>
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary-fill px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
               <Check aria-hidden weight="bold" className="size-3.5" />
               {t('appearance.preview.status')}
             </span>
@@ -242,9 +247,10 @@ function Preview() {
 }
 
 /** Approximate swatch colours of each background (decorative only: the real tokens live in tokens.css). */
-const SWATCH: Record<'light' | 'crema' | 'dark' | 'nero', { bg: string; card: string; family: 'light' | 'dark' }> = {
+const SWATCH: Record<Exclude<ThemePref, 'system'>, { bg: string; card: string; family: 'light' | 'dark' }> = {
   light: { bg: '#FBF6F1', card: '#FFFFFF', family: 'light' },
   crema: { bg: '#F8EEE1', card: '#FFFCF7', family: 'light' },
+  rosa: { bg: '#FFECF4', card: '#FFFAFC', family: 'light' },
   dark: { bg: '#1E1511', card: '#271D18', family: 'dark' },
   nero: { bg: '#000000', card: '#17110E', family: 'dark' },
 };
@@ -254,7 +260,7 @@ function PresetPicker({ prefs }: { prefs: Preferences }) {
   const { t } = useTranslation();
   const active = activePreset(prefs);
   return (
-    <div role="radiogroup" aria-label={t('appearance.presets.label')} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div role="radiogroup" aria-label={t('appearance.presets.label')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {THEME_PRESETS.map((preset) => {
         const selected = active?.id === preset.id;
         const Shape = SHAPE_ICONS[preset.rating];
@@ -284,7 +290,10 @@ function PresetPicker({ prefs }: { prefs: Preferences }) {
             >
               <span className="absolute top-2 left-2 h-5 w-3/5 rounded-md" style={{ background: look.card }} />
               <Shape weight="fill" className="absolute bottom-2 left-2 size-5" style={{ color: primary }} />
-              <span className="absolute right-2 bottom-2 h-5 w-10 rounded-full" style={{ background: primary }} />
+              <span
+                className="absolute right-2 bottom-2 h-5 w-10 rounded-full"
+                style={{ background: PALETTE[preset.accent].light }}
+              />
             </span>
             <span className="flex min-h-6 items-center justify-between gap-1 px-1 text-sm font-medium">
               {t(`appearance.presets.${preset.id}`)}
@@ -411,6 +420,7 @@ export function AppearancePage() {
     },
     { value: 'light', label: t('appearance.theme.light'), icon: Sun },
     { value: 'crema', label: t('appearance.theme.crema'), icon: Coffee },
+    { value: 'rosa', label: t('appearance.theme.rosa'), icon: Flower },
     { value: 'dark', label: t('appearance.theme.dark'), icon: Moon },
     { value: 'nero', label: t('appearance.theme.nero'), icon: MoonStars },
   ];
@@ -440,6 +450,7 @@ export function AppearancePage() {
           <Section title={t('appearance.theme.label')}>
             <Choice
               label={t('appearance.theme.label')}
+              wrap
               value={prefs.theme}
               options={themeOptions}
               onChange={(theme) => setPreferences({ theme })}

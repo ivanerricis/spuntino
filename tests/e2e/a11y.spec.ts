@@ -22,9 +22,11 @@ const ACCENTS = [
   'pistacchio',
   'zafferano',
   'cacao',
+  'fragola',
+  'confetto',
 ] as const;
 
-type Prefs = { theme?: 'light' | 'crema' | 'dark' | 'nero'; contrast?: 'high'; accent?: string; text?: 'xl' };
+type Prefs = { theme?: 'light' | 'crema' | 'rosa' | 'dark' | 'nero'; contrast?: 'high'; accent?: string; text?: 'xl' };
 
 let placeId = '';
 
@@ -105,6 +107,7 @@ const THEMES: [string, Prefs][] = [
   ['chiaro', { theme: 'light' }],
   ['scuro', { theme: 'dark' }],
   ['crema', { theme: 'crema' }],
+  ['rosa', { theme: 'rosa' }],
   ['nero', { theme: 'nero' }],
   ['chiaro alto contrasto', { theme: 'light', contrast: 'high' }],
   ['scuro alto contrasto', { theme: 'dark', contrast: 'high' }],
@@ -141,20 +144,21 @@ test('overview notices, in every theme', async ({ page }) => {
   expect(found).toEqual([]);
 });
 
-test('every main colour, on every background', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'colours do not depend on the layout');
-  test.setTimeout(480_000);
-  const found: string[] = [];
-  for (const accent of ACCENTS) {
-    for (const theme of ['light', 'crema', 'dark', 'nero'] as const) {
+// One test per background, so they run side by side.
+for (const theme of ['light', 'crema', 'rosa', 'dark', 'nero'] as const) {
+  test(`every main colour, on the ${theme} background`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'colours do not depend on the layout');
+    test.setTimeout(300_000);
+    const found: string[] = [];
+    for (const accent of ACCENTS) {
       for (const path of ['/', `/luoghi/${placeId}`, '/impostazioni/aspetto']) {
         await open(page, path, { theme, accent });
         found.push(...(await violations(page, `${accent}/${theme} ${path}`)));
       }
     }
-  }
-  expect(found).toEqual([]);
-});
+    expect(found).toEqual([]);
+  });
+}
 
 // 320 px (WCAG 1.4.10), then tablet portrait and the width where the sidebar replaces the bottom bar.
 for (const width of [320, 768, 1024]) {

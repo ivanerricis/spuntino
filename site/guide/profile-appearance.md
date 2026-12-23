@@ -23,9 +23,9 @@ Questi dati sono tutti facoltativi, e li vedete solo tu e gli amministratori. Qu
 
 In **Impostazioni → Aspetto** (le scelte restano su questo dispositivo):
 
-- **temi pronti** (Classico, Trattoria, Gelateria, Orto, Enoteca, Notte): un tocco cambia fondo, colore principale e forma del voto;
-- tema chiaro, crema, scuro, nero (nero pieno, per gli schermi OLED) o come il sistema;
-- colore principale, tra dieci colori o uno personalizzato (restano tutti leggibili);
+- **temi pronti** (Classico, Trattoria, Gelateria, Fragola, Zucchero filato, Orto, Enoteca, Notte): un tocco cambia fondo, colore principale e forma del voto;
+- tema chiaro, crema, rosa, scuro, nero (nero pieno, per gli schermi OLED) o come il sistema;
+- colore principale, tra dodici colori o uno personalizzato (restano tutti leggibili);
 - dimensione del testo, da Piccolo a Molto grande;
 - densità comoda o compatta;
 - alto contrasto, riduci animazioni, font ad alta leggibilità;

@@ -152,7 +152,7 @@ function TwoFactorSection({ me }: { me: Me }) {
             <span
               className={
                 me.twoFactorEnabled
-                  ? 'rounded-full bg-primary px-3 py-1 text-sm font-medium text-primary-foreground'
+                  ? 'rounded-full bg-primary-fill px-3 py-1 text-sm font-medium text-primary-foreground'
                   : 'rounded-full border px-3 py-1 text-sm font-medium'
               }
             >

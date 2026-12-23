@@ -52,7 +52,8 @@ describe('resolveTheme', () => {
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
   });
-  it('treats "crema" as a light theme and "nero" as a dark one', () => {
+  it('treats "crema" and "rosa" as light themes and "nero" as a dark one', () => {
+    expect(resolveTheme('rosa', true)).toBe('light');
     expect(resolveTheme('crema', true)).toBe('light');
     expect(resolveTheme('nero', false)).toBe('dark');
   });

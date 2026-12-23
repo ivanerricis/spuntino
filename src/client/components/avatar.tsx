@@ -30,7 +30,7 @@ export function Avatar({ avatar, name, className }: { avatar: AvatarDto; name: s
     <span
       aria-hidden
       className={cn(
-        '@container grid size-10 shrink-0 place-items-center rounded-full bg-primary font-heading font-semibold text-primary-foreground',
+        '@container grid size-10 shrink-0 place-items-center rounded-full bg-primary-fill font-heading font-semibold text-primary-foreground',
         className,
       )}
     >

@@ -60,6 +60,7 @@
       "light": "Chiaro",
       "dark": "Scuro",
       "crema": "Crema",
+      "rosa": "Rosa",
       "nero": "Nero"
     },
     "accent": {
@@ -77,7 +78,9 @@
         "basilico": "Basilico",
         "pistacchio": "Pistacchio",
         "zafferano": "Zafferano",
-        "cacao": "Cacao"
+        "cacao": "Cacao",
+        "fragola": "Fragola",
+        "confetto": "Confetto"
       }
     },
     "text": {
@@ -130,6 +133,8 @@
       "classico": "Classico",
       "trattoria": "Trattoria",
       "gelateria": "Gelateria",
+      "fragola": "Fragola",
+      "zucchero": "Zucchero filato",
       "orto": "Orto",
       "enoteca": "Enoteca",
       "notte": "Notte"

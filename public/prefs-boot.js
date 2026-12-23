@@ -9,15 +9,15 @@
   } catch (e) {
     prefs = {};
   }
-  var theme = /^(light|crema|dark|nero)$/.test(prefs.theme) ? prefs.theme : 'system';
+  var theme = /^(light|crema|rosa|dark|nero)$/.test(prefs.theme) ? prefs.theme : 'system';
   var dark =
     theme === 'dark' || theme === 'nero' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   root.classList.toggle('dark', dark);
-  if (theme === 'crema' || theme === 'nero') root.setAttribute('data-theme', theme);
+  if (theme === 'crema' || theme === 'rosa' || theme === 'nero') root.setAttribute('data-theme', theme);
   var meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.content = theme === 'system' ? 'light dark' : dark ? 'dark' : 'light';
   var allowed = {
-    accent: /^(arancio|pomodoro|lampone|melanzana|mirtillo|menta|basilico|pistacchio|zafferano|cacao|custom)$/,
+    accent: /^(arancio|pomodoro|lampone|melanzana|mirtillo|menta|basilico|pistacchio|zafferano|cacao|fragola|confetto|custom)$/,
     text: /^(sm|md|lg|xl)$/,
     density: /^(comfortable|compact)$/,
     contrast: /^(normal|high)$/,

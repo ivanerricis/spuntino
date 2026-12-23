@@ -162,7 +162,7 @@ export function PlaceDetailPage() {
         <div className="flex flex-wrap items-center gap-3">
           {visited ? (
             <>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-fill px-3 py-1 text-sm font-semibold text-primary-foreground">
                 <CheckCircle aria-hidden weight="fill" className="size-4" />
                 {t('places.status.visited')}
               </span>

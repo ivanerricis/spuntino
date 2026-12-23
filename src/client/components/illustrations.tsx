@@ -263,7 +263,7 @@ export function LoginArt(props: ArtProps) {
         stroke="var(--foreground)"
         strokeWidth={3}
       />
-      <circle cx={160} cy={26} r={13} fill="var(--primary)" stroke="var(--foreground)" strokeWidth={3} />
+      <circle cx={160} cy={26} r={13} fill="var(--primary-fill)" stroke="var(--foreground)" strokeWidth={3} />
       <path d="M154 26 L158.5 30.5 L166.5 21.5" fill="none" stroke="var(--primary-foreground)" strokeWidth={3.5} />
     </Art>
   );
