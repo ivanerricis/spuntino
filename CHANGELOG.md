@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.4.1] - 2026-12-23
+Correzioni a backup, ripristino, aggiornamenti e installazione, e il motivo vero quando l'email di prova non parte. Nessuna migrazione del database e nessuna modifica alla configurazione.
+
 ### Corretto
 - **Firewall e SSH:** se durante l'installazione attivi il firewall, viene aperta la porta su cui SSH è davvero in ascolto, anche se non è la 22. Prima, con una porta diversa, si rischiava di restare chiusi fuori dal server.
 - **Aggiornamento interrotto:** se qualcosa va storto dopo l'arresto del servizio (disco pieno, connessione SSH caduta, Ctrl+C, nuova versione che non si avvia), `update.sh` e `rollback.sh` rimettono in servizio la versione di prima invece di lasciare Spuntino spento. Resta fermo, con un messaggio, solo se il database non si può ripristinare in sicurezza. Durante un aggiornamento lavorano gli script della versione già presente: per `update.sh` e per le cartelle del servizio queste correzioni valgono dall'aggiornamento successivo a quello che le installa.
@@ -11,6 +14,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Ripristini e backup da tenere:** i backup di sicurezza creati prima di un ripristino non contano più nel numero di **Backup da tenere**, quindi qualche ripristino non riuscito non elimina i backup veri. Restano gli ultimi 3, in più rispetto al limite.
 - **Ripristino interrotto o riuscito solo in parte:** se dopo il ripristino del database non riesce un passaggio, foto, cronologia dei backup e locali Overture vengono comunque allineati ai dati ripristinati. Se il server si spegne mentre cambia la cartella delle foto, al riavvio il cambio viene completato.
 - **Ripristino da riga di comando:** i locali di Overture vengono importati di nuovo, invece di restare vuoti fino ai dati del mese dopo.
+- **Email di prova:** se l'invio non riesce, con Cloudflare davanti ora si legge il motivo dato dal server di posta. Prima compariva un messaggio generico di Cloudflare.
 
 ### Sicurezza
 - **Pubblicazione delle release:** la compilazione e la pubblicazione su GitHub sono separate, e solo la seconda ha il permesso di pubblicare. I componenti usati sono fissati a una versione precisa.
