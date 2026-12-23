@@ -55,7 +55,7 @@ Il server controlla una volta al giorno (la prima volta circa 2 minuti dopo l'av
 
 ### Dove compaiono
 
-Mentre si scrive in "Cerca il locale" e con il tasto Cerca, i risultati si uniscono: prima OpenStreetMap, poi i locali di Overture che non sono doppioni (nome uguale o simile entro 150 m), al massimo 8. Se Photon o Nominatim non rispondono, quelli di Overture compaiono lo stesso. Sotto l'elenco, quando c'è un locale di Overture, il credito cita Overture Maps Foundation. La categoria si propone dalla categoria di Overture, come per OpenStreetMap.
+Mentre si scrive in "Cerca il locale" e con il tasto Cerca, i risultati si uniscono: prima OpenStreetMap, poi i locali di Overture che non sono doppioni (nome uguale o simile entro 150 m), al massimo 8. I risultati in Italia vengono prima; se l'utente ha dato la posizione, tra quelli che contengono tutte le parole cercate contano i più vicini, da qualunque fonte arrivino. A Nominatim e Photon la posizione arriva dal server, arrotondata a circa 10 km e senza dati dell'utente. Se Photon o Nominatim non rispondono, quelli di Overture compaiono lo stesso. Sotto l'elenco, quando c'è un locale di Overture, il credito cita Overture Maps Foundation. La categoria si propone dalla categoria di Overture, come per OpenStreetMap.
 
 ### Spazio e backup
 

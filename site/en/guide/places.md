@@ -16,7 +16,7 @@ Only you see your places. Administrators can view them read-only, and every such
 Use the **Add** button.
 
 - **Name** and **category** are enough: you can add the rest whenever you like.
-- **Find the place:** type the name and city, for example "Sorbillo Naples", and choose the right result: we fill in the name, address and location for you. Suggestions appear as you type; if the place is not there, press **Search** for a full search. The data comes from OpenStreetMap: a place that nobody has mapped there yet cannot be found, but you can always type it in by hand. If the administrator has turned it on, the results also include places from the Overture Maps Foundation dataset, after the OpenStreetMap ones.
+- **Find the place:** type the name and city, for example "Sorbillo Naples", and choose the right result: we fill in the name, address and location for you. Suggestions appear as you type; if the place is not there, press **Search** for a full search. The data comes from OpenStreetMap: a place that nobody has mapped there yet cannot be found, but you can always type it in by hand. If the administrator has turned it on, the results also include places from the Overture Maps Foundation dataset. Results in Italy come before those abroad. With **Show the closest to me first** the app uses your location, rounded to about 1 km, to sort them: it is not saved.
 - **Where it is:** address, city, **Find coordinates**, **Use my location**, or **Pick on the map** and tap the exact spot.
 - **Map link:** you can paste a link from Google Maps, Apple Maps or the place's website.
 - **Notes:** who recommended it, what you want to try. Every place has them, even after you have visited.

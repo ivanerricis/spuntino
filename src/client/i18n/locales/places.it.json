@@ -219,6 +219,7 @@
     "lookupLabel": "Cerca il locale",
     "lookupHint": "Scrivi nome e città, ad esempio \"Sorbillo Napoli\": compiliamo noi nome, indirizzo e posizione.",
     "lookupAction": "Cerca",
+    "nearbyFirst": "Mostra prima i più vicini a me",
     "lookupTooShort": "Scrivi almeno 3 caratteri.",
     "pickOnMap": "Scegli sulla mappa",
     "pickTitle": "Scegli sulla mappa",

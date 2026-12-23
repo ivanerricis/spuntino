@@ -46,8 +46,17 @@ export const avatarRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('initials') }),
   z.strictObject({ kind: z.literal('illustration'), key: z.enum(AVATAR_ILLUSTRATIONS, 'profile.errors.invalid') }),
 ]);
-/** GET /api/geocode?q=: address search through the server (Nominatim policy: 1 request/s, real User-Agent). */
-export const geocodeQuery = z.strictObject({ q: z.string().trim().min(3).max(200) });
+/**
+ * GET /api/geocode?q=: address search through the server (Nominatim policy: 1 request/s, real User-Agent).
+ * `lat` and `lng` (together) are where the user is, about 1 km precise: the closest results come first.
+ */
+export const geocodeQuery = z
+  .strictObject({
+    q: z.string().trim().min(3).max(200),
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+  })
+  .refine((v) => (v.lat === undefined) === (v.lng === undefined), { path: ['lat'], message: 'auth.errors.invalid' });
 /** GET /api/geocode/details: one OpenStreetMap object (node, way, relation), as Photon names it. */
 export const osmDetailsQuery = z.strictObject({ osm: z.string().regex(/^[NWR][1-9]\d{0,18}$/) });
 /** GET /api/geocode/reverse: the point tapped on the map. */
@@ -108,6 +117,8 @@ export interface GeocodeResult {
   lng: number;
   city: string | null;
   address: string | null;
+  /** ISO country code, upper case ("IT"), when known: Italian results are listed first. */
+  country?: string;
   /** OpenStreetMap object ("N123", "W45", "R6"), from Photon: GET /api/geocode/details reads its tags. */
   osm?: string;
   /** Set when the venue comes from the Overture Maps extract (src/shared/overture.ts), not OpenStreetMap. */
