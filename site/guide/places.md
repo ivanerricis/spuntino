@@ -16,7 +16,7 @@ I tuoi luoghi li vedi solo tu. Gli amministratori possono consultarli in sola le
 Usa il pulsante **Aggiungi**.
 
 - Bastano **nome** e **categoria**: il resto puoi aggiungerlo quando vuoi.
-- **Cerca il locale:** scrivi nome e città, per esempio "Sorbillo Napoli", e scegli il risultato giusto: compiliamo noi nome, indirizzo e posizione. I suggerimenti compaiono mentre scrivi; se il locale non c'è, premi **Cerca** per la ricerca completa. I dati vengono da OpenStreetMap: un locale che nessuno ha ancora mappato lì non si trova, ma puoi sempre scriverlo a mano. Se l'amministratore l'ha attivato, tra i risultati ci sono anche locali del dataset di Overture Maps Foundation, dopo quelli di OpenStreetMap.
+- **Cerca il locale:** scrivi nome e città, per esempio "Sorbillo Napoli", e scegli il risultato giusto: compiliamo noi nome, indirizzo e posizione. I suggerimenti compaiono mentre scrivi; se il locale non c'è, premi **Cerca** per la ricerca completa. I dati vengono da OpenStreetMap: un locale che nessuno ha ancora mappato lì non si trova, ma puoi sempre scriverlo a mano. Se l'amministratore l'ha attivato, tra i risultati ci sono anche locali del dataset di Overture Maps Foundation. I risultati in Italia vengono prima di quelli all'estero. Con **Mostra prima i più vicini a me** l'app usa la tua posizione, approssimata a circa 1 km, per ordinarli: non viene salvata.
 - **Dove si trova:** indirizzo, città, **Trova coordinate**, **Usa la mia posizione**, oppure **Scegli sulla mappa** e tocca il punto esatto.
 - **Link alla mappa:** puoi incollare il link di Google Maps, Apple Mappe o del sito del locale.
 - **Note:** chi te l'ha consigliato, cosa vuoi provare. Valgono per ogni luogo, anche dopo le visite.

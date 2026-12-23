@@ -209,7 +209,8 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
       format: 'jsonv2',
       addressdetails: '1',
       extratags: '1',
-      limit: '5',
+      limit: '15',
+      viewbox: '6.6,47.1,18.6,35.4',
       q: 'Via Roma 12 Padova',
     });
     expect(calls[0]!.headers['User-Agent']).toBe(`Spuntino/${APP_VERSION} (+https://spuntino.test)`);
@@ -349,7 +350,13 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
       const url = new URL(calls[0]!.url);
       expect(url.origin + url.pathname).toBe('https://photon.komoot.io/api/');
       // Italian: no lang, so Photon gives the local names
-      expect(Object.fromEntries(url.searchParams)).toEqual({ limit: '6', q: 'Sorbillo Napoli' });
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        limit: '15',
+        lat: '42.5',
+        lon: '12.5',
+        zoom: '5',
+        q: 'Sorbillo Napoli',
+      });
       expect(calls[0]!.headers['User-Agent']).toBe(`Spuntino/${APP_VERSION} (+https://spuntino.test)`);
 
       reset();
@@ -357,6 +364,22 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
       await en.agent.put('/api/auth/locale', { locale: 'en' });
       await en.agent.get('/api/geocode/suggest?q=Sorbillo%20Napoli');
       expect(new URL(calls[0]!.url).searchParams.get('lang')).toBe('en');
+    });
+
+    it('with the position: the services only get it rounded to about 10 km, and nearby users share the cache', async () => {
+      reset();
+      const { agent } = await loginUser(fx.t);
+      expect((await agent.get('/api/geocode/suggest?q=Da%20Mario&lat=45.46&lng=9.19')).status).toBe(200);
+      const url = new URL(calls[0]!.url);
+      expect(['lat', 'lon', 'zoom'].map((k) => url.searchParams.get(k))).toEqual(['45.5', '9.2', '10']);
+      expect((await agent.get('/api/geocode/suggest?q=Da%20Mario&lat=45.51&lng=9.21')).status).toBe(200);
+      expect(calls).toHaveLength(1);
+
+      expect((await agent.get('/api/geocode?q=Da%20Mario&lat=45.46&lng=9.19')).status).toBe(200);
+      expect(new URL(calls[1]!.url).searchParams.get('viewbox')).toBe('8.7,46.0,9.7,45.0');
+      for (const bad of ['lat=45.46', 'lng=9.19', 'lat=95&lng=9', 'lat=x&lng=9']) {
+        expect((await agent.get(`/api/geocode/suggest?q=Da%20Mario&${bad}`)).status, bad).toBe(400);
+      }
     });
 
     it('has its own limits: not blocked by the 1 s Nominatim window, 60 calls a minute per user', async () => {

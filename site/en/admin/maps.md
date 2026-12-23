@@ -55,7 +55,7 @@ Once a day (the first time about 2 minutes after start-up) the server checks the
 
 ### Where they appear
 
-While typing in "Find the place" and with the Search button, the results are merged: OpenStreetMap first, then the Overture venues that are not duplicates (same or similar name within 150 m), at most 8. If Photon or Nominatim do not answer, the Overture ones still appear. Below the list, when there is an Overture venue, the credit mentions Overture Maps Foundation. The category is suggested from the Overture category, as with OpenStreetMap.
+While typing in "Find the place" and with the Search button, the results are merged: OpenStreetMap first, then the Overture venues that are not duplicates (same or similar name within 150 m), at most 8. Results in Italy come first; if the user shared their location, among those with every word of the search the closest win, whichever source they come from. Nominatim and Photon get the location from the server, rounded to about 10 km and with nothing about the user. If Photon or Nominatim do not answer, the Overture ones still appear. Below the list, when there is an Overture venue, the credit mentions Overture Maps Foundation. The category is suggested from the Overture category, as with OpenStreetMap.
 
 ### Space and backups
 

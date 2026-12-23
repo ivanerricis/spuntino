@@ -1,5 +1,5 @@
 import { and, desc, eq, like, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   geocodeQuery,
   osmDetailsQuery,
@@ -31,7 +31,9 @@ export const GEOCODE_TIMEOUT_MS = 5000;
 /** Results while typing: the client waits for a pause, so a few calls a second per instance are plenty. */
 export const SUGGEST_GLOBAL_INTERVAL_MS = 250;
 export const SUGGEST_USER_LIMIT = 60;
-export const SUGGEST_LIMIT = 6;
+/** More than are shown: the closest and the Italian ones are picked among these. */
+export const SUGGEST_LIMIT = 15;
+export const SEARCH_LIMIT = 15;
 
 export interface MapsDeps extends AuthDeps {
   /** HTTP client for the geocoder, injectable for tests. */
@@ -52,6 +54,11 @@ interface NominatimItem {
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+
+const countryOf = (code: unknown): { country?: string } => {
+  const c = str(code)?.toUpperCase();
+  return c ? { country: c } : {};
+};
 
 export function mapNominatim(raw: unknown): GeocodeResult[] {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) raw = [raw]; // /reverse answers one object
@@ -75,6 +82,7 @@ export function mapNominatim(raw: unknown): GeocodeResult[] {
       lng,
       city: str(a.city) ?? str(a.town) ?? str(a.village) ?? str(a.municipality),
       address: road ? (number ? `${road} ${number}` : road) : null,
+      ...countryOf(a.country_code),
     });
   }
   return out;
@@ -119,6 +127,7 @@ export function mapPhoton(raw: unknown): GeocodeResult[] {
       lng,
       city,
       address,
+      ...countryOf(p.countrycode),
       ...(osm ? { osm } : {}),
     });
   }
@@ -127,6 +136,7 @@ export function mapPhoton(raw: unknown): GeocodeResult[] {
 
 export const OVERTURE_LIMIT = 6;
 export const MERGED_LIMIT = 8;
+const OVERTURE_ROOM = 2;
 /** An Overture venue this close to an OpenStreetMap one with a matching name is the same place. */
 export const DUPLICATE_DISTANCE_M = 150;
 
@@ -148,26 +158,68 @@ function sameVenue(a: GeocodeResult, b: GeocodeResult): boolean {
   return x !== '' && y !== '' && (x === y || x.includes(y) || y.includes(x));
 }
 
-/** OpenStreetMap results first, then the Overture ones that are not the same venue, up to `limit` in all. */
-export function mergeResults(osm: GeocodeResult[], overture: GeocodeResult[], limit = MERGED_LIMIT): GeocodeResult[] {
-  const out = osm.slice(0, limit);
-  for (const o of overture) {
-    if (out.length >= limit) break;
-    if (!osm.some((x) => sameVenue(o, x))) out.push(o);
-  }
-  return out;
+export interface Point {
+  lat: number;
+  lng: number;
 }
 
-/** Overture venues whose name and town contain every word of the query, the closest match first. */
-export async function searchOverture(db: Database, q: string): Promise<GeocodeResult[]> {
+const wordsOf = (q: string) => [
+  ...new Set(
+    normalizeForSearch(q)
+      .split(/[\s,;]+/)
+      .filter((t) => t.length >= 2),
+  ),
+];
+
+/**
+ * Italian results first. Knowing where the user is, among those the ones with every word of the query (so
+ * "Sorbillo Napoli" typed in Milan still answers Naples), then the closest. Otherwise the order stays as it was.
+ */
+export function rankResults(results: GeocodeResult[], q: string, near?: Point): GeocodeResult[] {
+  const words = wordsOf(q);
+  const ranked = results.map((r) => {
+    const text = normalizeForSearch(r.label);
+    return {
+      r,
+      // Unknown (a geocoder that does not say it) is not held against the result.
+      abroad: r.country && r.country !== 'IT' ? 1 : 0,
+      partial: near && !words.every((w) => text.includes(w)) ? 1 : 0,
+      distance: near ? haversineMeters(near, r) : 0,
+    };
+  });
+  ranked.sort((a, b) => a.abroad - b.abroad || a.partial - b.partial || a.distance - b.distance);
+  return ranked.map((x) => x.r);
+}
+
+/** OpenStreetMap results, then the Overture ones that are not the same venue. */
+export function mergeResults(osm: GeocodeResult[], overture: GeocodeResult[]): GeocodeResult[] {
+  return [...osm, ...overture.filter((o) => !osm.some((x) => sameVenue(o, x)))];
+}
+
+/** What the user sees: one ranked list, where without a position some room is always left to the Overture venues. */
+export function listResults(osm: GeocodeResult[], overture: GeocodeResult[], q: string, near?: Point): GeocodeResult[] {
+  const shown = near ? osm : rankResults(osm, q).slice(0, MERGED_LIMIT - Math.min(overture.length, OVERTURE_ROOM));
+  return rankResults(mergeResults(shown, overture), q, near).slice(0, MERGED_LIMIT);
+}
+
+/** Overture venues whose name and town contain every word of the query: the closest to `near`, or the best match. */
+export async function searchOverture(db: Database, q: string, near?: Point): Promise<GeocodeResult[]> {
   const normalized = normalizeForSearch(q);
-  const tokens = [...new Set(normalized.split(' ').filter((t) => t.length >= 2))].slice(0, 8);
+  const tokens = wordsOf(q).slice(0, 8);
   if (tokens.length === 0) return [];
+  // Flat-earth distance, good enough to sort venues of one country.
+  const distance = near
+    ? sql`power(${overturePlaces.lat} - ${near.lat}::double precision, 2) + power((${overturePlaces.lng} - ${near.lng}::double precision) * ${Math.cos((near.lat * Math.PI) / 180)}::double precision, 2)`
+    : null;
   const rows = await db
     .select()
     .from(overturePlaces)
     .where(and(...tokens.map((t) => like(overturePlaces.searchText, `%${t.replace(/[\\%_]/g, '\\$&')}%`))))
-    .orderBy(desc(sql`word_similarity(${normalized}, ${overturePlaces.searchText})`), overturePlaces.name)
+    .orderBy(
+      ...(distance ? [distance] : []),
+      desc(sql`word_similarity(${normalized}, ${overturePlaces.searchText})`),
+      overturePlaces.name,
+    )
     .limit(OVERTURE_LIMIT);
   return rows.map((p) => {
     const place = [p.postcode, p.city].filter(Boolean).join(' ') || null;
@@ -182,10 +234,33 @@ export async function searchOverture(db: Database, q: string): Promise<GeocodeRe
       lng: p.lng,
       city: p.city,
       address: p.address,
+      country: 'IT',
       source: 'overture' as const,
     };
   });
 }
+
+/** Italy, as Nominatim's viewbox and as the point Photon's results lean towards when the user's is unknown. */
+const ITALY_VIEWBOX = '6.6,47.1,18.6,35.4';
+const ITALY_CENTRE = { lat: 42.5, lng: 12.5 };
+
+/** What the outside services are told about the user's position: about 10 km precise, and shared by the cache. */
+const coarse = (near: Point): Point => ({ lat: Math.round(near.lat * 10) / 10, lng: Math.round(near.lng * 10) / 10 });
+
+/** A preference, not a limit (no bounded=1): around the user, or Italy. */
+function viewbox(near?: Point): string {
+  if (!near) return ITALY_VIEWBOX;
+  const { lat, lng } = coarse(near);
+  return [lng - 0.5, lat + 0.5, lng + 0.5, lat - 0.5].map((v) => v.toFixed(1)).join(',');
+}
+
+/** Photon's bias: `zoom` is how wide the area is (12 a town, 5 a country). */
+function photonBias(near?: Point): string {
+  const p = near ? coarse(near) : ITALY_CENTRE;
+  return `&lat=${p.lat.toFixed(1)}&lon=${p.lng.toFixed(1)}&zoom=${near ? 10 : 5}`;
+}
+
+const nearKey = (near?: Point) => (near ? `@${coarse(near).lat.toFixed(1)},${coarse(near).lng.toFixed(1)}` : '');
 
 interface Upstream {
   /** Base URL from app_settings. */
@@ -282,9 +357,9 @@ export function createMapRoutes(deps: MapsDeps) {
    * Venues of the Overture extract for a query, run next to the upstream call. Never throws and never counts
    * against the upstream limits; skipped when nothing has been imported.
    */
-  const overtureFor = async (q: string): Promise<GeocodeResult[]> => {
+  const overtureFor = async (q: string, near?: Point): Promise<GeocodeResult[]> => {
     try {
-      return overture && (await overture.hasData()) ? await searchOverture(db, q) : [];
+      return overture && (await overture.hasData()) ? await searchOverture(db, q, near) : [];
     } catch {
       return [];
     }
@@ -293,8 +368,11 @@ export function createMapRoutes(deps: MapsDeps) {
    * The upstream results (cached on their own) merged with the Overture ones, which are never cached with
    * them. If the geocoder is down but Overture knows something, that is the answer.
    */
-  const withOverture = async (q: string, upstream: Promise<GeocodeResult[]>): Promise<GeocodeResult[]> => {
-    const extra = overtureFor(q);
+  const withOverture = async (
+    { q, near }: { q: string; near?: Point | undefined },
+    upstream: Promise<GeocodeResult[]>,
+  ): Promise<GeocodeResult[]> => {
+    const extra = overtureFor(q, near);
     let osm: GeocodeResult[];
     try {
       osm = await upstream;
@@ -305,7 +383,12 @@ export function createMapRoutes(deps: MapsDeps) {
       }
       throw err;
     }
-    return mergeResults(osm, await extra);
+    return listResults(osm, await extra, q, near);
+  };
+
+  const searchInput = (c: Context<AppEnv>) => {
+    const { q, lat, lng } = parseQuery(c, geocodeQuery);
+    return { q, near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined };
   };
 
   /** Nominatim: searching with the button, and the point tapped on the map. */
@@ -322,25 +405,29 @@ export function createMapRoutes(deps: MapsDeps) {
   };
 
   r.get('/geocode', requireAuth, async (c) => {
-    const { q } = parseQuery(c, geocodeQuery);
+    const { q, near } = searchInput(c);
     const upstream = await nominatim(
-      `/search?format=jsonv2&addressdetails=1&extratags=1&limit=5&q=${encodeURIComponent(q)}`,
+      `/search?format=jsonv2&addressdetails=1&extratags=1&limit=${SEARCH_LIMIT}&viewbox=${viewbox(near)}&q=${encodeURIComponent(q)}`,
     );
-    const results = await withOverture(q, lookup(c.get('auth')!.user.id, `q|${normalizeForSearch(q)}`, upstream));
+    const results = await withOverture(
+      { q, near },
+      lookup(c.get('auth')!.user.id, `q|${normalizeForSearch(q)}${nearKey(near)}`, upstream),
+    );
     return c.json<GeocodeResponse>({ results });
   });
 
   /** Photon: results while typing, which Nominatim's policy forbids. */
   r.get('/geocode/suggest', requireAuth, async (c) => {
-    const { q } = parseQuery(c, geocodeQuery);
+    const { q, near } = searchInput(c);
     const s = await settings();
     if (!s?.geocodingEnabled || !s.suggestUrl) throw new ApiException(404, 'not_found');
     const results = await withOverture(
-      q,
-      lookup(c.get('auth')!.user.id, `s|${normalizeForSearch(q)}`, {
+      { q, near },
+      lookup(c.get('auth')!.user.id, `s|${normalizeForSearch(q)}${nearKey(near)}`, {
         base: s.suggestUrl,
         // Without lang Photon gives the local names, Italian in Italy; English is asked for explicitly.
-        path: (lang) => `/api/?limit=${SUGGEST_LIMIT}&q=${encodeURIComponent(q)}${lang === 'en' ? '&lang=en' : ''}`,
+        path: (lang) =>
+          `/api/?limit=${SUGGEST_LIMIT}${photonBias(near)}&q=${encodeURIComponent(q)}${lang === 'en' ? '&lang=en' : ''}`,
         map: mapPhoton,
         globalIntervalMs: SUGGEST_GLOBAL_INTERVAL_MS,
         userLimit: SUGGEST_USER_LIMIT,

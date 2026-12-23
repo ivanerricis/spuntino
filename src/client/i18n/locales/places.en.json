@@ -224,6 +224,7 @@
     "lookupLabel": "Find the place",
     "lookupHint": "Type name and city, e.g. \"Sorbillo Naples\": we fill in name, address and location.",
     "lookupAction": "Search",
+    "nearbyFirst": "Show the closest to me first",
     "lookupTooShort": "Type at least 3 characters.",
     "pickOnMap": "Pick on the map",
     "pickTitle": "Pick on the map",

@@ -365,6 +365,7 @@ describe.skipIf(!testDatabaseUrl)('Overture Maps venues', { timeout: 60_000 }, (
         lng: 11.9,
         city: 'Padova',
         address: 'Via Roma 1',
+        country: 'IT',
         source: 'overture',
       });
       expect(res.body.results[0]).not.toHaveProperty('source');

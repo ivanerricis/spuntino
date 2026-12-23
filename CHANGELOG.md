@@ -5,6 +5,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Ricerca più vicina a te:** cercando un locale, i risultati in Italia vengono prima di quelli all'estero. Con "Mostra prima i più vicini a me" l'ordine tiene conto anche della tua posizione, approssimata e mai salvata.
 - **Cambia telefono:** in Impostazioni → Sicurezza → 2FA, anche per gli amministratori. L'app e i codici di recupero di prima smettono di funzionare, gli altri dispositivi vengono scollegati e si configura subito il nuovo telefono.
 - **Email non confermata:** se il tuo indirizzo non è ancora confermato, un avviso in alto lo ricorda e porta al profilo. Senza conferma, il link per reimpostare la password non viene mandato.
 - **Disegni nelle schermate di accesso:** password dimenticata, nuova password, aggiungi e conferma email.
