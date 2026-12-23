@@ -158,7 +158,20 @@
       "ruleMet": "fatto",
       "ruleNotMet": "non ancora",
       "identifier": "Nome utente o email",
-      "forgotLink": "Password dimenticata?"
+      "forgotLink": "Password dimenticata?",
+      "logoutFailed": "Non sei uscito: riprova.",
+      "logoutOthersTitle": "Scollegare gli altri dispositivi?",
+      "logoutOthersText": "Dovranno accedere di nuovo. Questo dispositivo resta collegato.",
+      "logoutOthersConfirm": "Scollega",
+      "closeSessionTitle": "Chiudere la sessione di {{device}}?",
+      "closeSessionText": "Quel dispositivo dovrà accedere di nuovo.",
+      "closeSessionConfirm": "Chiudi sessione",
+      "newCodesTitle": "Creare nuovi codici?",
+      "newCodesText": "I codici di recupero di adesso smettono di funzionare.",
+      "newCodesConfirm": "Crea nuovi codici",
+      "disable2faTitle": "Disattivare la verifica in due passaggi?",
+      "disable2faText": "Per entrare basterà la password. I codici di recupero smettono di funzionare.",
+      "disable2faConfirm": "Disattiva 2FA"
     },
     "recovery": {
       "forgotTitle": "Password dimenticata?",
@@ -216,5 +229,11 @@
   "errors": {
     "notFound": "Pagina non trovata",
     "backHome": "Torna all'inizio"
+  },
+  "crash": {
+    "title": "Qualcosa è andato storto",
+    "text": "Ricarica la pagina. Se succede ancora, torna alla pagina iniziale.",
+    "reload": "Ricarica",
+    "home": "Vai alla pagina iniziale"
   }
 }

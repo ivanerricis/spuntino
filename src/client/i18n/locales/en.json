@@ -158,7 +158,20 @@
       "ruleMet": "done",
       "ruleNotMet": "not yet",
       "identifier": "Username or email",
-      "forgotLink": "Forgot your password?"
+      "forgotLink": "Forgot your password?",
+      "logoutFailed": "You are still signed in: try again.",
+      "logoutOthersTitle": "Sign out of the other devices?",
+      "logoutOthersText": "They will have to sign in again. This device stays signed in.",
+      "logoutOthersConfirm": "Sign them out",
+      "closeSessionTitle": "Close the session on {{device}}?",
+      "closeSessionText": "That device will have to sign in again.",
+      "closeSessionConfirm": "Close session",
+      "newCodesTitle": "Create new codes?",
+      "newCodesText": "Your current recovery codes will stop working.",
+      "newCodesConfirm": "Create new codes",
+      "disable2faTitle": "Turn off two-step verification?",
+      "disable2faText": "The password alone will be enough to sign in. Recovery codes will stop working.",
+      "disable2faConfirm": "Turn off 2FA"
     },
     "recovery": {
       "forgotTitle": "Forgot your password?",
@@ -216,5 +229,11 @@
   "errors": {
     "notFound": "Page not found",
     "backHome": "Back to start"
+  },
+  "crash": {
+    "title": "Something went wrong",
+    "text": "Reload the page. If it happens again, go back to the home page.",
+    "reload": "Reload",
+    "home": "Go to the home page"
   }
 }

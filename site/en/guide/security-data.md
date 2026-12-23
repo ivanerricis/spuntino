@@ -15,6 +15,8 @@ In **Settings → Security** you find:
 - **Password:** change it. Your other devices are signed out;
 - **Signed-in devices:** where you have signed in and when you last used Spuntino. You can close one session or **Sign out of all other devices**.
 
+Before closing sessions, creating new recovery codes or turning off 2FA, Spuntino asks you to confirm.
+
 ::: warning Warning
 If you see a device you do not recognise, close its session and change your password straight away.
 :::

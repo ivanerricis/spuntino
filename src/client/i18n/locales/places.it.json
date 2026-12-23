@@ -62,7 +62,8 @@
       "error": "Non riesco a caricare i luoghi.",
       "noResultsTitle": "Nessun luogo trovato",
       "noResultsText": "Prova a cambiare la ricerca o a togliere qualche filtro.",
-      "addFirst": "Aggiungi un luogo"
+      "addFirst": "Aggiungi un luogo",
+      "updating": "Aggiornamento dell’elenco…"
     },
     "filters": {
       "open": "Filtri",
@@ -105,7 +106,11 @@
       "similarMore_one": "e {{count}} altro",
       "similarMore_other": "e altri {{count}}",
       "visitsHint": "Qui modifichi il luogo. Le visite si gestiscono dalla scheda del luogo.",
-      "visitsLink": "Apri la scheda"
+      "visitsLink": "Apri la scheda",
+      "leaveTitle": "Uscire senza salvare?",
+      "leaveText": "Quello che hai scritto andrà perso.",
+      "leaveStay": "Resta qui",
+      "leaveConfirm": "Esci senza salvare"
     },
     "detail": {
       "backToList": "Torna ai luoghi",
@@ -261,7 +266,8 @@
     "deleted": "Luogo eliminato per sempre",
     "purgeOn": "Eliminazione automatica il {{date}}",
     "emptyTitle": "Il cestino è vuoto",
-    "emptyText": "Quando elimini un luogo, finisce qui per 30 giorni."
+    "emptyText": "Quando elimini un luogo, finisce qui per 30 giorni.",
+    "undoFailed": "Ripristino non riuscito. Il luogo è nel cestino."
   },
   "categories": {
     "cibo": "Cibo",

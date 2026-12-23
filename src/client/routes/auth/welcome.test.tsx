@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { Me } from '@shared/auth';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../../i18n';
-import { ME, PROFILE, bodyOf, calls, json, mockApi, openAt } from '../../test/harness';
+import { ME, PROFILE, apiError, bodyOf, calls, json, mockApi, openAt } from '../../test/harness';
 
 beforeAll(() => {
   initI18n('it');
@@ -62,6 +62,69 @@ describe('Welcome step', () => {
       homeCity: 'Bologna',
     });
     expect(await screen.findByRole('heading', { name: 'I tuoi luoghi' })).toBeInTheDocument();
+  });
+
+  async function reachWelcome() {
+    openAt('/');
+    await userEvent.type(await screen.findByLabelText('Password temporanea'), 'temporanea 123');
+    await userEvent.type(screen.getByLabelText('Nuova password'), 'una frase nuova e lunga');
+    await userEvent.click(screen.getByRole('button', { name: 'Salva la password' }));
+    await screen.findByRole('heading', { name: 'Ultimo passo: il tuo profilo' });
+  }
+  const skipIn = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Salta per ora' }));
+    expect(await screen.findByRole('heading', { name: 'I tuoi luoghi' })).toBeInTheDocument();
+  };
+
+  it('starts from the current values and sends only what changed', async () => {
+    const fetchMock = firstAccess({
+      'GET /api/profile': () => json({ ...PROFILE, displayName: 'Mario' }),
+      'PUT /api/profile': (init) => json({ ...PROFILE, ...(bodyOf(init) as object) }),
+    });
+    await reachWelcome();
+    expect(await screen.findByLabelText('Nome da mostrare')).toHaveValue('Mario');
+    const city = screen.getByLabelText('Città di casa');
+    expect(city).toHaveValue('Napoli');
+    await userEvent.clear(city);
+    await userEvent.type(city, 'Bologna');
+    await userEvent.click(screen.getByRole('button', { name: 'Inizia' }));
+    expect(await screen.findByRole('heading', { name: 'I tuoi luoghi' })).toBeInTheDocument();
+    expect(bodyOf(calls(fetchMock, 'PUT', '/api/profile')[0]![1])).toEqual({ homeCity: 'Bologna' });
+  });
+
+  it('with nothing changed, saves nothing', async () => {
+    const fetchMock = firstAccess();
+    await reachWelcome();
+    await userEvent.click(await screen.findByRole('button', { name: 'Inizia' }));
+    expect(await screen.findByRole('heading', { name: 'I tuoi luoghi' })).toBeInTheDocument();
+    expect(calls(fetchMock, 'PUT', '/api/profile')).toHaveLength(0);
+  });
+
+  it('can be skipped while the profile is loading', async () => {
+    firstAccess({ 'GET /api/profile': () => new Promise<Response>(() => {}) });
+    await reachWelcome();
+    await skipIn();
+  });
+
+  it('can be retried or skipped when the profile does not load', async () => {
+    let fail = true;
+    firstAccess({ 'GET /api/profile': () => (fail ? apiError(400, 'validation') : json(PROFILE)) });
+    await reachWelcome();
+    const retry = await screen.findByRole('button', { name: 'Riprova' });
+    expect(screen.getByRole('button', { name: 'Salta per ora' })).toBeEnabled();
+    fail = false;
+    await userEvent.click(retry);
+    expect(await screen.findByLabelText('Nome da mostrare')).toBeInTheDocument();
+    await skipIn();
+  });
+
+  it('can be skipped when saving fails', async () => {
+    firstAccess({ 'PUT /api/profile': () => apiError(500, 'internal') });
+    await reachWelcome();
+    await userEvent.type(await screen.findByLabelText('Nome da mostrare'), 'Mario');
+    await userEvent.click(screen.getByRole('button', { name: 'Inizia' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Inizia' })).toBeEnabled());
+    await skipIn();
   });
 
   it('is not shown to a user who is already signed in', async () => {

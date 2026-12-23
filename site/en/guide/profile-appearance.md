@@ -27,7 +27,7 @@ In **Settings → Appearance** (your choices stay on this device):
 - light, cream, pink, dark, black (pure black, for OLED screens) or system theme;
 - main colour, from twelve colours or a custom one (they all stay readable);
 - text size, from Small to Extra large;
-- comfortable or compact density;
+- comfortable or compact density (less space inside cards and between rows; buttons and fields keep their size);
 - high contrast, reduce motion, high-legibility font;
 - rating shape: stars, hearts, pizzas, forks, flames or an image of your own;
 - **places and maps:** start page (Your places or To visit), default list order and view, maps app (Google Maps, Apple Maps, OpenStreetMap, Waze).

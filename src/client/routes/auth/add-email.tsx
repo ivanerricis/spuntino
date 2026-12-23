@@ -8,8 +8,9 @@ import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { EmailForm } from '@/components/email-form';
 import { MailArt } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
-import { ME_KEY, authApi, errorText, handleAuthError, signedOut } from '@/lib/auth';
+import { ME_KEY, authApi, errorText, handleAuthError } from '@/lib/auth';
 import { RESEND_COOLDOWN_SECONDS, useCooldown } from '@/lib/use-cooldown';
+import { useLogout } from '@/lib/use-logout';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
 
 /**
@@ -20,6 +21,7 @@ export function AddEmailStep({ me }: { me: Me }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { run, dialogProps } = useReauth();
+  const signOut = useLogout();
   const [sent, setSent] = useState<{ email: string; me: Me } | null>(null);
   const [typed, setTyped] = useState(me.pendingEmail ?? '');
 
@@ -35,17 +37,7 @@ export function AddEmailStep({ me }: { me: Me }) {
   };
 
   const logout = (
-    <Button
-      type="button"
-      variant="ghost"
-      className="h-11 w-full"
-      onClick={() =>
-        void authApi
-          .logout()
-          .catch(() => undefined) // signed out locally either way
-          .finally(() => signedOut(qc))
-      }
-    >
+    <Button type="button" variant="ghost" className="h-11 w-full" disabled={signOut.pending} onClick={signOut.logout}>
       {t('auth.ui.logout')}
     </Button>
   );

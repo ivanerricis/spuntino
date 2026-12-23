@@ -11,7 +11,7 @@ import {
   TrayArrowUp,
 } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -61,14 +61,8 @@ import { RowsSkeleton } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiRequestError } from '@/lib/api';
 import { errorText, useMe } from '@/lib/auth';
-import {
-  ADMIN_CATEGORIES_KEY,
-  buildTree,
-  categoriesApi,
-  CATEGORIES_KEY,
-  useCategoryName,
-  useCategoryTree,
-} from '@/lib/categories';
+import { ADMIN_CATEGORIES_KEY, buildTree, categoriesApi, useCategoryName, useCategoryTree } from '@/lib/categories';
+import { invalidatePlaces } from '@/lib/places';
 
 function BackToSettings() {
   const { t } = useTranslation();
@@ -97,7 +91,7 @@ export function MyCategoriesPage() {
         ? categoriesApi.updatePersonal(a.c.id, { archived: a.archived }).then(() => undefined)
         : categoriesApi.removePersonal(a.c.id),
     onSuccess: async (_, a) => {
-      await qc.invalidateQueries({ queryKey: CATEGORIES_KEY });
+      await invalidatePlaces(qc);
       toast.success(
         a.kind === 'delete'
           ? t('categories.deleted')
@@ -282,21 +276,14 @@ export function CommonCategoriesPage() {
   const [deleting, setDeleting] = useState<CategoryDto | null>(null);
   const [moving, setMoving] = useState<CategoryDto | null>(null);
 
-  const refresh = () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ADMIN_CATEGORIES_KEY }),
-      qc.invalidateQueries({ queryKey: CATEGORIES_KEY, exact: true }),
-    ]);
+  // Moved places change category: the lists and details of places are stale too (this covers the categories).
+  const refresh = () => invalidatePlaces(qc);
   const mutate = useMutation({
     mutationFn: async (
-      a:
-        | { kind: 'archive'; c: CategoryDto; archived: boolean }
-        | { kind: 'delete'; c: CategoryDto }
-        | { kind: 'order'; parentId: string | null; ids: string[] },
+      a: { kind: 'archive'; c: CategoryDto; archived: boolean } | { kind: 'delete'; c: CategoryDto },
     ) => {
       if (a.kind === 'archive') return categoriesApi.adminUpdate(a.c.id, { archived: a.archived });
-      if (a.kind === 'delete') return categoriesApi.adminRemove(a.c.id);
-      return categoriesApi.adminReorder(a.parentId, a.ids);
+      return categoriesApi.adminRemove(a.c.id);
     },
     onSuccess: async (_, a) => {
       await refresh();
@@ -307,15 +294,39 @@ export function CommonCategoriesPage() {
     onError: (err) => toast.error(errorText(t, err)),
   });
 
+  // One reorder at a time: each move is computed on the list on screen, so a second tap before the new order
+  // arrives would undo the first. The ref closes the gap before the pending state is rendered.
+  const reordering = useRef(false);
+  const arrow = useRef<HTMLElement | null>(null);
+  const reorder = useMutation({
+    mutationFn: (a: { parentId: string | null; ids: string[] }) => categoriesApi.adminReorder(a.parentId, a.ids),
+    onSuccess: refresh,
+    onError: async (err) => {
+      toast.error(errorText(t, err));
+      await refresh();
+    },
+    onSettled: () => {
+      reordering.current = false;
+    },
+  });
+  // Moving a row in the DOM can drop the focus of the arrow inside it.
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) arrow.current?.focus();
+    if (!reorder.isPending) arrow.current = null;
+  }, [list.data, reorder.isPending]);
+
   if (me.data?.role !== 'admin') {
     return <p>{t('categories.adminOnly')}</p>;
   }
 
-  const move = (siblings: CategoryDto[], index: number, delta: -1 | 1) => {
+  const move = (siblings: CategoryDto[], index: number, delta: -1 | 1, button: HTMLElement) => {
+    if (reordering.current) return;
+    reordering.current = true;
+    arrow.current = button;
     const ids = siblings.map((s) => s.id);
     const [moved] = ids.splice(index, 1);
     ids.splice(index + delta, 0, moved!);
-    mutate.mutate({ kind: 'order', parentId: siblings[0]!.parentId, ids });
+    reorder.mutate({ parentId: siblings[0]!.parentId, ids });
   };
 
   const row = (c: CategoryDto, siblings: CategoryDto[], index: number) => (
@@ -337,15 +348,15 @@ export function CommonCategoriesPage() {
       <div className="flex shrink-0 items-center gap-0.5">
         <IconBtn
           label={t('categories.moveUp', { name: nameOf(c) })}
-          disabled={index === 0}
-          onClick={() => move(siblings, index, -1)}
+          disabled={index === 0 || reorder.isPending}
+          onClick={(button) => move(siblings, index, -1, button)}
         >
           <ArrowUp aria-hidden weight="bold" className="size-5" />
         </IconBtn>
         <IconBtn
           label={t('categories.moveDown', { name: nameOf(c) })}
-          disabled={index === siblings.length - 1}
-          onClick={() => move(siblings, index, 1)}
+          disabled={index === siblings.length - 1 || reorder.isPending}
+          onClick={(button) => move(siblings, index, 1, button)}
         >
           <ArrowDown aria-hidden weight="bold" className="size-5" />
         </IconBtn>
@@ -480,23 +491,24 @@ function IconBtn({
   label,
   onClick,
   disabled,
-  destructive,
   children,
 }: {
   label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
+  onClick: (button: HTMLButtonElement) => void;
+  disabled: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Button
       variant="ghost"
       size="icon"
-      className={destructive ? 'size-11 text-destructive hover:text-destructive' : 'size-11'}
+      // aria-disabled, not disabled: a disabled button would lose the keyboard focus.
+      className="size-11 aria-disabled:cursor-default aria-disabled:opacity-50"
       aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
+      aria-disabled={disabled}
+      onClick={(e) => {
+        if (!disabled) onClick(e.currentTarget);
+      }}
     >
       {children}
     </Button>

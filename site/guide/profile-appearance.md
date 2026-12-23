@@ -27,7 +27,7 @@ In **Impostazioni → Aspetto** (le scelte restano su questo dispositivo):
 - tema chiaro, crema, rosa, scuro, nero (nero pieno, per gli schermi OLED) o come il sistema;
 - colore principale, tra dodici colori o uno personalizzato (restano tutti leggibili);
 - dimensione del testo, da Piccolo a Molto grande;
-- densità comoda o compatta;
+- densità comoda o compatta (meno spazio dentro le schede e tra le righe; pulsanti e campi restano grandi uguale);
 - alto contrasto, riduci animazioni, font ad alta leggibilità;
 - forma del voto: stelle, cuori, pizze, forchette, fiammelle o un'immagine tua;
 - **luoghi e mappe:** pagina iniziale (I tuoi luoghi o Da visitare), ordine e vista predefiniti dell'elenco, app di mappe (Google Maps, Apple Mappe, OpenStreetMap, Waze).
