@@ -65,7 +65,7 @@ setup_cloudflare_tunnel() {
   install -d -m 0755 "$CF_ETC"
   install -m 0600 "$CF_HOME/$id.json" "$CF_ETC/$id.json"
   cat >"$CF_ETC/config.yml" <<EOF
-# Scritto da install.sh --cloudflare-tunnel (vedi docs/installazione.md).
+# Scritto da install.sh --cloudflare-tunnel (vedi https://ivanerricis.github.io/spuntino/install/reach).
 tunnel: $id
 credentials-file: $CF_ETC/$id.json
 ingress:
