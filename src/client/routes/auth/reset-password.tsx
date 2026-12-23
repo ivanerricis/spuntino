@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { PasswordChecklist } from '@/components/auth/password-checklist';
 import { PasswordInput } from '@/components/auth/password-input';
+import { NotFoundArt, PasswordArt } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { ApiRequestError } from '@/lib/api';
@@ -61,7 +62,7 @@ export function ResetPasswordPage({ onDone }: { onDone: (notice: string) => void
 
   if (!token || isTokenError(err)) {
     return (
-      <AuthLayout title={t('auth.recovery.invalidTitle')}>
+      <AuthLayout art={NotFoundArt} title={t('auth.recovery.invalidTitle')}>
         <p role="alert" className="text-center text-pretty">
           {t('auth.recovery.invalidText')}
         </p>
@@ -78,7 +79,7 @@ export function ResetPasswordPage({ onDone }: { onDone: (notice: string) => void
   const newErr = fieldError(t, err, 'newPassword');
   const generalErr = err && !newErr ? errorText(t, err) : undefined;
   return (
-    <AuthLayout title={t('auth.recovery.resetTitle')} intro={t('auth.recovery.resetIntro')}>
+    <AuthLayout art={PasswordArt} title={t('auth.recovery.resetTitle')} intro={t('auth.recovery.resetIntro')}>
       <form noValidate onSubmit={(e) => void submit(e)} className="space-y-3">
         <div className="space-y-2">
           <Label htmlFor={`${uid}-new`} className="text-base">

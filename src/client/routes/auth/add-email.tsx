@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { EmailForm } from '@/components/email-form';
+import { MailArt } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
 import { ME_KEY, authApi, errorText, handleAuthError, signedOut } from '@/lib/auth';
 import { RESEND_COOLDOWN_SECONDS, useCooldown } from '@/lib/use-cooldown';
@@ -45,7 +46,7 @@ export function AddEmailStep({ me }: { me: Me }) {
   );
 
   return (
-    <AuthLayout title={t('auth.email.addTitle')} intro={t('auth.email.addIntro')}>
+    <AuthLayout art={MailArt} title={t('auth.email.addTitle')} intro={t('auth.email.addIntro')}>
       <ReauthDialog {...dialogProps} />
       {sent ? (
         <SentView

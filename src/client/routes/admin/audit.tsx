@@ -69,7 +69,7 @@ function Audit() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
         <div className="space-y-2">
-          <label htmlFor={userId} className="text-base font-medium">
+          <label htmlFor={userId} className="block text-base font-medium">
             {t('admin.audit.filterUser')}
           </label>
           <Input

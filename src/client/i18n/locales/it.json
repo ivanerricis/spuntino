@@ -189,6 +189,8 @@
       "none": "Nessuna email.",
       "change": "Cambia email",
       "banner": "Conferma la tua email: ti abbiamo mandato un link a {{email}}.",
+      "bannerUnconfirmed": "{{email}} non è confermata: finché non lo è, non puoi reimpostare la password via email.",
+      "bannerConfirm": "Confermala dal profilo",
       "dismiss": "Chiudi l'avviso sull'email",
       "state": {
         "pending": "Da confermare",

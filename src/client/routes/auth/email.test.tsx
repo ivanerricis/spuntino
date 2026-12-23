@@ -225,6 +225,23 @@ describe('add_email step', () => {
     expect(screen.queryByRole('region', { name: 'Email' })).not.toBeInTheDocument();
   });
 
+  const SAVED: Me = { ...ME, email: 'mario@vecchia.it', emailVerified: false, emailEnabled: true };
+
+  it('a saved address never confirmed gets a banner to the profile', async () => {
+    mockApi({}, SAVED);
+    openAt('/');
+    const banner = await screen.findByRole('region', { name: 'Email' });
+    expect(banner).toHaveTextContent('mario@vecchia.it non è confermata');
+    expect(within(banner).getByRole('link', { name: 'Confermala dal profilo' })).toHaveAttribute('href', '/profilo');
+  });
+
+  it('no such banner while the server cannot send email', async () => {
+    mockApi({}, { ...SAVED, emailEnabled: false });
+    openAt('/');
+    expect((await screen.findAllByRole('navigation')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', { name: 'Email' })).not.toBeInTheDocument();
+  });
+
   it('follows the server to the next step when the address can no longer be changed here', async () => {
     let posts = 0;
     let moved = false;
