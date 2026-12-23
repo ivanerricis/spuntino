@@ -4,9 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.5.1] - 2026-12-23
+Backup e ripristino più affidabili, soprattutto quando si passa a un server nuovo, e correzioni di sicurezza su uscita dall'account, cloud e Cloudflare.
+
 ### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
 - `install.sh` non accetta più Cloudflare insieme a Caddy. Se hai un server installato così, `sudo spuntino doctor` lo segnala: la guida (Come si raggiunge, Cloudflare Tunnel) dice come sistemarlo.
 - Le copie sul cloud la cui configurazione di rclone contiene `auth_url`, `token_url` o altre righe che cambiano l'indirizzo delle chiavi ora falliscono: incolla di nuovo il blocco senza quelle righe.
+- Eventuali variabili `PG*` o `RCLONE_*` aggiunte a mano in `app.env` non arrivano più ai programmi dei backup.
 
 ### Corretto
 - **Ripristino:** la manutenzione inizia prima del backup di sicurezza. Prima, quello che veniva scritto durante quel backup andava perso.
