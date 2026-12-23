@@ -15,6 +15,7 @@
     "vitest.config.ts",
     "tsup.config.ts",
     "drizzle.config.ts",
+    "site/.vitepress/config.ts",
     "package.json"
   ]
 }

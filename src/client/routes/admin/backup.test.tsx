@@ -625,7 +625,7 @@ describe('cloud destinations', () => {
     const config = within(dialog).getByLabelText(/^Configurazione di rclone/);
     expect(within(dialog).getByRole('link', { name: /Guida/ })).toHaveAttribute(
       'href',
-      expect.stringContaining('docs/admin.md#copie-sul-cloud'),
+      'https://ivanerricis.github.io/spuntino/admin/cloud',
     );
     await paste(user, config, DRIVE);
     expect(within(dialog).getByText('Servizio: Google Drive')).toBeInTheDocument();

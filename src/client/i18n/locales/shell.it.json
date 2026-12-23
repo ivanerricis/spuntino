@@ -45,6 +45,7 @@
       "version": "Versione {{version}}",
       "versionError": "Impossibile leggere la versione del server.",
       "releaseNotes": "Novità di questa versione",
+      "guide": "Guida di Spuntino",
       "security": "Sicurezza",
       "securityHint": "Password, verifica in due passaggi, dispositivi"
     }

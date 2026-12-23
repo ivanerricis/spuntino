@@ -51,6 +51,9 @@ test.describe('places', () => {
     await page.getByRole('button', { name: 'Salva', exact: true }).click();
     await expect(page).toHaveURL(/\/luoghi\/[0-9a-f-]+$/);
     await expect(page.getByText('Modena').first()).toBeVisible();
+    // The pointer rests where "Salva" was, under the toast: Sonner never closes a hovered toast, and on a phone it
+    // covers the next button.
+    await page.mouse.move(0, 0);
 
     await page.getByRole('button', { name: 'Sposta nel cestino' }).click();
     const confirm = page.getByRole('alertdialog');

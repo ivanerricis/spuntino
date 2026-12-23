@@ -13,15 +13,15 @@
 [![Licenza AGPL-3.0](https://img.shields.io/github/license/ivanerricis/spuntino?label=licenza)](LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-%3E%3D24-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-**I tuoi posti, assaggiati e da assaggiare.** Spuntino è una PWA self-hosted per salvare luoghi di interesse, a partire da dove mangiare. Ogni luogo ha una categoria, un voto da 1 a 5, una recensione e uno stato: "da visitare" o "visitato". È installabile su telefono e desktop, gira su una piccola macchina Debian (ad esempio una VM su Proxmox) e funziona con o senza Cloudflare.
+**I tuoi posti, assaggiati e da assaggiare.** Spuntino è una PWA self-hosted per salvare luoghi di interesse, a partire da dove mangiare. Ogni luogo ha una categoria, un voto da 0,5 a 5 stelle, una recensione e uno stato: "da visitare" o "visitato". È installabile su telefono e desktop, gira su una piccola macchina Debian (ad esempio una VM su Proxmox) e funziona con o senza Cloudflare.
 
-> **Stato:** verso la versione 1.0. Ci sono tutte le funzioni previste: accesso con verifica in due passaggi, luoghi con foto e mappa, categorie, amministrazione con registro attività, backup cifrati anche su NAS e cloud, installazione e aggiornamenti su un server. Il piano completo è in [docs/analisi.md](docs/analisi.md).
+**[Leggi la documentazione](https://ivanerricis.github.io/spuntino/)**: guide per usarlo, amministrarlo e installarlo, in italiano e in inglese.
 
 ## Stack
 - **Linguaggio:** TypeScript
 - **Interfaccia:** React 19, Vite, Tailwind CSS v4, shadcn/ui (Radix), Sonner, icone Phosphor, i18next (italiano e inglese)
 - **Server:** Hono su Node.js 24, Zod, pino
-- **Dati:** PostgreSQL con Drizzle ORM (dalla Fase 2)
+- **Dati:** PostgreSQL con Drizzle ORM
 - **Test:** Vitest, Testing Library, Playwright, axe-core
 
 ## Sviluppo in locale
@@ -52,6 +52,8 @@ Per provare le email c'è Mailpit in `compose.dev.yaml`: SMTP su `127.0.0.1:1026
 | `pnpm db:up` / `pnpm db:down` | Avvia o ferma il PostgreSQL di sviluppo (Docker, solo sviluppo) |
 | `pnpm dev:seed` | Riempie il database di sviluppo (solo locale) con utenti e luoghi finti. Le password degli utenti finti non si vedono: per entrare come uno di loro, reimpostala da Amministrazione → Utenti. Si può rilanciare: aggiunge solo ciò che manca |
 | `pnpm nas:up` / `pnpm nas:down` | Avvia o ferma il NAS di prova (Samba in Docker) per le copie dei backup. Con `SMB_TOOLS_DOCKER=spuntino-samba-1` anche i test SMB usano smbclient del container; senza vengono saltati (in CI sono obbligatori) |
+| `pnpm docs:dev` / `pnpm docs:build` | Sito della documentazione in locale, o la sua build (fallisce se un link interno è rotto) |
+| `pnpm docs:screenshots` | Rifà gli screenshot del sito dalla build dell'app, su un database temporaneo con dati inventati. Serve `TEST_DATABASE_URL` |
 | `pnpm check:domain` | Verifica che il codice non contenga domini scritti a mano |
 | `pnpm cli sessions purge` | Rimuove subito sessioni scadute, blocchi vecchi e audit oltre 90 giorni (il server lo fa da solo ogni 6 ore) |
 
@@ -65,20 +67,24 @@ wget https://github.com/ivanerricis/spuntino/releases/latest/download/get.sh
 sudo bash get.sh
 ```
 
-Guida completa: [docs/installazione.md](docs/installazione.md).
+Guida completa: [Installare Spuntino](https://ivanerricis.github.io/spuntino/install/).
 
 ## Configurazione
 Tutta la configurazione arriva da variabili d'ambiente, validate all'avvio: con valori mancanti o non sicuri l'app non parte. Il dominio pubblico è **solo** `APP_BASE_URL`, quindi per cambiare dominio non serve toccare il codice. Con un database serve anche `APP_SECRET_KEY` (32 byte casuali in base64, cifra i segreti della verifica in due passaggi). Vedi [.env.example](.env.example).
 
 ## Documentazione
-- [Guida per chi usa Spuntino](docs/utente.md)
-- [Guida per gli amministratori](docs/admin.md)
-- [Sicurezza: contromisure e limiti noti](docs/sicurezza.md)
+Sul [sito della documentazione](https://ivanerricis.github.io/spuntino/), in italiano e in inglese:
+- [Usare Spuntino](https://ivanerricis.github.io/spuntino/guide/first-access)
+- [Amministrare](https://ivanerricis.github.io/spuntino/admin/)
+- [Installare, aggiornare, cambiare dominio](https://ivanerricis.github.io/spuntino/install/)
+- [Sicurezza: contromisure e limiti noti](https://ivanerricis.github.io/spuntino/security/)
+
+Il sito è fatto con VitePress e sta in [`site/`](site): `pnpm docs:dev` lo apre in locale. Si pubblica a ogni release, oppure a mano con il workflow **Documentation**.
+
+Solo nel repository:
 - [Analisi e decisioni di progetto](docs/analisi.md)
 - [Schema del database](docs/schema-db.md)
 - [Design system](docs/brand/design-system.md) · [Guida d'uso del logo](docs/brand/linee-guida-logo.md)
-- [Installazione, aggiornamenti e cambio di dominio](docs/installazione.md)
-- Guide per utenti e amministratori: in arrivo nella fase 9
 
 ## Contribuire e sicurezza
 Vedi [CONTRIBUTING.md](CONTRIBUTING.md) e [SECURITY.md](SECURITY.md).

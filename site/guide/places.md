@@ -1,0 +1,40 @@
+---
+title: I tuoi luoghi
+description: Aggiungere un luogo, le azioni della sua scheda e le scorciatoie sul telefono.
+---
+
+# I tuoi luoghi
+
+Qui trovi come aggiungere i posti che vuoi ricordare e cosa puoi fare con ognuno. Per segnarli come visitati e dare un voto, vedi [Visite e voti](/guide/visits).
+
+I tuoi luoghi li vedi solo tu. Gli amministratori possono consultarli in sola lettura, e ogni consultazione resta nel registro attività.
+
+<Shot name="places" alt="Elenco dei tuoi luoghi" />
+
+## Aggiungere un luogo
+
+Usa il pulsante **Aggiungi**.
+
+- Bastano **nome** e **categoria**: il resto puoi aggiungerlo quando vuoi.
+- **Cerca il locale:** scrivi nome e città, per esempio "Sorbillo Napoli", e scegli il risultato giusto: compiliamo noi nome, indirizzo e posizione. I suggerimenti compaiono mentre scrivi; se il locale non c'è, premi **Cerca** per la ricerca completa. I dati vengono da OpenStreetMap: un locale che nessuno ha ancora mappato lì non si trova, ma puoi sempre scriverlo a mano. Se l'amministratore l'ha attivato, tra i risultati ci sono anche locali del dataset di Overture Maps Foundation, dopo quelli di OpenStreetMap.
+- **Dove si trova:** indirizzo, città, **Trova coordinate**, **Usa la mia posizione**, oppure **Scegli sulla mappa** e tocca il punto esatto.
+- **Link alla mappa:** puoi incollare il link di Google Maps, Apple Mappe o del sito del locale.
+- **Note:** chi te l'ha consigliato, cosa vuoi provare. Valgono per ogni luogo, anche dopo le visite.
+- **Foto:** fino a 10 per luogo (JPEG, PNG o WebP, al massimo 10 MB ciascuna). Togliamo posizione e dati della fotocamera prima di salvarle.
+
+Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comunque.
+
+## Altre azioni nella scheda del luogo
+
+<Shot name="place" alt="Scheda di un luogo con le sue azioni" />
+
+- **Modifica**
+- **Condividi:** manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo. Recensioni, note, spese e scontrini restano privati.
+- **Apri in Google Maps** (o nell'app di mappe scelta in [**Aspetto**](/guide/profile-appearance))
+- **Sposta nel cestino**
+
+Le foto si sfogliano una alla volta: scorri col dito, usa le frecce o tocca i pallini sotto la foto. Tocca una foto per vederla a schermo intero.
+
+## Scorciatoie sul telefono
+
+Nell'elenco dei luoghi trascina una riga verso destra per spuntarla (si apre **Com'è andata?**), verso sinistra per spostarla nel cestino (con **Annulla**). Nel cestino, verso destra la ripristini. Sono solo scorciatoie: gli stessi comandi ci sono anche come pulsanti.

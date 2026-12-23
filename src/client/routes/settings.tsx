@@ -30,10 +30,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { LanguageToggle } from '@/components/language-toggle';
 import { apiFetch } from '@/lib/api';
 import { authApi, signedOut, useMe } from '@/lib/auth';
+import { docsUrl } from '@/lib/docs';
 import { ADMIN_PATH } from '@/routes/admin/shared';
 
 export function SettingsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const version = useQuery({ queryKey: ['version'], queryFn: () => apiFetch<VersionInfo>('/api/version') });
   const me = useMe();
 
@@ -162,6 +163,17 @@ export function SettingsPage() {
                 ) : null}
               </>
             )}
+          </p>
+          <p className="text-sm">
+            <a
+              href={docsUrl(i18n.language)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-6 items-center font-medium text-primary underline underline-offset-4"
+            >
+              {t('pages.settings.guide')}
+              <span className="sr-only">{t('common.newTab')}</span>
+            </a>
           </p>
         </Card>
 

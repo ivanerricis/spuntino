@@ -45,6 +45,7 @@
       "version": "Version {{version}}",
       "versionError": "Could not read the server version.",
       "releaseNotes": "What's new in this version",
+      "guide": "Spuntino guide",
       "security": "Security",
       "securityHint": "Password, two-step verification, devices"
     }

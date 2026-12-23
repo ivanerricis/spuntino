@@ -5,7 +5,17 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'playwright-report', 'test-results', 'node_modules', 'public/prefs-boot.js'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      'playwright-report',
+      'test-results',
+      'node_modules',
+      'public/prefs-boot.js',
+      'site/.vitepress/{cache,dist}',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

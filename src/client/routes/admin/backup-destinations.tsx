@@ -47,11 +47,10 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { adminApi, adminKeys, useDateFormat } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
+import { docsUrl } from '@/lib/docs';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
 
 /** The guide for `rclone config`, service by service. */
-const PROJECT_REPO = 'ivanerricis/spuntino';
-const CLOUD_GUIDE_URL = `https://github.com/${PROJECT_REPO}/blob/main/docs/admin.md#copie-sul-cloud`;
 
 const reasonKey = (code: BackupErrorCode | null) => `admin.backup.errors.${code ?? 'unknown'}`;
 
@@ -489,7 +488,7 @@ function CloudFields({
   onConfig: (v: string) => void;
   onPath: (v: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const serviceName = useServiceName();
   const parsed = config.trim() ? parseRcloneSection(config) : null;
   // A mistake is reported once the text is in (pasted, or the field left), not while it is being typed.
@@ -520,7 +519,7 @@ function CloudFields({
           <Trans i18nKey="admin.backup.cloud.configHelp" components={{ code: <code className="font-mono" /> }} />
         </p>
         <a
-          href={CLOUD_GUIDE_URL}
+          href={docsUrl(i18n.language, 'admin/cloud')}
           target="_blank"
           rel="noreferrer"
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4"

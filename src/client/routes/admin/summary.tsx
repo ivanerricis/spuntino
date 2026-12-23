@@ -114,17 +114,14 @@ function Summary() {
                 href={s.update.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-primary underline underline-offset-4"
+                className="font-medium underline underline-offset-4"
               >
                 {t('admin.summary.updateNotes')}
                 <span className="sr-only">{t('common.newTab')}</span>
               </a>
             </p>
             <p>
-              <Link
-                to={`${ADMIN_PATH}/aggiornamenti`}
-                className="font-medium text-primary underline underline-offset-4"
-              >
+              <Link to={`${ADMIN_PATH}/aggiornamenti`} className="font-medium underline underline-offset-4">
                 {t('admin.summary.updateOpen')}
               </Link>
             </p>
@@ -141,7 +138,7 @@ function Summary() {
             <span className="font-medium">
               {t(s.lastBackup.status === 'failed' ? 'admin.summary.backupFailed' : 'admin.summary.copyFailed')}
             </span>{' '}
-            <Link to={`${ADMIN_PATH}/backup`} className="font-medium text-primary underline underline-offset-4">
+            <Link to={`${ADMIN_PATH}/backup`} className="font-medium underline underline-offset-4">
               {t('admin.summary.backupFailedLink')}
             </Link>
           </p>
