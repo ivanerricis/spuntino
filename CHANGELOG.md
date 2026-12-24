@@ -5,6 +5,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Tre temi nuovi:** Menta e Lavanda, chiari, e Blu notte, scuro. Sono in Aspetto, accanto agli altri.
 - **Barra in basso:** in Aspetto puoi togliere le scritte sotto le icone, su telefono e tablet.
 
 ### Corretto

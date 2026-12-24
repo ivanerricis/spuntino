@@ -9,15 +9,24 @@
   } catch (e) {
     prefs = {};
   }
-  var theme = /^(light|crema|rosa|dark|nero)$/.test(prefs.theme) ? prefs.theme : 'system';
+  var theme = /^(light|crema|rosa|menta|lavanda|dark|blu|nero)$/.test(prefs.theme) ? prefs.theme : 'system';
   var dark =
-    theme === 'dark' || theme === 'nero' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    /^(dark|blu|nero)$/.test(theme) || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   root.classList.toggle('dark', dark);
-  if (theme === 'crema' || theme === 'rosa' || theme === 'nero') root.setAttribute('data-theme', theme);
+  if (!/^(system|light|dark)$/.test(theme)) root.setAttribute('data-theme', theme);
   var meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.content = theme === 'system' ? 'light dark' : dark ? 'dark' : 'light';
   // The browser's bar takes the background of the chosen theme.
-  var backgrounds = { light: '#FEF9F5', crema: '#FEF2E5', rosa: '#FFEDF4', dark: '#1C1410', nero: '#000000' };
+  var backgrounds = {
+    light: '#FEF9F5',
+    crema: '#FEF2E5',
+    rosa: '#FFEDF4',
+    menta: '#E6F9F0',
+    lavanda: '#F4F0FE',
+    dark: '#1C1410',
+    blu: '#0D1527',
+    nero: '#000000',
+  };
   var bars = document.querySelectorAll('meta[name="theme-color"]');
   for (var i = 0; i < bars.length; i++) {
     var own = /dark/.test(bars[i].getAttribute('media')) ? 'dark' : 'light';

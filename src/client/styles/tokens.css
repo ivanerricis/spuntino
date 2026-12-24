@@ -166,7 +166,7 @@
 .dark[data-accent='custom'] {
   --primary: var(--accent-custom-dark, oklch(0.682 0.164 44.9));
 }
-/* fondi alternativi: "crema" è un tema chiaro più caldo, "rosa" uno rosa pastello, "nero" un tema scuro a nero pieno (schermi OLED).
+/* fondi alternativi: "crema" è un tema chiaro più caldo, "rosa", "menta" e "lavanda" pastello, "blu" uno scuro blu notte, "nero" un tema scuro a nero pieno (schermi OLED).
    I colori principali restano quelli del tema chiaro o scuro; i contrasti sono verificati dagli e2e (axe). */
 [data-theme='crema'] {
   --background: oklch(0.968 0.022 70);
@@ -185,6 +185,36 @@
   --muted: oklch(0.932 0.03 350);
   --muted-foreground: oklch(0.45 0.045 350); /* >= 4.5:1 sul fondo rosa */
   --border: oklch(0.87 0.04 350);
+}
+[data-theme='menta'] {
+  --background: oklch(0.966 0.024 165);
+  --card: oklch(0.99 0.008 165);
+  --popover: oklch(0.99 0.008 165);
+  --secondary: oklch(0.93 0.034 165);
+  --muted: oklch(0.932 0.03 165);
+  --muted-foreground: oklch(0.45 0.04 165); /* >= 4.5:1 sul fondo menta */
+  --border: oklch(0.87 0.04 165);
+  --input: oklch(0.83 0.045 165);
+}
+[data-theme='lavanda'] {
+  --background: oklch(0.962 0.02 300);
+  --card: oklch(0.99 0.006 300);
+  --popover: oklch(0.99 0.006 300);
+  --secondary: oklch(0.93 0.034 300);
+  --muted: oklch(0.932 0.03 300);
+  --muted-foreground: oklch(0.45 0.045 300); /* >= 4.5:1 sul fondo lavanda */
+  --border: oklch(0.87 0.04 300);
+  --input: oklch(0.83 0.045 300);
+}
+.dark[data-theme='blu'] {
+  --background: oklch(0.2 0.038 265);
+  --card: oklch(0.25 0.043 265);
+  --popover: oklch(0.25 0.043 265);
+  --secondary: oklch(0.3 0.046 265);
+  --muted: oklch(0.3 0.046 265);
+  --muted-foreground: oklch(0.79 0.03 265);
+  --border: oklch(0.36 0.048 265);
+  --input: oklch(0.41 0.05 265);
 }
 .dark[data-theme='nero'] {
   --background: oklch(0 0 0);

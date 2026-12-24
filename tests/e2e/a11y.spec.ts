@@ -26,7 +26,12 @@ const ACCENTS = [
   'confetto',
 ] as const;
 
-type Prefs = { theme?: 'light' | 'crema' | 'rosa' | 'dark' | 'nero'; contrast?: 'high'; accent?: string; text?: 'xl' };
+type Prefs = {
+  theme?: 'light' | 'crema' | 'rosa' | 'menta' | 'lavanda' | 'dark' | 'blu' | 'nero';
+  contrast?: 'high';
+  accent?: string;
+  text?: 'xl';
+};
 
 let placeId = '';
 
@@ -108,6 +113,9 @@ const THEMES: [string, Prefs][] = [
   ['scuro', { theme: 'dark' }],
   ['crema', { theme: 'crema' }],
   ['rosa', { theme: 'rosa' }],
+  ['menta', { theme: 'menta' }],
+  ['lavanda', { theme: 'lavanda' }],
+  ['blu', { theme: 'blu' }],
   ['nero', { theme: 'nero' }],
   ['chiaro alto contrasto', { theme: 'light', contrast: 'high' }],
   ['scuro alto contrasto', { theme: 'dark', contrast: 'high' }],
@@ -145,7 +153,7 @@ test('overview notices, in every theme', async ({ page }) => {
 });
 
 // One test per background, so they run side by side.
-for (const theme of ['light', 'crema', 'rosa', 'dark', 'nero'] as const) {
+for (const theme of ['light', 'crema', 'rosa', 'menta', 'lavanda', 'dark', 'blu', 'nero'] as const) {
   test(`every main colour, on the ${theme} background`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'colours do not depend on the layout');
     test.setTimeout(300_000);

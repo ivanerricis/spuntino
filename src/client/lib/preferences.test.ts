@@ -55,10 +55,9 @@ describe('resolveTheme', () => {
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
   });
-  it('treats "crema" and "rosa" as light themes and "nero" as a dark one', () => {
-    expect(resolveTheme('rosa', true)).toBe('light');
-    expect(resolveTheme('crema', true)).toBe('light');
-    expect(resolveTheme('nero', false)).toBe('dark');
+  it('knows which of the other themes are light and which are dark', () => {
+    for (const theme of ['crema', 'rosa', 'menta', 'lavanda'] as const) expect(resolveTheme(theme, true)).toBe('light');
+    for (const theme of ['blu', 'nero'] as const) expect(resolveTheme(theme, false)).toBe('dark');
   });
 });
 
@@ -75,6 +74,12 @@ describe('alternative backgrounds and ready-made themes', () => {
     expect(meta()).toBe('light');
     applyPreferences({ ...DEFAULT_PREFERENCES, theme: 'light' });
     expect(root.dataset.theme).toBeUndefined();
+  });
+  it('marks every theme of its own on <html>, and only those', () => {
+    for (const theme of THEMES) {
+      applyPreferences({ ...DEFAULT_PREFERENCES, theme });
+      expect(root.dataset.theme).toBe(['system', 'light', 'dark'].includes(theme) ? undefined : theme);
+    }
   });
   it('accepts the new backgrounds from storage', () => {
     expect(parsePreferences(JSON.stringify({ theme: 'nero' })).theme).toBe('nero');
