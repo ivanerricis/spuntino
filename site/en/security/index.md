@@ -36,7 +36,7 @@ To report a vulnerability see [Reporting a vulnerability](/en/security/report). 
 | Passwords guessed or tried in bulk | Passwords of at least 12 characters (up to 128, no truncation, Unicode normalised with NFKC); rejected if they contain the username or are common. Optional check against Have I Been Pwned with k-anonymity: only 5 characters of the SHA-1 hash leave the server (`HIBP_ENABLED`, on by default) |
 | Stolen password hashes | Argon2id (19 MiB, 2 passes, parallelism 1), recomputed at sign-in if the parameters change. Nobody, admins included, can read passwords |
 | Brute force | 5 failed attempts in 10 minutes block for 10 minutes, per user and per network; 429 response with `Retry-After`. Generic error messages, even if the user does not exist |
-| Stolen password | TOTP two-step verification (RFC 6238: 6 digits, 30 seconds, tolerance of ±1 step), with anti-replay and at most 5 codes per sign-in attempt. Mandatory for admins. 10 single-use recovery codes, stored as Argon2id hashes |
+| Stolen password | TOTP two-step verification (RFC 6238: 6 digits, 30 seconds, tolerance of ±1 step), with anti-replay and at most 5 codes per sign-in attempt. Mandatory for admins, also after another admin has reset it (users only get the reminder). 10 single-use recovery codes, stored as Argon2id hashes |
 | Accounts without 2FA | Periodic reminder to users; the admin Overview shows how many there are |
 
 ## Email and password reset
@@ -50,7 +50,7 @@ To report a vulnerability see [Reporting a vulnerability](/en/security/report). 
 | Bursts of requests | Requests are rate limited |
 | Session stolen before the reset | Once the new password is set, all sessions are closed |
 | Compromised mailbox | 2FA stays: the code is still needed to sign in |
-| Wrong address or someone else's | With SMTP on, a new address counts only after the confirmation link. Changing it requires password and code |
+| Wrong address or someone else's | With SMTP on, an address added or changed by the user counts only after the confirmation link. Changing it requires the password and, with 2FA, the code. The address an administrator enters when creating the account is the exception: it works for sign-in at once, without confirmation, but receives no password reset links until it is confirmed |
 | Address change requested by someone who knew the old password | Changing or resetting the password discards the address waiting for confirmation, and its link stops working |
 
 ::: warning Warning
