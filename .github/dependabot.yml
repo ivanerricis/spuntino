@@ -11,8 +11,13 @@ updates:
     # "/" covers only the workflows: the actions of this repository pin other actions too.
     directories: [/, '/.github/actions/*']
     schedule: { interval: monthly }
-  # The images of compose.dev.yaml. CI starts the same ones with "docker run" (.github/actions), which Dependabot
-  # does not read: change both together.
+  # The images of compose.dev.yaml. CI starts the same ones by hand (ci.yml services, .github/actions), which
+  # Dependabot does not read: change both together.
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: monthly }
+    # Both follow what Debian 13 ships.
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+      - dependency-name: rclone/rclone
