@@ -151,7 +151,7 @@ export function AchievementsPage() {
       {isLoadingError ? (
         <LoadError onRetry={() => void refetch()}>{errorText(t, error)}</LoadError>
       ) : !data ? (
-        <div className="space-y-3" role="status" aria-label={t('auth.ui.loading')}>
+        <div className="space-y-3" role="status" aria-busy="true" aria-label={t('auth.ui.loading')}>
           <Skeleton className="h-24 rounded-2xl" />
           <Skeleton className="h-64 rounded-2xl" />
         </div>

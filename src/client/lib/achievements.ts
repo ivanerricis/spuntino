@@ -8,6 +8,9 @@ import { apiFetch, apiSend } from './api';
 
 export const ACHIEVEMENTS_KEY = ['achievements'] as const;
 
+/** After the message of the save itself ('spuntato!'), which would otherwise cover this one until both are gone. */
+const ANNOUNCE_DELAY_MS = 700;
+
 export function useAchievements() {
   return useQuery({
     queryKey: [...ACHIEVEMENTS_KEY, 'page'],
@@ -34,14 +37,17 @@ export function useAchievementCheck() {
       noted.current = true;
       const [first, ...others] = res.unlocked;
       if (first) {
-        const title = t(`achievements.badges.${first}.title`);
-        toast.success(
-          others.length ? t('achievements.unlockedMany', { count: res.unlocked.length }) : t('achievements.unlocked'),
-          {
-            ...(others.length ? {} : { description: title }),
+        const many = others.length > 0;
+        const title = many
+          ? t('achievements.unlockedMany', { count: res.unlocked.length })
+          : t('achievements.unlocked');
+        const announce = () =>
+          toast.success(title, {
+            ...(many ? {} : { description: t(`achievements.badges.${first}.title`) }),
             action: { label: t('achievements.show'), onClick: () => void navigate('/traguardi') },
-          },
-        );
+            duration: 8000,
+          });
+        setTimeout(announce, ANNOUNCE_DELAY_MS);
       }
       return res;
     },

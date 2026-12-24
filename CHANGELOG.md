@@ -11,6 +11,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Traguardi:** la pagina ora ha 12 badge da raggiungere, con i progressi e la data, e i tuoi numeri: luoghi visitati, visite, voto medio e categoria preferita. Quando ne raggiungi uno compare un piccolo avviso; quelli già meritati li trovi subito, con la data in cui li hai raggiunti.
 
 ### Modificato
+- **Scheda del luogo:** sul telefono i pulsanti stanno in ordine su una riga, con l'icona per condividere; "Rimetti tra i da visitare" è in fondo alla pagina, vicino al cestino.
 - **Server più resistente:** una richiesta al database che dura più di 30 secondi viene fermata e l'app chiede di riprovare, così una sola ricerca lenta non blocca tutti gli altri. Importazioni, backup e ripristini non hanno limite.
 - **Errori imprevisti:** se il server si ferma per un errore, il motivo finisce sempre nei log.
 - **`spuntino doctor`** avvisa se l'app è pubblicata in https ma non sa di avere un proxy davanti: in quel caso tutti i visitatori sembrerebbero arrivare dallo stesso indirizzo.

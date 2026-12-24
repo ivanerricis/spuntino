@@ -106,7 +106,7 @@ describe('Achievement messages', () => {
     openAt('/cestino');
     await waitFor(() => expect(calls(fetchMock, 'POST', CHECK)).toHaveLength(1));
     await restore();
-    expect(await screen.findByText('Traguardo raggiunto!')).toBeInTheDocument();
+    expect(await screen.findByText('Traguardo raggiunto!', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText('Primo segnaposto')).toBeInTheDocument();
     expect(calls(fetchMock, 'POST', CHECK).map(([, init]) => bodyOf(init))[0]).toEqual({ announce: false });
     await userEvent.click(screen.getByRole('button', { name: 'Vedi' }));
@@ -122,7 +122,7 @@ describe('Achievement messages', () => {
     openAt('/cestino');
     await waitFor(() => expect(calls(fetchMock, 'POST', CHECK)).toHaveLength(1));
     await restore();
-    expect(await screen.findByText('2 traguardi raggiunti!')).toBeInTheDocument();
+    expect(await screen.findByText('2 traguardi raggiunti!', {}, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it('a check that fails says nothing and does not disturb the change', async () => {
