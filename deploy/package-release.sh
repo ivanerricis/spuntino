@@ -43,7 +43,10 @@ tarball="node-v$node_version-linux-x64.tar.xz"
 base="https://nodejs.org/dist/v$node_version"
 curl -fsSL --proto '=https' -o "$work/$tarball" "$base/$tarball"
 curl -fsSL --proto '=https' -o "$work/SHASUMS256.txt.asc" "$base/SHASUMS256.txt.asc"
-curl -fsSL --proto '=https' -o "$work/pubring.kbx" https://github.com/nodejs/release-keys/raw/HEAD/gpg/pubring.kbx
+# Pinned: a moving branch would let whoever can write to that repository choose the keys we trust.
+# Bump it together with .nvmrc, and when gpgv reports an unknown key (a new Node releaser).
+keys_commit=47a8f4e30fa1951b69510aa070a3e2d70b80307b
+curl -fsSL --proto '=https' -o "$work/pubring.kbx" "https://github.com/nodejs/release-keys/raw/$keys_commit/gpg/pubring.kbx"
 gpgv --keyring "$work/pubring.kbx" --output "$work/SHASUMS256.txt" "$work/SHASUMS256.txt.asc"
 (cd "$work" && grep " $tarball\$" SHASUMS256.txt | sha256sum -c -)
 mkdir -p "$stage/node/bin"
