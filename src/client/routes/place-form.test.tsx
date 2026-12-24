@@ -279,6 +279,38 @@ describe('Place form: position', () => {
   });
 });
 
+describe('Place form: address and map link', () => {
+  it('sends what was typed, once a wrong link has been put right', async () => {
+    const fetchMock = mockApi({
+      'POST /api/places': () => json(CREATED, 201),
+      'GET /api/places/p9': () => json(CREATED),
+    });
+    openAt('/aggiungi');
+    await fillRequired();
+    const link = screen.getByRole('textbox', { name: 'Link alla mappa' });
+    const city = screen.getByRole('textbox', { name: 'Città' });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Indirizzo' }), 'Via Tribunali 32');
+    await userEvent.clear(city);
+    await userEvent.type(city, 'Napoli');
+    await userEvent.type(link, 'non un link');
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    expect(link).toBeInvalid();
+    expect(link).toHaveFocus();
+    expect(calls(fetchMock, 'POST', '/api/places')).toHaveLength(0);
+
+    await userEvent.clear(link);
+    await userEvent.type(link, 'https://maps.example/abc');
+    expect(link).toBeValid();
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
+    expect(bodyOf(calls(fetchMock, 'POST', '/api/places')[0]![1])).toMatchObject({
+      address: 'Via Tribunali 32',
+      city: 'Napoli',
+      mapUrl: 'https://maps.example/abc',
+    });
+  }, 30_000);
+});
+
 describe('Place form: similar places', () => {
   it('warns about a place with a similar name, linking the first and counting the others', async () => {
     const other = { ...summary(PLACE), id: 'p7', name: 'Da Michele 2' };
