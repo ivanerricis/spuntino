@@ -14,6 +14,7 @@ afterEach(() => {
   act(() => void toast.dismiss());
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   window.history.pushState({}, '', '/');
 });
 
@@ -121,7 +122,9 @@ describe('updates page', () => {
   });
 
   it('asks, re-authenticates, follows the update through the restart and offers a reload', async () => {
-    const user = userEvent.setup();
+    // Fake from before the render, so that the polling timers are fake too and time can be skipped.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     let phase: 'idle' | 'pending' | 'down' | 'done' = 'idle';
     let first = true;
     const { fetchMock } = open({
@@ -181,7 +184,7 @@ describe('updates page', () => {
     expect(screen.getByText('Spuntino v1.2.0 è attivo.')).toBeVisible();
     // Polling stops once the run is over.
     const polls = fetchMock.mock.calls.filter(([u]) => u === '/api/admin/updates').length;
-    await new Promise((r) => setTimeout(r, 2500));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(fetchMock.mock.calls.filter(([u]) => u === '/api/admin/updates').length).toBe(polls);
   }, 20_000);
 

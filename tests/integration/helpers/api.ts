@@ -43,13 +43,11 @@ export async function setupApi(
 
 export async function loginUser(t: TestApp) {
   const u = await createUser(t.db);
-  // A rare transient failure under heavy parallel load must not make a whole suite flaky: one retry.
-  for (let attempt = 1; ; attempt++) {
-    const agent = t.agent();
-    const res = await agent.login(u.username);
-    if (res.body.step === 'done') return { ...u, agent };
-    if (attempt >= 3) throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
-  }
+  const agent = t.agent();
+  const res = await agent.login(u.username);
+  // No retry: the status says what went wrong, and a second attempt would hide it.
+  if (res.body.step !== 'done') throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return { ...u, agent };
 }
 
 export async function loginAdmin(t: TestApp) {
