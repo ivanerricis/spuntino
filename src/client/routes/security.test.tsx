@@ -71,14 +71,14 @@ describe('recovery codes left', () => {
   it('shows how many there are, next to the button for new ones', async () => {
     openCodes(7);
     expect(await screen.findByText('Codici di recupero rimasti: 7 di 10')).toBeVisible();
-    expect(screen.queryByText(/stanno per finire/)).toBeNull();
+    expect(screen.queryByText(/pochi codici o nessuno/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Nuovi codici di recupero' })).toBeVisible();
   });
 
   it('warns when three or fewer are left', async () => {
     openCodes(3);
     expect(await screen.findByText('Codici di recupero rimasti: 3 di 10')).toBeVisible();
-    expect(screen.getByText(/stanno per finire/)).toBeVisible();
+    expect(screen.getByText(/pochi codici o nessuno/)).toBeVisible();
   });
 
   it('counts again after new codes', async () => {

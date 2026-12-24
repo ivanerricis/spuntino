@@ -47,7 +47,10 @@ export async function buildMe(
     username: user.username,
     role: user.role,
     twoFactorEnabled: state.totpConfirmed,
-    ...(state.totpConfirmed ? { recoveryCodesLeft: await countUnusedRecoveryCodes(db, user.id) } : {}),
+    // Not before the second factor: who only knows the password learns nothing about it.
+    ...(state.totpConfirmed && state.step !== 'totp'
+      ? { recoveryCodesLeft: await countUnusedRecoveryCodes(db, user.id) }
+      : {}),
     show2faReminder,
     elevatedUntil: until && until > t ? until.toISOString() : null,
     locale,

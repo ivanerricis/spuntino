@@ -124,7 +124,7 @@
       "changePhoneConfirm": "Continue",
       "newCodes": "New recovery codes",
       "codesLeft": "Recovery codes left: {{left}} of {{total}}",
-      "codesLow": "You are running out of recovery codes: create new ones.",
+      "codesLow": "You have few or no recovery codes left: create new ones.",
       "twoFactorEnabled": "Two-step verification turned on.",
       "twoFactorDisabled": "Two-step verification turned off.",
       "changePasswordTitle": "Password",

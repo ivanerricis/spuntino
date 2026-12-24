@@ -308,7 +308,8 @@ describe.skipIf(!testDatabaseUrl)('account security: notices by email, temporary
       expect((await u.agent.get('/api/auth/me')).body).toMatchObject({ recoveryCodesLeft: 10 });
 
       const other = t.agent();
-      await other.login(u.username);
+      expect((await other.login(u.username)).body.me ?? {}).not.toHaveProperty('recoveryCodesLeft');
+      expect((await other.get('/api/auth/me')).body).not.toHaveProperty('recoveryCodesLeft');
       const second = await other.post('/api/auth/2fa', { recoveryCode: recoveryCodes[0] });
       expect(second.body.me).toMatchObject({ recoveryCodesLeft: 9 });
       const reauth = await other.post('/api/auth/reauth', { password: u.password, recoveryCode: recoveryCodes[1] });

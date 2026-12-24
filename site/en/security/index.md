@@ -51,6 +51,7 @@ To report a vulnerability see [Reporting a vulnerability](/en/security/report). 
 | Session stolen before the reset | Once the new password is set, all sessions are closed |
 | Compromised mailbox | 2FA stays: the code is still needed to sign in |
 | Wrong address or someone else's | With SMTP on, an address added or changed by the user counts only after the confirmation link. Changing it requires the password and, with 2FA, the code. The address an administrator enters when creating the account is the exception: it works for sign-in at once, without confirmation, but receives no password reset links until it is confirmed |
+| Someone else changing the password, email or 2FA | With SMTP on, the owner gets a notice at their confirmed address (on an email change, at the old one too). Temporary passwords expire after 7 days |
 | Address change requested by someone who knew the old password | Changing or resetting the password discards the address waiting for confirmation, and its link stops working |
 
 ::: warning Warning

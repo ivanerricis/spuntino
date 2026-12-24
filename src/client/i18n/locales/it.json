@@ -124,7 +124,7 @@
       "changePhoneConfirm": "Continua",
       "newCodes": "Nuovi codici di recupero",
       "codesLeft": "Codici di recupero rimasti: {{left}} di {{total}}",
-      "codesLow": "I codici di recupero stanno per finire: creane di nuovi.",
+      "codesLow": "Ti restano pochi codici o nessuno: creane di nuovi.",
       "twoFactorEnabled": "Verifica in due passaggi attivata.",
       "twoFactorDisabled": "Verifica in due passaggi disattivata.",
       "changePasswordTitle": "Password",
