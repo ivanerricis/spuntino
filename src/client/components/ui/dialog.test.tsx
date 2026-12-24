@@ -41,17 +41,22 @@ describe('close buttons', () => {
 });
 
 describe('FormField messages', () => {
-  it.each([
-    ['error', { error: 'Un messaggio molto lungo' }],
-    ['note', { note: 'Un messaggio molto lungo' }],
-  ])('a long %s wraps: one line reserved, never cut', (_, props) => {
+  const show = (props: { error?: string; note?: string }) => {
     render(
       <FormField id="f" label="Campo" {...props}>
         {({ id }) => <input id={id} />}
       </FormField>,
     );
-    const message = screen.getByText('Un messaggio molto lungo');
+    return screen.getByText('Un messaggio molto lungo');
+  };
+
+  it('a long error wraps: one line reserved, never cut', () => {
+    const message = show({ error: 'Un messaggio molto lungo' });
     expect(message).toHaveClass('min-h-5');
-    expect(message).not.toHaveClass('truncate', 'h-5');
+    expect(message).not.toHaveClass('truncate');
+  });
+
+  it('a note stays on one line: it comes and goes while typing', () => {
+    expect(show({ note: 'Un messaggio molto lungo' })).toHaveClass('truncate', 'h-5');
   });
 });
