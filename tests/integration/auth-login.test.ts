@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hash } from '@node-rs/argon2';
 import { hashToken, loadSession, rotateSession } from '../../src/server/auth/sessions';
@@ -209,6 +209,32 @@ describe.skipIf(!testDatabaseUrl)('auth: login, throttling, sessions', { timeout
     await t.db.update(users).set({ passwordHash: weak }).where(eq(users.id, u.id));
     expect((await t.agent().login(u.username)).status).toBe(200);
     expect((await getUser(t.db, u.id)).passwordHash).toMatch(/m=19456,t=2,p=1/);
+  });
+
+  it('a password reset while a login is rehashing the old one wins', async () => {
+    const u = await createUser(t.db);
+    const weak = await hash(u.password, { memoryCost: 8192, timeCost: 1, parallelism: 1 });
+    await t.db.update(users).set({ passwordHash: weak }).where(eq(users.id, u.id));
+    const fresh = await hash('una nuova password lunga', { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    let login!: ReturnType<ReturnType<TestApp['agent']>['login']>;
+    await t.db.transaction(async (tx) => {
+      await tx.update(users).set({ passwordHash: fresh }).where(eq(users.id, u.id));
+      // The login still sees the old hash, accepts the password, then has to wait for this row.
+      login = t.agent().login(u.username);
+      await expect
+        .poll(
+          async () => {
+            const rows = await t.db.execute(
+              sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike 'update "users" set "password_hash"%'`,
+            );
+            return (rows as unknown as unknown[]).length;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(1);
+    });
+    expect((await login).status).toBe(401);
+    expect((await getUser(t.db, u.id)).passwordHash).toBe(fresh);
   });
 
   it('creates a new session on every login and drops the previous one from the same browser', async () => {

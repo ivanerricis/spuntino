@@ -66,6 +66,13 @@ describe('HTTP app', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-cache');
   });
 
+  it('a missing file under /assets is a 404, not the page of the app', async () => {
+    const res = await makeApp().request('/assets/index-old.js');
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(await res.text()).not.toContain('<div id="root">');
+  });
+
   it('sends security headers; HSTS only in production', async () => {
     const dev = await makeApp().request('/healthz');
     const csp = dev.headers.get('Content-Security-Policy') ?? '';

@@ -161,14 +161,14 @@ Raccomando **SQLite** tramite `better-sqlite3` e Drizzle, in modalità WAL, con 
 ### 5.4 Librerie candidate (da approvare in blocco, D-X10)
 | Area | Libreria | Note |
 |---|---|---|
-| Server | `hono`, `@hono/node-server`, `@hono/zod-validator` | |
+| Server | `hono`, `@hono/node-server` | |
 | DB | `drizzle-orm`, `drizzle-kit`, `better-sqlite3` | modulo nativo |
 | Validazione | `zod` | schemi condivisi client/server |
 | Password | `@node-rs/argon2` | Argon2id, binari precompilati |
 | Robustezza password | `@zxcvbn-ts/core` + dizionari `@zxcvbn-ts/language-common` / `-it` | feedback lato client, controllo lato server |
 | TOTP | `@oslojs/otp` (oppure `otplib`) | RFC 6238 |
 | QR code | `qrcode` | generato lato server come SVG/data URL; il segreto non lascia il server se non nel QR stesso |
-| Client | `react-router`, `@tanstack/react-query`, `react-hook-form`, `@hookform/resolvers` | |
+| Client | `react-router`, `@tanstack/react-query` | |
 | UI | `tailwindcss` v4, shadcn/ui (CLI), `sonner` o il Toast di shadcn (D-X4) | |
 | PWA | `vite-plugin-pwa` (Workbox) | |
 | Log | `pino` | JSON su stdout, raccolto da journald |
@@ -971,8 +971,8 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 
 ### 22.10 Luoghi, mappa e profilo (15/12/2026)
 - **Mappa:** Leaflet con le tile OpenStreetMap (URL e attribuzione in `app_settings`, configurabili dall'admin). Nessuna chiave Google: il link "Apri in Google Maps" resta un semplice URL pubblico.
-- **Ricerca degli indirizzi:** Nominatim tramite un proxy del server, mai direttamente dal browser. Limiti: 1 richiesta al secondo verso Nominatim per tutta l'app, 20 al minuto per utente, cache di 24 ore, timeout di 5 secondi, User-Agent `Spuntino/<versione> (+origine)`. Disattivabile dall'admin.
-- **Suggerimenti mentre si scrive:** Photon (`GET /api/geocode/suggest`), dallo stesso proxy, dopo 350 ms di pausa e da 3 caratteri. Limiti propri: una richiesta ogni 250 ms per tutta l'app, 60 al minuto per utente, stessa cache. Senza `lang` Photon dà i nomi locali (italiano in Italia); per l'inglese si chiede `lang=en`. L'admin può spegnerli lasciando vuoto il servizio. Il Photon pubblico non ha il tag `cuisine`: alla scelta di un suggerimento il client chiede `GET /api/geocode/details?osm=N123`, cioè Nominatim `/lookup` sullo stesso oggetto OSM (una richiesta, dentro il limite di 1 al secondo, con un secondo tentativo dopo un 429), e ne prende tipo e cucina per la categoria. Nome, posizione e indirizzo restano quelli di Photon. Se Nominatim non risponde entro 3 secondi si usano solo i dati di Photon.
+- **Ricerca degli indirizzi:** Nominatim tramite un proxy del server, mai direttamente dal browser. Limiti: 1 richiesta al secondo verso Nominatim per tutta l'app, 20 al minuto per utente, attesa del proprio turno fino a 2 secondi (poi 429), cache di 24 ore, timeout di 5 secondi, User-Agent `Spuntino/<versione> (+origine)`. Disattivabile dall'admin.
+- **Suggerimenti mentre si scrive:** Photon (`GET /api/geocode/suggest`), dallo stesso proxy, dopo 350 ms di pausa e da 3 caratteri. Limiti propri: una richiesta ogni 250 ms per tutta l'app (attesa fino a mezzo secondo), 60 al minuto per utente, stessa cache. Senza `lang` Photon dà i nomi locali (italiano in Italia); per l'inglese si chiede `lang=en`. L'admin può spegnerli lasciando vuoto il servizio. Il Photon pubblico non ha il tag `cuisine`: alla scelta di un suggerimento il client chiede `GET /api/geocode/details?osm=N123`, cioè Nominatim `/lookup` sullo stesso oggetto OSM (una richiesta, dentro il limite di 1 al secondo, con un secondo tentativo dopo un 429), e ne prende tipo e cucina per la categoria. Nome, posizione e indirizzo restano quelli di Photon. Se Nominatim non risponde entro 3 secondi si usano solo i dati di Photon.
 - **Aggiungere un luogo dalla mappa:** due modi, entrambi facoltativi. "Cerca il locale" (nome e città) e "Scegli sulla mappa" (tocco sul punto, con ricerca inversa dell'indirizzo). Si compilano nome, indirizzo, città, posizione e categoria. Il nome solo se il punto è davvero un locale (classi OSM `amenity`, `shop`, `tourism`, `leisure`, `craft`, `historic`) e se l'utente non l'ha scritto a mano. La categoria si deduce dai tag OSM (tipo e cucina) solo se non è già scelta.
 - **Primo accesso:** dopo password e 2FA un passo facoltativo, mostrato una volta, propone avatar, nome visualizzato e città di casa, con "Salta per ora" sempre visibile.
 - **Condivisione:** il pulsante Condividi usa la Web Share API con nome, categoria, voto, indirizzo e link a Google Maps; senza Web Share copia il testo. Nessun link pubblico: il luogo resta privato.

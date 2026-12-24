@@ -1,5 +1,5 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { createBrowserRouter, Route, RouterProvider, Routes } from 'react-router';
 import { AppShell } from '@/components/app-shell';
 import { AuthGate } from '@/components/auth/auth-gate';
@@ -7,15 +7,8 @@ import { ErrorBoundary, ErrorScreen } from '@/components/error-screen';
 import { UpdatePrompt } from '@/components/pwa-update';
 import { RestoreWatcher } from '@/components/restore-watcher';
 import { Toaster } from '@/components/ui/sonner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { AdminAuditPage } from '@/routes/admin/audit';
-import { AdminBackupPage } from '@/routes/admin/backup';
-import { AdminUpdatesPage } from '@/routes/admin/updates';
-import { AdminEmailPage } from '@/routes/admin/email';
-import { AdminMapsPage } from '@/routes/admin/maps';
-import { AdminSummaryPage } from '@/routes/admin/summary';
-import { AdminUserPage } from '@/routes/admin/user-detail';
-import { AdminUsersPage } from '@/routes/admin/users';
 import { AppearancePage } from '@/routes/appearance';
 import { NotFoundPage } from '@/routes/not-found';
 import { CommonCategoriesPage, MyCategoriesPage } from '@/routes/categories';
@@ -30,35 +23,48 @@ import { SettingsPage } from '@/routes/settings';
 import { ApiRequestError } from '@/lib/api';
 import { handleAuthError } from '@/lib/auth';
 
+/** The admin pages, one file of their own: only admins open them. */
+const admin = () => import('@/routes/admin');
+const AdminAuditPage = lazy(() => admin().then((m) => ({ default: m.AdminAuditPage })));
+const AdminBackupPage = lazy(() => admin().then((m) => ({ default: m.AdminBackupPage })));
+const AdminUpdatesPage = lazy(() => admin().then((m) => ({ default: m.AdminUpdatesPage })));
+const AdminEmailPage = lazy(() => admin().then((m) => ({ default: m.AdminEmailPage })));
+const AdminMapsPage = lazy(() => admin().then((m) => ({ default: m.AdminMapsPage })));
+const AdminSummaryPage = lazy(() => admin().then((m) => ({ default: m.AdminSummaryPage })));
+const AdminUserPage = lazy(() => admin().then((m) => ({ default: m.AdminUserPage })));
+const AdminUsersPage = lazy(() => admin().then((m) => ({ default: m.AdminUsersPage })));
+
 /** Everything that depends on the address. */
 function Pages() {
   return (
     <AuthGate>
       <AppShell>
-        <Routes>
-          <Route index element={<HomePage />} />
-          <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
-          <Route path="aggiungi" element={<AddPlacePage />} />
-          <Route path="luoghi/:id" element={<PlaceDetailPage />} />
-          <Route path="luoghi/:id/modifica" element={<EditPlacePage />} />
-          <Route path="cestino" element={<TrashPage />} />
-          <Route path="traguardi" element={<AchievementsPage />} />
-          <Route path="profilo" element={<ProfilePage />} />
-          <Route path="impostazioni" element={<SettingsPage />} />
-          <Route path="impostazioni/aspetto" element={<AppearancePage />} />
-          <Route path="impostazioni/sicurezza/:section?" element={<SecurityPage />} />
-          <Route path="impostazioni/categorie" element={<MyCategoriesPage />} />
-          <Route path="impostazioni/categorie-comuni" element={<CommonCategoriesPage />} />
-          <Route path="impostazioni/amministrazione" element={<AdminSummaryPage />} />
-          <Route path="impostazioni/amministrazione/utenti" element={<AdminUsersPage />} />
-          <Route path="impostazioni/amministrazione/utenti/:id" element={<AdminUserPage />} />
-          <Route path="impostazioni/amministrazione/registro" element={<AdminAuditPage />} />
-          <Route path="impostazioni/amministrazione/mappe" element={<AdminMapsPage />} />
-          <Route path="impostazioni/amministrazione/email" element={<AdminEmailPage />} />
-          <Route path="impostazioni/amministrazione/backup" element={<AdminBackupPage />} />
-          <Route path="impostazioni/amministrazione/aggiornamenti" element={<AdminUpdatesPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
+          <Routes>
+            <Route index element={<HomePage />} />
+            <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
+            <Route path="aggiungi" element={<AddPlacePage />} />
+            <Route path="luoghi/:id" element={<PlaceDetailPage />} />
+            <Route path="luoghi/:id/modifica" element={<EditPlacePage />} />
+            <Route path="cestino" element={<TrashPage />} />
+            <Route path="traguardi" element={<AchievementsPage />} />
+            <Route path="profilo" element={<ProfilePage />} />
+            <Route path="impostazioni" element={<SettingsPage />} />
+            <Route path="impostazioni/aspetto" element={<AppearancePage />} />
+            <Route path="impostazioni/sicurezza/:section?" element={<SecurityPage />} />
+            <Route path="impostazioni/categorie" element={<MyCategoriesPage />} />
+            <Route path="impostazioni/categorie-comuni" element={<CommonCategoriesPage />} />
+            <Route path="impostazioni/amministrazione" element={<AdminSummaryPage />} />
+            <Route path="impostazioni/amministrazione/utenti" element={<AdminUsersPage />} />
+            <Route path="impostazioni/amministrazione/utenti/:id" element={<AdminUserPage />} />
+            <Route path="impostazioni/amministrazione/registro" element={<AdminAuditPage />} />
+            <Route path="impostazioni/amministrazione/mappe" element={<AdminMapsPage />} />
+            <Route path="impostazioni/amministrazione/email" element={<AdminEmailPage />} />
+            <Route path="impostazioni/amministrazione/backup" element={<AdminBackupPage />} />
+            <Route path="impostazioni/amministrazione/aggiornamenti" element={<AdminUpdatesPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </AppShell>
     </AuthGate>
   );

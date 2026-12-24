@@ -426,8 +426,11 @@ describe.skipIf(!testDatabaseUrl)('Overture Maps venues', { timeout: 60_000 }, (
       await seed();
       const { agent } = await loginUser(t);
       expect((await agent.get('/api/geocode/suggest?q=Zzyzx%20limite')).status).toBe(200);
-      const quick = await agent.get('/api/geocode/suggest?q=Zzyzx%20bar'); // closer than 250 ms
-      expect(quick.status).toBe(429);
+      // Two can wait for their turn, the third cannot.
+      const quick = await Promise.all(
+        ['bar', 'pub', 'osteria'].map((q) => agent.get(`/api/geocode/suggest?q=Zzyzx%20${q}`)),
+      );
+      expect(quick.map((r) => r.status).sort()).toEqual([200, 200, 429]);
     });
 
     it('does not even query Overture while nothing has been imported', async () => {

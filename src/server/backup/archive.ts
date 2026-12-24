@@ -135,6 +135,17 @@ export function checkEntries(names: string[], verbose: string[]): { uploadsEntry
   return { uploadsEntry: folder };
 }
 
+/**
+ * Name of the photo folder inside the extracted archive. An archive without photos has no such entry to compare
+ * with, and the name written in the manifest ends up in a path: it must be a plain one.
+ */
+export function uploadsFolder(manifest: Pick<Manifest, 'uploadsEntry'>, entry: string | null): string {
+  const name: unknown = manifest.uploadsEntry;
+  const plain = typeof name === 'string' && /^[^/\\:\0]+$/.test(name) && !['.', '..', MANIFEST, DUMP].includes(name);
+  if (!plain || (entry !== null && entry !== name)) throw new BackupError('invalid_archive', 'cartella delle foto');
+  return name as string;
+}
+
 async function listArchive(file: string, identityFile: string, verbose: boolean): Promise<string[]> {
   const out = await runPipeline(
     [

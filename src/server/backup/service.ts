@@ -48,6 +48,7 @@ import {
   createArchive,
   extractArchive,
   sha256File,
+  uploadsFolder,
   verifyArchive,
   type Manifest,
 } from './archive';
@@ -1306,7 +1307,7 @@ export class BackupService {
       const current = latestSchemaVersion(this.deps.migrationsDir);
       const order = compareSchemaVersions(manifest.schemaVersion, current);
       if (order > 0) throw new BackupError('schema_newer', `${manifest.schemaVersion} > ${current}`);
-      if (uploadsEntry !== null && uploadsEntry !== manifest.uploadsEntry) throw new BackupError('invalid_archive');
+      const uploadsName = uploadsFolder(manifest, uploadsEntry);
 
       // The backup history describes files on this server, not in the archive: keep it as it is now.
       const keep = {
@@ -1443,7 +1444,7 @@ export class BackupService {
       });
 
       // Photos: swap folders (same file system, so rename is atomic per folder).
-      const restoredUploads = path.join(staging, manifest.uploadsEntry);
+      const restoredUploads = path.join(staging, uploadsName);
       if (!existsSync(restoredUploads)) await mkdir(restoredUploads, { recursive: true });
       const previous = `${uploadsDir}${PREVIOUS_UPLOADS}${restoreId}`;
       if (existsSync(uploadsDir)) await rename(uploadsDir, previous);

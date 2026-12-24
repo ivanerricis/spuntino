@@ -334,6 +334,11 @@ describe.skipIf(!testDatabaseUrl)('categories', { timeout: 30_000 }, () => {
         const res = await admin.agent.post(`/api/admin/categories/${id}/move-places`, { targetId });
         expect([res.status, Object.keys(res.body.error?.fields ?? {})[0]], `${id}->${targetId}`).toEqual([400, field]);
       }
+      // A subcategory in use, but of an archived macro: nobody could pick it.
+      await admin.agent.patch(`/api/admin/categories/${m.id}`, { archived: true });
+      const hidden = await admin.agent.post(`/api/admin/categories/${from.id}/move-places`, { targetId: to.id });
+      expect([hidden.status, Object.keys(hidden.body.error?.fields ?? {})]).toEqual([400, ['targetId']]);
+      await admin.agent.patch(`/api/admin/categories/${m.id}`, { archived: false });
       const ok = await admin.agent.post<{ moved: number }>(`/api/admin/categories/${from.id}/move-places`, {
         targetId: to.id,
       });

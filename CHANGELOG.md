@@ -5,8 +5,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Modificato
+- **Primo caricamento un po' più leggero:** le pagine di amministrazione si scaricano solo quando le apri, e a schermo intero le foto si caricano man mano che ti avvicini.
+- **Ricerca indirizzi:** se più persone cercano nello stesso momento, si aspetta il proprio turno per un paio di secondi invece di ricevere subito un errore.
+- **Attribuzione della mappa:** sono ammessi solo testo e link https; il resto dell'HTML viene tolto.
 - **Release:** ogni versione passa da tutti i controlli prima della pubblicazione, e l'archivio pubblicato è proprio quello installato e provato, anche su Debian 13.
 - **Guida:** `spuntino sessions purge` spiega che elimina anche il cestino e gli account scaduti; la versione di PostgreSQL dipende dal sistema (17 su Debian 13, 16 su Ubuntu 24.04).
+
+### Corretto
+- **Accesso:** una password reimpostata proprio durante un accesso non viene più sostituita da quella vecchia.
+- **Categorie:** un admin non può più spostare i luoghi sotto una categoria principale archiviata.
+- **Ripristino:** il nome della cartella delle foto scritto nel backup viene sempre controllato.
+- **Foto in coda:** aggiungendone o togliendone una, le anteprime delle altre restano valide.
+- **Importo speso:** in inglese si modifica con il punto e non con la virgola.
+- **File mancanti:** un file dell'app che non esiste più risponde con un errore 404 invece che con una pagina.
 
 ## [1.5.2] - 2026-12-24
 Copie su NAS e cloud più pulite, installazione che riprende se interrotta e un'interfaccia più accessibile.

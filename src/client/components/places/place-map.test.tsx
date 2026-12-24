@@ -13,6 +13,13 @@ afterEach(async () => {
 const config = { tileUrl: '/t/{z}/{x}/{y}.png', attribution: 'OSM', geocodingEnabled: true, suggestEnabled: false };
 
 describe('PlaceMap', () => {
+  it('shows the attribution without the HTML an admin may have written', () => {
+    const attribution = '<h1>A</h1> <a href="javascript:x()">B</a>';
+    render(<PlaceMap config={{ ...config, attribution }} coords={{ lat: 45, lng: 9 }} label="Mappa" />);
+    expect(screen.getByText('A B')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'B' })).not.toBeInTheDocument();
+  });
+
   it('names the zoom buttons in the language of the app, also after it changes', async () => {
     render(<PlaceMap config={config} coords={{ lat: 45, lng: 9 }} label="Mappa" />);
     const zoomIn = screen.getByRole('button', { name: 'Ingrandisci la mappa' });

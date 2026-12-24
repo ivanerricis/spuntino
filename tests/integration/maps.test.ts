@@ -239,7 +239,6 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
     expect(calls).toHaveLength(1);
     const en = await loginUser(fx.t);
     await en.agent.put('/api/auth/locale', { locale: 'en' });
-    expect((await en.agent.get('/api/geocode?q=caffe%20pedrocchi')).status).toBe(429); // new key, inside the 1 s window
     fx.t.clock.advance(1100);
     expect((await en.agent.get('/api/geocode?q=caffe%20pedrocchi')).status).toBe(200);
     expect(calls).toHaveLength(2);
@@ -249,22 +248,43 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
     expect(calls).toHaveLength(3);
   });
 
-  it('allows one upstream request per second app-wide and answers 429 with retryAfter', async () => {
+  it('allows one upstream request per second app-wide: a short queue, then 429 with retryAfter', async () => {
     reset();
     const a = await loginUser(fx.t);
     const b = await loginUser(fx.t);
     expect((await a.agent.get('/api/geocode?q=primo%20luogo')).status).toBe(200);
-    const limited = await b.agent.get('/api/geocode?q=secondo%20luogo');
+    // The next two wait for their turn, one second apart; there is no room for a third.
+    const started = Date.now();
+    const at: number[] = [];
+    const queued = ['secondo', 'terzo'].map(async (q) => {
+      const { status } = await b.agent.get(`/api/geocode?q=${q}%20luogo`);
+      at.push(Date.now() - started);
+      return status;
+    });
+    await expect.poll(() => calls.length, { timeout: 3000 }).toBe(2);
+    const limited = await a.agent.get('/api/geocode?q=quarto%20luogo');
     expect([limited.status, limited.body.error?.code, limited.body.error?.retryAfter]).toEqual([
       429,
       'rate_limited',
-      1,
+      3,
     ]);
-    expect(limited.headers.get('retry-after')).toBe('1');
+    expect(limited.headers.get('retry-after')).toBe('3');
+    expect(await Promise.all(queued)).toEqual([200, 200]);
+    expect(at[0]).toBeGreaterThanOrEqual(950);
+    expect(at[1]).toBeGreaterThanOrEqual(1950);
+    expect(calls).toHaveLength(3);
+    fx.t.clock.advance(3000);
+    expect((await a.agent.get('/api/geocode?q=quarto%20luogo')).status).toBe(200);
+  });
+
+  it('two people asking the same thing at once cost one upstream call', async () => {
+    reset();
+    const a = await loginUser(fx.t);
+    const b = await loginUser(fx.t);
+    const both = await Promise.all([a, b].map((x) => x.agent.get<GeocodeResponse>('/api/geocode?q=stesso%20luogo')));
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(both[1]!.body).toEqual(both[0]!.body);
     expect(calls).toHaveLength(1);
-    fx.t.clock.advance(1000);
-    expect((await b.agent.get('/api/geocode?q=secondo%20luogo')).status).toBe(200);
-    expect(calls).toHaveLength(2);
   });
 
   it('limits each user to 20 requests a minute', async () => {
@@ -388,9 +408,11 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
       expect((await agent.get('/api/geocode?q=prima%20ricerca')).status).toBe(200);
       // right after a Nominatim call: Photon is a different service
       expect((await agent.get('/api/geocode/suggest?q=pizzeria%20uno')).status).toBe(200);
-      // but two Photon calls closer than 250 ms are one too many
-      const quick = await agent.get('/api/geocode/suggest?q=pizzeria%20due');
-      expect([quick.status, quick.body.error?.code]).toEqual([429, 'rate_limited']);
+      // Photon calls leave 250 ms apart: two can wait, the fourth is one too many
+      const quick = await Promise.all(
+        ['due', 'tre', 'quattro'].map((q) => agent.get(`/api/geocode/suggest?q=pizzeria%20${q}`)),
+      );
+      expect(quick.map((x) => x.status).sort()).toEqual([200, 200, 429]);
       reset();
       const other = await loginUser(fx.t);
       for (let i = 0; i < SUGGEST_USER_LIMIT; i++) {
@@ -471,7 +493,8 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
     // cached, and bound by the 1 request a second of Nominatim
     expect((await agent.get('/api/geocode/details?osm=W4567')).status).toBe(200);
     expect(calls).toHaveLength(1);
-    expect((await agent.get('/api/geocode/details?osm=R89')).status).toBe(429);
+    expect((await agent.get('/api/geocode/details?osm=R89')).status).toBe(200);
+    expect(calls).toHaveLength(2);
   });
 
   describe('CSP img-src follows the configured tile server', () => {

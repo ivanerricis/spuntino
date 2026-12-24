@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MapConfig } from '@shared/profile';
+import { safeAttribution } from '@/lib/attribution';
 
 export interface Coords {
   lat: number;
@@ -62,7 +63,7 @@ export default function PlaceMap({
       attributionControl: true,
     });
     map.attributionControl.setPrefix(false);
-    L.tileLayer(config.tileUrl, { attribution: config.attribution, maxZoom: 19 }).addTo(map);
+    L.tileLayer(config.tileUrl, { attribution: safeAttribution(config.attribution), maxZoom: 19 }).addTo(map);
     const marker = L.marker([coords.lat, coords.lng], {
       icon: pinIcon,
       draggable: editable,

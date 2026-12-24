@@ -308,6 +308,11 @@ export function createCategoryRoutes(deps: AuthDeps) {
     if (!target || target.parentId === null || target.archivedAt || target.id === source.id) {
       throw invalid('targetId', 'categories.errors.target_invalid');
     }
+    const [macro] = await db
+      .select({ archivedAt: categories.archivedAt })
+      .from(categories)
+      .where(eq(categories.id, target.parentId));
+    if (!macro || macro.archivedAt) throw invalid('targetId', 'categories.errors.target_invalid');
     const moved = await db.transaction(async (tx) => {
       const rows = await tx
         .update(places)
