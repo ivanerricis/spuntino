@@ -19,6 +19,7 @@ import type {
 } from '@shared/auth';
 import type { TFunction } from 'i18next';
 import { ApiRequestError, apiFetch, apiSend } from './api';
+import { forgetRatingImage } from './preferences';
 
 export const ME_KEY = ['auth', 'me'] as const;
 export const SESSIONS_KEY = ['auth', 'sessions'] as const;
@@ -35,6 +36,8 @@ export async function fetchMe(qc: QueryClient): Promise<Me | null> {
     if (err instanceof ApiRequestError && err.status === 401) {
       // Here, not in an effect: it runs before the gate renders the sign-in screen and its own queries.
       if (qc.getQueryData(ME_KEY)) signedOut(qc);
+      // Also when the session ended while the app was closed, so nothing was in the cache.
+      else forgetRatingImage();
       return null;
     }
     throw err;
@@ -81,6 +84,7 @@ export function signedOut(qc: QueryClient) {
   qc.setQueryData(ME_KEY, null);
   qc.removeQueries({ predicate: (q) => !(q.queryKey[0] === ME_KEY[0] && q.queryKey[1] === ME_KEY[1]) });
   qc.getMutationCache().clear();
+  forgetRatingImage();
 }
 
 /** Reacts to auth errors from any call: expired session → login, wrong step → re-read /me. */

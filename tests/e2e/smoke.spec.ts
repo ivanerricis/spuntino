@@ -125,7 +125,8 @@ test.describe('shell & appearance', () => {
 
   test('a custom colour is corrected to a readable shade', async ({ page }) => {
     await page.goto('/impostazioni/aspetto');
-    await page.getByLabel('Scegli un colore personalizzato').fill('#ffff00');
+    // The radio is a button for the keyboard; the native colour input lies on top of it.
+    await page.locator('input[type="color"]').fill('#ffff00');
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-accent', 'custom');
     const light = await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent-custom-light'));

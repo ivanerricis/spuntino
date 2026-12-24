@@ -487,7 +487,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
             ) : null}
           </div>
         )}
-        <p role="alert" className="line-clamp-2 h-10 text-sm text-destructive">
+        <p role="alert" className="min-h-10 text-sm text-destructive">
           {formError ?? ''}
         </p>
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">

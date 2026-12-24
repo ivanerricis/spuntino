@@ -13,7 +13,7 @@ export interface FieldIds {
 
 /**
  * Label, optional hint above the control (keyboards and autofill popovers never cover it),
- * the control, and a reserved error row so messages never shift the layout.
+ * the control, and a reserved error row so a short message never shifts the layout.
  * Only required fields are marked (an asterisk next to the label); optional ones carry no marker.
  */
 export function FormField({
@@ -63,9 +63,10 @@ export function FormField({
           {hint}
         </p>
       ) : null}
-      {/* One fixed line for error or note: messages never move the fields below. */}
+      {/* One line reserved for error or note: only a long error wraps and moves the fields below. A note comes and
+          goes while typing, so it stays on one line. */}
       {error || !note ? (
-        <p id={errId} className="h-5 truncate text-sm text-destructive">
+        <p id={errId} className="min-h-5 text-sm break-words text-destructive">
           {error ?? ''}
         </p>
       ) : (

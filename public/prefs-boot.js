@@ -16,6 +16,13 @@
   if (theme === 'crema' || theme === 'rosa' || theme === 'nero') root.setAttribute('data-theme', theme);
   var meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.content = theme === 'system' ? 'light dark' : dark ? 'dark' : 'light';
+  // The browser's bar takes the background of the chosen theme.
+  var backgrounds = { light: '#FEF9F5', crema: '#FEF2E5', rosa: '#FFEDF4', dark: '#1C1410', nero: '#000000' };
+  var bars = document.querySelectorAll('meta[name="theme-color"]');
+  for (var i = 0; i < bars.length; i++) {
+    var own = /dark/.test(bars[i].getAttribute('media')) ? 'dark' : 'light';
+    bars[i].content = backgrounds[theme === 'system' ? own : theme];
+  }
   var allowed = {
     accent: /^(arancio|pomodoro|lampone|melanzana|mirtillo|menta|basilico|pistacchio|zafferano|cacao|fragola|confetto|custom)$/,
     text: /^(sm|md|lg|xl)$/,

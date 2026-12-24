@@ -1,6 +1,6 @@
 import { MagnifyingGlass, MapPinArea, NavigationArrow, Storefront } from '@phosphor-icons/react';
 import { isVenue } from '@/lib/osm-category';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { GeocodeResult } from '@shared/profile';
@@ -15,16 +15,39 @@ import { mapApi, useMapConfig } from '@/lib/profile';
 const SUGGEST_DELAY_MS = 350;
 /** Longest wait for Nominatim's details of a picked suggestion: after that Photon's data is enough. */
 const DETAILS_TIMEOUT_MS = 3000;
+/** Longest wait before the one retry after a 429: a longer one is not worth it, Photon's data is enough. */
+export const MAX_RETRY_WAIT_S = 2;
+
+export interface PlaceLookupHandle {
+  /** Closes the results, if open; says whether it did, so Escape can stop there. */
+  closeResults: () => boolean;
+}
+
+/** A pause that ends early, with an error, when the signal aborts. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((ok, ko) => {
+    signal.throwIfAborted();
+    const timer = setTimeout(ok, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      ko(new DOMException('Aborted', 'AbortError'));
+    });
+  });
+}
 
 /**
  * Photon (the public server) knows the kind of venue but not its cuisine, so a pizzeria would look like any
  * restaurant: the details of the same OpenStreetMap object come from Nominatim. Photon keeps name, position
  * and address, which the user just saw; Nominatim adds what Photon is missing.
  */
-async function withDetails(r: GeocodeResult): Promise<GeocodeResult> {
+async function withDetails(r: GeocodeResult, cancel: AbortSignal): Promise<GeocodeResult> {
   if (!r.osm || r.cuisine) return r;
-  const signal = AbortSignal.timeout(DETAILS_TIMEOUT_MS);
-  const ask = () => mapApi.details(r.osm!, signal);
+  // One signal for both the time limit and a cancel from outside (unmount, Escape, another search).
+  const ctrl = new AbortController();
+  const stop = () => ctrl.abort();
+  cancel.addEventListener('abort', stop);
+  const timeout = setTimeout(stop, DETAILS_TIMEOUT_MS);
+  const ask = () => mapApi.details(r.osm!, ctrl.signal);
   try {
     let res;
     try {
@@ -32,7 +55,9 @@ async function withDetails(r: GeocodeResult): Promise<GeocodeResult> {
     } catch (e) {
       // Nominatim allows one request a second for the whole instance: one more try after that second.
       if (!(e instanceof ApiRequestError) || e.status !== 429) throw e;
-      await new Promise((ok) => setTimeout(ok, 1000 * (e.retryAfter ?? 1)));
+      const seconds = e.retryAfter ?? 1;
+      if (seconds > MAX_RETRY_WAIT_S) throw e;
+      await pause(1000 * seconds, ctrl.signal);
       res = await ask();
     }
     const d = res.result;
@@ -46,6 +71,9 @@ async function withDetails(r: GeocodeResult): Promise<GeocodeResult> {
     };
   } catch {
     return r;
+  } finally {
+    clearTimeout(timeout);
+    cancel.removeEventListener('abort', stop);
   }
 }
 
@@ -60,6 +88,7 @@ export function PlaceLookup({
   onPick,
   initialQuery = '',
   autoFocus = false,
+  ref,
 }: {
   label: string;
   hint?: string;
@@ -67,6 +96,8 @@ export function PlaceLookup({
   initialQuery?: string;
   /** Focus the field on mount: on the Add page searching is the first thing to do. */
   autoFocus?: boolean;
+  /** For a surrounding dialog, which must know whether Escape is for the results or for itself. */
+  ref?: Ref<PlaceLookupHandle>;
 }) {
   const { t } = useTranslation();
   const uid = useId();
@@ -80,7 +111,10 @@ export function PlaceLookup({
   /** A suggestion was picked and its details are on their way. */
   const [picking, setPicking] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pending = useRef<AbortController | null>(null);
+  const searchRequest = useRef<AbortController | null>(null);
+  const detailsRequest = useRef<AbortController | null>(null);
   /** Only what the user types asks for suggestions, not the initial value. */
   const typed = useRef(false);
 
@@ -88,7 +122,7 @@ export function PlaceLookup({
     if (!suggestEnabled || !typed.current) return;
     const query = q.trim();
     if (query.length < 3) return;
-    const timer = setTimeout(() => {
+    timer.current = setTimeout(() => {
       pending.current?.abort();
       const ctrl = new AbortController();
       pending.current = ctrl;
@@ -102,10 +136,30 @@ export function PlaceLookup({
         // Suggestions are a help, not a must: on errors (also 429) the button still works.
         .catch(() => undefined);
     }, SUGGEST_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => clearTimeout(timer.current);
   }, [q, suggestEnabled, near]);
 
-  useEffect(() => () => pending.current?.abort(), []);
+  /** Drops everything on its way: the suggestion still waiting to be sent, and every request. */
+  const cancelPending = useCallback(() => {
+    clearTimeout(timer.current);
+    pending.current?.abort();
+    searchRequest.current?.abort();
+    detailsRequest.current?.abort();
+  }, []);
+
+  useEffect(() => cancelPending, [cancelPending]);
+
+  const closeResults = () => {
+    if (!results) return false;
+    cancelPending();
+    typed.current = false; // a position arriving now must not bring them back
+    setSearching(false);
+    setPicking(false);
+    setResults(null);
+    document.getElementById(`${uid}-q`)?.focus();
+    return true;
+  };
+  useImperativeHandle(ref, () => ({ closeResults }));
 
   const search = async () => {
     const query = q.trim();
@@ -113,23 +167,55 @@ export function PlaceLookup({
       toast.error(t('map.lookupTooShort'));
       return;
     }
-    pending.current?.abort();
+    cancelPending();
     typed.current = false; // a late suggestion must not replace these results
+    const ctrl = new AbortController();
+    searchRequest.current = ctrl;
+    setPicking(false);
     setSearching(true);
     try {
-      setResults((await mapApi.geocode(query, near)).results);
+      const res = await mapApi.geocode(query, near, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      setResults(res.results);
       setSource('search');
       requestAnimationFrame(() => statusRef.current?.focus());
     } catch (e) {
-      toast.error(errorText(t, e));
+      if (!ctrl.signal.aborted) toast.error(errorText(t, e));
     } finally {
-      setSearching(false);
+      // A newer search owns the button now.
+      if (searchRequest.current === ctrl) setSearching(false);
+    }
+  };
+
+  const pick = async (r: GeocodeResult) => {
+    cancelPending();
+    typed.current = false;
+    const ctrl = new AbortController();
+    detailsRequest.current = ctrl;
+    setSearching(false);
+    setPicking(true);
+    try {
+      const full = source === 'suggest' ? await withDetails(r, ctrl.signal) : r;
+      if (!ctrl.signal.aborted) onPick(full);
+    } finally {
+      if (!ctrl.signal.aborted) {
+        setPicking(false);
+        setResults(null);
+      }
     }
   };
 
   return (
     // role="search" without a nested <form>: this sits inside the place form.
-    <div role="search" className="space-y-2">
+    <div
+      role="search"
+      className="space-y-2"
+      onKeyDown={(e) => {
+        // From the field, the results or their status line. preventDefault also keeps the browser from
+        // clearing the text of a search field.
+        if (e.key === 'Escape' && closeResults()) e.preventDefault();
+      }}
+    >
       <label htmlFor={`${uid}-q`} className="block text-base font-medium">
         {label}
       </label>
@@ -161,10 +247,6 @@ export function PlaceLookup({
             if (e.key === 'Enter') {
               e.preventDefault(); // do not submit the surrounding form
               void search();
-            } else if (e.key === 'Escape' && results) {
-              e.preventDefault();
-              pending.current?.abort();
-              setResults(null);
             }
           }}
         />
@@ -201,17 +283,7 @@ export function PlaceLookup({
                   <button
                     type="button"
                     disabled={picking}
-                    onClick={async () => {
-                      pending.current?.abort();
-                      typed.current = false;
-                      setPicking(true);
-                      try {
-                        onPick(source === 'suggest' ? await withDetails(r) : r);
-                      } finally {
-                        setPicking(false);
-                        setResults(null);
-                      }
-                    }}
+                    onClick={() => void pick(r)}
                     className="flex min-h-11 w-full items-start gap-2 rounded-lg px-2 py-2 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
                   >
                     <IconCmp aria-hidden weight="duotone" className="mt-0.5 size-5 shrink-0 text-primary" />

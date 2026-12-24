@@ -61,9 +61,11 @@ export function PhotoManager({
       return !problem;
     });
     setUploading((n) => n + valid.length);
+    let added = 0;
     for (const file of valid) {
       try {
         await upload(file);
+        added += 1;
       } catch (err) {
         toast.error(errorText(t, err));
       } finally {
@@ -72,7 +74,7 @@ export function PhotoManager({
     }
     if (valid.length) {
       await refresh();
-      toast.success(t('photos.added', { count: valid.length }));
+      if (added) toast.success(t('photos.added', { count: added }));
     }
     if (input.current) input.current.value = '';
   };

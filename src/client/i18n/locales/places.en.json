@@ -200,6 +200,8 @@
   },
   "map": {
     "find": "Find coordinates",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
     "searching": "Searching…",
     "needAddress": "Enter the address or city first.",
     "noResults": "No results: try writing the address differently.",

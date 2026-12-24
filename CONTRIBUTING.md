@@ -15,7 +15,7 @@ Grazie per l'interesse! Prima di aprire una pull request:
   - componenti shadcn/ui quando possibile;
   - esiti delle operazioni con i toast Sonner;
   - icone solo **Phosphor**: Lucide è vietato e bloccato dal lint;
-  - nessun messaggio d'errore deve spostare il layout;
+  - lo spazio per i messaggi d'errore è riservato: quelli corti non spostano il layout, quelli lunghi vanno a capo;
   - ogni testo va in `src/client/i18n/locales/it.json` **e** `en.json`.
 - **Nessun dominio scritto a mano:** solo percorsi relativi lato client e `APP_BASE_URL` lato server.
 - **Nessun segreto** nel codice, nei test o nei log.

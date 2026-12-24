@@ -67,7 +67,7 @@ export function LoginPage({ notice }: { notice?: string | undefined }) {
           <PasswordInput id={`${uid}-pw`} name="password" autoComplete="current-password" required />
         </div>
         {/* Reserved line for the error: nothing below it moves. */}
-        <p role="alert" className="line-clamp-2 h-10 text-sm text-destructive">
+        <p role="alert" className="min-h-10 text-sm text-destructive">
           {error ?? ''}
         </p>
         <Button type="submit" className="h-11 w-full text-base" disabled={busy}>

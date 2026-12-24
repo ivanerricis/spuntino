@@ -1,6 +1,5 @@
 import { CheckCircle, Circle, Trash } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { CategoryDto } from '@shared/categories';
@@ -14,7 +13,6 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { CategoryIcon } from './category-icon';
 import { StarRating } from './star-rating';
-import { VisitDialog } from './visit-dialog';
 
 /**
  * One place in a list, as a row (thumbnail on the left) or as a card (photo on top, for the grid views).
@@ -28,15 +26,17 @@ export function PlaceCard({
   category,
   categoryName,
   layout = 'row',
+  onVisit,
 }: {
   place: PlaceSummary;
   category: CategoryDto | undefined;
   categoryName: string;
   layout?: 'row' | 'card';
+  /** The "spunta": the list owns the dialog, because a visited place may leave the list (and this card). */
+  onVisit: (place: PlaceSummary) => void;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const [visitOpen, setVisitOpen] = useState(false);
   const visited = place.status === 'visited';
   const card = layout === 'card';
   const qc = useQueryClient();
@@ -80,20 +80,18 @@ export function PlaceCard({
       <span className="sr-only">{t('places.status.visited')}</span>
     </span>
   ) : (
-    <>
-      <button
-        type="button"
-        onClick={() => setVisitOpen(true)}
-        aria-label={t('places.visit.action', { name: place.name })}
-        className={cn(
-          'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/60',
-          statusClass,
-        )}
-      >
-        <Circle aria-hidden weight="bold" className="size-7" />
-      </button>
-      {visitOpen ? <VisitDialog place={place} open={visitOpen} onOpenChange={setVisitOpen} /> : null}
-    </>
+    <button
+      type="button"
+      data-visit={place.id}
+      onClick={() => onVisit(place)}
+      aria-label={t('places.visit.action', { name: place.name })}
+      className={cn(
+        'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/60',
+        statusClass,
+      )}
+    >
+      <Circle aria-hidden weight="bold" className="size-7" />
+    </button>
   );
 
   const text = (
@@ -103,6 +101,7 @@ export function PlaceCard({
             Block and full width, so even a one-letter name is a target of at least 24 px. */}
         <Link
           to={`/luoghi/${place.id}`}
+          data-place={place.id}
           className="block truncate outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-3 focus-visible:after:ring-ring/60"
         >
           {place.name}
@@ -149,7 +148,7 @@ export function PlaceCard({
       right={
         visited
           ? undefined
-          : { label: t('places.swipe.visit'), icon: CheckCircle, tone: 'primary', run: () => setVisitOpen(true) }
+          : { label: t('places.swipe.visit'), icon: CheckCircle, tone: 'primary', run: () => onVisit(place) }
       }
       left={{ label: t('places.swipe.trash'), icon: Trash, tone: 'destructive', run: () => trash.mutate() }}
     >

@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type {
   AdminSummary,
@@ -40,6 +41,13 @@ export const adminKeys = {
   backups: [...ADMIN_KEY, 'backups'] as const,
   updates: [...ADMIN_KEY, 'updates'] as const,
 };
+
+/**
+ * After a change: everything in the admin area again, except a user's places. Loading those is written to the
+ * activity log, so it happens only when an administrator asks to see them.
+ */
+export const invalidateAdmin = (qc: QueryClient) =>
+  qc.invalidateQueries({ queryKey: ADMIN_KEY, predicate: (q) => q.queryKey[3] !== 'places' });
 
 /** Query string from defined, non-empty values only. */
 function qs(params: Record<string, string | undefined>): string {
