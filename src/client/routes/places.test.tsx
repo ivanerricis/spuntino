@@ -24,7 +24,7 @@ beforeAll(() => {
 });
 afterEach(async () => {
   // Toasts live outside the rendered tree: clear them so they don't leak into the next test.
-  act(() => toast.dismiss());
+  act(() => void toast.dismiss());
   vi.unstubAllGlobals();
   resetPreferences();
   window.history.pushState({}, '', '/');

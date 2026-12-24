@@ -2,7 +2,7 @@
 
 **Stato:** approvato il 14/12/2026, Fase 2. Codice in `src/server/db/schema.ts`: i due file vanno tenuti allineati.
 
-PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0009_visits` visite multiple, `0010_email` email e reset della password, `0011_cloud_backup` copie sul cloud. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
+PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0003_profile` profilo, `0004_rating_image` immagine dei voti, `0005_backup_copies` copie dei backup, `0006_suggest_url` suggerimenti degli indirizzi, `0007_update_settings` aggiornamenti dal pannello, `0008_overture` locali Overture, `0009_visits` visite multiple, `0010_email` email e reset della password, `0011_cloud_backup` copie sul cloud, `0012_keep_7` ultimi 7 backup, `0013_status_before_deletion` stato prima della cancellazione. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
 
 ## Convenzioni
 - **ID:** UUIDv7, generati dall'app. Sono ordinati nel tempo, quindi gli inserimenti restano veloci, e non rivelano quanti record esistono.
@@ -39,15 +39,17 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 | Tabella | Contenuto |
 |---|---|
 | `user_preferences` | Tema, colore principale (tavolozza o esadecimale libero), dimensione del testo, densità, riduci animazioni, alto contrasto, font, lingua |
-| `user_achievements` | Badge sbloccati e data. I badge sono definiti nel codice |
+| `user_achievements` | Badge sbloccati e data. Per ora sempre vuota: i traguardi non ci sono ancora |
 
 ### Audit, backup e impostazioni
 | Tabella | Contenuto | Note |
 |---|---|---|
 | `audit_log` | Data, autore, azione, oggetto, IP troncato, esito, metadati senza segreti | **Senza chiavi esterne**, di proposito: le voci restano anche dopo la cancellazione dell'utente. Conservate 90 giorni |
 | `backup_destinations` | Tipo (`kind`: `local`, `smb` o `cloud`). Cartella locale, share SMB (host, share, percorso, dominio, utente, password cifrata) o cloud (`cloud_config_enc`: sezione rclone cifrata; `cloud_backend`: `drive`, `onedrive`, `dropbox` o `s3`; `cloud_provider`: provider S3, facoltativo; `cloud_path`: cartella, per S3 bucket e cartella), esito dell'ultimo test | Dalla migrazione `0011`: tipo `cloud` e colonne `cloud_*`. Il `CHECK` richiede per il cloud configurazione, tipo di servizio e cartella. Password e configurazione non tornano mai al browser |
-| `backup_settings` | Riga unica: attivo, giornaliero o settimanale, orario, giorno, ultimi N da tenere (7; 14 fino alla 1.2), destinazioni | Letta dal timer systemd |
+| `backup_settings` | Riga unica: attivo, giornaliero o settimanale, orario, giorno, ultimi N da tenere (7; 14 fino alla 1.2), destinazioni | Letta dal server, che controlla da solo se un backup è dovuto |
 | `backup_runs` | Cronologia: tipo (manuale, pianificato, prima del ripristino, prima dell'aggiornamento), esito, file, dimensione, SHA-256, versioni, errore classificato | |
+| `backup_copies` | Copia di un backup su un NAS o un cloud: backup (`run_id`), destinazione (`destination_id`), esito, inizio, data della verifica (`verified_at`), tentativi, errore classificato | Dalla migrazione `0005`. Una sola per backup e destinazione. Cancellare il backup o la destinazione cancella le sue copie |
+| `update_settings` | Riga unica: aggiornamento programmato attivo, frequenza, orario, giorno, ultima esecuzione prevista, ultima richiesta e chi l'ha fatta, ultimo esito già nel registro | Dalla migrazione `0007`. L'aggiornamento lo fa root tramite systemd: qui c'è solo quando chiederlo |
 | `email_settings` | Riga unica: attivo (`enabled`), server, porta, sicurezza, utente, password cifrata (`password_enc`), indirizzo e nome del mittente (`from_address`, `from_name`), `updated_at` | Dalla migrazione `0010`. La password non torna mai al browser |
 | `app_settings` | Riga unica: server delle tile e del geocoding, controllo aggiornamenti, ultima release vista, modalità manutenzione | Il **dominio non sta qui**: solo in env |
 
@@ -60,7 +62,7 @@ Dalla migrazione `0008_overture`.
 | `overture_regions` | Regione, release Overture, numero di locali, data dell'importazione, stato (`pending`/`importing`/`ok`/`failed`), codice dell'errore | Le regioni scelte dall'admin. Questa tabella entra nel backup: dopo un ripristino il server riscarica da sola le regioni scelte |
 
 ## Cancellazioni
-- **Luogo:** finisce nel **cestino** (`deleted_at`) e si può recuperare per 30 giorni. Poi un job giornaliero lo cancella definitivamente, insieme alle sue visite, foto e scontrini.
+- **Luogo:** finisce nel **cestino** (`deleted_at`) e si può recuperare per 30 giorni. Poi la manutenzione (ogni 6 ore) lo cancella definitivamente, insieme alle sue visite, foto e scontrini.
 - **Visita:** si cancella subito, con le sue foto e il suo scontrino. Se era l'ultima, il luogo torna "Da visitare" (senza voto, giorno e visite). "Non ci sono ancora stato" cancella tutte le visite del luogo.
 - **Account:** cancellato definitivamente 30 giorni dopo la richiesta. Si cancellano a cascata sessioni, token email, 2FA, preferenze, badge, luoghi, visite, foto, scontrini e sottocategorie personali. L'audit log resta, con l'ID pseudonimo, fino alla scadenza dei 90 giorni.
 - **Categoria in uso:** la cancellazione è bloccata dal database (`RESTRICT`).

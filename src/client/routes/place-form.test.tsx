@@ -15,7 +15,7 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(async () => {
-  act(() => toast.dismiss());
+  act(() => void toast.dismiss());
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'geolocation');
   window.history.pushState({}, '', '/');

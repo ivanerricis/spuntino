@@ -16,7 +16,7 @@ beforeAll(() => {
   initI18n('it');
 });
 afterEach(() => {
-  act(() => toast.dismiss());
+  act(() => void toast.dismiss());
   act(() => resetServerUpdateForTests());
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

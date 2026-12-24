@@ -20,8 +20,13 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
-      // Project rules: no Lucide (Phosphor only), no raw SQL helpers outside the db layer.
+      // A promise nobody waits for hides its error: await it, handle it, or say "void".
+      '@typescript-eslint/no-floating-promises': 'error',
+      // An async function where the result is ignored. JSX handlers are fine: React ignores what they return.
+      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
+      // Project rule: no Lucide (Phosphor only).
       'no-restricted-imports': [
         'error',
         {
@@ -40,11 +45,19 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-      'react/no-danger': 'off',
       'no-restricted-syntax': [
         'error',
         { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Vietato: rischio XSS.' },
       ],
+    },
+  },
+  {
+    // Built by VitePress, in no tsconfig.
+    files: ['site/.vitepress/**/*.ts'],
+    languageOptions: { parserOptions: { projectService: false } },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
     },
   },
   {

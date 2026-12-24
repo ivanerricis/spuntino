@@ -16,15 +16,13 @@ import { hashPassword } from '../src/server/auth/password';
 import { createDatabase } from '../src/server/db/client';
 import { categories, places, placeVisits, users } from '../src/server/db/schema';
 import { uuidv7 } from '../src/server/db/ids';
+import { assertLocalDatabase } from './local-db';
 import { normalizeForSearch, placeSearchText } from '../src/server/text';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL mancante (per esempio quello di pnpm db:up).');
 if (process.env.NODE_ENV === 'production') throw new Error('dev:seed è solo per lo sviluppo.');
-const host = new URL(url).hostname;
-if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) {
-  throw new Error(`dev:seed scrive solo su un database locale, non su ${host}.`);
-}
+assertLocalDatabase(url, 'dev:seed');
 
 const CITIES = [
   {

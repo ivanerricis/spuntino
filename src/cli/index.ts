@@ -255,7 +255,8 @@ Comandi:
   db migrate                       applica le migrazioni del database
   admin create <utente>            crea un amministratore con password temporanea (mostrata una sola volta)
   admin reset-password <utente>    nuova password temporanea, sessioni revocate
-  sessions purge                   rimuove sessioni scadute, blocchi di accesso e audit oltre 90 giorni
+  sessions purge                   fa subito la pulizia periodica: sessioni e blocchi scaduti, registro oltre 90 giorni,
+                                   cestino e account da eliminare oltre 30 giorni, foto non più collegate
   backup run [--pre-update]        crea subito un backup cifrato in BACKUP_DIR (--pre-update: prima di un aggiornamento)
   backup tick                      esegue il backup pianificato se è dovuto (per un timer systemd)
   backup list                      elenca i backup

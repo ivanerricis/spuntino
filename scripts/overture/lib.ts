@@ -13,6 +13,7 @@ import {
   overtureFileRow,
   type OvertureFileRow,
   type RegionCode,
+  overtureAsset,
 } from '../../src/shared/overture';
 
 export const RELEASE_RE = /^\d{4}-\d{2}-\d{2}\.\d+$/;
@@ -151,12 +152,23 @@ export function sha256sums(files: ReadonlyArray<{ name: string; sha256: string }
     .concat('\n');
 }
 
+/** Whether a file of the output folder is one this script writes. */
+export function isOwnOutput(name: string): boolean {
+  return name === 'SHA256SUMS' || name === 'manifest.json' || REGION_CODES.some((code) => overtureAsset(code) === name);
+}
+
 export interface Manifest {
   release: string;
   regions: Record<string, number>;
 }
 
-/** Problems of a finished run: a region with no rows (full runs only) or a drop of more than 30% from the previous release. */
+/** Below this many venues in the previous release, a region's own drop says nothing. */
+const MIN_REGION_ROWS = 100;
+
+/**
+ * Problems of a finished run: a region with no rows (full runs only), or a drop from the previous release of more
+ * than 30% in total or more than half in one region (a small one would not show in the total).
+ */
 export function checkCounts(
   counts: Readonly<Record<string, number>>,
   opts: { fullRun: boolean; previous: Manifest | null },
@@ -171,6 +183,14 @@ export function checkCounts(
     const now = codes.reduce((s, c) => s + (counts[c] ?? 0), 0);
     if (before > 0 && now < before * 0.7) {
       problems.push(`total dropped from ${before} to ${now} (more than 30%) compared with ${opts.previous.release}`);
+    }
+    for (const c of codes) {
+      const was = opts.previous.regions[c] ?? 0;
+      if (was >= MIN_REGION_ROWS && counts[c]! < was / 2) {
+        problems.push(
+          `${c}: dropped from ${was} to ${counts[c]} (more than half) compared with ${opts.previous.release}`,
+        );
+      }
     }
   }
   return problems;

@@ -268,7 +268,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
       if (files.length) await qc.invalidateQueries({ queryKey: ['places', 'detail', saved.id] });
       if (failed) toast.error(t('photos.someFailed', { count: failed }));
       toast.success(t(place ? 'places.form.saved' : 'places.form.created', { name: saved.name }));
-      navigate(`/luoghi/${saved.id}`, { replace: !place });
+      void navigate(`/luoghi/${saved.id}`, { replace: !place });
     } catch (e) {
       if (e instanceof ApiRequestError && Object.keys(e.fields).length) {
         const fields = plainFields(e.fields);

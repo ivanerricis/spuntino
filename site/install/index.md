@@ -16,7 +16,7 @@ Tutto avviene con tre script inclusi in ogni release: `install.sh`, `update.sh` 
 - **Un nome di dominio** (es. `spuntino.esempio.it`), anche per l'uso solo in casa: la PWA e i cookie sicuri richiedono HTTPS.
 - **Accesso SSH** alla macchina con un utente che può usare `sudo`.
 
-Lo script installa da solo il resto: PostgreSQL 17, Caddy, gli strumenti dei backup (`pg_dump`, `age`, `tar`, `smbclient`, `rclone`). Node.js è incluso nella release: non va installato.
+Lo script installa da solo il resto: PostgreSQL (la versione della distribuzione: 17 su Debian 13, 16 su Ubuntu 24.04), Caddy, gli strumenti dei backup (`pg_dump`, `age`, `tar`, `smbclient`, `rclone`). Node.js è incluso nella release: non va installato.
 
 ## Prossimi passi
 

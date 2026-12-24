@@ -11,7 +11,7 @@ beforeAll(() => {
   initI18n('it');
 });
 afterEach(async () => {
-  act(() => toast.dismiss());
+  act(() => void toast.dismiss());
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.pushState({}, '', '/');

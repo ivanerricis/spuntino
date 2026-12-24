@@ -17,7 +17,7 @@ Questa pagina elenca i comandi `spuntino` per chi ha accesso al server, da usare
 | `spuntino backup list` | Elenco dei backup |
 | `spuntino backup restore <file>` | Ripristino da un file (prima fa un backup di sicurezza) |
 | `spuntino backup identity` | Chiave per aprire a mano un backup scaricato |
-| `spuntino sessions purge` | Pulizia di sessioni scadute e registro oltre 90 giorni (il server la fa da solo ogni 6 ore) |
+| `spuntino sessions purge` | Fa subito la pulizia che il server fa da solo ogni 6 ore. Oltre a sessioni scadute e registro oltre 90 giorni, **elimina per sempre** i luoghi nel cestino da più di 30 giorni e gli account la cui cancellazione è scaduta, e sposta le foto non più collegate |
 | `spuntino db migrate` | Applica le migrazioni (lo fa già il servizio all'avvio) |
 
 Le operazioni fatte da qui finiscono nel [registro attività](/admin/categories-log) come **Sistema**.

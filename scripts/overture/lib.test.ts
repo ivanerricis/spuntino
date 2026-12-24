@@ -1,11 +1,12 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { overtureFileHeader, overtureFileRow } from '../../src/shared/overture';
+import { overtureAsset, overtureFileHeader, overtureFileRow } from '../../src/shared/overture';
 import {
   UsageError,
   buildRow,
   categoryPredicate,
   checkCounts,
+  isOwnOutput,
   parseArgs,
   parseManifest,
   regionNdjson,
@@ -134,7 +135,21 @@ describe('checkCounts', () => {
   it('flags a drop of more than 30% against the same regions', () => {
     expect(checkCounts({ 'IT-67': 60, 'IT-72': 60 }, { fullRun: false, previous })).toHaveLength(1);
     expect(checkCounts({ 'IT-67': 70, 'IT-72': 70 }, { fullRun: false, previous })).toEqual([]);
-    expect(checkCounts({ 'IT-67': 10 }, { fullRun: false, previous })).toHaveLength(1);
+    expect(checkCounts({ 'IT-67': 60 }, { fullRun: false, previous })).toHaveLength(1);
+  });
+  it('flags one region that lost more than half, though the total barely moves', () => {
+    const big = { release: '2026-11-18.0', regions: { 'IT-25': 10_000, 'IT-23': 200, 'IT-32': 99 } };
+    expect(checkCounts({ 'IT-25': 10_000, 'IT-23': 99, 'IT-32': 1 }, { fullRun: false, previous: big })).toEqual([
+      'IT-23: dropped from 200 to 99 (more than half) compared with 2026-11-18.0',
+    ]);
+    expect(checkCounts({ 'IT-25': 10_000, 'IT-23': 100 }, { fullRun: false, previous: big })).toEqual([]);
+  });
+});
+
+describe('isOwnOutput', () => {
+  it('recognises only the files this script writes', () => {
+    expect(['SHA256SUMS', 'manifest.json', overtureAsset('IT-67')].every(isOwnOutput)).toBe(true);
+    expect(['package.json', 'src', '.git', `x-${overtureAsset('IT-67')}`].some(isOwnOutput)).toBe(false);
   });
 });
 

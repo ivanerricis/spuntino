@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { cn } from '@/lib/utils';
 import { CircleIcon } from '@phosphor-icons/react';
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
