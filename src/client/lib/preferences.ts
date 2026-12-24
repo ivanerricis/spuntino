@@ -23,8 +23,11 @@ export const ACCENTS = [
   'confetto',
 ] as const;
 export type PaletteAccent = (typeof ACCENTS)[number];
-/** "crema" is a warmer light theme, "rosa" a pastel pink one, "nero" a pure black dark theme (OLED screens). */
-export const THEMES = ['system', 'light', 'crema', 'rosa', 'dark', 'nero'] as const;
+/**
+ * "crema" is a warmer light theme; "rosa", "menta" and "lavanda" are pastel ones. "blu" is a night-blue dark theme,
+ * "nero" a pure black one (OLED screens).
+ */
+export const THEMES = ['system', 'light', 'crema', 'rosa', 'menta', 'lavanda', 'dark', 'blu', 'nero'] as const;
 export type ThemePref = (typeof THEMES)[number];
 export type TextSize = 'sm' | 'md' | 'lg' | 'xl';
 /** Shape drawn for ratings; "custom" is the user's uploaded image. */
@@ -116,7 +119,10 @@ export const THEME_BACKGROUND: Record<Exclude<ThemePref, 'system'>, string> = {
   light: '#FEF9F5',
   crema: '#FEF2E5',
   rosa: '#FFEDF4',
+  menta: '#E6F9F0',
+  lavanda: '#F4F0FE',
   dark: '#1C1410',
+  blu: '#0D1527',
   nero: '#000000',
 };
 
@@ -171,7 +177,7 @@ function systemPrefersDark(): boolean {
 
 export function resolveTheme(theme: ThemePref, systemDark = systemPrefersDark()): 'light' | 'dark' {
   if (theme === 'system') return systemDark ? 'dark' : 'light';
-  return theme === 'dark' || theme === 'nero' ? 'dark' : 'light';
+  return theme === 'dark' || theme === 'blu' || theme === 'nero' ? 'dark' : 'light';
 }
 
 /**
@@ -201,9 +207,8 @@ function applyNow(prefs: Preferences, root: HTMLElement) {
   const resolved = resolveTheme(prefs.theme);
   root.classList.toggle('dark', resolved === 'dark');
   // The alternative backgrounds sit on top of the light or dark tokens.
-  if (prefs.theme === 'crema' || prefs.theme === 'rosa' || prefs.theme === 'nero')
-    root.setAttribute('data-theme', prefs.theme);
-  else root.removeAttribute('data-theme');
+  if (prefs.theme === 'system' || prefs.theme === 'light' || prefs.theme === 'dark') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', prefs.theme);
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (meta) meta.content = prefs.theme === 'system' ? 'light dark' : resolved;
   // Two metas, one per system setting: with "system" each keeps its own colour and the browser picks.

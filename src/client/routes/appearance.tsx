@@ -5,7 +5,10 @@ import {
   Coffee,
   Desktop,
   Eyedropper,
+  CloudMoon,
   Flower,
+  FlowerLotus,
+  Leaf,
   Moon,
   MoonStars,
   Sun,
@@ -69,7 +72,7 @@ function Choice<T extends string>({
 }: {
   label: string;
   value: T;
-  /** Many options: two rows of separate buttons on phones instead of one joined row. */
+  /** Many options: rows of three separate buttons instead of one joined row. */
   wrap?: boolean;
   options: { value: T; label: string; icon?: Icon; sample?: string }[];
   onChange: (v: T) => void;
@@ -82,7 +85,7 @@ function Choice<T extends string>({
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
       spacing={wrap ? 2 : 0}
-      className={cn('w-full', wrap && 'auto-cols-auto grid-flow-row grid-cols-3 sm:grid-cols-6')}
+      className={cn('w-full', wrap && 'auto-cols-auto grid-flow-row grid-cols-3')}
     >
       {options.map(({ value: v, label: l, icon: IconCmp, sample }) => (
         <ToggleGroupItem
@@ -270,7 +273,10 @@ const SWATCH: Record<Exclude<ThemePref, 'system'>, { bg: string; card: string; f
   light: { bg: '#FBF6F1', card: '#FFFFFF', family: 'light' },
   crema: { bg: '#F8EEE1', card: '#FFFCF7', family: 'light' },
   rosa: { bg: '#FFECF4', card: '#FFFAFC', family: 'light' },
+  menta: { bg: '#E6F9F0', card: '#F7FEFA', family: 'light' },
+  lavanda: { bg: '#F4F0FE', card: '#FCFBFF', family: 'light' },
   dark: { bg: '#1E1511', card: '#271D18', family: 'dark' },
+  blu: { bg: '#0D1527', card: '#172136', family: 'dark' },
   nero: { bg: '#000000', card: '#17110E', family: 'dark' },
 };
 
@@ -445,7 +451,10 @@ export function AppearancePage() {
     { value: 'light', label: t('appearance.theme.light'), icon: Sun },
     { value: 'crema', label: t('appearance.theme.crema'), icon: Coffee },
     { value: 'rosa', label: t('appearance.theme.rosa'), icon: Flower },
+    { value: 'menta', label: t('appearance.theme.menta'), icon: Leaf },
+    { value: 'lavanda', label: t('appearance.theme.lavanda'), icon: FlowerLotus },
     { value: 'dark', label: t('appearance.theme.dark'), icon: Moon },
+    { value: 'blu', label: t('appearance.theme.blu'), icon: CloudMoon },
     { value: 'nero', label: t('appearance.theme.nero'), icon: MoonStars },
   ];
   const samples: Record<TextSize, string> = { sm: 'text-sm', md: 'text-base', lg: 'text-lg', xl: 'text-xl' };

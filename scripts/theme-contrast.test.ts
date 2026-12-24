@@ -25,7 +25,16 @@ function over(color: ReturnType<typeof hexToLinear>, surface: ReturnType<typeof 
   return hexToLinear(`#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`);
 }
 
-const THEMES = [':root', '.dark', "[data-theme='crema']", "[data-theme='rosa']", ".dark[data-theme='nero']"];
+const THEMES = [
+  ':root',
+  '.dark',
+  "[data-theme='crema']",
+  "[data-theme='rosa']",
+  "[data-theme='menta']",
+  "[data-theme='lavanda']",
+  ".dark[data-theme='blu']",
+  ".dark[data-theme='nero']",
+];
 
 describe('red filled buttons', () => {
   const fill = token(':root', 'destructive-fill')!;
@@ -40,6 +49,20 @@ describe('red filled buttons', () => {
     for (const name of ['background', 'card', 'popover']) {
       const surface = token(selector, name)!;
       expect(contrast(over(fill, surface, 0.9), WHITE), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('text of every theme', () => {
+  it.each(THEMES)('%s: normal and secondary text are readable on every surface', (selector) => {
+    // The brown text of the light themes, the cream one of the dark ones.
+    const dark = selector.startsWith('.dark');
+    const text = token(':root', dark ? 'brand-crema' : 'brand-cioccolato')!;
+    const secondary = token(selector, 'muted-foreground') ?? token('.dark', 'muted-foreground')!;
+    for (const name of ['background', 'card', 'popover', 'secondary', 'muted']) {
+      const surface = token(selector, name)!;
+      expect(contrast(text, surface), name).toBeGreaterThanOrEqual(7);
+      expect(contrast(secondary, surface), name).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
