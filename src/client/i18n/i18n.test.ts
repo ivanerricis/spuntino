@@ -41,9 +41,12 @@ describe('i18n', () => {
     expect(used.size).toBeGreaterThan(100);
     for (const lang of ['it', 'en'] as const) {
       const all = new Set(keys(resources[lang].translation));
-      // The error codes of the API look like keys (auth.token_expired): their texts are under apiErrors.
+      // The error codes of the API look like keys (auth.token_expired): lib/auth.ts takes their texts from auth.errors.
       const has = (k: string) =>
-        all.has(k) || all.has(`apiErrors.${k}`) || all.has(`${k}_one`) || [...all].some((x) => x.startsWith(`${k}.`));
+        all.has(k) ||
+        all.has(k.replace(/^auth\./, 'auth.errors.')) ||
+        all.has(`${k}_one`) ||
+        [...all].some((x) => x.startsWith(`${k}.`));
       expect(
         [...used].filter((k) => !has(k)),
         lang,
