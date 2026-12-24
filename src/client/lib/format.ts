@@ -62,5 +62,7 @@ export function useFormat() {
     rating: (value: number) => formatRating(value, lang),
     money: (amount: number, currency: string) => formatMoney(amount, currency, lang),
     date: (iso: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(`${iso}T12:00:00`)),
+    /** The local day of a moment in time. */
+    day: (iso: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(iso)),
   };
 }

@@ -39,7 +39,7 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 | Tabella | Contenuto |
 |---|---|
 | `user_preferences` | Tema, colore principale (tavolozza o esadecimale libero), dimensione del testo, densità, riduci animazioni, alto contrasto, font, lingua |
-| `user_achievements` | Badge sbloccati e data. Per ora sempre vuota: i traguardi non ci sono ancora |
+| `user_achievements` | Badge sbloccati e data. Codici in `src/shared/achievements.ts`, calcolati da luoghi e visite: la riga nasce quando un badge è raggiunto e resta anche se poi i luoghi vengono eliminati |
 
 ### Audit, backup e impostazioni
 | Tabella | Contenuto | Note |

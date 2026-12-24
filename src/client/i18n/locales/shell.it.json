@@ -155,5 +155,73 @@
     "title": "Aggiornamento in corso",
     "text": "Spuntino torna disponibile tra qualche minuto. Questa pagina riprova da sola: non serve fare nulla.",
     "retry": "Riprova ora"
+  },
+  "achievements": {
+    "unlocked": "Traguardo raggiunto!",
+    "unlockedMany_one": "{{count}} traguardo raggiunto!",
+    "unlockedMany_other": "{{count}} traguardi raggiunti!",
+    "show": "Vedi",
+    "taken": "Raggiunti ({{count}})",
+    "toTake": "Da raggiungere",
+    "takenOn": "Raggiunto il {{date}}",
+    "progress": "{{current}} di {{target}}",
+    "stats": {
+      "title": "I tuoi numeri",
+      "places": "Luoghi visitati",
+      "visits": "Visite",
+      "rating": "Voto medio",
+      "ratingOf5": "{{rating}} su 5",
+      "favourite": "Categoria preferita"
+    },
+    "badges": {
+      "first_place": {
+        "title": "Primo segnaposto",
+        "how": "Salva il tuo primo luogo."
+      },
+      "first_visit": {
+        "title": "Prima spunta",
+        "how": "Visita il tuo primo luogo."
+      },
+      "visited_10": {
+        "title": "Buona forchetta",
+        "how": "Visita 10 luoghi."
+      },
+      "visited_50": {
+        "title": "Che appetito!",
+        "how": "Visita 50 luoghi."
+      },
+      "visited_100": {
+        "title": "Leggenda della tavola",
+        "how": "Visita 100 luoghi."
+      },
+      "categories_5": {
+        "title": "Gusti di ogni tipo",
+        "how": "Visita luoghi di 5 categorie diverse."
+      },
+      "cities_5": {
+        "title": "In viaggio per fame",
+        "how": "Visita luoghi in 5 città diverse."
+      },
+      "pizzerias_10": {
+        "title": "Pizza a volontà",
+        "how": "Visita 10 pizzerie."
+      },
+      "regular_5": {
+        "title": "Come a casa",
+        "how": "Fai 5 visite allo stesso luogo."
+      },
+      "top_rating": {
+        "title": "Colpo di fulmine",
+        "how": "Dai il voto massimo a una visita."
+      },
+      "reviews_10": {
+        "title": "Penna affilata",
+        "how": "Scrivi la recensione di 10 visite."
+      },
+      "photos_25": {
+        "title": "Prima la foto",
+        "how": "Aggiungi 25 foto."
+      }
+    }
   }
 }

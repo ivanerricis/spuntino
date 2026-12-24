@@ -206,32 +206,29 @@ export function PlaceDetailPage() {
         ) : null}
       </header>
 
+      {/* On phones the buttons fill the row; without room for all, "Modifica" and share (an icon) go below together. */}
       {!trashed ? (
         <div className="flex flex-wrap gap-2">
           {visited ? (
-            <>
-              <Button className="h-11" onClick={() => setDialog({ visitId: null })}>
-                <Plus aria-hidden weight="bold" className="size-5" />
-                {t('visits.add')}
-              </Button>
-              <Button variant="outline" className="h-11" onClick={() => setConfirmUndo(true)}>
-                <ArrowCounterClockwise aria-hidden weight="bold" className="size-5" />
-                {t('places.detail.backToVisit')}
-              </Button>
-            </>
+            <Button className="h-11 max-sm:grow" onClick={() => setDialog({ visitId: null })}>
+              <Plus aria-hidden weight="bold" className="size-5" />
+              {t('visits.add')}
+            </Button>
           ) : (
-            <Button className="h-11" onClick={() => setDialog({ visitId: null })}>
+            <Button className="h-11 max-sm:grow" onClick={() => setDialog({ visitId: null })}>
               <CheckCircle aria-hidden weight="bold" className="size-5" />
               {t('places.detail.markVisited')}
             </Button>
           )}
-          <Button asChild variant="outline" className="h-11">
-            <Link to={`/luoghi/${place.id}/modifica`}>
-              <PencilSimple aria-hidden weight="bold" className="size-5" />
-              {t('places.detail.edit')}
-            </Link>
-          </Button>
-          <ShareButton place={place} category={nameOf(category)} />
+          <div className="flex gap-2 max-sm:grow">
+            <Button asChild variant="outline" className="h-11 max-sm:grow">
+              <Link to={`/luoghi/${place.id}/modifica`}>
+                <PencilSimple aria-hidden weight="bold" className="size-5" />
+                {t('places.detail.edit')}
+              </Link>
+            </Button>
+            <ShareButton place={place} category={nameOf(category)} />
+          </div>
         </div>
       ) : null}
 
@@ -304,6 +301,15 @@ export function PlaceDetailPage() {
 
       {!trashed ? (
         <div className="border-t pt-4">
+          {/* Rarely needed, and it deletes the visits: down here with the trash. */}
+          {visited ? (
+            <div>
+              <Button variant="ghost" className="h-11" onClick={() => setConfirmUndo(true)}>
+                <ArrowCounterClockwise aria-hidden weight="bold" className="size-5" />
+                {t('places.detail.backToVisit')}
+              </Button>
+            </div>
+          ) : null}
           <Button
             variant="ghost"
             className="h-11 text-destructive hover:text-destructive"

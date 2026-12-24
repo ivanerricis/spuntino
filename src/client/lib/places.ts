@@ -12,6 +12,7 @@ import type {
   TrashResponse,
 } from '@shared/places';
 import type { ReceiptDto, VisitDto, VisitInput } from '@shared/visits';
+import { ACHIEVEMENTS_KEY } from './achievements';
 import { apiFetch, apiSend, apiUpload } from './api';
 import type { MapsApp } from './preferences';
 
@@ -97,6 +98,8 @@ export function useTopPlaces() {
 /** After any write: lists, top, counts, cities, trash and categories' counts may have changed. */
 export async function invalidatePlaces(qc: QueryClient, place?: PlaceDto) {
   if (place) qc.setQueryData(placeKey(place.id), place);
+  // Not awaited: a save never waits for the badges.
+  void qc.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY });
   await Promise.all([
     qc.invalidateQueries({ queryKey: PLACES_KEY }),
     qc.invalidateQueries({ queryKey: ['categories'] }),

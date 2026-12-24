@@ -2,6 +2,7 @@ import { GearSix } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
+import { useAchievementCheck } from '@/lib/achievements';
 import { useOnline } from '@/lib/pwa';
 import { useRatingImageSync } from '@/lib/use-rating-image-sync';
 import { cn } from '@/lib/utils';
@@ -34,6 +35,7 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
   const { t } = useTranslation();
   const online = useOnline();
   useRatingImageSync();
+  useAchievementCheck();
   const message = status ?? (online ? null : <OfflineNotice />);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
