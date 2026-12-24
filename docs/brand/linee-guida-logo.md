@@ -26,13 +26,13 @@ CMYK e Pantone non sono definiti: l'uso è solo digitale. Se servirà la stampa,
 | File | Uso |
 |---|---|
 | `spuntino-symbol.svg` | Simbolo a colori (master) |
-| `spuntino-symbol-small.svg` | **Versione per piccole dimensioni** (morso unico, foro più grande) per 32 px e meno: favicon e icone |
+| `spuntino-symbol-small.svg` | **Versione per piccole dimensioni** (morso unico, foro più grande) per 32 px e meno: favicon |
 | `spuntino-symbol-master-black.svg`, `symbol/*-black`, `*-white`, `*-mono-e8571f` | Versioni in un solo colore |
 | `spuntino-horizontal.svg` / `-dark.svg` / `-dark-bg.svg` | Logo orizzontale per fondo chiaro, per fondo scuro, e già con il fondo scuro |
 | `spuntino-stacked.svg` / `-dark.svg` | Logo verticale |
 | `spuntino-wordmark.svg` | Solo la scritta |
 | `symbol/favicon.svg`, `favicon.ico`, `favicon-16/32/48.png` | Favicon |
-| `symbol/apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `maskable-512.png` | Icone PWA. La maskable tiene il simbolo dentro la zona di sicurezza dell'80% |
+| `symbol/apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `maskable-512.png` | Icone PWA, con il simbolo standard (due morsi). La maskable tiene il simbolo dentro la zona di sicurezza dell'80% |
 | `symbol/site.webmanifest`, `head-snippet.html` | Esempi. Nell'app il manifest userà percorsi relativi e il nome dalla configurazione |
 
 ## Regole

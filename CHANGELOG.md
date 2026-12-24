@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- **Icona installata:** ha due morsi, come il simbolo dentro l'app. Su Android può volerci qualche giorno; su iPhone va tolta e aggiunta di nuovo alla schermata Home.
+
 ## [1.6.0] - 2026-12-24
 Arrivano i Traguardi, la scheda del luogo è più ordinata sul telefono e il server regge meglio gli imprevisti.
 
