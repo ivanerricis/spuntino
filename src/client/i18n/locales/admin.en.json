@@ -142,7 +142,13 @@
       "emailOptional": "Email (optional)",
       "emailHint": "If left empty, the app asks for it at first sign-in.",
       "email": "Email: {{email}}",
-      "noEmail": "No email"
+      "noEmail": "No email",
+      "storage": "Space for photos and receipts",
+      "storageUsed": "{{used}} used. Empty: no limit.",
+      "storageLimit": "Limit in MB",
+      "storageSave": "Save the limit",
+      "storageSaved": "Limit updated",
+      "storageNote": "A limit below what is already used deletes nothing: it only blocks new uploads."
     },
     "audit": {
       "title": "Activity log",
@@ -201,7 +207,8 @@
           "deletion_requested": "Deletion requested",
           "deletion_cancelled": "Deletion cancelled",
           "purged": "Account deleted",
-          "data_exported": "Data exported"
+          "data_exported": "Data exported",
+          "storage_limit_changed": "Storage limit changed"
         },
         "places": {
           "admin_view": "Places viewed by an admin"
@@ -284,7 +291,8 @@
       "smb_password_again": "You changed server, share or user: enter the password again.",
       "cloud_config": "Invalid configuration: paste one section, from [name] down.",
       "cloud_backend": "Only Google Drive, OneDrive, Dropbox and S3 (such as Cloudflare R2) are accepted.",
-      "cloud_path": "Folder: letters, numbers, spaces and . _ -"
+      "cloud_path": "Folder: letters, numbers, spaces and . _ -",
+      "storage_limit": "Enter a whole number from 1 to 1,000,000, or leave it empty."
     },
     "backup": {
       "title": "Backups",
@@ -598,6 +606,12 @@
     "deleteText": "You're signed out on every device now. After 30 days the account is deleted with places, photos and reviews. To cancel before then, ask an administrator.",
     "exportFirst": "You can export your data first.",
     "confirmLabel": "Type {{username}} to confirm",
-    "confirm": "Delete account"
+    "confirm": "Delete account",
+    "storage": "Photos and receipts: {{used}}",
+    "storageOf": "Photos and receipts: {{used}} of {{limit}}",
+    "storageHint": "Those of places in the trash count too.",
+    "storageFull": "You are running out of space: delete photos you do not need, empty the trash or ask an administrator for more.",
+    "archive": "Export with photos and receipts",
+    "archiveHint": "A ZIP archive with the same data, the photos and the receipts."
   }
 }

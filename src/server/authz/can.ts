@@ -28,6 +28,7 @@ export const ACTIONS = [
   'user.reset_password',
   'user.delete',
   'user.reset_2fa',
+  'user.set_storage_limit',
   // reading the admin area: users, their places, audit log, settings
   'audit.read',
   'maps.configure',
@@ -60,6 +61,7 @@ const ADMIN_ONLY: ReadonlySet<Action> = new Set([
   'user.reset_password',
   'user.delete',
   'user.reset_2fa',
+  'user.set_storage_limit',
   'audit.read',
   'maps.configure',
   'email.read',
@@ -82,6 +84,7 @@ const NEEDS_ELEVATION: ReadonlySet<Action> = new Set<Action>([
   'user.reset_password',
   'user.delete',
   'user.reset_2fa',
+  'user.set_storage_limit',
   'maps.configure',
   'email.configure',
   'backup.manage',

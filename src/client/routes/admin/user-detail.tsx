@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
-import { REASON_MAX, reset2faRequest, type AdminUserDto } from '@shared/admin';
+import { REASON_MAX, reset2faRequest, storageLimitRequest, type AdminUserDto } from '@shared/admin';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
@@ -31,9 +31,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { adminApi, adminKeys, invalidateAdmin, useDateFormat } from '@/lib/admin';
+import { adminApi, adminKeys, formatBytes, invalidateAdmin, useDateFormat } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { formatRating } from '@/lib/format';
 import { errorText } from '@/lib/auth';
@@ -183,6 +184,17 @@ function UserDetail({ id }: { id: string }) {
         </Card>
       </div>
 
+      {u.status === 'pending_deletion' ? null : (
+        <StorageLimit
+          key={u.storageLimitMb}
+          user={u}
+          run={run}
+          onDone={(next) => {
+            qc.setQueryData(adminKeys.user(id), next);
+            void invalidateAdmin(qc);
+          }}
+        />
+      )}
       {u.isSelf ? null : <UserPlaces user={u} />}
 
       <ConfirmDialog
@@ -208,6 +220,69 @@ function UserDetail({ id }: { id: string }) {
       <TemporaryPasswordDialog value={password} onClose={() => setPassword(null)} />
       <ReauthDialog {...dialogProps} />
     </>
+  );
+}
+
+/** Space the user's photos and receipts take, and the most they may take. */
+function StorageLimit({
+  user,
+  run,
+  onDone,
+}: {
+  user: AdminUserDto;
+  run: <T>(action: () => Promise<T>) => Promise<T>;
+  onDone: (u: AdminUserDto) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [value, setValue] = useState(user.storageLimitMb === null ? '' : String(user.storageLimitMb));
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (limitMb: number | null) => run(() => adminApi.setStorageLimit(user.id, limitMb)),
+    onSuccess: (next) => {
+      toast.success(t('admin.users.storageSaved'));
+      onDone(next);
+    },
+    onError: (err) => {
+      if (!(err instanceof ReauthCancelled)) toast.error(errorText(t, err));
+    },
+  });
+  return (
+    <Card className="mt-4 gap-3 px-5 py-5">
+      <h2 className="text-lg font-semibold">{t('admin.users.storage')}</h2>
+      <p className="text-sm text-muted-foreground">
+        {t('admin.users.storageUsed', { used: formatBytes(user.storageUsedBytes, i18n.resolvedLanguage ?? 'it') })}{' '}
+        {t('admin.users.storageNote')}
+      </p>
+      <form
+        className="flex flex-col gap-3 sm:max-w-sm"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          const text = value.trim();
+          const parsed = storageLimitRequest.safeParse({ limitMb: text === '' ? null : Number(text) });
+          setError(parsed.success ? null : t('admin.errors.storage_limit'));
+          if (parsed.success) save.mutate(parsed.data.limitMb);
+        }}
+      >
+        <FormField id="storage-limit" label={t('admin.users.storageLimit')} error={error}>
+          {(ids) => (
+            <Input
+              id={ids.id}
+              aria-describedby={ids.describedBy}
+              aria-invalid={ids.invalid}
+              className="h-11"
+              inputMode="numeric"
+              autoComplete="off"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          )}
+        </FormField>
+        <Button type="submit" variant="outline" className="h-11 self-start" disabled={save.isPending}>
+          {t('admin.users.storageSave')}
+        </Button>
+      </form>
+    </Card>
   );
 }
 

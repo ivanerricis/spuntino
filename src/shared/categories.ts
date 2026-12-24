@@ -158,3 +158,23 @@ export interface CategoryDto {
 export interface CategoriesResponse {
   categories: CategoryDto[];
 }
+
+/** Names of the built-in categories by i18n key, for files made by the server. Same texts as the client's (tested). */
+export const BUILTIN_CATEGORY_NAMES: Record<string, { it: string; en: string } | undefined> = {
+  'categories.cibo': { it: 'Cibo', en: 'Food' },
+  'categories.ristorante': { it: 'Ristorante', en: 'Restaurant' },
+  'categories.trattoria_osteria': { it: 'Trattoria e osteria', en: 'Trattoria and osteria' },
+  'categories.pizzeria': { it: 'Pizzeria', en: 'Pizzeria' },
+  'categories.pub': { it: 'Pub', en: 'Pub' },
+  'categories.birreria_birrificio': { it: 'Birreria e birrificio', en: 'Beer hall and brewery' },
+  'categories.bar_caffetteria': { it: 'Bar e caffetteria', en: 'Café' },
+  'categories.cocktail_bar': { it: 'Cocktail bar', en: 'Cocktail bar' },
+  'categories.enoteca_wine_bar': { it: 'Enoteca e wine bar', en: 'Wine bar' },
+  'categories.gelateria': { it: 'Gelateria', en: 'Ice cream shop' },
+  'categories.pasticceria': { it: 'Pasticceria', en: 'Pastry shop' },
+  'categories.panificio_forno': { it: 'Panificio e forno', en: 'Bakery' },
+  'categories.paninoteca': { it: 'Paninoteca', en: 'Sandwich shop' },
+  'categories.street_food': { it: 'Street food', en: 'Street food' },
+  'categories.cucina_etnica': { it: 'Cucina etnica', en: 'International cuisine' },
+  'categories.agriturismo': { it: 'Agriturismo', en: 'Farm stay' },
+};

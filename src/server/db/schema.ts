@@ -94,6 +94,8 @@ export const users = pgTable(
     status: userStatus('status').notNull().default('active'),
     /** Temporary password set by an admin: must be changed at next login. */
     mustChangePassword: boolean('must_change_password').notNull().default(true),
+    /** When that temporary password stops working. Null: never (accounts older than this column, or no temporary one). */
+    temporaryPasswordExpiresAt: tz('temporary_password_expires_at'),
     /** Set when an admin resets 2FA (and always for admins without 2FA): setup is forced at next login. */
     mustSetup2fa: boolean('must_setup_2fa').notNull().default(false),
     passwordChangedAt: tz('password_changed_at'),
@@ -116,6 +118,8 @@ export const users = pgTable(
     avatarKey: varchar('avatar_key', { length: 80 }),
     /** Image the user picked to draw ratings instead of stars (Settings → Appearance), if any. */
     ratingImageKey: varchar('rating_image_key', { length: 80 }),
+    /** Space the user's photos and receipts may take, in MB. Null: no limit (the default). */
+    storageLimitMb: integer('storage_limit_mb'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -128,6 +132,7 @@ export const users = pgTable(
     ),
     check('users_username_format', sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check('users_deletion_consistent', sql`(${t.status} = 'pending_deletion') = (${t.purgeAfter} IS NOT NULL)`),
+    check('users_storage_limit', sql`${t.storageLimitMb} > 0`),
     check('users_avatar_key', sql`(${t.avatarKind} = 'initials') = (${t.avatarKey} IS NULL)`),
   ],
 );

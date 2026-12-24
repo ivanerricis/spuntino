@@ -7,6 +7,7 @@ import placesEn from './locales/places.en.json';
 import placesIt from './locales/places.it.json';
 import shellEn from './locales/shell.en.json';
 import shellIt from './locales/shell.it.json';
+import { BUILTIN_CATEGORY_NAMES } from '@shared/categories';
 import { detectLocale, resources } from './index';
 
 function keys(obj: object, prefix = ''): string[] {
@@ -65,4 +66,13 @@ describe('i18n', () => {
     expect(detectLocale(null, ['de-DE', 'fr'])).toBe('it');
     expect(detectLocale('xx', [])).toBe('it');
   });
+});
+
+it('the server names the built-in categories as the app does', () => {
+  const app = (names: Record<string, unknown>) =>
+    Object.fromEntries(Object.keys(BUILTIN_CATEGORY_NAMES).map((key) => [key, names[key.replace('categories.', '')]]));
+  const server = (locale: 'it' | 'en') =>
+    Object.fromEntries(Object.entries(BUILTIN_CATEGORY_NAMES).map(([key, names]) => [key, names![locale]]));
+  expect(server('it')).toEqual(app(placesIt.categories));
+  expect(server('en')).toEqual(app(placesEn.categories));
 });

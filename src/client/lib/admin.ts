@@ -67,6 +67,8 @@ export const adminApi = {
   update: (id: string, body: UpdateUserRequest) => apiSend<AdminUserDto>('PATCH', user(id), body),
   resetPassword: (id: string) => apiSend<TemporaryPasswordResponse>('POST', `${user(id)}/reset-password`),
   reset2fa: (id: string, reason: string) => apiSend<AdminUserDto>('POST', `${user(id)}/reset-2fa`, { reason }),
+  setStorageLimit: (id: string, limitMb: number | null) =>
+    apiSend<AdminUserDto>('PUT', `${user(id)}/storage-limit`, { limitMb }),
   remove: (id: string) => apiSend<AdminUserDto>('POST', `${user(id)}/delete`),
   cancelDeletion: (id: string) => apiSend<AdminUserDto>('POST', `${user(id)}/cancel-deletion`),
   places: (id: string) => apiFetch<AdminUserPlaces>(`${user(id)}/places`),
@@ -137,6 +139,8 @@ export const accountApi = {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
+  /** The browser downloads it as it arrives: with many photos it would not fit in memory. */
+  exportArchive: () => downloadUrl('/api/profile/export?format=zip'),
   remove: (username: string) => apiSend<{ purgeAfter: string }>('POST', '/api/profile/delete-account', { username }),
 };
 

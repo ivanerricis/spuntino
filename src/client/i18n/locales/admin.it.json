@@ -142,7 +142,13 @@
       "emailOptional": "Email (facoltativa)",
       "emailHint": "Se la lasci vuota la chiede l'app al primo accesso.",
       "email": "Email: {{email}}",
-      "noEmail": "Nessuna email"
+      "noEmail": "Nessuna email",
+      "storage": "Spazio per foto e scontrini",
+      "storageUsed": "Usati {{used}}. Vuoto: nessun limite.",
+      "storageLimit": "Limite in MB",
+      "storageSave": "Salva il limite",
+      "storageSaved": "Limite aggiornato",
+      "storageNote": "Un limite più basso di quanto già usato non cancella niente: blocca solo i nuovi caricamenti."
     },
     "audit": {
       "title": "Registro attività",
@@ -201,7 +207,8 @@
           "deletion_requested": "Cancellazione richiesta",
           "deletion_cancelled": "Cancellazione annullata",
           "purged": "Account cancellato",
-          "data_exported": "Dati esportati"
+          "data_exported": "Dati esportati",
+          "storage_limit_changed": "Limite di spazio cambiato"
         },
         "places": {
           "admin_view": "Luoghi consultati da un admin"
@@ -284,7 +291,8 @@
       "smb_password_again": "Hai cambiato server, cartella o utente: scrivi di nuovo la password.",
       "cloud_config": "Configurazione non valida: incolla una sola sezione, da [nome] in giù.",
       "cloud_backend": "Sono accettati solo Google Drive, OneDrive, Dropbox e S3 (come Cloudflare R2).",
-      "cloud_path": "Cartella: lettere, numeri, spazi e . _ -"
+      "cloud_path": "Cartella: lettere, numeri, spazi e . _ -",
+      "storage_limit": "Scrivi un numero intero da 1 a 1.000.000, o lascia vuoto."
     },
     "backup": {
       "title": "Backup",
@@ -598,6 +606,12 @@
     "deleteText": "Esci subito da tutti i dispositivi. Dopo 30 giorni l'account viene cancellato con luoghi, foto e recensioni. Per annullare prima, chiedi a un amministratore.",
     "exportFirst": "Prima puoi esportare i tuoi dati.",
     "confirmLabel": "Scrivi {{username}} per confermare",
-    "confirm": "Elimina account"
+    "confirm": "Elimina account",
+    "storage": "Foto e scontrini: {{used}}",
+    "storageOf": "Foto e scontrini: {{used}} su {{limit}}",
+    "storageHint": "Contano anche quelli dei luoghi nel cestino.",
+    "storageFull": "Lo spazio sta per finire: elimina foto che non ti servono, svuota il cestino o chiedi più spazio a un amministratore.",
+    "archive": "Esporta con foto e scontrini",
+    "archiveHint": "Un archivio ZIP con gli stessi dati, le foto e gli scontrini."
   }
 }

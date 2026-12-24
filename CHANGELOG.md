@@ -4,9 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Note di migrazione
+- La migrazione `0015` aggiunge due colonne agli utenti. Si applica da sola all'avvio e non tocca i dati.
+
 ### Aggiunto
 - **Tre temi nuovi:** Menta e Lavanda, chiari, e Blu notte, scuro. Sono in Aspetto, accanto agli altri.
 - **Barra in basso:** in Aspetto puoi togliere le scritte sotto le icone, su telefono e tablet.
+- **Esportazione con foto e scontrini:** nel Profilo, un archivio ZIP con i dati e le immagini, in una cartella per ogni luogo.
+- **Spazio per foto e scontrini:** il Profilo mostra quanto ne usi; un amministratore può mettere un limite a ogni utente. All'inizio non c'è nessun limite.
+
+### Modificato
+- **Esportazione in JSON:** ogni luogo ha anche il nome della categoria leggibile (`categoryName`).
 
 ### Corretto
 - **Conferma prima delle azioni importanti:** ora la chiedono anche cambio di ruolo, disattivazione, riattivazione e annullamento della cancellazione di un utente, l'eliminazione di una foto già salvata e la rimozione dell'immagine del voto.

@@ -33,6 +33,7 @@ export type HttpErrorCode =
   | 'internal_error'
   | 'category_in_use'
   | 'photos_limit'
+  | 'storage_limit'
   | 'geocoder_unavailable'
   | 'rate_limited'
   | 'user_exists'
@@ -72,6 +73,7 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   internal_error: 'Errore interno. Riprova più tardi.',
   category_in_use: 'La categoria è in uso e non può essere eliminata.',
   photos_limit: 'Hai raggiunto il numero massimo di foto per questo luogo.',
+  storage_limit: 'Hai finito lo spazio per le foto e gli scontrini.',
   geocoder_unavailable: 'Ricerca indirizzi non disponibile al momento.',
   rate_limited: 'Troppe richieste. Riprova tra poco.',
   user_exists: 'Esiste già un utente con questo nome.',

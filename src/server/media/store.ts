@@ -6,6 +6,7 @@ import { placePhotos } from '../db/schema';
 import { ApiException } from '../http/errors';
 import { photoDto } from '../places/dto';
 import { processPhoto } from './images';
+import { assertSpace, lockStorageLimit, storageLimit } from './quota';
 import { newFileKey, placePhotoFiles, removeFiles, writeFileAtomic, type WarnLogger } from './storage';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -34,6 +35,7 @@ async function withFiles<T>(logger: WarnLogger, files: [path: string, data: Buff
 export async function storePhoto(
   { db, uploadsDir, logger }: StoreDeps,
   o: {
+    userId: string;
     placeId: string;
     visitId: string | null;
     /** The photos the limit counts: those of the place itself, or those of the visit. */
@@ -54,7 +56,9 @@ export async function storePhoto(
     if ((stats?.n ?? 0) >= o.max) throw new ApiException(409, 'photos_limit');
     return stats?.next ?? 0;
   };
-  await count(db); // before the work on the image
+  // Before the work on the image.
+  await count(db);
+  await assertSpace(db, o.userId, await storageLimit(db, o.userId), 1);
   const image = await processPhoto(await o.read());
   const key = newFileKey();
   const files = placePhotoFiles(uploadsDir, o.placeId, key);
@@ -66,7 +70,9 @@ export async function storePhoto(
     ],
     () =>
       db.transaction(async (tx) => {
+        const limit = await lockStorageLimit(tx, o.userId);
         await o.lock(tx);
+        await assertSpace(tx, o.userId, limit, image.full.length);
         // Again, now that nobody else can add one.
         const sortOrder = await count(tx);
         const [photo] = await tx

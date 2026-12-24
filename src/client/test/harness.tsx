@@ -143,6 +143,7 @@ export const PROFILE: ProfileDto = {
   ratingImage: null,
   createdAt: NOW,
   stats: { places: 3, toVisit: 2, visited: 1, personalCategories: 1 },
+  storage: { usedBytes: 0, limitBytes: null },
 };
 
 export type Handler = (init: RequestInit | undefined, url: URL) => Response | Promise<Response>;

@@ -1,22 +1,24 @@
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { Readable } from 'node:stream';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { deleteAccountRequest } from '@shared/admin';
-import { avatarRequest, profileRequest, type ProfileDto } from '@shared/profile';
-import { fromCents, fromHalves } from '@shared/visits';
+import { avatarRequest, exportQuery, profileRequest, type ProfileDto } from '@shared/profile';
 import { scheduleAccountDeletion } from '../admin/accounts';
 import { audit } from '../audit/audit';
 import { authorize, requireAuth, requireCan } from '../authz/middleware';
 import { clearSessionCookie, requestInfo, type AuthDeps } from '../auth/context';
-import { categories, placePhotos, placeVisits, places, userAchievements, userPreferences, users } from '../db/schema';
-import { APP_VERSION } from '../version';
+import { categories, places, users } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
-import { parseBody } from '../http/validate';
+import { parseBody, parseQuery } from '../http/validate';
 import { processAvatar, processRatingImage } from '../media/images';
 import { IMAGE_HEADERS, avatarFile, newFileKey, ratingImageFile, readImage, removeFiles } from '../media/storage';
+import { storageLimit, storageUsed } from '../media/quota';
 import { replaceUserImage } from '../media/store';
 import { readUploadedFile } from '../media/upload';
 import { avatarDto } from './avatar';
+import { collectExport, exportEntries } from './export';
+import { zip } from './zip';
 
 export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
   const r = new Hono<AppEnv>();
@@ -48,6 +50,7 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
       ratingImage: u.ratingImageKey,
       createdAt: u.createdAt.toISOString(),
       stats: { places: toVisit + visited, toVisit, visited, personalCategories: cats?.n ?? 0 },
+      storage: { usedBytes: await storageUsed(db, userId), limitBytes: await storageLimit(db, userId) },
     };
   }
 
@@ -176,131 +179,44 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
     return c.body(new Uint8Array(data), 200, { ...IMAGE_HEADERS, 'Content-Length': String(data.length) });
   });
 
-  /** GET /api/profile/export: everything the user has, as one JSON file (photos listed, files not included). */
+  /**
+   * GET /api/profile/export: everything the user has. As one JSON file, with the photos only listed; with
+   * ?format=zip as an archive with that file and every photo and receipt.
+   */
   r.get('/export', async (c) => {
     const auth = c.get('auth')!;
     authorize(auth, 'self.data.export', now());
+    const { format } = parseQuery(c, exportQuery);
     const userId = uid(c);
     const [u] = await db.select().from(users).where(eq(users.id, userId));
     if (!u) throw new ApiException(404, 'not_found');
-    const [prefs] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId));
-    const own = await db.select().from(categories).where(eq(categories.ownerId, userId));
-    const all = await db.select().from(places).where(eq(places.userId, userId)).orderBy(places.createdAt);
-    const photos = all.length
-      ? await db
-          .select()
-          .from(placePhotos)
-          .where(
-            inArray(
-              placePhotos.placeId,
-              all.map((p) => p.id),
-            ),
-          )
-          .orderBy(placePhotos.sortOrder)
-      : [];
-    const visits = all.length
-      ? await db
-          .select()
-          .from(placeVisits)
-          .where(
-            inArray(
-              placeVisits.placeId,
-              all.map((p) => p.id),
-            ),
-          )
-          .orderBy(desc(placeVisits.visitedOn), desc(placeVisits.createdAt))
-      : [];
-    const used = [...new Set(all.map((p) => p.categoryId))];
-    const cats = used.length ? await db.select().from(categories).where(inArray(categories.id, used)) : [];
-    const catName = new Map(cats.map((k) => [k.id, k.nameKey ?? k.name]));
-    const achievements = await db.select().from(userAchievements).where(eq(userAchievements.userId, userId));
-    const iso = (d: Date | null) => d?.toISOString() ?? null;
-    const data = {
-      format: 'spuntino-export',
-      version: 1,
-      exportedAt: now().toISOString(),
-      app: { name: 'spuntino', version: APP_VERSION },
-      account: {
-        username: u.username,
-        email: u.email,
-        emailVerified: u.emailVerifiedAt !== null,
-        role: u.role,
-        createdAt: iso(u.createdAt),
-        displayName: u.displayName,
-        firstName: u.firstName,
-        lastName: u.lastName,
-        homeCity: u.homeCity,
-        avatar: u.avatarKind,
-      },
-      preferences: prefs
-        ? {
-            theme: prefs.theme,
-            accent: prefs.accent,
-            accentCustom: prefs.accentCustom,
-            textSize: prefs.textSize,
-            density: prefs.density,
-            reducedMotion: prefs.reducedMotion,
-            highContrast: prefs.highContrast,
-            font: prefs.font,
-            locale: prefs.locale,
-          }
-        : null,
-      personalCategories: own.map((k) => ({
-        id: k.id,
-        name: k.name,
-        icon: k.icon,
-        parentId: k.parentId,
-        archived: k.archivedAt !== null,
-      })),
-      places: all.map((p) => ({
-        id: p.id,
-        name: p.name,
-        category: catName.get(p.categoryId) ?? null,
-        categoryId: p.categoryId,
-        status: p.status,
-        rating: p.rating === null ? null : fromHalves(p.rating),
-        visitCount: p.visitCount,
-        notes: p.notes,
-        lastVisitedOn: p.visitedOn,
-        visits: visits
-          .filter((v) => v.placeId === p.id)
-          .map((v) => ({
-            visitedOn: v.visitedOn,
-            rating: fromHalves(v.rating),
-            review: v.review,
-            spent: v.spentCents === null ? null : fromCents(v.spentCents),
-            currency: v.currency,
-            photos: photos
-              .filter((ph) => ph.visitId === v.id)
-              .map((ph) => ({ width: ph.width, height: ph.height, bytes: ph.sizeBytes })),
-            receipt: v.receiptKey ? { width: v.receiptWidth, height: v.receiptHeight, bytes: v.receiptSize } : null,
-          })),
-        address: p.address,
-        city: p.city,
-        mapUrl: p.mapUrl,
-        coords: p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : null,
-        inTrash: p.deletedAt !== null,
-        createdAt: iso(p.createdAt),
-        updatedAt: iso(p.updatedAt),
-        photos: photos
-          .filter((ph) => ph.placeId === p.id && ph.visitId === null)
-          .map((ph) => ({ width: ph.width, height: ph.height, bytes: ph.sizeBytes })),
-      })),
-      achievements: achievements.map((a) => ({ code: a.code, unlockedAt: iso(a.unlockedAt) })),
-    };
+    const exported = await collectExport(db, u, now(), format === 'zip' ? config.uploadsDir : null);
     await audit(db, {
       actorId: userId,
       action: 'user.data_exported',
       targetType: 'user',
       targetId: userId,
       ipPrefix: requestInfo(c, config).prefix,
-      metadata: { places: all.length },
+      metadata: { places: exported.data.places.length, format },
       at: now(),
     });
-    const day = now().toISOString().slice(0, 10);
-    return c.body(JSON.stringify(data, null, 2), 200, {
+    const fileName = `spuntino-${u.username}-${now().toISOString().slice(0, 10)}`;
+    if (format === 'zip') {
+      // One photo at a time: the next is read when the browser has taken the previous one.
+      const archive = Readable.from(zip(exportEntries(exported, logger), { date: now() }), {
+        highWaterMark: 1,
+      });
+      return new Response(Readable.toWeb(archive) as ReadableStream, {
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="${fileName}.zip"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+    return c.body(JSON.stringify(exported.data, null, 2), 200, {
       'Content-Type': 'application/json; charset=utf-8',
-      'Content-Disposition': `attachment; filename="spuntino-${u.username}-${day}.json"`,
+      'Content-Disposition': `attachment; filename="${fileName}.json"`,
     });
   });
 

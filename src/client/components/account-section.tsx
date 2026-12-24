@@ -1,8 +1,9 @@
-import { DownloadSimple, Trash } from '@phosphor-icons/react';
+import { DownloadSimple, FileArchive, Trash } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import type { ProfileDto } from '@shared/profile';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
@@ -16,14 +17,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { accountApi } from '@/lib/admin';
+import { accountApi, formatBytes } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { errorText, signedOut } from '@/lib/auth';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
 
 /** Profile → "Your account": export my data, delete my account (30 days, an admin can cancel). */
-export function AccountSection({ username }: { username: string }) {
-  const { t } = useTranslation();
+export function AccountSection({ username, storage }: Pick<ProfileDto, 'username' | 'storage'>) {
+  const { t, i18n } = useTranslation();
+  const size = (bytes: number) => formatBytes(bytes, i18n.resolvedLanguage ?? 'it');
+  const limit = storage.limitBytes;
   const [deleting, setDeleting] = useState(false);
   const exporter = useMutation({
     mutationFn: accountApi.exportData,
@@ -33,6 +36,26 @@ export function AccountSection({ username }: { username: string }) {
   return (
     <Card className="gap-3 px-5 py-5">
       <h2 className="text-lg font-semibold">{t('account.title')}</h2>
+      <div className="space-y-1.5">
+        <p id="storage-used" className="font-medium">
+          {limit === null
+            ? t('account.storage', { used: size(storage.usedBytes) })
+            : t('account.storageOf', { used: size(storage.usedBytes), limit: size(limit) })}
+        </p>
+        {limit === null ? null : (
+          <meter
+            aria-labelledby="storage-used"
+            className="storage-meter"
+            min={0}
+            max={limit}
+            high={limit * 0.9}
+            value={Math.min(storage.usedBytes, limit)}
+          />
+        )}
+        <p className="text-sm text-pretty text-muted-foreground">
+          {t(limit !== null && storage.usedBytes >= limit * 0.9 ? 'account.storageFull' : 'account.storageHint')}
+        </p>
+      </div>
       <div className="space-y-1">
         <Button
           variant="outline"
@@ -44,6 +67,13 @@ export function AccountSection({ username }: { username: string }) {
           {t('account.export')}
         </Button>
         <p className="text-sm text-muted-foreground">{t('account.exportHint')}</p>
+      </div>
+      <div className="space-y-1">
+        <Button variant="outline" className="h-11 w-full justify-start" onClick={accountApi.exportArchive}>
+          <FileArchive aria-hidden className="size-5" />
+          {t('account.archive')}
+        </Button>
+        <p className="text-sm text-muted-foreground">{t('account.archiveHint')}</p>
       </div>
       <div className="space-y-1">
         <Button

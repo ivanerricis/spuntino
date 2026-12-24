@@ -97,7 +97,7 @@ export function ProfilePage() {
           </div>
           <div className="space-y-4 lg:col-start-1">
             <EmailSection />
-            <AccountSection username={profile.data.username} />
+            <AccountSection username={profile.data.username} storage={profile.data.storage} />
           </div>
         </div>
       )}

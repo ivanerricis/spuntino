@@ -23,6 +23,7 @@ export type AuditAction =
   | 'auth.sessions_revoked'
   | 'user.create'
   | 'user.role_changed'
+  | 'user.storage_limit_changed'
   | 'user.disabled'
   | 'user.enabled'
   | 'user.2fa_reset'

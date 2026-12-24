@@ -997,14 +997,16 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       ADD COLUMN last_update_check_at timestamptz, ADD COLUMN latest_release varchar(20)`);
     await db.execute(sql`ALTER TABLE backup_settings ADD COLUMN destination_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL`);
     await db.execute(sql`UPDATE app_settings SET latest_release = '1.5.3'`);
-    await db.execute(sql`DELETE FROM drizzle.__drizzle_migrations
-      WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`);
-    // 1.5.3: the same migrations without 0014.
+    // What 0015 added goes too: that release did not have it.
+    await db.execute(sql`ALTER TABLE users DROP COLUMN temporary_password_expires_at, DROP COLUMN storage_limit_mb`);
+    // 1.5.3: the same migrations without 0014 and the later ones.
     const older = path.join(root, 'older-release');
     await mkdir(path.join(older, 'meta'), { recursive: true });
     const journal = JSON.parse(await readFile(path.join(findMigrationsDir(), 'meta', '_journal.json'), 'utf8')) as {
-      entries: { tag: string }[];
+      entries: { tag: string; when: number }[];
     };
+    const later = journal.entries.filter((e) => e.tag >= '0014').map((e) => e.when);
+    await db.execute(sql`DELETE FROM drizzle.__drizzle_migrations WHERE created_at >= ${Math.min(...later)}`);
     journal.entries = journal.entries.filter((e) => e.tag < '0014');
     await writeFile(path.join(older, 'meta', '_journal.json'), JSON.stringify(journal));
     const { done } = await bare({ migrationsDir: older }).backup({ trigger: 'manual' });
