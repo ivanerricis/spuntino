@@ -618,6 +618,41 @@ describe.skipIf(!testDatabaseUrl)('email: address, confirmation, password reset,
       expect((await (await signedIn()).agent.get('/api/admin/settings/email')).status).toBe(403);
     });
 
+    it('changing the settings and sending the test need an admin who has just re-authenticated', async () => {
+      await t.db.delete(emailSettings);
+      const writes = (agent: Agent) =>
+        [
+          () => agent.put('/api/admin/settings/email', settings),
+          () => agent.post('/api/admin/settings/email/test', { to: 'a@example.test' }),
+        ] as const;
+      const codes = async (agent: Agent) => {
+        const got: unknown[] = [];
+        for (const send of writes(agent)) {
+          const res = await send();
+          got.push([res.status, res.body.error?.code]);
+        }
+        return got;
+      };
+      const before = sent.length;
+
+      // Re-authenticating does not make a plain user an admin.
+      const user = await signedIn();
+      await elevate(user.agent, user.password);
+      expect(await codes(user.agent)).toEqual([
+        [403, 'auth.forbidden'],
+        [403, 'auth.forbidden'],
+      ]);
+      const admin = await loginAdmin(t);
+      expect(await codes(admin.agent)).toEqual([
+        [403, 'auth.reauth_required'],
+        [403, 'auth.reauth_required'],
+      ]);
+
+      await settle();
+      expect(await t.db.select().from(emailSettings)).toHaveLength(0);
+      expect(sent).toHaveLength(before);
+    });
+
     it('sends a test email with the saved settings, even while disabled, and reports SMTP errors', async () => {
       await t.db.delete(emailSettings);
       const admin = await loginAdmin(t);

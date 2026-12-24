@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';
-import { PLACE, VISIT, bodyOf, calls, json, mockApi, visitedPlace } from '@/test/harness';
+import { PLACE, VISIT, apiError, bodyOf, calls, json, mockApi, visitedPlace } from '@/test/harness';
 import { VisitDialog } from './visit-dialog';
 import type { VisitDto } from '@shared/visits';
 
@@ -100,6 +100,32 @@ describe('VisitDialog', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(calls(fetchMock, 'POST', '/api/visits/v1/photos')).toHaveLength(2);
     expect(calls(fetchMock, 'PUT', '/api/visits/v1/receipt')).toHaveLength(1);
+  });
+
+  it('keeps the visit when a photo and the receipt do not arrive, and says how many', async () => {
+    const error = vi.spyOn(toast, 'error');
+    let photos = 0;
+    const fetchMock = mockApi({
+      'POST /api/places/p1/visits': () => answer(VISIT),
+      'POST /api/visits/v1/photos': () =>
+        ++photos === 1 ? apiError(413, 'payload_too_large') : json({ id: 'ph2' }, 201),
+      'PUT /api/visits/v1/receipt': () => apiError(500, 'internal'),
+    });
+    const { dialog, onDone, onOpenChange } = mount();
+    within(dialog).getByRole('slider').focus();
+    await userEvent.keyboard('{End}');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi dettagli' }));
+    const inputs = dialog.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await userEvent.upload(inputs[0]!, [jpeg('a.jpg'), jpeg('b.jpg')], { applyAccept: false });
+    await userEvent.upload(inputs[1]!, jpeg('scontrino.jpg'), { applyAccept: false });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    // The failed photo does not stop the others.
+    expect(calls(fetchMock, 'POST', '/api/visits/v1/photos')).toHaveLength(2);
+    expect(error).toHaveBeenCalledWith('2 foto non sono state caricate.');
+    error.mockRestore();
   });
 
   it('editing a visit that has details opens them, and saves with PUT; the receipt can be removed', async () => {
