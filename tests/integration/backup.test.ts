@@ -312,6 +312,24 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       ...over,
     });
 
+  it('writes the default settings when their row is missing', async () => {
+    const before = await database.db.select().from(backupSettings);
+    await database.db.delete(backupSettings);
+    try {
+      expect(await bare().loadSettings()).toMatchObject({
+        enabled: false,
+        frequency: 'daily',
+        timeLocal: '03:30',
+        weekday: null,
+        keepLast: 7,
+      });
+      expect(await database.db.select().from(backupSettings)).toHaveLength(1);
+    } finally {
+      await database.db.delete(backupSettings);
+      if (before.length) await database.db.insert(backupSettings).values(before);
+    }
+  });
+
   it('a run that cannot get a file name ends as failed, not "running" for ever', async () => {
     const own = bare();
     const spy = vi.spyOn(own as unknown as { freeFileName: () => Promise<string> }, 'freeFileName');
