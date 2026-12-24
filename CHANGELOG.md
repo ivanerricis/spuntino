@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Barra in basso:** in Aspetto puoi togliere le scritte sotto le icone, su telefono e tablet.
+
 ### Corretto
 - **Icona installata:** ha due morsi, come il simbolo dentro l'app. Su Android può volerci qualche giorno; su iPhone va tolta e aggiunta di nuovo alla schermata Home.
 

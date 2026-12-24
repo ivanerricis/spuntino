@@ -30,4 +30,5 @@ In **Settings → Appearance** (your choices stay on this device):
 - comfortable or compact density (less space inside cards and between rows; buttons and fields keep their size);
 - high contrast, reduce motion, high-legibility font;
 - rating shape: stars, hearts, pizzas, forks, flames or an image of your own;
+- **bottom bar** (phones and tablets): with or without the words under the icons;
 - **places and maps:** start page (Your places or To visit), default list order and view, maps app (Google Maps, Apple Maps, OpenStreetMap, Waze).
