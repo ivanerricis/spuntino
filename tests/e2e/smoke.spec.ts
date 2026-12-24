@@ -83,6 +83,7 @@ test.describe('shell & appearance', () => {
     await page.screenshot({ path: info.outputPath('rating-custom.png'), fullPage: true });
 
     await page.getByRole('button', { name: 'Rimuovi immagine' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Rimuovi immagine' }).click();
     await expect(html).toHaveAttribute('data-rating', 'star');
     await shapes.getByRole('radio', { name: 'Stelle' }).click();
   });

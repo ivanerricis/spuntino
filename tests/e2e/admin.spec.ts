@@ -54,8 +54,10 @@ test.describe('administration (admin)', () => {
     await expect(page.getByText('Password temporanea', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Disattiva' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Disattiva' }).click();
     await expect(page.getByText('Disattivato', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Riattiva' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Riattiva' }).click();
     await expect(page.getByText('Disattivato', { exact: true })).toBeHidden();
 
     await page.getByRole('button', { name: 'Reimposta password' }).click();
@@ -69,6 +71,7 @@ test.describe('administration (admin)', () => {
     await expect(page.getByText('In cancellazione', { exact: true })).toBeVisible();
     await expect(page.getByText(/Cancellato definitivamente il/)).toBeVisible();
     await page.getByRole('button', { name: 'Annulla cancellazione' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Annulla cancellazione' }).click();
     await expect(page.getByText('In cancellazione', { exact: true })).toBeHidden();
     expect(await seriousViolations(page)).toEqual([]);
   });

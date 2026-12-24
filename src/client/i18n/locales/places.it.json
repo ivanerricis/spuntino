@@ -183,6 +183,9 @@
     "someFailed_other": "{{count}} foto non sono state caricate.",
     "removed": "Foto eliminata",
     "remove": "Elimina la foto {{n}}",
+    "removeTitle": "Eliminare la foto {{n}}?",
+    "removeText": "Viene cancellata subito e non si può recuperare.",
+    "removeConfirm": "Elimina",
     "moveLeft": "Sposta la foto {{n}} indietro",
     "moveRight": "Sposta la foto {{n}} avanti",
     "alt": "Foto {{n}}",
@@ -494,6 +497,8 @@
       "upload": "Carica un'immagine",
       "change": "Cambia immagine",
       "remove": "Rimuovi immagine",
+      "removeTitle": "Rimuovere la tua immagine?",
+      "removeText": "Viene cancellata dal server e i voti tornano alle stelle.",
       "saved": "Immagine del voto salvata.",
       "removed": "Immagine rimossa: si torna alle stelle.",
       "hint": "Va bene un'icona con lo sfondo trasparente (PNG o WebP): i voti mancanti si vedono velati. La vedi solo tu."

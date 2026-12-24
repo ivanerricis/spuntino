@@ -183,6 +183,9 @@
     "someFailed_other": "{{count}} photos couldn't be uploaded.",
     "removed": "Photo deleted",
     "remove": "Delete photo {{n}}",
+    "removeTitle": "Delete photo {{n}}?",
+    "removeText": "It is deleted right away and cannot be recovered.",
+    "removeConfirm": "Delete",
     "moveLeft": "Move photo {{n}} back",
     "moveRight": "Move photo {{n}} forward",
     "alt": "Photo {{n}}",
@@ -494,6 +497,8 @@
       "upload": "Upload an image",
       "change": "Change image",
       "remove": "Remove image",
+      "removeTitle": "Remove your image?",
+      "removeText": "It is deleted from the server and ratings go back to stars.",
       "saved": "Rating image saved.",
       "removed": "Image removed: back to stars.",
       "hint": "An icon with a transparent background works best (PNG or WebP): missing points show veiled. Only you can see it."

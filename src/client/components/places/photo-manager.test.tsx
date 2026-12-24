@@ -97,6 +97,9 @@ describe('PhotoManager', () => {
     await waitFor(() => expect(api.reorderPhotos).toHaveBeenLastCalledWith('p1', ['a', 'c', 'b']));
 
     await userEvent.click(screen.getByRole('button', { name: 'Elimina la foto 2' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Eliminare la foto 2?' })).toBeInTheDocument();
+    expect(api.removePhoto).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Elimina' }));
     await waitFor(() => expect(api.removePhoto).toHaveBeenCalledWith('p1', 'b'));
     expect(toast.success).toHaveBeenCalledWith('Foto eliminata');
   });
@@ -105,6 +108,7 @@ describe('PhotoManager', () => {
     api.removePhoto.mockRejectedValueOnce(new ApiRequestError(404, 'not_found', 'x'));
     mount([photo('a')]);
     await userEvent.click(screen.getByRole('button', { name: 'Elimina la foto 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Non trovato: forse è stato eliminato.'));
   });
 });

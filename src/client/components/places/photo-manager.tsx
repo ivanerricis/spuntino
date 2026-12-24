@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { PLACE_PHOTOS_MAX, UPLOAD_ACCEPT, type PhotoDto } from '@shared/places';
 import { VISIT_PHOTOS_MAX } from '@shared/visits';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/lib/auth';
 import { invalidatePlaces, placeKey, placesApi } from '@/lib/places';
@@ -79,6 +80,9 @@ export function PhotoManager({
     if (input.current) input.current.value = '';
   };
 
+  // Photos already saved are gone for good once deleted (the queued ones, in the form, are not saved yet).
+  const [asked, setAsked] = useState({ id: '', n: 0, open: false });
+
   const run = async (action: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     try {
@@ -143,7 +147,7 @@ export function PhotoManager({
               </div>
               <PhotoAction
                 label={t('photos.remove', { n: index + 1 })}
-                onClick={() => void run(() => remove(photo.id), t('photos.removed'))}
+                onClick={() => setAsked({ id: photo.id, n: index + 1, open: true })}
                 disabled={busy}
               >
                 <Trash aria-hidden weight="bold" className="size-4" />
@@ -178,6 +182,15 @@ export function PhotoManager({
           </li>
         ) : null}
       </ul>
+      <ConfirmDialog
+        open={asked.open}
+        title={t('photos.removeTitle', { n: asked.n })}
+        text={t('photos.removeText')}
+        action={t('photos.removeConfirm')}
+        destructive
+        onClose={() => setAsked((a) => ({ ...a, open: false }))}
+        onConfirm={() => void run(() => remove(asked.id), t('photos.removed'))}
+      />
     </section>
   );
 }
