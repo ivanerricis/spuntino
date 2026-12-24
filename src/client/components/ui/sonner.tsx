@@ -19,8 +19,17 @@ const Toaster = (props: ToasterProps) => {
       // Above the bottom navigation bar while it is on screen: see --toast-bottom in index.css.
       offset={{ bottom: 'var(--toast-bottom)' }}
       mobileOffset={{ bottom: 'var(--toast-bottom-mobile)' }}
-      // Sonner's close button is 20 px: 24 px meets the WCAG 2.2 minimum target size.
-      toastOptions={{ classNames: { closeButton: '!size-6' } }}
+      // Sonner's own styles win without the "!": the app's font, buttons in the accent colour and tall enough for a
+      // finger, and a 24 px close button (20 by default; WCAG 2.2 minimum target size).
+      toastOptions={{
+        classNames: {
+          toast: '!font-sans',
+          title: '!font-semibold',
+          closeButton: '!size-6',
+          actionButton:
+            '!h-9 !rounded-lg !bg-primary-fill !px-3 !text-sm !font-semibold !text-primary-foreground hover:!brightness-95 focus-visible:!ring-3 focus-visible:!ring-ring/60',
+        },
+      }}
       icons={{
         success: <CheckCircle weight="fill" className="size-5 text-success" aria-hidden />,
         info: <Info weight="fill" className="size-5 text-primary" aria-hidden />,

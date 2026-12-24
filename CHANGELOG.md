@@ -17,6 +17,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **`spuntino doctor`** avvisa se l'app è pubblicata in https ma non sa di avere un proxy davanti: in quel caso tutti i visitatori sembrerebbero arrivare dallo stesso indirizzo.
 
 ### Corretto
+- **Avvisi:** i pulsanti ("Annulla", "Attiva", "Vedi") e il testo usano il colore e il carattere dell'app.
 - **Caricamento:** il segnaposto che rimbalza ha la forma e l'arancione del simbolo dell'app: due morsi e non uno solo.
 
 ## [1.5.3] - 2026-12-24
