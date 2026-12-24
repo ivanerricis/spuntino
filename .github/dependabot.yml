@@ -8,5 +8,11 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
+    # "/" covers only the workflows: the actions of this repository pin other actions too.
+    directories: [/, '/.github/actions/*']
+    schedule: { interval: monthly }
+  # The images of compose.dev.yaml. CI starts the same ones with "docker run" (.github/actions), which Dependabot
+  # does not read: change both together.
+  - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: monthly }
