@@ -4,8 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.6.0] - 2026-12-24
+Arrivano i Traguardi, la scheda del luogo è più ordinata sul telefono e il server regge meglio gli imprevisti.
+
 ### Note di migrazione
 - Una migrazione del database (`0014`), applicata da sola con l'aggiornamento: toglie quattro colonne mai usate. I backup delle versioni precedenti si ripristinano come prima.
+- Per tornare alla 1.5.x usa `rollback.sh`: rimette anche il database com'era prima dell'aggiornamento, quindi si perde ciò che è stato salvato dopo.
+- Nessuna variabile nuova.
 
 ### Aggiunto
 - **Traguardi:** la pagina ora ha 12 badge da raggiungere, con i progressi e la data, e i tuoi numeri: luoghi visitati, visite, voto medio e categoria preferita. Quando ne raggiungi uno compare un piccolo avviso; quelli già meritati li trovi subito, con la data in cui li hai raggiunti.
