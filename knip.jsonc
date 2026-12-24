@@ -8,4 +8,6 @@
   // Imported from CSS, which knip does not follow.
   "ignoreDependencies": ["@fontsource-variable/atkinson-hyperlegible-next", "tailwindcss", "tw-animate-css"],
   "ignoreExportsUsedInFile": true,
+  // Its settings ask for a test database just to be loaded; the e2e files are listed above.
+  "playwright": false,
 }
