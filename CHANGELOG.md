@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.5.2] - 2026-12-24
+Copie su NAS e cloud più pulite, installazione che riprende se interrotta e un'interfaccia più accessibile.
+
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+- La manutenzione sposta le foto che il database non conosce più in `uploads-orphans`, accanto alla cartella delle foto, e le cancella dopo 7 giorni.
+
+### Aggiunto
+- **Foto non più collegate:** quelle rimaste sul disco senza un luogo o un utente vengono spostate in `uploads-orphans` e cancellate dopo 7 giorni. Le cancellazioni di file non riuscite finiscono nei log.
+
 ### Corretto
 - **Ricerca indirizzo:** un suggerimento in ritardo non sostituisce più i risultati cercati col pulsante; Esc chiude prima i risultati e poi la finestra della mappa; scegliendo un suggerimento l'attesa dei dettagli resta breve anche quando il servizio è occupato.
 - **Foto:** il messaggio conta solo le foto caricate davvero. La finestra del voto, aperta da un elenco, resta aperta finché foto e scontrino sono caricati.
@@ -13,6 +23,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Barra del browser:** prende il colore del tema scelto nell'app.
 - **Messaggi di errore:** quelli lunghi vanno a capo invece di essere tagliati.
 - **Registro attività:** modificando un utente non si registra più una nuova consultazione dei suoi luoghi.
+- **Copie su NAS e cloud:** dopo un caricamento non riuscito i file a metà o non verificati vengono rimossi, se la destinazione risponde, e il nuovo tentativo sul NAS non fallisce perché il file esiste già. Un file con lo stesso nome che non è di quella copia (per esempio di un altro server) non viene sostituito né cancellato.
+- **Destinazione chiamata "Locale":** un NAS o un cloud con questo nome non viene più scambiato per la cartella del server. Il nome non si può più dare a una nuova destinazione.
+- **Cambio dell'ora:** il giorno del passaggio all'ora legale non parte più un backup in più.
+- **Backup:** un errore all'inizio non lascia più il backup "in corso"; quando il NAS non risponde il motivo indicato è quello giusto.
+- **Installazione interrotta:** rilanciando `install.sh`, una release copiata a metà viene rifatta e un Cloudflare Tunnel configurato a metà riprende.
 
 ## [1.5.1] - 2026-12-23
 Backup e ripristino più affidabili, soprattutto quando si passa a un server nuovo, e correzioni di sicurezza su uscita dall'account, cloud e Cloudflare.

@@ -312,6 +312,116 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       ...over,
     });
 
+  it('a run that cannot get a file name ends as failed, not "running" for ever', async () => {
+    const own = bare();
+    const spy = vi.spyOn(own as unknown as { freeFileName: () => Promise<string> }, 'freeFileName');
+    spy.mockRejectedValueOnce(new Error('boom'));
+    const { runId, done } = await own.backup({ trigger: 'manual' });
+    await expect(done).resolves.toMatchObject({ status: 'failed', errorCode: 'unknown', fileName: null });
+    const [run] = await database.db.select().from(backupRuns).where(eq(backupRuns.id, runId));
+    expect(run).toMatchObject({ status: 'failed', errorCode: 'unknown' });
+    expect((await readdir(backupDir)).filter((f) => f.startsWith('.staging-'))).toEqual([]);
+  }, 60_000);
+
+  it('a NAS called like the local folder is not taken for it, nor dropped by a restore', async () => {
+    const local = () => database.db.select().from(backupDestinations).where(eq(backupDestinations.kind, 'local'));
+    const byName = async () =>
+      (await database.db.select().from(backupDestinations))
+        .map((d) => [d.name, d.kind])
+        .sort(([a], [b]) => (a! < b! ? -1 : 1));
+    await database.db.delete(backupDestinations);
+    // As saved by an older release, whose local runs then pointed at it.
+    const [nas] = await database.db
+      .insert(backupDestinations)
+      .values({ kind: 'smb', name: 'Locale', smbHost: 'nas.test', smbShare: 'x', smbUsername: 'x', enabled: false })
+      .returning();
+    const [run] = await database.db
+      .insert(backupRuns)
+      .values({
+        trigger: 'manual',
+        destinationId: nas!.id,
+        appVersion: '1.0.0',
+        schemaVersion: '0000',
+        status: 'failed',
+      })
+      .returning({ id: backupRuns.id });
+    const own = bare();
+    const id = await own.localDestinationId();
+    expect(id).not.toBe(nas!.id);
+    expect(await own.localDestinationId()).toBe(id);
+    expect(await byName()).toEqual([
+      ['Locale', 'smb'],
+      ['Locale 2', 'local'],
+    ]);
+    expect((await local())[0]!.localPath).toBe(backupDir);
+    const [kept] = await database.db.select().from(backupDestinations).where(eq(backupDestinations.id, nas!.id));
+    expect(kept!.localPath).toBeNull();
+    const [moved] = await database.db.select().from(backupRuns).where(eq(backupRuns.id, run!.id));
+    expect(moved!.destinationId).toBe(id);
+
+    // A backup that knows the NAS, restored on a server that only has its local folder, under the same name.
+    const { done } = await own.backup({ trigger: 'manual' });
+    const { runId } = await done;
+    await database.db.delete(backupDestinations).where(eq(backupDestinations.id, nas!.id));
+    await database.db.update(backupDestinations).set({ name: 'Locale' }).where(eq(backupDestinations.id, id));
+    const { done: restored } = await bare().restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'success', recoveredOff: true });
+    expect(await byName()).toEqual([
+      ['Locale', 'smb'],
+      ['Locale 2', 'local'],
+    ]);
+  }, 180_000);
+
+  it('the name of the local folder is refused to a NAS, but a NAS that already has it can be edited', async () => {
+    const own = bare();
+    const [nas] = await database.db.select().from(backupDestinations).where(eq(backupDestinations.kind, 'smb'));
+    const form = (name: string) => ({
+      kind: 'smb' as const,
+      name,
+      enabled: false,
+      host: 'nas.test',
+      share: 'x',
+      path: '',
+      domain: '',
+      username: 'x',
+      password: 'segreta',
+    });
+    await expect(own.updateDestination(nas!.id, form('Locale'))).resolves.toMatchObject({ dto: { name: 'Locale' } });
+    await own.updateDestination(nas!.id, form('NAS'));
+    await expect(own.updateDestination(nas!.id, form('Locale'))).rejects.toMatchObject({ field: 'name' });
+    await database.db.delete(backupDestinations);
+    await expect(own.createDestination(form('Locale'))).rejects.toMatchObject({ field: 'name' });
+  });
+
+  it('all the attempts of one copy share what they know about their files', async () => {
+    const states: unknown[] = [];
+    const fail = async (_t: unknown, _f: string, _n: string, _s: string, state?: unknown) => {
+      states.push(state);
+      throw new BackupError('network');
+    };
+    const own = bare({
+      retryDelayMs: 0,
+      smb: { test: async () => {}, upload: fail, download: async () => {}, remove: async () => {} },
+    });
+    await own.createDestination({
+      kind: 'smb',
+      name: 'NAS finto',
+      enabled: true,
+      host: 'nas.test',
+      share: 'x',
+      path: '',
+      domain: '',
+      username: 'x',
+      password: 'segreta',
+    });
+    const { done } = await own.backup({ trigger: 'manual' });
+    await done;
+    expect(states).toHaveLength(3);
+    expect(states[0]).toBeTypeOf('object');
+    expect(new Set(states).size).toBe(1);
+    await database.db.delete(backupDestinations).where(eq(backupDestinations.name, 'NAS finto'));
+  }, 60_000);
+
   it('removes the temporary files of a crash, but not a download in progress', async () => {
     const lib = path.dirname(uploadsDir);
     const kept = await readdir(backupDir);

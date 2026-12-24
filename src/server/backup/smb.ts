@@ -21,11 +21,26 @@ export interface SmbTarget {
   password: string;
 }
 
+/**
+ * What one copy (one run on one destination) knows about its own files on the remote, kept across retries:
+ * only what this copy put there may be removed. Another server using the same folder can pick the same name.
+ */
+export interface UploadState {
+  /** Something may have been written: the next attempt starts by removing it. */
+  started?: boolean;
+  /** SMB: the rename was sent and no answer came back. */
+  renaming?: boolean;
+  /** Cloud: the final name was free before this copy wrote anything. */
+  free?: boolean;
+  /** The final file was put there by this copy. */
+  ownsFinal?: boolean;
+}
+
 export interface SmbClient {
   /** Log in, create the folder, write a test file, read it back and delete it. */
   test(target: SmbTarget, timeoutMs?: number): Promise<void>;
   /** Copies `localFile` as `name` (via name.part + rename), then reads it back and compares the SHA-256. */
-  upload(target: SmbTarget, localFile: string, name: string, sha256: string): Promise<void>;
+  upload(target: SmbTarget, localFile: string, name: string, sha256: string, state?: UploadState): Promise<void>;
   /** Writes the remote file to `out`. */
   download(target: SmbTarget, name: string, out: Writable): Promise<void>;
   /** Deletes the remote file; a file already gone is fine. */
@@ -34,6 +49,17 @@ export interface SmbClient {
 
 const HOUR = 60 * 60 * 1000;
 export const SMB_TEST_TIMEOUT_MS = 10_000;
+/** How long a failed copy may spend removing what it left behind. */
+export const CLEANUP_TIMEOUT_MS = 15_000;
+
+/**
+ * smbclient's -t is the time limit of one request: it must end before the limit of the whole process, or the
+ * process is killed first and the NT_STATUS saying what happened is lost.
+ */
+export function smbTimeoutSec(timeoutMs: number): number {
+  const total = timeoutMs / 1000;
+  return Math.max(1, Math.min(Math.floor(total - Math.min(5, total / 5)), 60));
+}
 /** Names this app writes: anything else on the share is never touched. */
 const SAFE_NAME = /^(?:spuntino-\d{8}-\d{6}-[a-z_]+\.tar\.age(?:\.part)?|\.spuntino-test-[0-9a-f]{16})$/;
 
@@ -146,7 +172,7 @@ export function createSmbClient(config: SmbToolsConfig = {}): SmbClient {
       output?: Writable;
     },
   ): Promise<string> => {
-    const timeoutSec = Math.max(1, Math.min(Math.ceil(opts.timeoutMs / 1000), 3600));
+    const timeoutSec = smbTimeoutSec(opts.timeoutMs);
     const go = (credentials: string | null) =>
       runPipeline(
         [
@@ -178,6 +204,39 @@ export function createSmbClient(config: SmbToolsConfig = {}): SmbClient {
     return sink.digest();
   };
 
+  const isMissing = (err: unknown) =>
+    err instanceof BackupError && /OBJECT_(NAME|PATH)_NOT_FOUND|NO_SUCH_FILE/.test(err.detail ?? '');
+
+  /**
+   * After a rename without an answer only the content tells whose file has the name: name.part being gone
+   * does not prove it (a removal whose answer was lost does that too). True when it is this copy, complete.
+   */
+  const arrived = async (target: SmbTarget, name: string, sha256: string) => {
+    try {
+      return (await readBack(target, name, 2 * HOUR)) === sha256;
+    } catch (err) {
+      if (isMissing(err)) return false;
+      throw err;
+    }
+  };
+
+  /** Removes what an earlier attempt of this copy left: name.part, and the final file only if it is its own. */
+  const discard = async (target: SmbTarget, name: string, state: UploadState, timeoutMs: number) => {
+    const deadline = Date.now() + timeoutMs;
+    const del = async (file: string) => {
+      try {
+        await run(target, `del ${quote(file)}`, { timeoutMs: Math.max(deadline - Date.now(), 1000) });
+      } catch (err) {
+        if (!isMissing(err)) throw err;
+      }
+    };
+    await del(`${name}.part`);
+    if (state.ownsFinal) {
+      await del(name);
+      state.ownsFinal = false;
+    }
+  };
+
   return {
     async test(target, timeoutMs = SMB_TEST_TIMEOUT_MS) {
       const deadline = Date.now() + timeoutMs;
@@ -199,14 +258,41 @@ export function createSmbClient(config: SmbToolsConfig = {}): SmbClient {
       }
     },
 
-    async upload(target, localFile, name, sha256) {
+    async upload(target, localFile, name, sha256, state = {}) {
       checkName(name);
       const part = `${name}.part`;
+      if (state.renaming) {
+        const done = await arrived(target, name, sha256);
+        // Answered now: a file that is not this copy stays, and the rename below will fail on it.
+        state.renaming = false;
+        if (done) {
+          await discard(target, name, state, CLEANUP_TIMEOUT_MS).catch(() => {});
+          return;
+        }
+      }
+      // Without this the rename of a new attempt fails on the file left by the previous one.
+      if (state.started) await discard(target, name, state, 60_000);
       await ensureDir(target, 60_000);
-      await run(target, `put - ${quote(part)}`, { timeoutMs: 2 * HOUR, input: createReadStream(localFile) });
-      await run(target, `rename ${quote(part)} ${quote(name)}`, { timeoutMs: 60_000 });
-      const got = await readBack(target, name, 2 * HOUR);
-      if (got !== sha256) throw new BackupError('verify_failed', 'copia sul NAS diversa dall’originale');
+      try {
+        state.started = true;
+        await run(target, `put - ${quote(part)}`, { timeoutMs: 2 * HOUR, input: createReadStream(localFile) });
+        state.renaming = true;
+        try {
+          // Never overwrites: with the name taken it fails, and that file is not this copy's.
+          await run(target, `rename ${quote(part)} ${quote(name)}`, { timeoutMs: 60_000 });
+          state.ownsFinal = true;
+          state.renaming = false;
+        } catch (err) {
+          if (!isRetryable(err)) state.renaming = false;
+          throw err;
+        }
+        const got = await readBack(target, name, 2 * HOUR);
+        if (got !== sha256) throw new BackupError('verify_failed', 'copia sul NAS diversa dall’originale');
+      } catch (err) {
+        // Best effort: a NAS out of reach keeps them until the next attempt, and the reason stays `err`.
+        await discard(target, name, state, CLEANUP_TIMEOUT_MS).catch(() => {});
+        throw err;
+      }
     },
 
     async download(target, name, out) {

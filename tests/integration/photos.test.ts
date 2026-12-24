@@ -360,7 +360,9 @@ describe.skipIf(!testDatabaseUrl)('photos', { timeout: 60_000 }, () => {
   });
 
   it('removePlaceFiles is safe for missing directories and refuses odd ids', async () => {
-    await expect(removePlaceFiles(fx.uploadsDir, '019a0000-0000-7000-8000-0000000000aa')).resolves.toBeUndefined();
-    await expect(removePlaceFiles(fx.uploadsDir, '../../etc')).rejects.toThrow();
+    await expect(
+      removePlaceFiles({ warn() {} }, fx.uploadsDir, '019a0000-0000-7000-8000-0000000000aa'),
+    ).resolves.toBeUndefined();
+    await expect(removePlaceFiles({ warn() {} }, fx.uploadsDir, '../../etc')).rejects.toThrow();
   });
 });

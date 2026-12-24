@@ -28,10 +28,19 @@ case "$1 $2" in
   *) echo "comando inatteso: $*" >&2; exit 2 ;;
 esac
 EOF
-for cmd in systemctl curl; do
-  # shellcheck disable=SC2016 # expanded by the fake command, not here
-  printf '#!/usr/bin/env bash\necho "%s $*" >>"$FAKE_LOG"\n' "$cmd" >"$t/bin/$cmd"
-done
+# shellcheck disable=SC2016 # expanded by the fake command, not here
+printf '#!/usr/bin/env bash\necho "curl $*" >>"$FAKE_LOG"\n' >"$t/bin/curl"
+# Fake systemctl with a state: a service is active after a restart, unless the restart is made to fail.
+cat >"$t/bin/systemctl" <<'EOF'
+#!/usr/bin/env bash
+echo "systemctl $*" >>"$FAKE_LOG"
+case "$1" in
+  is-active) [ -f "$FAKE_CF_STATE/active" ] ;;
+  restart) [ ! -f "$FAKE_CF_STATE/restart-fails" ] && touch "$FAKE_CF_STATE/active" ;;
+esac
+EOF
+# Not root here: the chown of place_release does nothing.
+printf '#!/usr/bin/env bash\nexit 0\n' >"$t/bin/chown"
 chmod +x "$t/bin/"*
 
 export PATH="$t/bin:$PATH" FAKE_LOG="$log" FAKE_CF_STATE="$t/cf" FAKE_UNIT="$t/cloudflared.service"
@@ -71,10 +80,96 @@ grep -q 'curl -fsS -o /dev/null https://spuntino.example.org/readyz' "$log" || f
 echo "### Rieseguire install.sh non tocca un tunnel già configurato"
 before="$(wc -l <"$log")"
 run spuntino.example.org 3000 >/dev/null 2>&1 || fail "terza esecuzione"
-[ "$(sed -n "$((before + 1)),\$p" "$log" | grep -c cloudflared)" = 0 ] || fail "cloudflared richiamato"
+[ "$(sed -n "$((before + 1)),\$p" "$log" | grep -cE "^cloudflared|systemctl restart")" = 0 ] || fail "cloudflared richiamato"
+
+# calls <from line> <pattern>: how many of the calls logged after that line match.
+calls() { sed -n "$(($1 + 1)),\$p" "$log" | grep -c "$2" || true; }
+
+echo "### Il servizio non parte: rilanciando si riprende da lì, senza rifare accesso, tunnel e DNS"
+rm -f "${t:?}/cf/active" "${t:?}/cloudflared.service" "${t:?}/cf/tunnels" "${t:?}/cf/dns" "${t:?}/etc/config.yml"
+touch "$t/cf/restart-fails"
+out="$(run spuntino.example.org 3000 2>&1)" && fail "doveva fermarsi"
+grep -q 'cloudflared non parte' <<<"$out" || fail "messaggio del servizio: $out"
+[ -f "$t/root/.cloudflared/cert.pem" ] || fail "autorizzazione attesa prima della ripresa"
+rm "${t:?}/cf/restart-fails" "${t:?}/cloudflared.service"
+before="$(wc -l <"$log")"
+run spuntino.example.org 3000 >"$t/out.txt" 2>&1 || fail "ripresa: $(cat "$t/out.txt")"
+grep -q 'riprendo da dove si era fermato' "$t/out.txt" || fail "messaggio della ripresa: $(cat "$t/out.txt")"
+[ "$(calls "$before" 'tunnel ')" = 0 ] || fail "accesso, tunnel o DNS rifatti"
+[ "$(calls "$before" 'service install')" = 1 ] || fail "servizio non installato alla ripresa"
+[ -f "$t/cf/active" ] || fail "servizio non avviato"
+[ ! -e "$t/root/.cloudflared/cert.pem" ] || fail "autorizzazione rimasta dopo la ripresa"
+[ ! -e "$t/root/.cloudflared/$id.json" ] || fail "credenziali rimaste dopo la ripresa"
+
+echo "### Ripresa quando le copie in /root sono già state tolte: un cert.pem rifatto da te resta"
+rm "${t:?}/cf/active"
+echo "tuo" >"$t/root/.cloudflared/cert.pem"
+run spuntino.example.org 3000 >"$t/out.txt" 2>&1 || fail "ripresa senza copie: $(cat "$t/out.txt")"
+[ -f "$t/root/.cloudflared/cert.pem" ] || fail "cancellata un'autorizzazione che non era dello script"
+rm "${t:?}/root/.cloudflared/cert.pem"
+
+echo "### Tunnel già attivo ma autorizzazione rimasta (interrotto subito dopo l'avvio): viene tolta"
+echo cert >"$t/root/.cloudflared/cert.pem"
+cp "$t/etc/$id.json" "$t/root/.cloudflared/$id.json"
+before="$(wc -l <"$log")"
+run spuntino.example.org 3000 >"$t/out.txt" 2>&1 || fail "tunnel attivo: $(cat "$t/out.txt")"
+[ "$(calls "$before" 'restart')" = 0 ] || fail "servizio riavviato"
+[ ! -e "$t/root/.cloudflared/cert.pem" ] || fail "autorizzazione rimasta con il tunnel attivo"
+[ ! -e "$t/root/.cloudflared/$id.json" ] || fail "credenziali rimaste con il tunnel attivo"
+
+echo "### Un config.yml scritto a mano, o per un altro dominio, non si tocca"
+rm "${t:?}/cf/active"
+cp "$t/etc/config.yml" "$t/ours.yml"
+for other in 'tunnel: altro' "$(sed 's/spuntino\.example\.org/altro.example.org/' "$t/ours.yml")"; do
+  printf '%s\n' "$other" >"$t/etc/config.yml"
+  cp "$t/etc/config.yml" "$t/theirs.yml"
+  before="$(wc -l <"$log")"
+  run spuntino.example.org 3000 >"$t/out.txt" 2>&1 || fail "config di altri: $(cat "$t/out.txt")"
+  cmp -s "$t/theirs.yml" "$t/etc/config.yml" || fail "config di altri modificato"
+  [ "$(calls "$before" .)" = 0 ] || fail "con un config di altri non si deve fare nulla"
+done
+
+echo "### Config nostro ma senza le credenziali del tunnel: errore chiaro"
+cp "$t/ours.yml" "$t/etc/config.yml"
+rm "${t:?}/etc/$id.json"
+out="$(run spuntino.example.org 3000 2>&1)" && fail "doveva fermarsi"
+grep -q "manca $t/etc/$id.json" <<<"$out" || fail "messaggio delle credenziali: $out"
+
+echo "### Copia della release interrotta (install.sh): la cartella incompleta viene rifatta"
+mkdir -p "$t/src/dist" "$t/opt/releases/v1.0.0" "$t/opt/.copy-v1.0.0"
+echo 1.0.0 >"$t/src/VERSION"
+echo code >"$t/src/dist/main.js"
+cp "$t/src/VERSION" "$t/opt/releases/v1.0.0/"
+place() {
+  bash -c '. deploy/lib.sh; APP_ROOT="$1" RELEASES="$1/releases" CURRENT="$1/current"; place_release "$2" v1.0.0' \
+    _ "$t/opt" "$1" 2>&1
+}
+rm -f "${t:?}/cf/active"
+out="$(place "$t/src")" || fail "copia: $out"
+grep -q 'incompleta' <<<"$out" || fail "messaggio della release incompleta: $out"
+diff -r "$t/src" "$t/opt/releases/v1.0.0" >/dev/null || fail "release non completata"
+[ ! -e "$t/opt/.copy-v1.0.0" ] || fail "resti della copia"
+chmod o+w "$t/opt/releases/v1.0.0/VERSION"
+out="$(place "$t/src")" || fail "seconda copia: $out"
+[ -z "$out" ] || fail "una release completa non va rifatta: $out"
+[ "$(stat -c %a "$t/opt/releases/v1.0.0/VERSION")" = 644 ] || fail "permessi non sistemati"
+rm -rf "${t:?}/opt/releases/v1.0.0"
+out="$(place "$t/src")" || fail "prima copia: $out"
+diff -r "$t/src" "$t/opt/releases/v1.0.0" >/dev/null || fail "release non copiata"
+
+echo "### install.sh lanciato dalla release installata, o su quella in uso: non la tocca"
+out="$(place "$t/opt/releases/v1.0.0")" || fail "stessa cartella: $out"
+[ -f "$t/opt/releases/v1.0.0/dist/main.js" ] || fail "release cancellata"
+ln -s releases/v1.0.0 "$t/opt/current"
+echo other >"$t/src/dist/main.js"
+touch "$t/cf/active"
+out="$(place "$t/src")" || fail "release in uso: $out"
+grep -q 'è in uso' <<<"$out" || fail "messaggio della release in uso: $out"
+grep -qx code "$t/opt/releases/v1.0.0/dist/main.js" || fail "release in uso sostituita"
 
 echo "### Tunnel con lo stesso nome ma senza credenziali qui: errore chiaro"
 rm -rf "${t:?}/etc"
+rm -f "${t:?}/root/.cloudflared/cert.pem"
 out="$(run spuntino.example.org 3000 2>&1)" && fail "doveva fermarsi"
 grep -q 'esiste già il tunnel spuntino-spuntino-example-org' <<<"$out" || fail "messaggio del tunnel esistente: $out"
 

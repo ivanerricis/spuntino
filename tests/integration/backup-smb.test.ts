@@ -72,6 +72,24 @@ describe.skipIf(!smbOk)('smbclient wrapper (real Samba)', () => {
     await expect(smb.download(t, name, createWriteStream(path.join(tmp, 'c.bin')))).rejects.toMatchObject({
       code: 'smb_path',
     });
+    // The refused copy is removed, name.part included.
+    const refused = 'spuntino-20261215-033001-manual.tar.age';
+    await expect(smb.download(t, refused, createWriteStream(path.join(tmp, 'd.bin')))).rejects.toMatchObject({
+      code: 'smb_path',
+    });
+    // A file of that name from elsewhere (another server on the same folder) is neither replaced nor removed.
+    const other = 'spuntino-20261215-033002-manual.tar.age';
+    await smb.upload(t, local, other, sha(data));
+    const mine = path.join(tmp, 'mine.bin');
+    await writeFile(mine, 'another server');
+    const state = {};
+    for (let i = 0; i < 2; i++)
+      await expect(smb.upload(t, mine, other, sha('another server'), state)).rejects.toMatchObject({ code: 'unknown' });
+    const kept = createWriteStream(path.join(tmp, 'e.bin'));
+    await smb.download(t, other, kept);
+    await finished(kept).catch(() => {});
+    expect(sha(await readFile(path.join(tmp, 'e.bin')))).toBe(sha(data));
+    await smb.remove(t, other);
     // Only names this app writes.
     await expect(smb.remove(t, 'altro.txt')).rejects.toMatchObject({ code: 'invalid_archive' });
   }, 60_000);
