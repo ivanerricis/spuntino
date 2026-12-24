@@ -6,6 +6,7 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { classifyRclone, createCloudClient, rcloneArgs, refreshedConfig, remotePath } from './rclone';
+import type { UploadState } from './smb';
 import * as tools from './tools';
 
 const json = (msg: string, level = 'error') => JSON.stringify({ level, msg, source: 'cmd/cmd.go:283' });
@@ -210,7 +211,7 @@ function fakeCloud(opts: { fail?: Record<string, string>; badSize?: boolean } = 
         return okProcess('');
     }
   });
-  return { remote, container, calls, restore: () => spy.mockRestore() };
+  return { remote, container, calls, options: opts, restore: () => spy.mockRestore() };
 }
 
 describe('cloud client', () => {
@@ -282,13 +283,84 @@ describe('cloud client', () => {
     }
   });
 
-  it('keeps the partial file when the service cannot be reached (nothing to clean up)', async () => {
-    const fake = fakeCloud({ fail: { moveto: json('dial tcp: lookup r2: no such host') } });
+  const FINAL = `spuntino:bucket/dir/${NAME}`;
+
+  it('tries to remove its files also when the service stops answering, and keeps that reason', async () => {
+    const down = json('dial tcp: lookup r2: no such host');
+    const fake = fakeCloud({ fail: { moveto: down, delete: json('AccessDenied: Access Denied') } });
     try {
       await expect(createCloudClient({ cacheDir }).upload(target(), tmp(NAME), NAME)).rejects.toMatchObject({
         code: 'network',
       });
-      expect(fake.calls).not.toContain('delete');
+      expect(fake.calls.at(-1)).toBe('delete');
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('a new attempt removes what the previous one could not, then succeeds', async () => {
+    const down = json('dial tcp: lookup r2: no such host');
+    const fail: Record<string, string> = { delete: down };
+    const fake = fakeCloud({ fail });
+    const client = createCloudClient({ cacheDir });
+    const state: UploadState = {};
+    const file = tmp(NAME);
+    try {
+      // The check of the size fails, and so does the removal of the copy it refused.
+      fake.options.badSize = true;
+      await expect(client.upload(target(), file, NAME, state)).rejects.toMatchObject({ code: 'verify_failed' });
+      expect([...fake.remote.keys()]).toEqual([FINAL]);
+      // Still unreachable: the attempt fails before writing anything.
+      await expect(client.upload(target(), file, NAME, state)).rejects.toMatchObject({ code: 'network' });
+      delete fail.delete;
+      fake.options.badSize = false;
+      fake.calls.length = 0;
+      await client.upload(target(), file, NAME, state);
+      expect(fake.calls.slice(0, 2)).toEqual(['delete', 'delete']);
+      expect([...fake.remote.keys()]).toEqual([FINAL]);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('a refused copy leaves nothing behind', async () => {
+    const fake = fakeCloud({ badSize: true });
+    try {
+      await expect(createCloudClient({ cacheDir }).upload(target(), tmp(NAME), NAME)).rejects.toMatchObject({
+        code: 'verify_failed',
+      });
+      expect(fake.remote.size).toBe(0);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('never replaces or removes a file of that name that is not from this copy', async () => {
+    const fake = fakeCloud();
+    fake.remote.set(FINAL, Buffer.from('of another server'));
+    const client = createCloudClient({ cacheDir });
+    const state: UploadState = {};
+    try {
+      for (let i = 0; i < 2; i++)
+        await expect(client.upload(target(), tmp(NAME), NAME, state)).rejects.toMatchObject({ code: 'unknown' });
+      expect(fake.remote.get(FINAL)!.toString()).toBe('of another server');
+      expect(new Set(fake.calls)).toEqual(new Set(['lsjson']));
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('a folder not created yet means the name is free; other listing errors are reported', async () => {
+    const fail: Record<string, string> = { lsjson: json('AccessDenied: Access Denied') };
+    const fake = fakeCloud({ fail });
+    try {
+      const client = createCloudClient({ cacheDir });
+      await expect(client.upload(target(), tmp(NAME), NAME)).rejects.toMatchObject({ code: 'cloud_auth' });
+      expect(fake.calls).toEqual(['lsjson']);
+      fail.lsjson = json('directory not found');
+      // Past the check: it is now the verification that fails on the same answer.
+      await expect(client.upload(target(), tmp(NAME), NAME)).rejects.toMatchObject({ code: 'cloud_path' });
+      expect(fake.calls).toContain('moveto');
     } finally {
       fake.restore();
     }

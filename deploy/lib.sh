@@ -164,13 +164,41 @@ extract_release() {
   version="v$(cat "$top/VERSION")"
   valid_version "$version" || die "versione non valida nell'archivio: $version"
   if [ -d "$RELEASES/$version" ]; then
-    rm -rf "$tmp"
+    place_release "$top" "$version"
+    rm -rf "${tmp:?}"
   else
     { chown -R root:root "$top" && chmod -R go-w "$top" && mv "$top" "$RELEASES/$version"; } ||
       die "installazione della release $version non riuscita"
     rmdir "$tmp"
   fi
   printf '%s' "$version"
+}
+
+# place_release <source folder> <version>: releases/<version> is complete or absent, never half copied. A folder
+# already there is compared with the source: an older install.sh, cut while copying, left it incomplete. The one
+# the service is running is never replaced. Writes only to stderr (extract_release prints the version).
+place_release() {
+  local src="$1" dest="${RELEASES:?}/${2:?}" tmp="${APP_ROOT:?}/.copy-${2:?}"
+  # What an interrupted attempt left (same file system as the releases, but not one of them).
+  rm -rf "${tmp:?}"
+  if [ -d "$dest" ]; then
+    # install.sh run from the installed release itself: there is nothing to compare with.
+    [ "$(readlink -f "$src")" != "$(readlink -f "$dest")" ] || return 0
+    if diff -rq --no-dereference "$src" "$dest" >/dev/null 2>&1; then
+      # Same files: a copy cut before these two steps left the owner of the source.
+      { chown -R root:root "$dest" && chmod -R go-w "$dest"; } || die "permessi di $dest non sistemati"
+      return 0
+    fi
+    if [ "$(readlink -f "$CURRENT")" = "$(readlink -f "$dest")" ] && systemctl is-active --quiet "$SERVICE"; then
+      warn "$dest è diversa da quella da installare, ma è in uso: la lascio com'è"
+      return 0
+    fi
+    warn "$dest è incompleta o diversa da quella da installare: la sostituisco"
+  fi
+  { cp -a "$src" "$tmp" && chown -R root:root "$tmp" && chmod -R go-w "$tmp" && rm -rf "${dest:?}" && mv -T "$tmp" "$dest"; } || {
+    rm -rf "${tmp:?}"
+    die "installazione della release $2 non riuscita: spazio su disco?"
+  }
 }
 
 switch_to() {

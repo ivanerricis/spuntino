@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- **Copie su NAS e cloud:** un caricamento non riuscito non lascia più file a metà o non verificati, e il nuovo tentativo sul NAS non fallisce perché il file esiste già. Un file con lo stesso nome che non è di quella copia (per esempio di un altro server) non viene sostituito né cancellato.
+- **Destinazione chiamata "Locale":** un NAS o un cloud con questo nome non viene più scambiato per la cartella del server. Il nome non si può più dare a una nuova destinazione.
+- **Cambio dell'ora:** il giorno del passaggio all'ora legale non parte più un backup in più.
+- **Backup:** un errore all'inizio non lascia più il backup "in corso"; quando il NAS non risponde il motivo indicato è quello giusto.
+- **Installazione interrotta:** rilanciando `install.sh`, una release copiata a metà viene rifatta e un Cloudflare Tunnel configurato a metà riprende.
+
+### Aggiunto
+- **Foto non più collegate:** quelle rimaste sul disco senza un luogo o un utente vengono spostate in `uploads-orphans` e cancellate dopo 7 giorni. Le cancellazioni di file non riuscite finiscono nei log.
+
 ## [1.5.1] - 2026-12-23
 Backup e ripristino più affidabili, soprattutto quando si passa a un server nuovo, e correzioni di sicurezza su uscita dall'account, cloud e Cloudflare.
 

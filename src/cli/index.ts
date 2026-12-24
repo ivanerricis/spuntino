@@ -21,7 +21,7 @@ import { ConfigError, loadConfig } from '../server/config';
 import { cliLogger, failureReason, reasonFor } from './errors';
 import { createDatabase } from '../server/db/client';
 import { runMigrations } from '../server/db/migrate';
-import { runMaintenance } from '../server/maintenance';
+import { defaultUploadsDir, runMaintenance } from '../server/maintenance';
 import { APP_VERSION } from '../server/version';
 
 const [command, sub, arg] = process.argv.slice(2);
@@ -86,8 +86,9 @@ switch (command) {
     if (sub !== 'purge') usage(64);
     await withDatabase(async (db) => {
       // Also runs automatically inside the server every 6 hours; this is the manual trigger.
-      const removed = await runMaintenance(db);
+      const removed = await runMaintenance(db, new Date(), defaultUploadsDir());
       console.log(`Sessioni scadute rimosse: ${removed.sessions}.`);
+      if (removed.orphans > 0) console.log(`File non più collegati spostati: ${removed.orphans}.`);
     });
     break;
   case 'backup':

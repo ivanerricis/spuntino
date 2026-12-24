@@ -164,7 +164,7 @@ export function createVisitRoutes({ db, config, now, logger }: AuthDeps) {
       };
     });
     // Files go only after the commit.
-    await removeFiles(files);
+    await removeFiles(logger, files);
     return c.json<PlaceDto>(await placeDetail(db, place));
   });
 
@@ -194,7 +194,7 @@ export function createVisitRoutes({ db, config, now, logger }: AuthDeps) {
         files: [...filesOf(placeId, photos, null), ...receipts.flatMap((x) => filesOf(placeId, [], x.key))],
       };
     });
-    await removeFiles(files);
+    await removeFiles(logger, files);
     return c.json<PlaceDto>(await placeDetail(db, place));
   });
 
@@ -242,7 +242,7 @@ export function createVisitRoutes({ db, config, now, logger }: AuthDeps) {
       });
       return c.json<PhotoDto>(photoDto(inserted), 201);
     } catch (err) {
-      await removeFiles([files.full, files.thumb]);
+      await removeFiles(logger, [files.full, files.thumb]);
       throw err;
     }
   });
@@ -301,12 +301,12 @@ export function createVisitRoutes({ db, config, now, logger }: AuthDeps) {
         return { previousKey: current.receiptKey, saved: row! };
       }));
     } catch (err) {
-      await removeFiles([files.full, files.thumb]);
+      await removeFiles(logger, [files.full, files.thumb]);
       throw err;
     }
     if (previousKey) {
       const old = receiptFiles(config.uploadsDir, visit.placeId, previousKey);
-      await removeFiles([old.full, old.thumb]);
+      await removeFiles(logger, [old.full, old.thumb]);
     }
     return c.json<ReceiptDto>(receiptDto(saved)!);
   });
@@ -326,7 +326,7 @@ export function createVisitRoutes({ db, config, now, logger }: AuthDeps) {
       await tx.update(places).set({ updatedAt: t }).where(eq(places.id, current.placeId));
       return { previousKey: current.receiptKey, placeId: current.placeId };
     });
-    await removeFiles(filesOf(placeId, [], previousKey));
+    await removeFiles(logger, filesOf(placeId, [], previousKey));
     return c.body(null, 204);
   });
 

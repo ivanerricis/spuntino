@@ -74,7 +74,7 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
       });
       return c.json<PhotoDto>(photoDto(inserted), 201);
     } catch (err) {
-      await removeFiles([files.full, files.thumb]);
+      await removeFiles(logger, [files.full, files.thumb]);
       throw err;
     }
   });
@@ -114,7 +114,7 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
     await db.update(places).set({ updatedAt: now() }).where(eq(places.id, placeId));
     // Files go only after the row is gone.
     const files = placePhotoFiles(config.uploadsDir, placeId, photo.fileKey);
-    await removeFiles([files.full, files.thumb]);
+    await removeFiles(logger, [files.full, files.thumb]);
     return c.body(null, 204);
   });
 
@@ -134,7 +134,7 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
     if (photo.visitId) await db.update(placeVisits).set({ updatedAt: t }).where(eq(placeVisits.id, photo.visitId));
     await db.update(places).set({ updatedAt: t }).where(eq(places.id, photo.placeId));
     const files = placePhotoFiles(config.uploadsDir, photo.placeId, photo.fileKey);
-    await removeFiles([files.full, files.thumb]);
+    await removeFiles(logger, [files.full, files.thumb]);
     return c.body(null, 204);
   });
 
