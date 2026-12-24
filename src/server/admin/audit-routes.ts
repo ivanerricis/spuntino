@@ -1,7 +1,6 @@
 import { and, desc, eq, ilike, inArray, lt, or, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { AUDIT_PAGE_SIZE, auditQuery, type AuditEntryDto, type AuditPage } from '@shared/admin';
-import { audit } from '../audit/audit';
 import type { AuthDeps } from '../auth/context';
 import { auditLog, users } from '../db/schema';
 import type { AppEnv } from '../http/env';

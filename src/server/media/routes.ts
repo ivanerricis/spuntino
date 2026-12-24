@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { PLACE_PHOTOS_MAX, photoOrderRequest, type PhotoDto } from '@shared/places';
@@ -9,8 +9,7 @@ import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
 import { idParam, photoDto, photosOf } from '../places/dto';
-import { processPhoto } from './images';
-import { IMAGE_HEADERS, newFileKey, placePhotoFiles, readImage, removeFiles, writeFileAtomic } from './storage';
+import { IMAGE_HEADERS, placePhotoFiles, readImage, removeFiles } from './storage';
 import { storePhoto } from './store';
 import { readUploadedFile } from './upload';
 

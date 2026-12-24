@@ -13,15 +13,7 @@ import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
 import { processAvatar, processRatingImage } from '../media/images';
-import {
-  IMAGE_HEADERS,
-  avatarFile,
-  newFileKey,
-  ratingImageFile,
-  readImage,
-  removeFiles,
-  writeFileAtomic,
-} from '../media/storage';
+import { IMAGE_HEADERS, avatarFile, newFileKey, ratingImageFile, readImage, removeFiles } from '../media/storage';
 import { replaceUserImage } from '../media/store';
 import { readUploadedFile } from '../media/upload';
 import { avatarDto } from './avatar';

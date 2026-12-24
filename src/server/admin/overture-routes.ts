@@ -4,7 +4,6 @@ import { audit, type AuditAction } from '../audit/audit';
 import { requestInfo, type AuthDeps } from '../auth/context';
 import { authorize, requireAuth } from '../authz/middleware';
 import type { AppEnv } from '../http/env';
-import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
 import type { OvertureService } from '../overture/service';
 

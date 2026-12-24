@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { PhotoDto, PlaceDto } from '@shared/places';
@@ -18,7 +18,7 @@ import { placePhotos, placeVisits, places } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
-import { processPhoto, processReceipt } from '../media/images';
+import { processReceipt } from '../media/images';
 import {
   IMAGE_HEADERS,
   newFileKey,
