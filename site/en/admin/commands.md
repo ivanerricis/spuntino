@@ -11,7 +11,7 @@ This page lists the `spuntino` commands for anyone with access to the server, to
 |---|---|
 | `spuntino version` | Installed version |
 | `spuntino doctor` | Checks database, migrations, backup tools, folders, clock and, behind Cloudflare, the tunnel |
-| `spuntino admin create <username>` | Creates an administrator with a temporary password (shown once) |
+| `spuntino admin create <username>` | Creates an administrator with a temporary password (shown once, works for 7 days) |
 | `spuntino admin reset-password <username>` | New temporary password for any user, devices signed out |
 | `spuntino backup run` | Immediate backup |
 | `spuntino backup list` | List of backups |

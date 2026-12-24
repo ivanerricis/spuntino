@@ -10,6 +10,7 @@
   "auth": {
     "errors": {
       "invalid_credentials": "Wrong username or password.",
+      "temporary_password_expired": "The temporary password has expired: ask the administrator for a new one.",
       "too_many_attempts": "Too many attempts. Try again in a few minutes.",
       "unauthenticated": "Please sign in to continue.",
       "step_required": "Complete the required sign-in step first.",
@@ -122,6 +123,8 @@
       "changePhoneText": "Your current app and recovery codes stop working, and you set up the new phone right away. Your other devices are signed out.",
       "changePhoneConfirm": "Continue",
       "newCodes": "New recovery codes",
+      "codesLeft": "Recovery codes left: {{left}} of {{total}}",
+      "codesLow": "You are running out of recovery codes: create new ones.",
       "twoFactorEnabled": "Two-step verification turned on.",
       "twoFactorDisabled": "Two-step verification turned off.",
       "changePasswordTitle": "Password",

@@ -27,6 +27,8 @@ This page explains how to get back into Spuntino after your first sign-in, and w
 
 If email is not turned on (or you have no confirmed address), ask the administrator to reset the password. You will receive a new temporary password.
 
+A **temporary password works for 7 days**: if you do not sign in in time, ask the administrator for a new one.
+
 ## Confirming sensitive actions
 
 Some sensitive actions (for example turning off 2FA or deleting your account) ask you to confirm your password and code again. Without your phone, you can use a recovery code instead of the app code. The confirmation is valid for 10 minutes.

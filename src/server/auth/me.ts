@@ -4,6 +4,7 @@ import { userPreferences, users } from '../db/schema';
 import type { Database } from '../db/client';
 import { avatarDto } from '../profile/avatar';
 import { REMINDER_INTERVAL_MS } from './constants';
+import { countUnusedRecoveryCodes } from './recovery-codes';
 import type { AuthState } from './types';
 
 /** The signed-in user as the client sees it. `reminder`: GET /me and the login may show the 2FA reminder. */
@@ -46,6 +47,7 @@ export async function buildMe(
     username: user.username,
     role: user.role,
     twoFactorEnabled: state.totpConfirmed,
+    ...(state.totpConfirmed ? { recoveryCodesLeft: await countUnusedRecoveryCodes(db, user.id) } : {}),
     show2faReminder,
     elevatedUntil: until && until > t ? until.toISOString() : null,
     locale,

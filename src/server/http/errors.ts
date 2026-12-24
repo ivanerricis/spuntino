@@ -5,6 +5,7 @@ import type { ApiError } from '@shared/api-types';
 /** Every machine-readable error code the auth layer can return. Each one has an i18n key auth.errors.<name>. */
 export const AUTH_ERROR_CODES = [
   'auth.invalid_credentials',
+  'auth.temporary_password_expired',
   'auth.too_many_attempts',
   'auth.unauthenticated',
   'auth.step_required',
@@ -49,6 +50,7 @@ export type HttpErrorCode =
   | 'email.send_failed';
 
 const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
+  'auth.temporary_password_expired': "La password temporanea è scaduta: chiedine una nuova all'amministratore.",
   'auth.invalid_credentials': 'Credenziali non valide.',
   'auth.too_many_attempts': 'Troppi tentativi. Riprova più tardi.',
   'auth.unauthenticated': 'Accesso necessario.',

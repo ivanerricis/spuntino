@@ -12,7 +12,7 @@ This page covers how an administrator creates and manages accounts. There is no 
 Press **New user**, then:
 
 1. choose the username (3-32 characters: lowercase letters, digits, dot, dash, underscore) and the role. You can also add their email (optional): it is saved without confirmation;
-2. Spuntino shows a **temporary password only once**: give it to the user safely (in person, or in a message you then delete), never together with the username in the same public channel;
+2. Spuntino shows a **temporary password only once**: give it to the user safely (in person, or in a message you then delete), never together with the username in the same public channel. It works for **7 days**: once expired, the user list says so and you can use **Reset password**;
 3. at first sign-in the user chooses their own password and, if you did not enter it, adds their email; administrators must also turn on 2FA.
 
 ## Actions on an account

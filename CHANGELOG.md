@@ -12,13 +12,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Barra in basso:** in Aspetto puoi togliere le scritte sotto le icone, su telefono e tablet.
 - **Esportazione con foto e scontrini:** nel Profilo, un archivio ZIP con i dati e le immagini, in una cartella per ogni luogo.
 - **Spazio per foto e scontrini:** il Profilo mostra quanto ne usi; un amministratore può mettere un limite a ogni utente. All'inizio non c'è nessun limite.
+- **Avvisi di sicurezza per email:** quando cambiano la password, l'email o la verifica in due passaggi di un account, il proprietario riceve un messaggio nella sua lingua (con le email attive, solo a indirizzi confermati).
+- **Codici di recupero:** la pagina Sicurezza dice quanti ne restano e avvisa quando sono 3 o meno.
 
 ### Modificato
 - **Esportazione in JSON:** ogni luogo ha anche il nome della categoria leggibile (`categoryName`).
+- **Password temporanee:** durano 7 giorni. L'elenco utenti segnala quelle scadute.
 
 ### Corretto
 - **Conferma prima delle azioni importanti:** ora la chiedono anche cambio di ruolo, disattivazione, riattivazione e annullamento della cancellazione di un utente, l'eliminazione di una foto già salvata e la rimozione dell'immagine del voto.
 - **Icona installata:** ha due morsi, come il simbolo dentro l'app. Su Android può volerci qualche giorno; su iPhone va tolta e aggiunta di nuovo alla schermata Home.
+
+### Sicurezza
+- **Password temporanea scaduta:** non permette più di accedere; serve una nuova dall'amministratore. Quelle create prima di questa versione non scadono.
 
 ## [1.6.0] - 2026-12-24
 Arrivano i Traguardi, la scheda del luogo è più ordinata sul telefono e il server regge meglio gli imprevisti.

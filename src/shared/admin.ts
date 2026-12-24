@@ -23,6 +23,8 @@ export interface AdminUserDto {
   emailVerified: boolean;
   /** Still on the temporary password set by an admin. */
   mustChangePassword: boolean;
+  /** The temporary password is past its date: sign-in refuses it, a new one is needed. */
+  temporaryPasswordExpired: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   /** Only while status = pending_deletion: when the account is purged. */

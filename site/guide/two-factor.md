@@ -31,4 +31,4 @@ Da **Impostazioni → Sicurezza → 2FA → Cambia telefono**, anche se sei ammi
 
 ## Nuovi codici di recupero
 
-Se finisci i codici, o pensi che qualcuno li abbia visti, creane di nuovi da **Impostazioni → Sicurezza → 2FA → Nuovi codici di recupero**: quelli vecchi smettono di funzionare.
+La pagina **Impostazioni → Sicurezza → 2FA** dice quanti codici ti restano e ti avvisa quando sono 3 o meno. Se finisci i codici, o pensi che qualcuno li abbia visti, creane di nuovi da **Impostazioni → Sicurezza → 2FA → Nuovi codici di recupero**: quelli vecchi smettono di funzionare.

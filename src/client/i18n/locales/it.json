@@ -10,6 +10,7 @@
   "auth": {
     "errors": {
       "invalid_credentials": "Nome utente o password non corretti.",
+      "temporary_password_expired": "La password temporanea è scaduta: chiedine una nuova all'amministratore.",
       "too_many_attempts": "Troppi tentativi. Riprova tra qualche minuto.",
       "unauthenticated": "Devi accedere per continuare.",
       "step_required": "Completa prima il passaggio di accesso richiesto.",
@@ -122,6 +123,8 @@
       "changePhoneText": "L'app e i codici di recupero di adesso smettono di funzionare e configuri subito il nuovo telefono. Gli altri dispositivi vengono scollegati.",
       "changePhoneConfirm": "Continua",
       "newCodes": "Nuovi codici di recupero",
+      "codesLeft": "Codici di recupero rimasti: {{left}} di {{total}}",
+      "codesLow": "I codici di recupero stanno per finire: creane di nuovi.",
       "twoFactorEnabled": "Verifica in due passaggi attivata.",
       "twoFactorDisabled": "Verifica in due passaggi disattivata.",
       "changePasswordTitle": "Password",

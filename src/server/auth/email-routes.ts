@@ -175,6 +175,11 @@ export function createEmailRoutes(deps: AuthDeps, mail: EmailService) {
       }),
     );
     await log('auth.email_verified', user.id, requestInfo(c, config).prefix);
+    // A confirmed address was replaced: both are told (the first address of an account is not news).
+    if (user.email !== null && user.emailVerifiedAt !== null && user.email !== row.email) {
+      mail.securityNotice('email_changed_old', user.id, user.email);
+      mail.securityNotice('email_changed_new', user.id, row.email);
+    }
     // Only the account's own browser gets its profile back.
     const me = c.get('auth')?.user.id === user.id ? await currentMe(c, await mail.enabled()) : null;
     return c.json<{ ok: true; me?: Me }>({ ok: true, ...(me ? { me } : {}) });
@@ -227,7 +232,13 @@ export function createEmailRoutes(deps: AuthDeps, mail: EmailService) {
       if (!(await consumeToken(tx, row.id, t))) throw new ApiException(400, 'auth.token_invalid');
       await tx
         .update(users)
-        .set({ passwordHash, passwordChangedAt: t, mustChangePassword: false, pendingEmail: null })
+        .set({
+          passwordHash,
+          passwordChangedAt: t,
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+          pendingEmail: null,
+        })
         .where(eq(users.id, user.id));
       // Signed out everywhere; no session is created, so 2FA is still asked at the next login.
       await deleteAllSessions(tx, user.id);
@@ -237,6 +248,7 @@ export function createEmailRoutes(deps: AuthDeps, mail: EmailService) {
     await resetKey(db, keys.loginUser(user.id));
     if (c.get('auth')?.user.id === user.id) clearSessionCookie(c, config);
     await log('auth.password_reset_email', user.id, requestInfo(c, config).prefix);
+    mail.securityNotice('password_changed', user.id);
     return c.json({ ok: true });
   });
 

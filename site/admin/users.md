@@ -12,7 +12,7 @@ Qui trovi come un amministratore crea e gestisce gli account. Non c'è registraz
 Premi **Nuovo utente**, poi:
 
 1. scegli il nome utente (3-32 caratteri: lettere minuscole, numeri, punto, trattino, trattino basso) e il ruolo. Puoi aggiungere anche la sua email (facoltativa): viene salvata senza conferma;
-2. Spuntino mostra una **password temporanea una sola volta**: comunicala all'utente in modo sicuro (di persona, o con un messaggio che poi cancelli), mai insieme al nome utente nello stesso canale pubblico;
+2. Spuntino mostra una **password temporanea una sola volta**: comunicala all'utente in modo sicuro (di persona, o con un messaggio che poi cancelli), mai insieme al nome utente nello stesso canale pubblico. Vale **7 giorni**: se scade, l'elenco utenti lo segnala e puoi usare **Reimposta password**;
 3. al primo accesso l'utente sceglie la sua password e, se non l'hai scritta tu, aggiunge la sua email; gli amministratori devono anche attivare la 2FA.
 
 ## Azioni su un account

@@ -5,7 +5,18 @@ import { RESET_PASSWORD_TTL_MINUTES, VERIFY_EMAIL_TTL_HOURS } from '../../shared
 export const BRAND_COLOR = '#b14700';
 export const LOGO_CID = 'spuntino-logo';
 
-export type EmailKind = 'verify_email' | 'reset_password' | 'test';
+/** Notices sent after something about the access to an account changed. */
+export type SecurityEmailKind =
+  | 'password_changed'
+  | 'password_reset_admin'
+  | 'email_changed_old'
+  | 'email_changed_new'
+  | 'totp_enabled'
+  | 'totp_disabled'
+  | 'totp_replaced'
+  | 'totp_reset';
+
+export type EmailKind = 'verify_email' | 'reset_password' | 'test' | SecurityEmailKind;
 
 interface Copy {
   subject: string;
@@ -37,6 +48,54 @@ const COPY: Record<AccountLocale, Record<EmailKind, Copy>> = {
       body: 'Se leggi questo messaggio, Spuntino riesce a inviare email con le impostazioni salvate.',
       note: 'Messaggio di prova chiesto dal pannello di amministrazione.',
     },
+    password_changed: {
+      subject: 'La password di Spuntino è cambiata',
+      title: 'Password cambiata',
+      body: 'La password del tuo account Spuntino è stata cambiata.',
+      note: 'Se non sei stato tu, cambia subito la password da un dispositivo sicuro oppure chiedi all’amministratore di reimpostarla.',
+    },
+    password_reset_admin: {
+      subject: 'Un amministratore ha reimpostato la tua password di Spuntino',
+      title: 'Password reimpostata',
+      body: 'Un amministratore ha reimpostato la password del tuo account Spuntino: ora ne hai una temporanea, da sostituire al prossimo accesso.',
+      note: 'Se non te lo aspettavi, parlane subito con l’amministratore.',
+    },
+    email_changed_old: {
+      subject: 'L’email del tuo account Spuntino è cambiata',
+      title: 'Indirizzo cambiato',
+      body: 'Il tuo account Spuntino ora usa un altro indirizzo email: questo non serve più per accedere né per recuperare la password.',
+      note: 'Se non sei stato tu, cambia subito la password da un dispositivo sicuro e avvisa l’amministratore.',
+    },
+    email_changed_new: {
+      subject: 'Nuova email per il tuo account Spuntino',
+      title: 'Indirizzo cambiato',
+      body: 'Da ora il tuo account Spuntino usa questo indirizzo email, al posto di quello di prima.',
+      note: 'Se non sei stato tu, chiedi all’amministratore di controllare l’account.',
+    },
+    totp_enabled: {
+      subject: 'Verifica in due passaggi attivata su Spuntino',
+      title: 'Verifica in due passaggi attivata',
+      body: 'Sul tuo account Spuntino è stata attivata la verifica in due passaggi: per accedere serve anche il codice del telefono.',
+      note: 'Se non sei stato tu, chiedi all’amministratore di reimpostare la verifica, poi cambia la password da un dispositivo sicuro.',
+    },
+    totp_disabled: {
+      subject: 'Verifica in due passaggi disattivata su Spuntino',
+      title: 'Verifica in due passaggi disattivata',
+      body: 'Sul tuo account Spuntino è stata disattivata la verifica in due passaggi: per accedere ora basta la password.',
+      note: 'Se non sei stato tu, cambia subito la password da un dispositivo sicuro e riattiva la verifica.',
+    },
+    totp_replaced: {
+      subject: 'Cambio del telefono per la verifica di Spuntino',
+      title: 'Cambio del telefono',
+      body: 'Sul tuo account Spuntino è stato avviato il cambio del telefono per la verifica in due passaggi: quello di prima e i vecchi codici di recupero non funzionano più.',
+      note: 'Se non sei stato tu, chiedi subito all’amministratore di reimpostare la password e la verifica.',
+    },
+    totp_reset: {
+      subject: 'Un amministratore ha reimpostato la verifica di Spuntino',
+      title: 'Verifica in due passaggi reimpostata',
+      body: 'Un amministratore ha reimpostato la verifica in due passaggi del tuo account Spuntino: il telefono e i codici di recupero di prima non funzionano più.',
+      note: 'Se non te lo aspettavi, parlane subito con l’amministratore.',
+    },
   },
   en: {
     verify_email: {
@@ -59,7 +118,68 @@ const COPY: Record<AccountLocale, Record<EmailKind, Copy>> = {
       body: 'If you can read this, Spuntino can send email with the saved settings.',
       note: 'Test message requested from the administration panel.',
     },
+    password_changed: {
+      subject: 'Your Spuntino password was changed',
+      title: 'Password changed',
+      body: 'The password of your Spuntino account was changed.',
+      note: 'If this was not you, change your password right away from a device you trust, or ask the administrator to reset it.',
+    },
+    password_reset_admin: {
+      subject: 'An administrator reset your Spuntino password',
+      title: 'Password reset',
+      body: 'An administrator reset the password of your Spuntino account: you now have a temporary one, to be replaced at your next sign-in.',
+      note: 'If you did not expect this, talk to the administrator right away.',
+    },
+    email_changed_old: {
+      subject: 'The email of your Spuntino account was changed',
+      title: 'Address changed',
+      body: 'Your Spuntino account now uses a different email address: this one no longer works to sign in or to recover your password.',
+      note: 'If this was not you, change your password right away from a device you trust and tell the administrator.',
+    },
+    email_changed_new: {
+      subject: 'New email for your Spuntino account',
+      title: 'Address changed',
+      body: 'From now on your Spuntino account uses this email address instead of the previous one.',
+      note: 'If this was not you, ask the administrator to check the account.',
+    },
+    totp_enabled: {
+      subject: 'Two-step verification turned on in Spuntino',
+      title: 'Two-step verification turned on',
+      body: 'Two-step verification was turned on for your Spuntino account: signing in now also needs the code from the phone.',
+      note: 'If this was not you, ask the administrator to reset two-step verification, then change your password from a device you trust.',
+    },
+    totp_disabled: {
+      subject: 'Two-step verification turned off in Spuntino',
+      title: 'Two-step verification turned off',
+      body: 'Two-step verification was turned off for your Spuntino account: the password alone is now enough to sign in.',
+      note: 'If this was not you, change your password right away from a device you trust and turn two-step verification back on.',
+    },
+    totp_replaced: {
+      subject: 'Phone change for Spuntino two-step verification',
+      title: 'Phone change',
+      body: 'A phone change for two-step verification was started on your Spuntino account: the previous phone and the old recovery codes no longer work.',
+      note: 'If this was not you, ask the administrator right away to reset your password and two-step verification.',
+    },
+    totp_reset: {
+      subject: 'An administrator reset your Spuntino two-step verification',
+      title: 'Two-step verification reset',
+      body: 'An administrator reset two-step verification for your Spuntino account: the previous phone and recovery codes no longer work.',
+      note: 'If you did not expect this, talk to the administrator right away.',
+    },
   },
+};
+
+/** The line that says when it happened, in the server's time zone (named, so it can be read anywhere). */
+const whenLine = (locale: AccountLocale, at: Date): string => {
+  const when = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'it-IT', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(at);
+  return `${locale === 'en' ? 'When' : 'Quando'}: ${when}.`;
 };
 
 const LINK_HINT: Record<AccountLocale, string> = {
@@ -84,15 +204,15 @@ export interface RenderedEmail {
 
 export function renderEmail(
   kind: EmailKind,
-  opts: { locale: AccountLocale | null; link?: string; logo: boolean },
+  opts: { locale: AccountLocale | null; link?: string; logo: boolean; at?: Date },
 ): RenderedEmail {
   const locale = opts.locale ?? 'it';
   const copy = COPY[locale][kind];
   const link = copy.button ? opts.link : undefined;
 
-  const text = [copy.title, copy.body, ...(link ? [`${copy.button}:\n${link}`] : []), copy.note, '— Spuntino'].join(
-    '\n\n',
-  );
+  const body = opts.at ? `${copy.body} ${whenLine(locale, opts.at)}` : copy.body;
+
+  const text = [copy.title, body, ...(link ? [`${copy.button}:\n${link}`] : []), copy.note, '— Spuntino'].join('\n\n');
 
   const font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
   const row = (content: string, style = '') => `<tr><td style="padding:0 32px 20px;${style}">${content}</td></tr>`;
@@ -123,7 +243,7 @@ export function renderEmail(
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;${font}color:#2a1a14;text-align:left;">
 <tr><td style="padding:32px 32px 20px;text-align:center;">${brand}</td></tr>
 ${row(`<h1 style="margin:0;font-size:22px;line-height:1.3;">${escapeHtml(copy.title)}</h1>`, 'text-align:center;')}
-${row(escapeHtml(copy.body), 'font-size:16px;line-height:1.5;')}
+${row(escapeHtml(body), 'font-size:16px;line-height:1.5;')}
 ${button}
 ${row(escapeHtml(copy.note), 'font-size:13px;line-height:1.5;color:#6b5a52;padding-bottom:32px;')}
 </table>

@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { keyFromBase64 } from '../server/auth/secret-box';
 import { UserCommandError, createAdmin, resetPassword } from '../server/auth/users';
+import { TEMPORARY_PASSWORD_DAYS } from '../shared/auth';
 import { BackupService, MAINTENANCE_FLAG_CACHE_MS } from '../server/backup/service';
 import { BackupError } from '../server/backup/tools';
 import {
@@ -20,6 +21,7 @@ import {
 } from './doctor';
 import { ConfigError, loadConfig } from '../server/config';
 import { cliLogger, failureReason, reasonFor } from './errors';
+import { notifyPasswordReset } from './password-notice';
 import { createDatabase } from '../server/db/client';
 import { runMigrations } from '../server/db/migrate';
 import { defaultUploadsDir, runMaintenance } from '../server/maintenance';
@@ -63,7 +65,9 @@ async function withDatabase(
 function printTemporaryPassword(username: string, password: string): void {
   console.log(`Utente: ${username}`);
   console.log(`Password temporanea: ${password}`);
-  console.log('Annotala ora: non verrà mostrata di nuovo. Va cambiata al primo accesso.');
+  console.log(
+    `Annotala ora: non verrà mostrata di nuovo. Vale ${TEMPORARY_PASSWORD_DAYS} giorni e va cambiata al primo accesso.`,
+  );
 }
 
 switch (command) {
@@ -81,6 +85,9 @@ switch (command) {
         console.log(
           "Al primo accesso dovrai cambiare la password, aggiungere un'email e attivare la verifica in due passaggi.",
         );
+      // After the password is on screen: a slow SMTP server must not hold it back.
+      else if ((await notifyPasswordReset(db, result.id)) === 'failed')
+        console.error("Avviso per email all'utente non inviato: controlla le impostazioni email.");
     });
     break;
   case 'sessions':

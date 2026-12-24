@@ -5,7 +5,7 @@ description: Collegare Spuntino a un servizio SMTP per confermare le email e rec
 
 # Email (SMTP)
 
-Questa pagina spiega agli amministratori come attivare l'invio delle email. Spuntino le usa per confermare gli indirizzi e per **Password dimenticata?**. Non ha un server di posta suo: si appoggia a un servizio SMTP che scegli tu. Va bene qualunque servizio SMTP.
+Questa pagina spiega agli amministratori come attivare l'invio delle email. Spuntino le usa per confermare gli indirizzi, per **Password dimenticata?** e per gli avvisi di sicurezza (cambio di password, email o 2FA). Non ha un server di posta suo: si appoggia a un servizio SMTP che scegli tu. Va bene qualunque servizio SMTP.
 
 **Senza SMTP** l'app funziona lo stesso: gli utenti salvano l'email senza conferma e, se dimenticano la password, chiedono all'amministratore.
 

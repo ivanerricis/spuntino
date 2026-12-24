@@ -131,6 +131,21 @@ describe('AuthGate', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Nome utente o password non corretti.');
   });
 
+  it('says when a temporary password has expired', async () => {
+    mockApi({
+      'GET /api/auth/me': unauthorized,
+      'POST /api/auth/login': () =>
+        json({ error: { code: 'auth.temporary_password_expired', message: 'x', requestId: 'r' } }, 403),
+    });
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('Nome utente o email'), 'mario');
+    await userEvent.type(screen.getByLabelText('Password'), 'temporanea');
+    await userEvent.click(screen.getByRole('button', { name: 'Accedi' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "La password temporanea è scaduta: chiedine una nuova all'amministratore.",
+    );
+  });
+
   it('submits the 2FA code by itself, once, and clears it when wrong', async () => {
     let calls = 0;
     const fetchMock = mockApi({

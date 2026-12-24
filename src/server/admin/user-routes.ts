@@ -17,8 +17,9 @@ import type { AuthDeps } from '../auth/context';
 import { hashPassword } from '../auth/password';
 import { deleteAllSessions } from '../auth/sessions';
 import { keys, resetKey } from '../auth/throttle';
-import { generateTemporaryPassword } from '../auth/users';
+import { generateTemporaryPassword, temporaryPasswordExpiry } from '../auth/users';
 import { categories, placePhotos, placeVisits, places, recoveryCodes, totpCredentials, users } from '../db/schema';
+import type { EmailService } from '../email/service';
 import { invalidateTokens } from '../email/tokens';
 import type { AppEnv } from '../http/env';
 import { ApiException, dbErrorCode } from '../http/errors';
@@ -30,7 +31,7 @@ import { assertNotLastAdmin, purgeDate, scheduleAccountDeletion } from './accoun
 type C = Context<AppEnv>;
 
 /** Accounts, and the read-only places of a user. */
-export function createUserRoutes(deps: AuthDeps) {
+export function createUserRoutes(deps: AuthDeps, mail: EmailService) {
   const { me, allow, log } = adminContext(deps);
   const { db, now } = deps;
   const r = new Hono<AppEnv>();
@@ -61,6 +62,8 @@ export function createUserRoutes(deps: AuthDeps) {
       email: u.email,
       emailVerified: u.emailVerifiedAt !== null,
       mustChangePassword: u.mustChangePassword,
+      temporaryPasswordExpired:
+        u.mustChangePassword && u.temporaryPasswordExpiresAt !== null && u.temporaryPasswordExpiresAt <= now(),
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       createdAt: u.createdAt.toISOString(),
       purgeAfter: u.purgeAfter?.toISOString() ?? null,
@@ -115,6 +118,7 @@ export function createUserRoutes(deps: AuthDeps) {
         passwordHash: await hashPassword(temporaryPassword),
         role: body.role,
         mustChangePassword: true,
+        temporaryPasswordExpiresAt: temporaryPasswordExpiry(now()),
         // Admins must set up 2FA at their first login; users get the reminder instead.
         mustSetup2fa: body.role === 'admin',
       })
@@ -172,7 +176,13 @@ export function createUserRoutes(deps: AuthDeps) {
     await db.transaction(async (tx) => {
       await tx
         .update(users)
-        .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now(), pendingEmail: null })
+        .set({
+          passwordHash,
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: temporaryPasswordExpiry(now()),
+          passwordChangedAt: now(),
+          pendingEmail: null,
+        })
         .where(eq(users.id, id));
       await deleteAllSessions(tx, id);
       await invalidateTokens(tx, id, 'reset_password', now());
@@ -180,6 +190,7 @@ export function createUserRoutes(deps: AuthDeps) {
     });
     await resetKey(db, keys.loginUser(id));
     await log(c, 'auth.password_reset', id, { via: 'admin' });
+    mail.securityNotice('password_reset_admin', id);
     return c.json<TemporaryPasswordResponse>({ user: await oneUser(id, me(c).user.id), temporaryPassword });
   });
 
@@ -201,6 +212,7 @@ export function createUserRoutes(deps: AuthDeps) {
       await deleteAllSessions(tx, id);
     });
     await log(c, 'user.2fa_reset', id, { reason: body.reason });
+    if (target.has2fa) mail.securityNotice('totp_reset', id);
     return c.json(await oneUser(id, me(c).user.id));
   });
 

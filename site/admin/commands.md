@@ -11,7 +11,7 @@ Questa pagina elenca i comandi `spuntino` per chi ha accesso al server, da usare
 |---|---|
 | `spuntino version` | Versione installata |
 | `spuntino doctor` | Controlla database, migrazioni, strumenti dei backup, cartelle, orologio e, dietro Cloudflare, il tunnel |
-| `spuntino admin create <utente>` | Crea un amministratore con password temporanea (mostrata una volta) |
+| `spuntino admin create <utente>` | Crea un amministratore con password temporanea (mostrata una volta, vale 7 giorni) |
 | `spuntino admin reset-password <utente>` | Nuova password temporanea per qualunque utente, dispositivi scollegati |
 | `spuntino backup run` | Backup immediato |
 | `spuntino backup list` | Elenco dei backup |

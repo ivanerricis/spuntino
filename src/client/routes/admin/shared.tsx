@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import type { AdminUserDto } from '@shared/admin';
+import { TEMPORARY_PASSWORD_DAYS } from '@shared/auth';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -48,7 +49,11 @@ export function UserBadges({ user }: { user: AdminUserDto }) {
         </Badge>
       ) : null}
       {!user.has2fa ? <Badge variant="outline">{t('admin.users.noTwoFactor')}</Badge> : null}
-      {user.mustChangePassword ? <Badge variant="outline">{t('admin.users.tempPassword')}</Badge> : null}
+      {user.temporaryPasswordExpired ? (
+        <Badge variant="destructive">{t('admin.users.tempPasswordExpired')}</Badge>
+      ) : user.mustChangePassword ? (
+        <Badge variant="outline">{t('admin.users.tempPassword')}</Badge>
+      ) : null}
     </span>
   );
 }
@@ -80,7 +85,7 @@ export function TemporaryPasswordDialog({
       <DialogContent onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{t('admin.users.passwordTitle', { username: value?.username ?? '' })}</DialogTitle>
-          <DialogDescription>{t('admin.users.passwordText')}</DialogDescription>
+          <DialogDescription>{t('admin.users.passwordText', { days: TEMPORARY_PASSWORD_DAYS })}</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2 rounded-xl border bg-muted px-4 py-3">
           <code data-testid="temporary-password" className="min-w-0 flex-1 font-mono text-lg break-all select-all">

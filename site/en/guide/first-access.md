@@ -9,7 +9,7 @@ Spuntino is an app for saving the places you want to try and the ones you have a
 
 ## What you need
 
-There is no public sign-up: an administrator creates your account and gives you the **username** and a **temporary password**. You also need an email address of your own.
+There is no public sign-up: an administrator creates your account and gives you the **username** and a **temporary password**, which works for 7 days. You also need an email address of your own.
 
 ## The steps
 

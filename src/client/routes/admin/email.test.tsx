@@ -236,6 +236,7 @@ describe('Admin: users and email', () => {
     email: 'giulia@example.com',
     emailVerified: false,
     mustChangePassword: false,
+    temporaryPasswordExpired: false,
     lastLoginAt: null,
     createdAt: SAVED.updatedAt!,
     purgeAfter: null,

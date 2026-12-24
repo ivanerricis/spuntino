@@ -6,7 +6,7 @@ import { RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH, type AccountLocale } from '../.
 import { decrypt } from '../auth/secret-box';
 import { absoluteUrl, type AppConfig } from '../config';
 import type { Database } from '../db/client';
-import { emailSettings, userPreferences, type EmailTokenKind } from '../db/schema';
+import { emailSettings, userPreferences, users, type EmailTokenKind } from '../db/schema';
 import {
   createSmtpTransport,
   transportOptions,
@@ -14,7 +14,7 @@ import {
   type MailTransportFactory,
   type SmtpConfig,
 } from './mailer';
-import { LOGO_CID, renderEmail, type EmailKind } from './templates';
+import { LOGO_CID, renderEmail, type EmailKind, type SecurityEmailKind } from './templates';
 import { issueToken } from './tokens';
 
 export type EmailSettingsRow = typeof emailSettings.$inferSelect;
@@ -76,20 +76,53 @@ export class EmailService {
   async sendLink(kind: EmailTokenKind, userId: string, to: string): Promise<void> {
     const { db, config, now } = this.deps;
     const token = await issueToken(db, { userId, kind, email: to, now: now() });
-    const [prefs] = await db
+    const link = absoluteUrl(config, `${LINK_PATHS[kind]}#token=${token}`);
+    await this.send(kind, to, await this.localeOf(userId), { link });
+  }
+
+  /**
+   * Tells the account's owner that something about their access changed. Only with email turned on and, unless
+   * `to` names an address (the one just replaced or just confirmed), only to the confirmed address.
+   */
+  async notifySecurity(kind: SecurityEmailKind, userId: string, to?: string, at = this.deps.now()): Promise<void> {
+    if (!(await this.enabled())) return;
+    let address = to;
+    if (address === undefined) {
+      const [user] = await this.deps.db
+        .select({ email: users.email, verifiedAt: users.emailVerifiedAt })
+        .from(users)
+        .where(eq(users.id, userId));
+      if (!user?.email || !user.verifiedAt) return;
+      address = user.email;
+    }
+    await this.send(kind, address, await this.localeOf(userId), { at });
+  }
+
+  /** notifySecurity after the response; call it once the change is committed. */
+  securityNotice(kind: SecurityEmailKind, userId: string, to?: string): void {
+    const at = this.deps.now();
+    this.background(() => this.notifySecurity(kind, userId, to, at));
+  }
+
+  private async localeOf(userId: string): Promise<AccountLocale> {
+    const [prefs] = await this.deps.db
       .select({ locale: userPreferences.locale })
       .from(userPreferences)
       .where(eq(userPreferences.userId, userId));
-    const link = absoluteUrl(config, `${LINK_PATHS[kind]}#token=${token}`);
-    await this.send(kind, to, prefs?.locale === 'en' ? 'en' : 'it', link);
+    return prefs?.locale === 'en' ? 'en' : 'it';
   }
 
   /** Sends with the saved settings (also while disabled, for the test email). Throws on any SMTP problem. */
-  async send(kind: EmailKind, to: string, locale: AccountLocale, link?: string): Promise<void> {
+  async send(
+    kind: EmailKind,
+    to: string,
+    locale: AccountLocale,
+    extra: { link?: string; at?: Date } = {},
+  ): Promise<void> {
     const row = await this.settings();
     if (!row?.host || !row.fromAddress) throw new Error('email not configured');
     const logo = await this.logo();
-    const message = renderEmail(kind, { locale, logo: logo !== null, ...(link ? { link } : {}) });
+    const message = renderEmail(kind, { locale, logo: logo !== null, ...extra });
     const smtp: SmtpConfig = {
       host: row.host,
       port: row.port,
