@@ -1,15 +1,6 @@
 {
   "app": {
-    "name": "Spuntino",
-    "tagline": "I tuoi posti, assaggiati e da assaggiare."
-  },
-  "home": {
-    "title": "Benvenuto in Spuntino",
-    "intro": "Qui troverai i luoghi da visitare e quelli già spuntati. L'app è in costruzione: questa è la base della Fase 1.",
-    "version": "Versione {{version}}",
-    "versionError": "Impossibile leggere la versione del server.",
-    "toastDemo": "Prova una notifica",
-    "toastDemoMessage": "Le notifiche funzionano e non spostano la pagina."
+    "name": "Spuntino"
   },
   "language": {
     "label": "Lingua",
@@ -51,7 +42,6 @@
     "ui": {
       "loginTitle": "Bentornato!",
       "loginIntro": "Accedi per ritrovare i tuoi luoghi.",
-      "username": "Nome utente",
       "password": "Password",
       "showPassword": "Mostra password",
       "signIn": "Accedi",

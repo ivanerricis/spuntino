@@ -1,5 +1,5 @@
 import { forgotPasswordRequest } from '@shared/auth';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AuthLayout } from '@/components/auth/auth-layout';
@@ -20,7 +20,7 @@ export function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     setFormErr(undefined);
     const parsed = forgotPasswordRequest.safeParse({ identifier });

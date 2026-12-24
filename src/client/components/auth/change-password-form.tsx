@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { PASSWORD_MIN, type Me } from '@shared/auth';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,7 @@ export function ChangePasswordForm({ firstAccess = false }: { firstAccess?: bool
   const rules = passwordRules(newPw, me?.username ?? '', currentPw);
   const ready = rules.longEnough && rules.noUsername && rules.differs;
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     // The checklist already shows what is missing: don't send what the server would refuse anyway.
     if (!ready) {

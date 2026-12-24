@@ -81,14 +81,6 @@ export const placesApi = {
   removeReceipt: (visitId: string) => apiSend<void>('DELETE', `/api/visits/${enc(visitId)}/receipt`),
 };
 
-export function usePlaces(query: PlaceListQuery) {
-  return useQuery({
-    queryKey: [...PLACES_KEY, 'list', listParams(query)],
-    queryFn: () => placesApi.list(query),
-    placeholderData: keepPreviousData,
-  });
-}
-
 export function usePlace(id: string | undefined) {
   return useQuery({
     queryKey: placeKey(id ?? ''),

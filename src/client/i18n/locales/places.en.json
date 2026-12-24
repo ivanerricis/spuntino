@@ -4,7 +4,6 @@
     "close": "Close",
     "loading": "Loading…",
     "newTab": "(opens in a new tab)",
-    "optional": "optional",
     "retry": "Try again",
     "save": "Save",
     "requiredLegend": "Fields marked * are required."
@@ -221,7 +220,6 @@
     "photonOvertureCredit": "Suggestions by Photon (OpenStreetMap data) and Overture Maps. Press Search for the full search.",
     "filling": "Filling in the place's details…",
     "photonCredit": "Suggestions by Photon, OpenStreetMap data. Press Search for the full search.",
-    "openGoogle": "Open in Google Maps",
     "openLink": "Open the map link",
     "lookupLabel": "Find the place",
     "lookupHint": "Type name and city, e.g. \"Sorbillo Naples\": we fill in name, address and location.",

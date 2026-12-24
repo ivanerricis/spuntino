@@ -21,9 +21,7 @@
       "emptyText": "Save the places you want to try here, then tick them off once you've been."
     },
     "add": {
-      "title": "Add a place",
-      "emptyTitle": "Coming soon",
-      "emptyText": "The form to add a place is on its way."
+      "title": "Add a place"
     },
     "achievements": {
       "title": "Achievements",
@@ -31,10 +29,7 @@
       "emptyText": "Tick off your first places to unlock badges and stats."
     },
     "profile": {
-      "title": "Profile",
-      "settings": "Settings",
-      "emptyTitle": "Your profile",
-      "emptyText": "Here you'll add your name and home city and pick an avatar or a photo. Coming with sign-in to your account."
+      "title": "Profile"
     },
     "settings": {
       "title": "Settings",

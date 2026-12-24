@@ -1,6 +1,4 @@
 /** Values shared by client and server. Keep this file free of runtime dependencies. */
-export const APP_NAME = 'Spuntino';
-
 export const SUPPORTED_LOCALES = ['it', 'en'] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'it';

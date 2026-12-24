@@ -558,7 +558,7 @@ function CommonCategoryDialog({
       else toast.error(errorText(t, err));
     },
   });
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.SubmitEvent) => {
     event.preventDefault();
     const parsed = createCommonCategoryRequest.safeParse({ parentId, name, nameEn, icon });
     if (!parsed.success) {

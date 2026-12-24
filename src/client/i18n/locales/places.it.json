@@ -4,7 +4,6 @@
     "close": "Chiudi",
     "loading": "Caricamento…",
     "newTab": "(si apre in una nuova scheda)",
-    "optional": "facoltativo",
     "retry": "Riprova",
     "save": "Salva",
     "requiredLegend": "I campi con * sono obbligatori."
@@ -221,7 +220,6 @@
     "photonOvertureCredit": "Suggerimenti con Photon (dati OpenStreetMap) e Overture Maps. Premi Cerca per la ricerca completa.",
     "filling": "Compilo i dati del locale…",
     "photonCredit": "Suggerimenti con Photon, dati OpenStreetMap. Premi Cerca per la ricerca completa.",
-    "openGoogle": "Apri in Google Maps",
     "openLink": "Apri il link della mappa",
     "lookupLabel": "Cerca il locale",
     "lookupHint": "Scrivi nome e città, ad esempio \"Sorbillo Napoli\": compiliamo noi nome, indirizzo e posizione.",

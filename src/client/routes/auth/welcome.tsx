@@ -84,7 +84,7 @@ function WelcomeForm({ profile, skip, onDone }: { profile: ProfileDto; skip: Rea
     },
   });
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.SubmitEvent) => {
     event.preventDefault();
     if (Object.keys(changes).length === 0) {
       onDone(); // nothing changed: same as skipping

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { OtpField, type OtpFieldHandle } from '@/components/auth/otp-field';
@@ -107,7 +107,7 @@ function RecoveryForm({
   return (
     <form
       className="space-y-4"
-      onSubmit={(e: FormEvent<HTMLFormElement>) => {
+      onSubmit={(e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         onSubmit(String(new FormData(e.currentTarget).get('recoveryCode') ?? ''));
       }}

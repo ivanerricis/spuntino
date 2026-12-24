@@ -156,7 +156,7 @@ export function PersonalCategoryDialog({
     },
   });
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.SubmitEvent) => {
     event.preventDefault();
     event.stopPropagation(); // the dialog may sit inside the place form
     const parsed = createPersonalCategoryRequest.safeParse({ parentId, name, icon });

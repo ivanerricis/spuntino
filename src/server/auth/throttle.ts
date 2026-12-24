@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, eq, isNull, like, lt, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { authThrottle } from '../db/schema';
 import { THROTTLE_MAX_FAILURES, THROTTLE_RETENTION_MS, THROTTLE_WINDOW_MS } from './constants';
@@ -87,10 +87,6 @@ export async function reserveAttempts(db: Database, list: string[], now: Date): 
 
 export async function resetKey(db: Database, key: string): Promise<void> {
   await db.delete(authThrottle).where(eq(authThrottle.key, key));
-}
-
-export async function resetKeysLike(db: Database, pattern: string): Promise<void> {
-  await db.delete(authThrottle).where(like(authThrottle.key, pattern));
 }
 
 /** Daily cleanup: rows whose window started more than 24 hours ago. */

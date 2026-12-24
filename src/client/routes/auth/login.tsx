@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AuthLayout } from '@/components/auth/auth-layout';
@@ -19,7 +19,7 @@ export function LoginPage({ notice }: { notice?: string | undefined }) {
   // Until it answers (or if it fails) no email reset is offered.
   const config = useQuery({ queryKey: AUTH_CONFIG_KEY, queryFn: authApi.config, retry: false });
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     setBusy(true);

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 /** Typed in the restore dialog; the API checks it too. Not translated on purpose: same word in every language. */
 export const RESTORE_CONFIRM_WORD = 'RIPRISTINA';
-export const BACKUP_KEEP_DEFAULT = 7;
 export const BACKUP_HISTORY_LIMIT = 50;
 
 export const BACKUP_TRIGGERS = ['manual', 'scheduled', 'pre_restore', 'pre_update'] as const;

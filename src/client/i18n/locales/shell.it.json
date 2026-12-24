@@ -21,9 +21,7 @@
       "emptyText": "Segna qui i posti che vuoi provare: li spunterai quando ci sarai stato."
     },
     "add": {
-      "title": "Aggiungi un luogo",
-      "emptyTitle": "In arrivo",
-      "emptyText": "Il modulo per aggiungere un luogo è in preparazione."
+      "title": "Aggiungi un luogo"
     },
     "achievements": {
       "title": "Traguardi",
@@ -31,10 +29,7 @@
       "emptyText": "Spunta i primi luoghi per sbloccare badge e statistiche."
     },
     "profile": {
-      "title": "Profilo",
-      "settings": "Impostazioni",
-      "emptyTitle": "Il tuo profilo",
-      "emptyText": "Qui potrai aggiungere nome, città di casa e scegliere un avatar o una foto. Arriva insieme all'accesso con il tuo account."
+      "title": "Profilo"
     },
     "settings": {
       "title": "Impostazioni",

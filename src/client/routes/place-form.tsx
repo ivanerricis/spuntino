@@ -234,7 +234,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
     if (first) document.getElementById(fid(first.split('.')[0]!))?.focus();
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SubmitEvent) => {
     event.preventDefault();
     setFormError(null);
     const spentBad =

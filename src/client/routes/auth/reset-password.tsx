@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { PASSWORD_MIN } from '@shared/auth';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { AuthLayout } from '@/components/auth/auth-layout';
@@ -31,7 +31,7 @@ export function ResetPasswordPage({ onDone }: { onDone: (notice: string) => void
   const [mismatch, setMismatch] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (!token) return;
     setMismatch(false);
