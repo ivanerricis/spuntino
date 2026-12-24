@@ -9,6 +9,7 @@ import { shareText } from './share-text';
 /**
  * Shares a place without making anything public: the phone's share sheet (WhatsApp, Telegram…) where
  * available, otherwise the text is copied. Feedback is the button's own icon, the words go to screen readers.
+ * On phones the button is only its icon.
  */
 export function ShareButton({ place, category }: { place: PlaceDto; category: string }) {
   const { t } = useTranslation();
@@ -38,13 +39,13 @@ export function ShareButton({ place, category }: { place: PlaceDto; category: st
 
   return (
     <>
-      <Button variant="outline" onClick={() => void share()}>
+      <Button variant="outline" className="h-11 max-sm:w-11 max-sm:px-0" onClick={() => void share()}>
         {copied ? (
           <Check aria-hidden weight="bold" className="size-5 text-primary" />
         ) : (
           <ShareNetwork aria-hidden weight="bold" className="size-5" />
         )}
-        {t('places.share.action')}
+        <span className="max-sm:sr-only">{t('places.share.action')}</span>
       </Button>
       <span aria-live="polite" className="sr-only">
         {copied ? t('places.share.copied') : ''}

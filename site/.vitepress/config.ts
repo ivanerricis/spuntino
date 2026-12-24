@@ -26,6 +26,7 @@ const GUIDE: Section = {
     ['sign-in', 'Accedere di nuovo', 'Signing in again'],
     ['places', 'I tuoi luoghi', 'Your places'],
     ['visits', 'Visite e voti', 'Visits and ratings'],
+    ['achievements', 'Traguardi', 'Achievements'],
     ['search', 'Cercare e filtrare', 'Search and filters'],
     ['categories-trash', 'Categorie e cestino', 'Categories and trash'],
     ['profile-appearance', 'Profilo e aspetto', 'Profile and appearance'],

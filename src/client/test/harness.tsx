@@ -162,6 +162,7 @@ export function mockApi(routes: Record<string, Handler>, me: Me = ME) {
         geocodingEnabled: true,
         suggestEnabled: false,
       }),
+    'POST /api/achievements/check': () => json({ unlocked: [] }),
     'GET /api/places/cities': () => json({ cities: ['Napoli'] }),
     'GET /api/places/top': () => json({ items: [] }),
     'GET /api/places/similar': () => json({ items: [] }),
