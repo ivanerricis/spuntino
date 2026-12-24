@@ -180,10 +180,13 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     // Only this attempt is given back: the failures of the same IP stay counted.
     if (ipKey) await refundAttempt(db, ipKey);
     if (needsRehash(user.passwordHash)) {
-      await db
+      // Only over the hash just checked: a reset in the meantime must not be undone with the old password.
+      const updated = await db
         .update(users)
         .set({ passwordHash: await hashPassword(body.password) })
-        .where(eq(users.id, user.id));
+        .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
+        .returning({ id: users.id });
+      if (updated.length === 0) throw new ApiException(401, 'auth.invalid_credentials');
     }
     // Always a brand new session (fixation); a leftover one from this browser is dropped.
     const oldToken = readToken(c, config);

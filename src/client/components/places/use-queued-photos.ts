@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { checkImageFile } from './photo-files';
@@ -12,7 +12,16 @@ export interface QueuedPhoto {
 export function useQueuedPhotos(max: number, limitMessageKey: string) {
   const { t } = useTranslation();
   const [queued, setQueued] = useState<QueuedPhoto[]>([]);
-  useEffect(() => () => queued.forEach((q) => URL.revokeObjectURL(q.url)), [queued]);
+  // Each preview is released when its photo goes away: the others are still on screen.
+  const urls = useRef(new Set<string>());
+  const release = (url: string) => {
+    URL.revokeObjectURL(url);
+    urls.current.delete(url);
+  };
+  useEffect(() => {
+    const open = urls.current;
+    return () => open.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
   const add = (files: FileList | null) => {
     if (!files) return;
     const room = Math.max(0, max - queued.length);
@@ -22,8 +31,17 @@ export function useQueuedPhotos(max: number, limitMessageKey: string) {
       return !problem;
     });
     if (files.length > room) toast.error(t(limitMessageKey));
-    setQueued((q) => [...q, ...next.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    const added = next.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    added.forEach((q) => urls.current.add(q.url));
+    setQueued((q) => [...q, ...added]);
   };
-  const remove = (item: QueuedPhoto) => setQueued((list) => list.filter((x) => x !== item));
-  return { queued, add, remove, clear: () => setQueued([]) };
+  const remove = (item: QueuedPhoto) => {
+    release(item.url);
+    setQueued((list) => list.filter((x) => x !== item));
+  };
+  const clear = () => {
+    [...urls.current].forEach(release);
+    setQueued([]);
+  };
+  return { queued, add, remove, clear };
 }

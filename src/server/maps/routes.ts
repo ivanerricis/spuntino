@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
@@ -30,6 +31,9 @@ export const GEOCODE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const GEOCODE_TIMEOUT_MS = 5000;
 /** Results while typing: the client waits for a pause, so a few calls a second per instance are plenty. */
 export const SUGGEST_GLOBAL_INTERVAL_MS = 250;
+/** How long a lookup may wait for its turn when others are asking too; beyond that it gets a 429. */
+export const GEOCODE_MAX_WAIT_MS = 2000;
+export const SUGGEST_MAX_WAIT_MS = 500;
 export const SUGGEST_USER_LIMIT = 60;
 /** More than are shown: the closest and the Italian ones are picked among these. */
 export const SUGGEST_LIMIT = 15;
@@ -270,6 +274,7 @@ interface Upstream {
   map: (raw: unknown) => GeocodeResult[];
   /** One upstream call at most every this many milliseconds, for the whole instance. */
   globalIntervalMs: number;
+  maxWaitMs: number;
   /** Calls per user per minute (cache hits included). */
   userLimit: number;
 }
@@ -294,13 +299,13 @@ export function createMapRoutes(deps: MapsDeps) {
   });
 
   const cache = new Map<string, { at: number; results: GeocodeResult[] }>();
-  /** Per-user hits and the last upstream call, kept apart for each service. */
+  /** Per-user hits and the last upstream call (made or booked), kept apart for each service. */
   const userHits = new Map<string, number[]>();
   const lastUpstreamAt = new Map<string, number>();
 
   /**
    * Shared path of every lookup: per-user limit, cache (LRU, 24 h), a minimum interval between upstream
-   * calls for the whole instance, 5 s timeout. Nominatim's usage policy asks for exactly this (1 a second).
+   * calls for the whole instance (a short queue, then 429), 5 s timeout. Nominatim's usage policy asks for exactly this (1 a second).
    */
   const lookup = async (userId: string, cacheKey: string, upstream: Upstream): Promise<GeocodeResult[]> => {
     const t = now().getTime();
@@ -321,17 +326,29 @@ export function createMapRoutes(deps: MapsDeps) {
       .where(eq(userPreferences.userId, userId));
     const lang = prefs?.locale === 'en' ? 'en' : 'it';
     const key = `${lang}|${cacheKey}`;
-    const cached = cache.get(key);
-    if (cached && t - cached.at < GEOCODE_CACHE_TTL_MS) {
+    const fromCache = () => {
+      const cached = cache.get(key);
+      if (!cached || t - cached.at >= GEOCODE_CACHE_TTL_MS) return null;
       cache.delete(key);
       cache.set(key, cached); // most recently used last
       return cached.results;
-    }
+    };
+    const known = fromCache();
+    if (known) return known;
 
-    if (t - (lastUpstreamAt.get(service) ?? Number.NEGATIVE_INFINITY) < upstream.globalIntervalMs) {
-      throw new ApiException(429, 'rate_limited', { retryAfter: 1 });
+    // Books the first free turn, so requests that arrive together leave one interval apart.
+    const turn = Math.max(t, (lastUpstreamAt.get(service) ?? Number.NEGATIVE_INFINITY) + upstream.globalIntervalMs);
+    const wait = turn - t;
+    if (wait > upstream.maxWaitMs) {
+      throw new ApiException(429, 'rate_limited', { retryAfter: Math.ceil(wait / 1000) });
     }
-    lastUpstreamAt.set(service, t);
+    lastUpstreamAt.set(service, turn);
+    if (wait > 0) {
+      await sleep(wait);
+      // The one ahead may have asked the same thing.
+      const answered = fromCache();
+      if (answered) return answered;
+    }
 
     let results: GeocodeResult[];
     try {
@@ -400,6 +417,7 @@ export function createMapRoutes(deps: MapsDeps) {
       path: () => path,
       map: mapNominatim,
       globalIntervalMs: GEOCODE_GLOBAL_INTERVAL_MS,
+      maxWaitMs: GEOCODE_MAX_WAIT_MS,
       userLimit: GEOCODE_USER_LIMIT,
     };
   };
@@ -430,6 +448,7 @@ export function createMapRoutes(deps: MapsDeps) {
           `/api/?limit=${SUGGEST_LIMIT}${photonBias(near)}&q=${encodeURIComponent(q)}${lang === 'en' ? '&lang=en' : ''}`,
         map: mapPhoton,
         globalIntervalMs: SUGGEST_GLOBAL_INTERVAL_MS,
+        maxWaitMs: SUGGEST_MAX_WAIT_MS,
         userLimit: SUGGEST_USER_LIMIT,
       }),
     );

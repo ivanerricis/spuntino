@@ -27,7 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
-import { parseAmount } from '@/lib/format';
+import { amountForInput, parseAmount } from '@/lib/format';
 import { invalidatePlaces, placesApi, uploadAll, useAddVisit, useUpdateVisit, versioned } from '@/lib/places';
 import { cn } from '@/lib/utils';
 import { checkImageFile } from './photo-files';
@@ -63,7 +63,7 @@ export function VisitDialog({
   /** Where the focus goes on close, when the button that opened the dialog may be gone by then. */
   onCloseAutoFocus?: (event: Event) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const uid = useId();
   const qc = useQueryClient();
   const editing = Boolean(visit);
@@ -84,7 +84,7 @@ export function VisitDialog({
   const [day, setDay] = useState(visit ? (visit.visitedOn ?? '') : todayIso());
   const [detailsOpen, setDetailsOpen] = useState(hasDetails(visit));
   const [review, setReview] = useState(visit?.review ?? '');
-  const [spent, setSpent] = useState(visit?.spent != null ? String(visit.spent).replace('.', ',') : '');
+  const [spent, setSpent] = useState(visit?.spent != null ? amountForInput(visit.spent, i18n.language) : '');
   const [currency, setCurrency] = useState(visit?.currency ?? DEFAULT_CURRENCY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);

@@ -191,4 +191,11 @@ describe('sign out', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Esci' }));
     expect(await screen.findByRole('heading', { name: 'Bentornato!' })).toBeInTheDocument();
   });
+
+  it('loads the admin pages only when one is opened', async () => {
+    mockApi({ 'GET /api/auth/me': () => json({ ...ME, role: 'admin' }) });
+    window.history.pushState({}, '', '/impostazioni/amministrazione/registro');
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: /Registro/ }, { timeout: 15_000 })).toBeInTheDocument();
+  }, 20_000);
 });
