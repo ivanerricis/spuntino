@@ -21,6 +21,7 @@ const ROUTES: Record<string, 'read' | 'confirm'> = {
   'POST /api/admin/users/:id/reset-2fa': 'confirm',
   'POST /api/admin/users/:id/delete': 'confirm',
   'POST /api/admin/users/:id/cancel-deletion': 'confirm',
+  'PUT /api/admin/users/:id/storage-limit': 'confirm',
   'GET /api/admin/users/:id/places': 'read',
   'GET /api/admin/audit': 'read',
   'GET /api/admin/summary': 'read',
