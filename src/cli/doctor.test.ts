@@ -2,7 +2,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clockCheck, folderChecks, formatChecks, pgMajor, rcloneCheck, toolChecks, tunnelChecks } from './doctor';
+import {
+  clockCheck,
+  folderChecks,
+  formatChecks,
+  pgMajor,
+  proxyCheck,
+  rcloneCheck,
+  toolChecks,
+  tunnelChecks,
+} from './doctor';
 
 const runner = (table: Record<string, { status: number | null; stdout?: string }>) => (command: string) => ({
   status: table[command]?.status ?? null,
@@ -119,5 +128,16 @@ describe('doctor', () => {
         { name: 'b', status: 'fail', detail: 'y' },
       ]),
     ).toBe('OK   a: x\nERR  b: y');
+  });
+});
+
+describe('proxyCheck', () => {
+  const cfg = { TRUST_PROXY: 'none' as const, APP_BASE_URL: 'https://spuntino.example', HOST: '127.0.0.1' };
+  it('warns when the addresses of the visitors are lost behind the proxy', () => {
+    expect(proxyCheck(cfg)).toMatchObject({ status: 'warn', detail: expect.stringContaining('loopback') });
+  });
+  it('is happy with a trusted proxy, and with no proxy at all', () => {
+    expect(proxyCheck({ ...cfg, TRUST_PROXY: 'loopback' }).status).toBe('ok');
+    expect(proxyCheck({ ...cfg, APP_BASE_URL: 'http://localhost:3000' }).status).toBe('ok');
   });
 });

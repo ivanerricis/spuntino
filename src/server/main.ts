@@ -3,7 +3,8 @@ import { createApp } from './app';
 import { keyFromBase64 } from './auth/secret-box';
 import { BackupService, startBackupScheduler } from './backup/service';
 import { ConfigError, loadConfig } from './config';
-import { createDatabase } from './db/client';
+import { exitOnCrash } from './crash';
+import { createDatabase, STATEMENT_TIMEOUT_MS } from './db/client';
 import { runMigrations } from './db/migrate';
 import { createLogger } from './logger';
 import { startMaintenance } from './maintenance';
@@ -26,6 +27,7 @@ async function start() {
   }
 
   const logger = createLogger(config.LOG_LEVEL);
+  exitOnCrash(logger);
 
   let database: ReturnType<typeof createDatabase> | undefined;
   if (config.DATABASE_URL) {
@@ -35,7 +37,7 @@ async function start() {
       logger.fatal({ err }, 'migrazioni del database non riuscite');
       process.exit(1);
     }
-    database = createDatabase(config.DATABASE_URL);
+    database = createDatabase(config.DATABASE_URL, { statementTimeoutMs: STATEMENT_TIMEOUT_MS });
   } else {
     logger.warn('DATABASE_URL non impostata: avvio senza database (solo sviluppo)');
   }

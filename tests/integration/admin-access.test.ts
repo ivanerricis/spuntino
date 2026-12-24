@@ -109,6 +109,17 @@ describe.skipIf(!testDatabaseUrl)('admin area: who may call what', { timeout: 60
     }
   });
 
+  it('answers "busy, try again" when the database stops a query that took too long', async () => {
+    const slow = makeTestApp(database.db, {
+      overture: failing<OvertureService>({
+        status: () => Promise.reject(Object.assign(new Error('canceling statement'), { code: '57014' })),
+      }),
+    });
+    const { agent } = await loginAdmin(slow);
+    const res = await agent.get('/api/admin/overture');
+    expect([res.status, res.body.error?.code, res.body.error?.retryAfter]).toEqual([503, 'database_busy', 5]);
+  });
+
   it('knows every route of the admin area', () => {
     const real = t.app.routes
       .filter((r) => r.path.startsWith('/api/admin') && r.method !== 'ALL')

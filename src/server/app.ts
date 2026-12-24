@@ -265,6 +265,11 @@ export function createApp({
     if (dbErrorCode(err) === '23514') {
       return exceptionResponse(c, new ApiException(400, 'validation', { fields: { body: 'auth.errors.invalid' } }));
     }
+    // The statement took too long (STATEMENT_TIMEOUT_MS): it was undone, trying again later makes sense.
+    if (dbErrorCode(err) === '57014') {
+      logger.error({ reqId: c.get('requestId'), err }, 'query interrotta: tempo massimo superato');
+      return exceptionResponse(c, new ApiException(503, 'database_busy', { retryAfter: 5 }));
+    }
     logger.error({ reqId: c.get('requestId'), err }, 'unhandled error');
     return c.json(apiError('internal_error', 'Errore interno. Riprova più tardi.', c.get('requestId')), 500);
   });

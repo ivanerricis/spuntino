@@ -1,7 +1,8 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from '../../src/server/db/client';
+import { createDatabase, withoutTimeLimit } from '../../src/server/db/client';
+import { dbErrorCode } from '../../src/server/http/errors';
 import { runMigrations } from '../../src/server/db/migrate';
 import { categories, places, sessions, userPreferences, users } from '../../src/server/db/schema';
 import { placeSearchText } from '../../src/server/text';
@@ -190,6 +191,26 @@ describe.skipIf(!url)('database (PostgreSQL)', () => {
     expect(await dead.ping(500)).toBe(false);
     expect(Date.now() - started).toBeLessThan(5000);
     await dead.close();
+  });
+
+  it('stops a statement that takes too long, unless the transaction asked for more time', async () => {
+    const limited = createDatabase(url!, { max: 1, statementTimeoutMs: 200 });
+    try {
+      const err = await limited.db.execute(sql`select pg_sleep(5)`).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(dbErrorCode(err)).toBe('57014');
+      await limited.db.transaction(async (tx) => {
+        await withoutTimeLimit(tx);
+        await tx.execute(sql`select pg_sleep(0.4)`);
+      });
+      // Only for that transaction: the connection goes back to its limit.
+      const [row] = await limited.db.execute(sql`show statement_timeout`);
+      expect(row).toEqual({ statement_timeout: '200ms' });
+    } finally {
+      await limited.close();
+    }
   });
 
   it('validates appearance preferences', async () => {

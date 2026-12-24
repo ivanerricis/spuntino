@@ -31,6 +31,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
+import { MAP_DEFAULTS } from '../../shared/admin';
 import type { SmtpSecurity } from '../../shared/email';
 import { uuidv7 } from './ids';
 
@@ -518,10 +519,6 @@ export const backupSettings = pgTable(
     weekday: smallint('weekday'),
     /** Keep the last N successful backups per destination. Default 7 since 1.3 (was 14). */
     keepLast: smallint('keep_last').notNull().default(7),
-    destinationIds: uuid('destination_ids')
-      .array()
-      .notNull()
-      .default(sql`'{}'::uuid[]`),
     updatedAt: updatedAt(),
   },
   (t) => [
@@ -622,15 +619,12 @@ export const appSettings = pgTable(
     /** Leaflet tile URL template; default OpenStreetMap. Validated (https, {z}/{x}/{y}). */
     mapTileUrl: varchar('map_tile_url', { length: 300 })
       .notNull()
-      .default('https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
-    mapAttribution: varchar('map_attribution', { length: 300 }).notNull().default('© OpenStreetMap contributors'),
-    geocoderUrl: varchar('geocoder_url', { length: 300 }).notNull().default('https://nominatim.openstreetmap.org'),
+      .default(MAP_DEFAULTS.tileUrl),
+    mapAttribution: varchar('map_attribution', { length: 300 }).notNull().default(MAP_DEFAULTS.attribution),
+    geocoderUrl: varchar('geocoder_url', { length: 300 }).notNull().default(MAP_DEFAULTS.geocoderUrl),
     /** Photon-compatible service for results while typing (Nominatim forbids that); empty = off. */
-    suggestUrl: varchar('suggest_url', { length: 300 }).notNull().default('https://photon.komoot.io'),
+    suggestUrl: varchar('suggest_url', { length: 300 }).notNull().default(MAP_DEFAULTS.suggestUrl),
     geocodingEnabled: boolean('geocoding_enabled').notNull().default(true),
-    updateCheckEnabled: boolean('update_check_enabled').notNull().default(true),
-    lastUpdateCheckAt: tz('last_update_check_at'),
-    latestRelease: varchar('latest_release', { length: 20 }),
     /** Newest Overture data release found on GitHub (e.g. 2026-12-16.0) and when it was looked up. */
     overtureLatestRelease: varchar('overture_latest_release', { length: 20 }),
     overtureCheckedAt: tz('overture_checked_at'),

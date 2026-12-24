@@ -12,6 +12,7 @@ import {
   databaseChecks,
   folderChecks,
   formatChecks,
+  proxyCheck,
   rcloneCheck,
   toolChecks,
   tunnelChecks,
@@ -239,7 +240,7 @@ async function doctorCommand(): Promise<void> {
   } else checks.push({ name: 'database', status: 'fail', detail: 'DATABASE_URL non impostata' });
   if (!config.PG_TOOLS_DOCKER) checks.push(...toolChecks(undefined, serverMajor));
   if (!config.RCLONE_TOOLS_DOCKER) checks.push(rcloneCheck(undefined, cloudInUse));
-  checks.push(...folderChecks(config), clockCheck(), ...tunnelChecks(config));
+  checks.push(...folderChecks(config), clockCheck(), proxyCheck(config), ...tunnelChecks(config));
   console.log(formatChecks(checks));
   if (checks.some((c) => c.status === 'fail')) process.exitCode = 1;
 }
