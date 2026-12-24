@@ -161,14 +161,14 @@ Raccomando **SQLite** tramite `better-sqlite3` e Drizzle, in modalità WAL, con 
 ### 5.4 Librerie candidate (da approvare in blocco, D-X10)
 | Area | Libreria | Note |
 |---|---|---|
-| Server | `hono`, `@hono/node-server`, `@hono/zod-validator` | |
+| Server | `hono`, `@hono/node-server` | |
 | DB | `drizzle-orm`, `drizzle-kit`, `better-sqlite3` | modulo nativo |
 | Validazione | `zod` | schemi condivisi client/server |
 | Password | `@node-rs/argon2` | Argon2id, binari precompilati |
 | Robustezza password | `@zxcvbn-ts/core` + dizionari `@zxcvbn-ts/language-common` / `-it` | feedback lato client, controllo lato server |
 | TOTP | `@oslojs/otp` (oppure `otplib`) | RFC 6238 |
 | QR code | `qrcode` | generato lato server come SVG/data URL; il segreto non lascia il server se non nel QR stesso |
-| Client | `react-router`, `@tanstack/react-query`, `react-hook-form`, `@hookform/resolvers` | |
+| Client | `react-router`, `@tanstack/react-query` | |
 | UI | `tailwindcss` v4, shadcn/ui (CLI), `sonner` o il Toast di shadcn (D-X4) | |
 | PWA | `vite-plugin-pwa` (Workbox) | |
 | Log | `pino` | JSON su stdout, raccolto da journald |

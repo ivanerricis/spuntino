@@ -245,7 +245,7 @@
       "tileUrl": "Tile address",
       "tileUrlHint": "https, with {z}, {x} and {y}. May contain {s} for subdomains.",
       "attribution": "Attribution",
-      "attributionHint": "Shown on the map: follow the provider's licence.",
+      "attributionHint": "Shown on the map: follow the provider's licence. Text and https links only.",
       "geocoderUrl": "Address search service",
       "geocoderUrlHint": "Nominatim compatible. Searches go through the Spuntino server.",
       "suggestUrl": "Suggestions service",

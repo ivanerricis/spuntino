@@ -245,7 +245,7 @@
       "tileUrl": "Indirizzo delle tessere",
       "tileUrlHint": "https, con {z}, {x} e {y}. Può contenere {s} per i sottodomini.",
       "attribution": "Attribuzione",
-      "attributionHint": "Mostrata sulla mappa: rispetta la licenza del fornitore.",
+      "attributionHint": "Mostrata sulla mappa: rispetta la licenza del fornitore. Solo testo e link https.",
       "geocoderUrl": "Servizio di ricerca indirizzi",
       "geocoderUrlHint": "Compatibile Nominatim. Le ricerche passano dal server di Spuntino.",
       "suggestUrl": "Servizio di suggerimenti",

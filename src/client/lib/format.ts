@@ -14,6 +14,11 @@ export function formatMoney(amount: number, currency: string, lang: string): str
   }
 }
 
+/** An amount as a person would type it, to edit it: "12,5" in Italian, "12.5" in English. No thousands groups. */
+export function amountForInput(amount: number, lang: string): string {
+  return lang.startsWith('en') ? String(amount) : String(amount).replace('.', ',');
+}
+
 /**
  * Parses an amount typed by a person: "12,50", "12.50", "1.234,50", "1,234.50" and "12" are accepted.
  * Returns null for anything else (empty, letters, negative, more than 2 decimals).

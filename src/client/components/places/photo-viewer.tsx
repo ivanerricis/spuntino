@@ -47,6 +47,8 @@ export function PhotoViewer({
           {photos.map((photo, i) => (
             <li key={photo.id} className="grid h-full w-full shrink-0 snap-center place-items-center">
               <img
+                // The one that was tapped at once, the others when they come close. Before src, or it is ignored.
+                loading={i === start ? 'eager' : 'lazy'}
                 src={photo.url}
                 alt={t('photos.altOf', { n: i + 1, name: placeName })}
                 width={photo.width}

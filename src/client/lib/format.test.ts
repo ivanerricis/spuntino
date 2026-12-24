@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currencyOptions, formatMoney, formatRating, parseAmount } from './format';
+import { amountForInput, currencyOptions, formatMoney, formatRating, parseAmount } from './format';
 
 describe('formatRating', () => {
   it('uses the comma in Italian, the dot in English, and no decimals for whole numbers', () => {
@@ -17,6 +17,17 @@ describe('formatMoney', () => {
   });
   it('does not break on an unknown code', () => {
     expect(formatMoney(5, 'xx', 'it')).toBe('5.00 xx');
+  });
+});
+
+describe('amountForInput', () => {
+  it('writes the decimals as in the language, and reads back the same', () => {
+    expect([amountForInput(12.5, 'it'), amountForInput(12.5, 'en'), amountForInput(12, 'en')]).toEqual([
+      '12,5',
+      '12.5',
+      '12',
+    ]);
+    for (const lang of ['it', 'en']) expect(parseAmount(amountForInput(1234.56, lang))).toBe(1234.56);
   });
 });
 

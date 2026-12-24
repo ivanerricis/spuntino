@@ -235,6 +235,8 @@ export function createApp({
       },
     }),
   );
+  // A file of another release: the page of the app instead of it would only hide the reason.
+  app.all('/assets/*', (c) => c.text('Not found', 404, { 'Cache-Control': 'no-store' }));
   // Unhashed names (sw.js, the manifest, icons, index.html): always revalidated, so a release is picked up.
   app.use(
     '*',

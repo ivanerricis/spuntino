@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 import { bech32Encode, deriveAgeKeyPair } from './age-key';
-import { checkEntries, createArchive, FilesChangedError, judgeArchive } from './archive';
+import { checkEntries, createArchive, FilesChangedError, judgeArchive, uploadsFolder } from './archive';
 import { maintenanceGuard, createMaintenanceRoutes } from './routes';
 import type { BackupService } from './service';
 import { backupFileName } from './service';
@@ -331,6 +331,23 @@ describe('a photo changing while tar reads it', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe('photo folder of an archive', () => {
+  it('is the entry of the archive, or the plain name in the manifest when there are no photos', () => {
+    expect(uploadsFolder({ uploadsEntry: 'uploads' }, 'uploads')).toBe('uploads');
+    expect(uploadsFolder({ uploadsEntry: 'foto di casa' }, null)).toBe('foto di casa');
+    expect(() => uploadsFolder({ uploadsEntry: 'uploads' }, 'other')).toThrow();
+  });
+
+  it.each(['', '.', '..', '../x', 'a/b', 'a\\b', '/etc', 'C:', 'db.dump', 'manifest.json', undefined, 3])(
+    'refuses %j as a folder name',
+    (name) => {
+      expect(() => uploadsFolder({ uploadsEntry: name as string }, null)).toThrow(
+        expect.objectContaining({ code: 'invalid_archive' }),
+      );
+    },
+  );
 });
 
 describe('archive entries', () => {
