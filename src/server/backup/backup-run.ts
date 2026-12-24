@@ -34,7 +34,6 @@ export interface PerformBackupSteps {
 }
 
 // ─── Backup ────────────────────────────────────────────────────────────────
-// ─── Backup ────────────────────────────────────────────────────────────────
 /**
  * Starts a backup. Resolves as soon as the lock is held and the run row exists (so the API can answer 202);
  * `done` settles when it is finished. Rejects with BackupError('busy') when another backup or restore runs.

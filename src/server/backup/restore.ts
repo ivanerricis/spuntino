@@ -103,7 +103,6 @@ export interface RestoreSteps {
 }
 
 // ─── Restore ───────────────────────────────────────────────────────────────
-// ─── Restore ───────────────────────────────────────────────────────────────
 /**
  * Starts a restore (docs/analisi.md §22.12). Resolves once the lock is held; `done` settles at the end.
  * Steps: maintenance (API 503) → pre_restore backup → decrypt, check entries, manifest and checksums →

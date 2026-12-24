@@ -107,7 +107,6 @@ export async function localDestinationId(ctx: BackupContext): Promise<string> {
 }
 
 // ─── Remote destinations (SMB/NAS and cloud) ───────────────────────────────
-// ─── Remote destinations (SMB/NAS and cloud) ───────────────────────────────
 export async function remoteDestinations(ctx: BackupContext) {
   return ctx.deps.db
     .select()
