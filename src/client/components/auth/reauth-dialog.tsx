@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@shared/auth';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,7 +45,7 @@ function ReauthForm({ onConfirmed, onCancel }: Omit<ReauthDialogProps, 'open'>) 
   const code = useRef('');
   const pwId = useId();
 
-  const submit = async (e?: FormEvent) => {
+  const submit = async (e?: SubmitEvent) => {
     e?.preventDefault();
     if (busy) return;
     if (!password) return setError(t('auth.errors.required'));

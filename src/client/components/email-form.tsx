@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { addEmailRequest, type AddEmailResponse } from '@shared/auth';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type SubmitEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
@@ -30,7 +30,7 @@ export function EmailForm({
   const [formErr, setFormErr] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     setFormErr(undefined);
     const parsed = addEmailRequest.safeParse({ email });

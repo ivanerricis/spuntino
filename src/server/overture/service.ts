@@ -18,7 +18,7 @@ import {
   type OvertureStatusDto,
   type RegionCode,
 } from '@shared/overture';
-import type { Database } from '../db/client';
+import { withoutTimeLimit, type Database } from '../db/client';
 import { appSettings, overturePlaces, overtureRegions } from '../db/schema';
 import { normalizeForSearch } from '../text';
 import { databaseErrorSummary } from '../logger';
@@ -336,6 +336,7 @@ export class OvertureService {
       const places = await parseRegionFile(asset, sums, code, release);
 
       const done = await db.transaction(async (tx) => {
+        await withoutTimeLimit(tx);
         // First the row: if the admin dropped the region meanwhile, nothing is written.
         const [kept] = await tx
           .update(overtureRegions)
@@ -418,6 +419,7 @@ export class OvertureService {
   async setRegions(codes: readonly RegionCode[]): Promise<void> {
     const { db } = this.deps;
     await db.transaction(async (tx) => {
+      await withoutTimeLimit(tx); // a region can be a hundred thousand rows to remove
       if (codes.length) {
         await tx
           .insert(overtureRegions)

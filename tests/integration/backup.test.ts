@@ -12,7 +12,7 @@ import { BackupService } from '../../src/server/backup/service';
 import { BackupError } from '../../src/server/backup/tools';
 import { decrypt } from '../../src/server/auth/secret-box';
 import { createDatabase } from '../../src/server/db/client';
-import { runMigrations } from '../../src/server/db/migrate';
+import { findMigrationsDir, runMigrations } from '../../src/server/db/migrate';
 import {
   appSettings,
   auditLog,
@@ -990,6 +990,34 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       await clearRemotes();
     }, 180_000);
   });
+
+  it('restores a backup made before migration 0014 dropped the unused columns', async () => {
+    const { db } = database;
+    await db.execute(sql`ALTER TABLE app_settings ADD COLUMN update_check_enabled boolean DEFAULT true NOT NULL,
+      ADD COLUMN last_update_check_at timestamptz, ADD COLUMN latest_release varchar(20)`);
+    await db.execute(sql`ALTER TABLE backup_settings ADD COLUMN destination_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL`);
+    await db.execute(sql`UPDATE app_settings SET latest_release = '1.5.3'`);
+    await db.execute(sql`DELETE FROM drizzle.__drizzle_migrations
+      WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)`);
+    // 1.5.3: the same migrations without 0014.
+    const older = path.join(root, 'older-release');
+    await mkdir(path.join(older, 'meta'), { recursive: true });
+    const journal = JSON.parse(await readFile(path.join(findMigrationsDir(), 'meta', '_journal.json'), 'utf8')) as {
+      entries: { tag: string }[];
+    };
+    journal.entries = journal.entries.filter((e) => e.tag < '0014');
+    await writeFile(path.join(older, 'meta', '_journal.json'), JSON.stringify(journal));
+    const { done } = await bare({ migrationsDir: older }).backup({ trigger: 'manual' });
+    const { runId } = await done;
+    // The server is updated, then goes back to that backup.
+    await runMigrations(url);
+    const { done: restored } = await bare().restore({ runId }, { actorId: null });
+    await expect(restored).resolves.toMatchObject({ status: 'success' });
+    const left = await db.execute(sql`SELECT column_name FROM information_schema.columns
+      WHERE column_name IN ('update_check_enabled', 'last_update_check_at', 'latest_release', 'destination_ids')`);
+    expect([...left]).toEqual([]);
+    expect(await db.select().from(backupSettings)).toHaveLength(1);
+  }, 180_000);
 
   // Last: it removes the table from this throwaway database.
   it('restores a backup older than the email links table', async () => {

@@ -2,8 +2,7 @@ import { Hono, type Context } from 'hono';
 import { updateSettingsRequest, type UpdateOverview } from '@shared/updates';
 import { audit, type AuditAction } from '../audit/audit';
 import { requestInfo, type AuthDeps } from '../auth/context';
-import { can } from '../authz/can';
-import { assertElevated, requireAuth } from '../authz/middleware';
+import { authorize, requireAuth } from '../authz/middleware';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
@@ -20,11 +19,7 @@ export function createUpdateRoutes({ db, config, now }: AuthDeps, service: Updat
   r.use('*', requireAuth);
 
   const me = (c: C) => c.get('auth')!;
-  const check = (c: C, elevated: boolean) => {
-    const auth = me(c);
-    if (!can({ id: auth.user.id, role: auth.user.role }, 'update.start')) throw new ApiException(403, 'auth.forbidden');
-    if (elevated) assertElevated(auth, now());
-  };
+  const check = (c: C, action: 'update.read' | 'update.start') => authorize(me(c), action, now());
   const log = (c: C, action: AuditAction, metadata: Record<string, unknown>) =>
     audit(db, {
       actorId: me(c).user.id,
@@ -36,13 +31,13 @@ export function createUpdateRoutes({ db, config, now }: AuthDeps, service: Updat
     });
 
   r.get('/', async (c) => {
-    check(c, false);
+    check(c, 'update.read');
     return c.json<UpdateOverview>(await service.overview());
   });
 
   // Changes nothing on the server: no re-authentication. A failed check is an error, never "up to date".
   r.post('/check', async (c) => {
-    check(c, false);
+    check(c, 'update.read');
     const ok = await service.checkNow();
     if (ok === null) throw new ApiException(404, 'not_found');
     if (!ok) throw new ApiException(503, 'update_check_failed');
@@ -50,7 +45,7 @@ export function createUpdateRoutes({ db, config, now }: AuthDeps, service: Updat
   });
 
   r.post('/run', async (c) => {
-    check(c, true);
+    check(c, 'update.start');
     try {
       await service.request(me(c).user.id);
     } catch (err) {
@@ -64,7 +59,7 @@ export function createUpdateRoutes({ db, config, now }: AuthDeps, service: Updat
   });
 
   r.put('/settings', async (c) => {
-    check(c, true);
+    check(c, 'update.start');
     const body = await parseBody(c, updateSettingsRequest);
     const before = await service.loadSettings();
     await service.saveSettings(body);

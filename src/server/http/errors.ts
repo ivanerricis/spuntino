@@ -39,6 +39,7 @@ export type HttpErrorCode =
   | 'last_admin'
   | 'self_action'
   | 'maintenance'
+  | 'database_busy'
   | 'backup_busy'
   | 'backup_failed'
   | 'update_busy'
@@ -77,6 +78,7 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   last_admin: 'Serve almeno un amministratore attivo.',
   self_action: 'Non puoi farlo sul tuo account da qui.',
   maintenance: 'Manutenzione in corso. Riprova tra qualche minuto.',
+  database_busy: 'Il server è molto occupato. Riprova tra qualche istante.',
   backup_busy: 'È già in corso un backup o un ripristino.',
   backup_failed: 'Operazione di backup non riuscita.',
   update_busy: 'È già in corso un aggiornamento.',

@@ -131,7 +131,6 @@ export const overtureFileHeader = z.strictObject({
   region: regionCode,
   count: z.number().int().min(0).max(OVERTURE_MAX_ROWS),
 });
-export type OvertureFileHeader = z.infer<typeof overtureFileHeader>;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 export const overtureFileRow = z.strictObject({

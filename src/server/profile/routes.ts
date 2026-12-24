@@ -3,32 +3,24 @@ import { Hono } from 'hono';
 import { deleteAccountRequest } from '@shared/admin';
 import { avatarRequest, profileRequest, type ProfileDto } from '@shared/profile';
 import { fromCents, fromHalves } from '@shared/visits';
-import { scheduleAccountDeletion } from '../admin/routes';
+import { scheduleAccountDeletion } from '../admin/accounts';
 import { audit } from '../audit/audit';
-import { assertElevated, requireAuth, requireCan } from '../authz/middleware';
+import { authorize, requireAuth, requireCan } from '../authz/middleware';
 import { clearSessionCookie, requestInfo, type AuthDeps } from '../auth/context';
-import { can } from '../authz/can';
 import { categories, placePhotos, placeVisits, places, userAchievements, userPreferences, users } from '../db/schema';
 import { APP_VERSION } from '../version';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
 import { processAvatar, processRatingImage } from '../media/images';
-import {
-  IMAGE_HEADERS,
-  avatarFile,
-  newFileKey,
-  ratingImageFile,
-  readImage,
-  removeFiles,
-  writeFileAtomic,
-} from '../media/storage';
+import { IMAGE_HEADERS, avatarFile, newFileKey, ratingImageFile, readImage, removeFiles } from '../media/storage';
+import { replaceUserImage } from '../media/store';
 import { readUploadedFile } from '../media/upload';
 import { avatarDto } from './avatar';
 
 export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
   const r = new Hono<AppEnv>();
-  r.use('*', requireAuth, requireCan('self.profile.manage'));
+  r.use('*', requireAuth, requireCan('self.profile.manage', now));
   const uid = (c: { get(k: 'auth'): AppEnv['Variables']['auth'] }) => c.get('auth')!.user.id;
 
   async function profileOf(userId: string): Promise<ProfileDto> {
@@ -118,17 +110,12 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
     const userId = uid(c);
     const image = await processAvatar(await readUploadedFile(c));
     const key = newFileKey();
-    const file = avatarFile(config.uploadsDir, userId, key);
-    await writeFileAtomic(file, image);
-    let old: string | null;
-    try {
-      old = await currentPhotoFile(userId);
-      await db.update(users).set({ avatarKind: 'photo', avatarKey: key }).where(eq(users.id, userId));
-    } catch (err) {
-      await removeFiles(logger, [file]);
-      throw err;
-    }
-    if (old) await removeFiles(logger, [old]);
+    await replaceUserImage(logger, {
+      file: avatarFile(config.uploadsDir, userId, key),
+      image,
+      current: () => currentPhotoFile(userId),
+      save: () => db.update(users).set({ avatarKind: 'photo', avatarKey: key }).where(eq(users.id, userId)),
+    });
     await log(c, userId, ['avatar']);
     return c.json(await profileOf(userId));
   });
@@ -161,17 +148,12 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
     const userId = uid(c);
     const image = await processRatingImage(await readUploadedFile(c));
     const key = newFileKey();
-    const file = ratingImageFile(config.uploadsDir, userId, key);
-    await writeFileAtomic(file, image);
-    let old: string | null;
-    try {
-      old = await currentRatingFile(userId);
-      await db.update(users).set({ ratingImageKey: key }).where(eq(users.id, userId));
-    } catch (err) {
-      await removeFiles(logger, [file]);
-      throw err;
-    }
-    if (old) await removeFiles(logger, [old]);
+    await replaceUserImage(logger, {
+      file: ratingImageFile(config.uploadsDir, userId, key),
+      image,
+      current: () => currentRatingFile(userId),
+      save: () => db.update(users).set({ ratingImageKey: key }).where(eq(users.id, userId)),
+    });
     await log(c, userId, ['ratingImage']);
     return c.json(await profileOf(userId));
   });
@@ -197,8 +179,7 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
   /** GET /api/profile/export: everything the user has, as one JSON file (photos listed, files not included). */
   r.get('/export', async (c) => {
     const auth = c.get('auth')!;
-    if (!can({ id: auth.user.id, role: auth.user.role }, 'self.data.export'))
-      throw new ApiException(403, 'auth.forbidden');
+    authorize(auth, 'self.data.export', now());
     const userId = uid(c);
     const [u] = await db.select().from(users).where(eq(users.id, userId));
     if (!u) throw new ApiException(404, 'not_found');
@@ -329,9 +310,7 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
    */
   r.post('/delete-account', async (c) => {
     const auth = c.get('auth')!;
-    if (!can({ id: auth.user.id, role: auth.user.role }, 'self.account.delete'))
-      throw new ApiException(403, 'auth.forbidden');
-    assertElevated(auth, now());
+    authorize(auth, 'self.account.delete', now());
     const body = await parseBody(c, deleteAccountRequest);
     if (body.username !== auth.user.username) {
       throw new ApiException(400, 'validation', { fields: { username: 'admin.errors.confirm_username' } });

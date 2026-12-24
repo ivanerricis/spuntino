@@ -2,7 +2,7 @@
 
 **Stato:** approvato il 14/12/2026, Fase 2. Codice in `src/server/db/schema.ts`: i due file vanno tenuti allineati.
 
-PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0003_profile` profilo, `0004_rating_image` immagine dei voti, `0005_backup_copies` copie dei backup, `0006_suggest_url` suggerimenti degli indirizzi, `0007_update_settings` aggiornamenti dal pannello, `0008_overture` locali Overture, `0009_visits` visite multiple, `0010_email` email e reset della password, `0011_cloud_backup` copie sul cloud, `0012_keep_7` ultimi 7 backup, `0013_status_before_deletion` stato prima della cancellazione. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
+PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_trgm`, `0001` tabelle, `0002` dati iniziali (categoria "Cibo" con 15 sottocategorie, righe delle impostazioni), `0003_profile` profilo, `0004_rating_image` immagine dei voti, `0005_backup_copies` copie dei backup, `0006_suggest_url` suggerimenti degli indirizzi, `0007_update_settings` aggiornamenti dal pannello, `0008_overture` locali Overture, `0009_visits` visite multiple, `0010_email` email e reset della password, `0011_cloud_backup` copie sul cloud, `0012_keep_7` ultimi 7 backup, `0013_status_before_deletion` stato prima della cancellazione, `0014_drop_unused_columns` toglie quattro colonne mai usate. Si applicano solo in avanti, all'avvio dell'app o con `spuntino db migrate`.
 
 ## Convenzioni
 - **ID:** UUIDv7, generati dall'app. Sono ordinati nel tempo, quindi gli inserimenti restano veloci, e non rivelano quanti record esistono.
@@ -46,12 +46,12 @@ PostgreSQL 17 con Drizzle ORM. Migrazioni in `drizzle/`: `0000` estensione `pg_t
 |---|---|---|
 | `audit_log` | Data, autore, azione, oggetto, IP troncato, esito, metadati senza segreti | **Senza chiavi esterne**, di proposito: le voci restano anche dopo la cancellazione dell'utente. Conservate 90 giorni |
 | `backup_destinations` | Tipo (`kind`: `local`, `smb` o `cloud`). Cartella locale, share SMB (host, share, percorso, dominio, utente, password cifrata) o cloud (`cloud_config_enc`: sezione rclone cifrata; `cloud_backend`: `drive`, `onedrive`, `dropbox` o `s3`; `cloud_provider`: provider S3, facoltativo; `cloud_path`: cartella, per S3 bucket e cartella), esito dell'ultimo test | Dalla migrazione `0011`: tipo `cloud` e colonne `cloud_*`. Il `CHECK` richiede per il cloud configurazione, tipo di servizio e cartella. Password e configurazione non tornano mai al browser |
-| `backup_settings` | Riga unica: attivo, giornaliero o settimanale, orario, giorno, ultimi N da tenere (7; 14 fino alla 1.2), destinazioni | Letta dal server, che controlla da solo se un backup è dovuto |
+| `backup_settings` | Riga unica: attivo, giornaliero o settimanale, orario, giorno, ultimi N da tenere (7; 14 fino alla 1.2) | Letta dal server, che controlla da solo se un backup è dovuto |
 | `backup_runs` | Cronologia: tipo (manuale, pianificato, prima del ripristino, prima dell'aggiornamento), esito, file, dimensione, SHA-256, versioni, errore classificato | |
 | `backup_copies` | Copia di un backup su un NAS o un cloud: backup (`run_id`), destinazione (`destination_id`), esito, inizio, data della verifica (`verified_at`), tentativi, errore classificato | Dalla migrazione `0005`. Una sola per backup e destinazione. Cancellare il backup o la destinazione cancella le sue copie |
 | `update_settings` | Riga unica: aggiornamento programmato attivo, frequenza, orario, giorno, ultima esecuzione prevista, ultima richiesta e chi l'ha fatta, ultimo esito già nel registro | Dalla migrazione `0007`. L'aggiornamento lo fa root tramite systemd: qui c'è solo quando chiederlo |
 | `email_settings` | Riga unica: attivo (`enabled`), server, porta, sicurezza, utente, password cifrata (`password_enc`), indirizzo e nome del mittente (`from_address`, `from_name`), `updated_at` | Dalla migrazione `0010`. La password non torna mai al browser |
-| `app_settings` | Riga unica: server delle tile e del geocoding, controllo aggiornamenti, ultima release vista, modalità manutenzione | Il **dominio non sta qui**: solo in env |
+| `app_settings` | Riga unica: server delle tile e del geocoding, ultima release dei dati Overture, modalità manutenzione | Il **dominio non sta qui**: solo in env |
 
 ### Locali in più (Overture)
 Dalla migrazione `0008_overture`.

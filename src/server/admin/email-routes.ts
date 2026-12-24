@@ -9,8 +9,7 @@ import {
 import { audit, type AuditAction } from '../audit/audit';
 import { requestInfo, type AuthDeps } from '../auth/context';
 import { encrypt } from '../auth/secret-box';
-import { can } from '../authz/can';
-import { assertElevated, requireAuth } from '../authz/middleware';
+import { authorize, requireAuth } from '../authz/middleware';
 import { emailSettings, userPreferences } from '../db/schema';
 import { isConfigured, type EmailService, type EmailSettingsRow } from '../email/service';
 import type { AppEnv } from '../http/env';
@@ -44,12 +43,7 @@ export function createEmailAdminRoutes({ db, config, now, secretKey }: AuthDeps,
   const r = new Hono<AppEnv>();
   r.use('*', requireAuth);
 
-  const allow = (c: C, change: boolean) => {
-    const auth = c.get('auth')!;
-    if (!can({ id: auth.user.id, role: auth.user.role }, 'email.configure'))
-      throw new ApiException(403, 'auth.forbidden');
-    if (change) assertElevated(auth, now());
-  };
+  const allow = (c: C, action: 'email.read' | 'email.configure') => authorize(c.get('auth'), action, now());
   const log = (c: C, action: AuditAction, result: 'ok' | 'error', metadata: Record<string, unknown> | null) =>
     audit(db, {
       actorId: c.get('auth')!.user.id,
@@ -61,12 +55,12 @@ export function createEmailAdminRoutes({ db, config, now, secretKey }: AuthDeps,
     });
 
   r.get('/', async (c) => {
-    allow(c, false);
+    allow(c, 'email.read');
     return c.json<EmailSettingsDto>(toDto(await mail.settings()));
   });
 
   r.put('/', async (c) => {
-    allow(c, true);
+    allow(c, 'email.configure');
     const body = await parseBody(c, emailSettingsRequest);
     const before = toDto(await mail.settings());
     // The saved password belongs to that server: never send it to another one unless it is typed again.
@@ -106,7 +100,7 @@ export function createEmailAdminRoutes({ db, config, now, secretKey }: AuthDeps,
   });
 
   r.post('/test', async (c) => {
-    allow(c, true);
+    allow(c, 'email.configure');
     const { to } = await parseBody(c, emailTestRequest);
     const settings = await mail.settings();
     if (!settings?.host || !settings.fromAddress) {

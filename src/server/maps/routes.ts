@@ -10,6 +10,7 @@ import {
   type MapConfig,
   type ReverseGeocodeResponse,
 } from '@shared/profile';
+import { MAP_DEFAULTS } from '@shared/admin';
 import { ITALIAN_REGIONS } from '@shared/overture';
 import { requireAuth } from '../authz/middleware';
 import type { AuthDeps } from '../auth/context';
@@ -291,8 +292,8 @@ export function createMapRoutes(deps: MapsDeps) {
   r.get('/map/config', requireAuth, async (c) => {
     const s = await settings();
     return c.json<MapConfig>({
-      tileUrl: s?.mapTileUrl ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      attribution: s?.mapAttribution ?? '© OpenStreetMap contributors',
+      tileUrl: s?.mapTileUrl ?? MAP_DEFAULTS.tileUrl,
+      attribution: s?.mapAttribution ?? MAP_DEFAULTS.attribution,
       geocodingEnabled: s?.geocodingEnabled ?? true,
       suggestEnabled: s ? s.geocodingEnabled && s.suggestUrl !== '' : true,
     });

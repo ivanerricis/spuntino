@@ -4,6 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Note di migrazione
+- Una migrazione del database (`0014`), applicata da sola con l'aggiornamento: toglie quattro colonne mai usate. I backup delle versioni precedenti si ripristinano come prima.
+
+### Modificato
+- **Server più resistente:** una richiesta al database che dura più di 30 secondi viene fermata e l'app chiede di riprovare, così una sola ricerca lenta non blocca tutti gli altri. Importazioni, backup e ripristini non hanno limite.
+- **Errori imprevisti:** se il server si ferma per un errore, il motivo finisce sempre nei log.
+- **`spuntino doctor`** avvisa se l'app è pubblicata in https ma non sa di avere un proxy davanti: in quel caso tutti i visitatori sembrerebbero arrivare dallo stesso indirizzo.
+
+### Corretto
+- **Caricamento:** il segnaposto che rimbalza ha la forma e l'arancione del simbolo dell'app: due morsi e non uno solo.
+
 ## [1.5.3] - 2026-12-24
 Correzioni su accesso, categorie e ricerca degli indirizzi, e ogni release viene provata anche su Debian 13.
 

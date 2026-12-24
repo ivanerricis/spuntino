@@ -83,7 +83,6 @@ export const visitInput = z
   .transform((v) => ({ ...v, currency: v.spent === null ? null : (v.currency ?? DEFAULT_CURRENCY) }));
 
 export type VisitInput = z.input<typeof visitInput>;
-export type VisitData = z.output<typeof visitInput>;
 
 /** Amount in cents for the database, and back. */
 export const toCents = (amount: number): number => Math.round(amount * 100);
@@ -122,4 +121,3 @@ export interface SpendingDto {
 
 /** PUT /api/visits/:id/photos/order */
 export const visitPhotoOrderRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).max(VISIT_PHOTOS_MAX) });
-export type VisitPhotoOrderRequest = z.input<typeof visitPhotoOrderRequest>;

@@ -244,7 +244,7 @@ async function addBackups(db: Database, dir: string): Promise<void> {
     lastTestAt: new Date(),
     lastTestOk: true,
   });
-  const settings = { enabled: true, frequency: 'daily' as const, timeLocal: '03:30', destinationIds: [nas] };
+  const settings = { enabled: true, frequency: 'daily' as const, timeLocal: '03:30' };
   await db
     .insert(backupSettings)
     .values({ id: 1, ...settings })

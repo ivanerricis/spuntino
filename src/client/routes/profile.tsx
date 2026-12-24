@@ -167,7 +167,7 @@ function ProfileForm({ profile }: { profile: ProfileDto }) {
       else toast.error(errorText(t, err));
     },
   });
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.SubmitEvent) => {
     event.preventDefault();
     const parsed = profileRequest.safeParse(values);
     if (!parsed.success) {

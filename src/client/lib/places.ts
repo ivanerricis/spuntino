@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   CitiesResponse,
   PhotoDto,
@@ -80,14 +80,6 @@ export const placesApi = {
     apiUpload<ReceiptDto>(`/api/visits/${enc(visitId)}/receipt`, file, 'PUT'),
   removeReceipt: (visitId: string) => apiSend<void>('DELETE', `/api/visits/${enc(visitId)}/receipt`),
 };
-
-export function usePlaces(query: PlaceListQuery) {
-  return useQuery({
-    queryKey: [...PLACES_KEY, 'list', listParams(query)],
-    queryFn: () => placesApi.list(query),
-    placeholderData: keepPreviousData,
-  });
-}
 
 export function usePlace(id: string | undefined) {
   return useQuery({

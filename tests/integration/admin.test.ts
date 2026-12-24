@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AdminSummary, AdminUserDto, AdminUserList, AuditPage, TemporaryPasswordResponse } from '@shared/admin';
@@ -103,6 +105,44 @@ describe.skipIf(!testDatabaseUrl)('admin area', { timeout: 30_000 }, () => {
     const self = await admin.agent.get<AdminUserList>(`/api/admin/users?q=${admin.username}`);
     expect(self.body.items[0]).toMatchObject({ isSelf: true, has2fa: true });
     expect(JSON.stringify(all.body)).not.toMatch(/passwordHash|password_hash|\$argon2/);
+  });
+
+  it('filters users by status and the activity log by result', async () => {
+    const admin = await loginAdmin(fx.t);
+    const u = await createUser(fx.t.db, { status: 'disabled' });
+    const names = async (status: string) =>
+      (await admin.agent.get<AdminUserList>(`/api/admin/users?q=${u.username}&status=${status}`)).body.items.map(
+        (i) => i.username,
+      );
+    expect(await names('disabled')).toEqual([u.username]);
+    expect(await names('active')).toEqual([]);
+    const denied = await admin.agent.get<AuditPage>('/api/admin/audit?result=denied');
+    expect(denied.status).toBe(200);
+    expect(denied.body.items.every((e) => e.result === 'denied')).toBe(true);
+  });
+
+  it('two accounts created at once with the same email: one is refused, never a server error', async () => {
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    const email = `${uniqueName()}@example.test`;
+    const create = () => admin.agent.post('/api/admin/users', { username: uniqueName(), email, role: 'user' });
+    const both = await Promise.all([create(), create()]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(both.find((r) => r.status === 409)!.body.error?.fields).toHaveProperty('email');
+  });
+
+  it('an account waiting for deletion: asking again changes nothing, and it cannot be edited', async () => {
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    const u = await createUser(fx.t.db);
+    const cancel = () => admin.agent.post<AdminUserDto>(`/api/admin/users/${u.id}/cancel-deletion`);
+    expect((await cancel()).body.status).toBe('active');
+    const first = await admin.agent.post<AdminUserDto>(`/api/admin/users/${u.id}/delete`);
+    fx.t.clock.advance(60_000);
+    const again = await admin.agent.post<AdminUserDto>(`/api/admin/users/${u.id}/delete`);
+    expect(again.body.purgeAfter).toBe(first.body.purgeAfter);
+    expect((await admin.agent.patch(`/api/admin/users/${u.id}`, { status: 'disabled' })).status).toBe(409);
+    expect((await cancel()).body.status).toBe('active');
   });
 
   it('disables and re-enables a user, closing their sessions', async () => {
@@ -291,6 +331,12 @@ describe.skipIf(!testDatabaseUrl)('admin area', { timeout: 30_000 }, () => {
       tileUrl: 'https://tiles.example.org/tile.png',
     });
     expect(noPlaceholders.body.error?.fields).toEqual({ tileUrl: 'admin.errors.tile_placeholders' });
+    // Accepted as an address, but nothing the page's security policy could allow.
+    const oddHost = await admin.agent.put('/api/admin/settings/maps', {
+      ...current.body,
+      tileUrl: 'https://tiles_a.example.org/{z}/{x}/{y}.png',
+    });
+    expect(oddHost.body.error?.fields).toEqual({ tileUrl: 'admin.errors.https_required' });
     // A field no other test file changes: maps.test.ts toggles geocodingEnabled on the same database, in parallel.
     const attribution = `© Test ${Date.now()}`;
     const ok = await admin.agent.put<{ attribution: string }>('/api/admin/settings/maps', {
@@ -304,11 +350,14 @@ describe.skipIf(!testDatabaseUrl)('admin area', { timeout: 30_000 }, () => {
 
   it('summary counts', async () => {
     const admin = await loginAdmin(fx.t);
+    const before = (await admin.agent.get<AdminSummary>('/api/admin/summary')).body.photos.bytes;
+    await mkdir(path.join(fx.uploadsDir, 'places', 'summary'), { recursive: true });
+    await writeFile(path.join(fx.uploadsDir, 'places', 'summary', 'photo.webp'), Buffer.alloc(1234));
     const res = await admin.agent.get<AdminSummary>('/api/admin/summary');
     expect(res.status).toBe(200);
+    expect(res.body.photos.bytes).toBe(before + 1234);
     expect(res.body.users.active).toBeGreaterThan(0);
     expect(res.body.users.admins).toBeGreaterThan(0);
-    expect(typeof res.body.photos.bytes).toBe('number');
     expect(typeof res.body.failedLogins24h).toBe('number');
   });
 });

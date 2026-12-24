@@ -128,8 +128,6 @@ export type CreatePersonalCategoryRequest = z.input<typeof createPersonalCategor
 export type UpdatePersonalCategoryRequest = z.input<typeof updatePersonalCategoryRequest>;
 export type CreateCommonCategoryRequest = z.input<typeof createCommonCategoryRequest>;
 export type UpdateCommonCategoryRequest = z.input<typeof updateCommonCategoryRequest>;
-export type ReorderCategoriesRequest = z.input<typeof reorderCategoriesRequest>;
-export type MovePlacesRequest = z.input<typeof movePlacesRequest>;
 
 // ─── Responses ──────────────────────────────────────────────────────────────
 export interface CategoryDto {

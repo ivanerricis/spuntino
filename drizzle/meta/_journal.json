@@ -99,6 +99,13 @@
       "when": 1798026036525,
       "tag": "0013_status_before_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798103169219,
+      "tag": "0014_drop_unused_columns",
+      "breakpoints": true
     }
   ]
 }

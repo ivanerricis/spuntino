@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type {
   AccountLocale,
   AddEmailRequest,
@@ -99,11 +99,6 @@ export function handleAuthError(qc: QueryClient, err: unknown): boolean {
     return true;
   }
   return false;
-}
-
-export function useAuthErrorHandler() {
-  const qc = useQueryClient();
-  return (err: unknown) => handleAuthError(qc, err);
 }
 
 /** i18n key of an API error code: auth.invalid_code → auth.errors.invalid_code. */

@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
+import { MAP_DEFAULTS } from '@shared/admin';
 import type { Database } from '../db/client';
 import { appSettings } from '../db/schema';
 
-export const DEFAULT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const CSP_SETTINGS_TTL_MS = 60_000;
 
 /** Origin of a tile URL template for CSP img-src. "{s}" subdomains become a wildcard; anything odd is refused. */
@@ -22,7 +22,7 @@ export interface CspOptions {
 
 /** Builds the CSP header; the tile origin comes from app_settings and is cached for 60 s. */
 export function createCspProvider({ db, clock = Date.now }: CspOptions) {
-  let origin = tileOrigin(DEFAULT_TILE_URL)!;
+  let origin = tileOrigin(MAP_DEFAULTS.tileUrl)!;
   let loadedAt = Number.NEGATIVE_INFINITY;
   let loading: Promise<void> | null = null;
 
@@ -30,7 +30,7 @@ export function createCspProvider({ db, clock = Date.now }: CspOptions) {
     if (!db) return;
     try {
       const [row] = await db.select({ url: appSettings.mapTileUrl }).from(appSettings).where(eq(appSettings.id, 1));
-      origin = (row && tileOrigin(row.url)) || tileOrigin(DEFAULT_TILE_URL)!;
+      origin = (row && tileOrigin(row.url)) || tileOrigin(MAP_DEFAULTS.tileUrl)!;
     } catch {
       // keep the previous value: a database hiccup must not break every page
     }

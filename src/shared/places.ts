@@ -137,8 +137,6 @@ export const photoOrderRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).
 export type PlaceCreateInput = z.input<typeof placeCreateInput>;
 export type PlaceUpdateInput = z.input<typeof placeUpdateInput>;
 export type PlaceListQuery = z.input<typeof placeListQuery>;
-export type SimilarPlacesQuery = z.input<typeof similarPlacesQuery>;
-export type PhotoOrderRequest = z.input<typeof photoOrderRequest>;
 
 // ─── Responses ──────────────────────────────────────────────────────────────
 export interface PhotoDto {

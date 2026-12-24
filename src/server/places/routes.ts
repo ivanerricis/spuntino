@@ -224,7 +224,7 @@ export function createPlaceRoutes(deps: AuthDeps) {
   });
 
   // ─── CRUD ─────────────────────────────────────────────────────────────────
-  r.post('/', requireCan('place.create'), async (c) => {
+  r.post('/', requireCan('place.create', now), async (c) => {
     const userId = me(c);
     const body = await parseBody(c, placeCreateInput);
     await assertCategory(userId, body.categoryId);

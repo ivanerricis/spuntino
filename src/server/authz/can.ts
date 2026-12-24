@@ -28,12 +28,16 @@ export const ACTIONS = [
   'user.reset_password',
   'user.delete',
   'user.reset_2fa',
+  // reading the admin area: users, their places, audit log, settings
   'audit.read',
   'maps.configure',
+  'email.read',
   'email.configure',
+  'backup.read',
   'backup.manage',
   'backup.download',
   'backup.restore',
+  'update.read',
   'update.start',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -58,10 +62,13 @@ const ADMIN_ONLY: ReadonlySet<Action> = new Set([
   'user.reset_2fa',
   'audit.read',
   'maps.configure',
+  'email.read',
   'email.configure',
+  'backup.read',
   'backup.manage',
   'backup.download',
   'backup.restore',
+  'update.read',
   'update.start',
 ]);
 

@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { assertNotLastAdmin, scheduleAccountDeletion } from '../../src/server/admin/routes';
+import { assertNotLastAdmin, scheduleAccountDeletion } from '../../src/server/admin/accounts';
 import { places, users } from '../../src/server/db/schema';
 import { purgeDeletedUsers } from '../../src/server/maintenance';
 import { createUser, DAY, getUser, makeTestApp, type TestApp } from './helpers/auth';

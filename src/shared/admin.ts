@@ -71,7 +71,6 @@ export const REASON_MAX = 200;
 export const reset2faRequest = z.strictObject({
   reason: z.string().trim().min(REASON_MIN, 'admin.errors.reason_short').max(REASON_MAX),
 });
-export type Reset2faRequest = z.input<typeof reset2faRequest>;
 
 /** Read-only view of a user's place (admin, audited). */
 export interface AdminPlaceDto {
@@ -183,4 +182,3 @@ export interface AdminSummary {
 // ─── The user's own account ─────────────────────────────────────────────────
 /** Typed confirmation: the user's own username. */
 export const deleteAccountRequest = z.strictObject({ username: z.string().trim().toLowerCase().max(32) });
-export type DeleteAccountRequest = z.input<typeof deleteAccountRequest>;

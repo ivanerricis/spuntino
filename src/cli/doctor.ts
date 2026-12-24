@@ -154,6 +154,20 @@ export function tunnelChecks(
   return checks;
 }
 
+/** Behind a proxy on this machine, without TRUST_PROXY every visitor has the proxy's address: one locks out all. */
+export function proxyCheck(config: Pick<AppConfig, 'TRUST_PROXY' | 'APP_BASE_URL' | 'HOST'>): Check {
+  const behindProxy =
+    config.APP_BASE_URL.startsWith('https:') && ['127.0.0.1', '::1', 'localhost'].includes(config.HOST);
+  return config.TRUST_PROXY === 'none' && behindProxy
+    ? {
+        name: 'indirizzo dei visitatori',
+        status: 'warn',
+        detail:
+          'TRUST_PROXY=none dietro un proxy: tutti risultano 127.0.0.1 e i limiti di tentativi valgono per tutti insieme (di solito TRUST_PROXY=loopback)',
+      }
+    : { name: 'indirizzo dei visitatori', status: 'ok', detail: `TRUST_PROXY=${config.TRUST_PROXY}` };
+}
+
 export function folderChecks(config: Pick<AppConfig, 'uploadsDir' | 'backupDir'>): Check[] {
   return [
     ['foto', config.uploadsDir],

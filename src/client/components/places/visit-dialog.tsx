@@ -112,7 +112,7 @@ export function VisitDialog({
     setReceiptFile({ file, url: URL.createObjectURL(file) });
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SubmitEvent) => {
     event.preventDefault();
     const next: Record<string, string> = {};
     const amount = spent.trim() === '' ? null : parseAmount(spent);

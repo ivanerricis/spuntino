@@ -15,8 +15,8 @@ import {
 } from '@shared/backup';
 import { audit, type AuditAction } from '../audit/audit';
 import { requestInfo, type AuthDeps } from '../auth/context';
-import { can, type Action } from '../authz/can';
-import { assertElevated, requireAuth } from '../authz/middleware';
+import type { Action } from '../authz/can';
+import { authorize, requireAuth } from '../authz/middleware';
 import type { Database } from '../db/client';
 import { appSettings } from '../db/schema';
 import type { AppEnv } from '../http/env';
@@ -49,11 +49,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   r.use('*', requireAuth);
 
   const me = (c: C) => c.get('auth')!;
-  const check = (c: C, action: Action, elevated: boolean) => {
-    const auth = me(c);
-    if (!can({ id: auth.user.id, role: auth.user.role }, action)) throw new ApiException(403, 'auth.forbidden');
-    if (elevated) assertElevated(auth, now());
-  };
+  const check = (c: C, action: Action) => authorize(me(c), action, now());
   const log = (c: C, action: AuditAction, targetId: string | null, metadata: Record<string, unknown>) =>
     audit(db, {
       actorId: me(c).user.id,
@@ -71,12 +67,12 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   };
 
   r.get('/', async (c) => {
-    check(c, 'backup.manage', false);
+    check(c, 'backup.read');
     return c.json<BackupOverview>(await service.overview());
   });
 
   r.put('/settings', async (c) => {
-    check(c, 'backup.manage', true);
+    check(c, 'backup.manage');
     const body = await parseBody(c, backupSettingsRequest);
     const before = await service.loadSettings();
     await service.saveSettings(body);
@@ -86,7 +82,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   });
 
   r.post('/run', async (c) => {
-    check(c, 'backup.manage', true);
+    check(c, 'backup.manage');
     try {
       const { runId: id } = await service.backup({ trigger: 'manual', startedBy: me(c).user.id });
       return c.json({ runId: id }, 202);
@@ -97,14 +93,14 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
 
   /** Step 1 of a download: proves the re-authentication (the dialog can retry it), then the browser navigates. */
   r.post('/:id/download', async (c) => {
-    check(c, 'backup.download', true);
+    check(c, 'backup.download');
     const id = runId(c);
     if (!(await service.hasFile(id))) throw new ApiException(404, 'not_found');
     return c.json({ url: `/api/admin/backups/${id}/file` });
   });
 
   r.get('/:id/file', async (c) => {
-    check(c, 'backup.download', true);
+    check(c, 'backup.download');
     const id = runId(c);
     // Local file, or a copy fetched from the NAS or the cloud (removed once sent).
     const file = await service.runFile(id).catch(httpError);
@@ -122,7 +118,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   });
 
   r.post('/:id/restore', async (c) => {
-    check(c, 'backup.restore', true);
+    check(c, 'backup.restore');
     const id = runId(c);
     await parseBody(c, restoreRequest);
     if (!(await service.hasFile(id))) throw new ApiException(404, 'not_found');
@@ -152,7 +148,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   };
 
   r.post('/destinations', async (c) => {
-    check(c, 'backup.manage', true);
+    check(c, 'backup.manage');
     const body = await parseBody(c, backupDestinationRequest);
     const dto = await service.createDestination(body).catch(httpError);
     await log(c, 'backup.destination_created', dto.id, { name: dto.name, ...describe(dto) });
@@ -160,7 +156,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   });
 
   r.put('/destinations/:id', async (c) => {
-    check(c, 'backup.manage', true);
+    check(c, 'backup.manage');
     const id = destinationId(c);
     const body = await parseBody(c, backupDestinationRequest);
     const result = await service.updateDestination(id, body).catch(httpError);
@@ -174,7 +170,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
   });
 
   r.delete('/destinations/:id', async (c) => {
-    check(c, 'backup.manage', true);
+    check(c, 'backup.manage');
     const id = destinationId(c);
     const before = await service.destination(id);
     if (!before || !(await service.deleteDestination(id))) throw new ApiException(404, 'not_found');
@@ -184,7 +180,7 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
 
   /** Tests the form values (saved or not) within 10 s. Never says more than the classified reason. */
   r.post('/destinations/test', async (c) => {
-    check(c, 'backup.manage', true);
+    check(c, 'backup.manage');
     const body = await parseBody(c, backupDestinationTestRequest);
     const error = await service.testDestination(body.destinationId, body).catch(httpError);
     await log(c, 'backup.destination_tested', body.destinationId ?? null, {

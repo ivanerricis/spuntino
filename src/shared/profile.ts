@@ -67,8 +67,6 @@ export const reverseGeocodeQuery = z.strictObject({
 
 export type ProfileRequest = z.input<typeof profileRequest>;
 export type AvatarRequest = z.input<typeof avatarRequest>;
-export type GeocodeQuery = z.input<typeof geocodeQuery>;
-export type ReverseGeocodeQuery = z.input<typeof reverseGeocodeQuery>;
 
 // ─── Responses ──────────────────────────────────────────────────────────────
 export interface AvatarDto {
