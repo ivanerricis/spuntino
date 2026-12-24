@@ -42,7 +42,10 @@ printf '%s\n' "$out"
 grep -q 'non si possono usare insieme' <<<"$out" || fail "messaggio di --cloudflare con --proxy caddy"
 [ ! -e /etc/spuntino ] && [ ! -e /opt/spuntino ] || fail "qualcosa è stato installato prima del rifiuto"
 
-step "Installazione da una release estratta"
+step "Installazione da una release estratta, dopo una copia interrotta"
+# What an older install.sh cut while copying left behind: it must not be taken for the release.
+sudo mkdir -p "/opt/spuntino/releases/$version"
+sudo cp "$work/$base_name/VERSION" "/opt/spuntino/releases/$version/"
 sudo "$work/$base_name/deploy/install.sh" --domain "$DOMAIN" --tls internal --no-firewall --admin ciadmin --yes |
   tee "$work/install.log" || {
   sudo ss -ltnp '( sport = :80 or sport = :443 )' >&2

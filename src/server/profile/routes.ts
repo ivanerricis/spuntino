@@ -26,7 +26,7 @@ import {
 import { readUploadedFile } from '../media/upload';
 import { avatarDto } from './avatar';
 
-export function createProfileRoutes({ db, config, now }: AuthDeps) {
+export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
   const r = new Hono<AppEnv>();
   r.use('*', requireAuth, requireCan('self.profile.manage'));
   const uid = (c: { get(k: 'auth'): AppEnv['Variables']['auth'] }) => c.get('auth')!.user.id;
@@ -109,7 +109,7 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
           : { avatarKind: 'initials', avatarKey: null },
       )
       .where(eq(users.id, userId));
-    if (old) await removeFiles([old]);
+    if (old) await removeFiles(logger, [old]);
     await log(c, userId, ['avatar']);
     return c.json(await profileOf(userId));
   });
@@ -125,10 +125,10 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
       old = await currentPhotoFile(userId);
       await db.update(users).set({ avatarKind: 'photo', avatarKey: key }).where(eq(users.id, userId));
     } catch (err) {
-      await removeFiles([file]);
+      await removeFiles(logger, [file]);
       throw err;
     }
-    if (old) await removeFiles([old]);
+    if (old) await removeFiles(logger, [old]);
     await log(c, userId, ['avatar']);
     return c.json(await profileOf(userId));
   });
@@ -138,7 +138,7 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
     const old = await currentPhotoFile(userId);
     if (old) {
       await db.update(users).set({ avatarKind: 'initials', avatarKey: null }).where(eq(users.id, userId));
-      await removeFiles([old]);
+      await removeFiles(logger, [old]);
       await log(c, userId, ['avatar']);
     }
     return c.json(await profileOf(userId));
@@ -168,10 +168,10 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
       old = await currentRatingFile(userId);
       await db.update(users).set({ ratingImageKey: key }).where(eq(users.id, userId));
     } catch (err) {
-      await removeFiles([file]);
+      await removeFiles(logger, [file]);
       throw err;
     }
-    if (old) await removeFiles([old]);
+    if (old) await removeFiles(logger, [old]);
     await log(c, userId, ['ratingImage']);
     return c.json(await profileOf(userId));
   });
@@ -181,7 +181,7 @@ export function createProfileRoutes({ db, config, now }: AuthDeps) {
     const old = await currentRatingFile(userId);
     if (old) {
       await db.update(users).set({ ratingImageKey: null }).where(eq(users.id, userId));
-      await removeFiles([old]);
+      await removeFiles(logger, [old]);
       await log(c, userId, ['ratingImage']);
     }
     return c.json(await profileOf(userId));

@@ -36,6 +36,8 @@ No open ports on the router: traffic arrives through the tunnel, which starts fr
 
 What stays on the server: `/etc/cloudflared/config.yml` and the credentials of that tunnel only (`/etc/cloudflared/<ID>.json`, readable by root only). The account authorisation, which would allow creating tunnels and records on the whole domain, is deleted right after use.
 
+If the script stops before the end, run `install.sh` again: it picks up where needed, also when the tunnel is configured but the service does not start. A `config.yml` written by you or for another domain is not touched.
+
 ::: warning Warning
 If the name already has an A, AAAA or CNAME record, the script stops without touching it: delete it in the Cloudflare DNS panel and run `install.sh` again (the tunnel already created is reused).
 :::

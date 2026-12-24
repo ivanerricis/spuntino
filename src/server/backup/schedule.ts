@@ -8,35 +8,30 @@ type Schedule = Pick<BackupSettingsDto, 'frequency' | 'timeLocal' | 'weekday'>;
 /** ISO weekday of a local date: 1 = Monday … 7 = Sunday. */
 const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1;
 
-function atTime(base: Date, timeLocal: string): Date {
+/**
+ * The scheduled time `days` after the day of `base`. The day comes first and the time is set on it: moving a
+ * date that already has the time would keep the hour a clock change pushed it to (02:30 → 03:30), and a
+ * second backup would start.
+ */
+function slotOn(base: Date, days: number, timeLocal: string): Date {
   const [h, m] = timeLocal.split(':').map(Number) as [number, number];
-  const d = new Date(base);
-  d.setHours(h, m, 0, 0);
-  return d;
+  return new Date(base.getFullYear(), base.getMonth(), base.getDate() + days, h, m);
 }
 
-/** Most recent scheduled moment at or before `now`, in the server's local time (DST-safe via setDate). */
+/** Most recent scheduled moment at or before `now`, in the server's local time. */
 export function previousSlot(s: Schedule, now: Date): Date {
-  const slot = atTime(now, s.timeLocal);
-  if (s.frequency === 'daily') {
-    if (slot > now) slot.setDate(slot.getDate() - 1);
-    return slot;
-  }
-  slot.setDate(slot.getDate() - ((isoWeekday(slot) - (s.weekday ?? 1) + 7) % 7));
-  if (slot > now) slot.setDate(slot.getDate() - 7);
-  return slot;
+  const daily = s.frequency === 'daily';
+  const back = daily ? 0 : (isoWeekday(now) - (s.weekday ?? 1) + 7) % 7;
+  const slot = slotOn(now, -back, s.timeLocal);
+  return slot > now ? slotOn(now, -back - (daily ? 1 : 7), s.timeLocal) : slot;
 }
 
 /** First scheduled moment strictly after `now`. */
 export function nextSlot(s: Schedule, now: Date): Date {
-  const slot = atTime(now, s.timeLocal);
-  if (s.frequency === 'daily') {
-    if (slot <= now) slot.setDate(slot.getDate() + 1);
-    return slot;
-  }
-  slot.setDate(slot.getDate() + (((s.weekday ?? 1) - isoWeekday(slot) + 7) % 7));
-  if (slot <= now) slot.setDate(slot.getDate() + 7);
-  return slot;
+  const daily = s.frequency === 'daily';
+  const ahead = daily ? 0 : ((s.weekday ?? 1) - isoWeekday(now) + 7) % 7;
+  const slot = slotOn(now, ahead, s.timeLocal);
+  return slot <= now ? slotOn(now, ahead + (daily ? 1 : 7), s.timeLocal) : slot;
 }
 
 /**

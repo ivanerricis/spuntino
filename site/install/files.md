@@ -16,6 +16,7 @@ Dove si trovano i file di un'installazione e quali comandi usare per controllarl
 | `/opt/spuntino/update-history.tsv` | Storico di aggiornamenti e rollback, con il backup fatto prima di ognuno |
 | `/etc/spuntino/app.env` | Configurazione (root:spuntino, 0640). Tutte le variabili sono descritte in [`.env.example`](https://github.com/ivanerricis/spuntino/blob/main/.env.example) |
 | `/var/lib/spuntino/uploads` | Foto dei luoghi e immagini del profilo |
+| `/var/lib/spuntino/uploads-orphans` | Foto che il database non conosce più: restano qui 7 giorni, poi vengono cancellate |
 | `/var/backups/spuntino` | Backup locali cifrati |
 | `/var/lib/spuntino/update` | Dove l'app lascia la richiesta di aggiornamento (del servizio, 0750) |
 | `/var/lib/spuntino-update` | Esito e log dell'ultimo aggiornamento dal pannello (root:spuntino, 0750) |

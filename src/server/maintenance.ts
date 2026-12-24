@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { and, eq, isNotNull, lt } from 'drizzle-orm';
 import type { Logger } from 'pino';
+import { sweepOrphanFiles, type SweepLogger } from './media/orphans';
 import { TRASH_DAYS } from '@shared/places';
 import { audit, purgeAuditOlderThan } from './audit/audit';
 import { purgeExpiredSessions } from './auth/sessions';
@@ -23,21 +24,34 @@ export interface MaintenanceResult {
   places: number;
   users: number;
   emailTokens: number;
+  /** Files the database no longer knows, moved out of the uploads folder. */
+  orphans: number;
 }
 
+/** For callers without a logger (the CLI). */
+const consoleLogger: SweepLogger = {
+  info: (obj: unknown, msg?: string) => console.log(msg, obj),
+  warn: (obj: unknown, msg?: string) => console.warn(msg, obj),
+};
+
 /** Same default as config.uploadsDir, for callers that do not pass it. */
-function defaultUploadsDir(): string {
+export function defaultUploadsDir(): string {
   return path.resolve(
     process.env.UPLOADS_DIR ?? (process.env.NODE_ENV === 'production' ? '/var/lib/spuntino/uploads' : 'data/uploads'),
   );
 }
 
 /** Permanently deletes places trashed more than 30 days ago, with their photo files. Returns how many. */
-export async function purgeTrashedPlaces(db: Database, uploadsDir: string, now: Date = new Date()): Promise<number> {
+export async function purgeTrashedPlaces(
+  db: Database,
+  uploadsDir: string,
+  now: Date = new Date(),
+  logger: SweepLogger = consoleLogger,
+): Promise<number> {
   const cutoff = new Date(now.getTime() - TRASH_DAYS * 86_400_000);
   const removed = await db.delete(places).where(lt(places.deletedAt, cutoff)).returning({ id: places.id });
   // Files go only after the rows are gone (photo rows cascade).
-  await Promise.all(removed.map((p) => removePlaceFiles(uploadsDir, p.id)));
+  await Promise.all(removed.map((p) => removePlaceFiles(logger, uploadsDir, p.id)));
   return removed.length;
 }
 
@@ -45,7 +59,12 @@ export async function purgeTrashedPlaces(db: Database, uploadsDir: string, now: 
  * Permanently deletes accounts whose 30-day deletion window has passed, with everything they own:
  * places (and photo files), personal categories, avatar and rating image. Returns how many.
  */
-export async function purgeDeletedUsers(db: Database, uploadsDir: string, now: Date = new Date()): Promise<number> {
+export async function purgeDeletedUsers(
+  db: Database,
+  uploadsDir: string,
+  now: Date = new Date(),
+  logger: SweepLogger = consoleLogger,
+): Promise<number> {
   const due = await db
     .select({ id: users.id })
     .from(users)
@@ -70,26 +89,39 @@ export async function purgeDeletedUsers(db: Database, uploadsDir: string, now: D
     });
     if (!placeIds) continue;
     purged++;
-    await Promise.all(placeIds.map((p) => removePlaceFiles(uploadsDir, p)));
-    await removeUserFiles(uploadsDir, id);
+    await Promise.all(placeIds.map((p) => removePlaceFiles(logger, uploadsDir, p)));
+    await removeUserFiles(logger, uploadsDir, id);
     await audit(db, { actorId: null, action: 'user.purged', targetType: 'user', targetId: id, at: now });
   }
   return purged;
 }
 
-/** Removes expired sessions, stale throttle rows, old audit entries and expired trash. Idempotent. */
+/**
+ * Removes expired sessions, stale throttle rows, old audit entries and expired trash. Idempotent. Unknown photo
+ * files are looked for only in a folder that was named: a guess could be another database's photos.
+ */
 export async function runMaintenance(
   db: Database,
   now: Date = new Date(),
-  uploadsDir: string = defaultUploadsDir(),
+  uploadsDir?: string,
+  logger: SweepLogger = consoleLogger,
 ): Promise<MaintenanceResult> {
+  const folder = uploadsDir ?? defaultUploadsDir();
   const sessions = await purgeExpiredSessions(db, now);
   const throttle = await purgeThrottle(db, now);
   const auditRemoved = await purgeAuditOlderThan(db, AUDIT_RETENTION_DAYS, now);
-  const trashed = await purgeTrashedPlaces(db, uploadsDir, now);
-  const purgedUsers = await purgeDeletedUsers(db, uploadsDir, now);
+  const trashed = await purgeTrashedPlaces(db, folder, now, logger);
+  const purgedUsers = await purgeDeletedUsers(db, folder, now, logger);
   const emailTokens = await purgeEmailTokens(db, now);
-  return { sessions, throttle, audit: auditRemoved, places: trashed, users: purgedUsers, emailTokens };
+  let orphans = 0;
+  if (uploadsDir !== undefined) {
+    // Tidying up: its failure must not hide what was done above.
+    orphans = await sweepOrphanFiles(db, uploadsDir, now, logger).catch((err: unknown) => {
+      logger.warn({ err }, 'controllo dei file non collegati non riuscito');
+      return 0;
+    });
+  }
+  return { sessions, throttle, audit: auditRemoved, places: trashed, users: purgedUsers, emailTokens, orphans };
 }
 
 /**
@@ -99,7 +131,7 @@ export async function runMaintenance(
  */
 export function startMaintenance(
   db: Database,
-  logger: Pick<Logger, 'info' | 'error'>,
+  logger: Pick<Logger, 'info' | 'warn' | 'error'>,
   opts: {
     firstDelayMs?: number;
     intervalMs?: number;
@@ -122,7 +154,7 @@ export function startMaintenance(
     if (running) return;
     running = true;
     try {
-      const removed = await run(db, now(), uploadsDir);
+      const removed = await run(db, now(), uploadsDir, logger);
       logger.info({ removed }, 'manutenzione completata');
     } catch (err) {
       logger.error({ err }, 'manutenzione non riuscita');

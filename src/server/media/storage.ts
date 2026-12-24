@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Logger } from 'pino';
+
+export type WarnLogger = Pick<Logger, 'warn'>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[0-9a-f]{32}$/;
@@ -53,21 +56,30 @@ export async function writeFileAtomic(file: string, data: Buffer): Promise<void>
   }
 }
 
-/** Best effort: a missing file is fine, and a failure must never fail the request that already committed. */
-export async function removeFiles(files: string[]): Promise<void> {
-  await Promise.all(files.map((f) => rm(f, { force: true }).catch(() => undefined)));
+/**
+ * Best effort: a missing file is fine, and a failure must never fail the request that already committed. It is
+ * logged: what stays behind is moved away later by the maintenance (media/orphans.ts).
+ */
+export async function removeFiles(logger: WarnLogger, files: string[]): Promise<void> {
+  await Promise.all(
+    files.map((f) => rm(f, { force: true }).catch((err: unknown) => logger.warn({ err }, 'file non rimosso'))),
+  );
 }
 
 /** Deletes every file of a place (photos and thumbnails). Call it only after the DB rows are gone. */
-export async function removePlaceFiles(uploadsDir: string, placeId: string): Promise<void> {
+export async function removePlaceFiles(logger: WarnLogger, uploadsDir: string, placeId: string): Promise<void> {
   safe(placeId);
-  await rm(path.join(uploadsDir, 'places', placeId), { recursive: true, force: true }).catch(() => undefined);
+  await rm(path.join(uploadsDir, 'places', placeId), { recursive: true, force: true }).catch((err: unknown) =>
+    logger.warn({ err }, 'file del luogo non rimossi'),
+  );
 }
 
 /** Deletes every avatar and rating-image file of a user (used when the account is deleted). */
-export async function removeUserFiles(uploadsDir: string, userId: string): Promise<void> {
+export async function removeUserFiles(logger: WarnLogger, uploadsDir: string, userId: string): Promise<void> {
   safe(userId);
-  await rm(path.join(uploadsDir, 'avatars', userId), { recursive: true, force: true }).catch(() => undefined);
+  await rm(path.join(uploadsDir, 'avatars', userId), { recursive: true, force: true }).catch((err: unknown) =>
+    logger.warn({ err }, 'file del profilo non rimossi'),
+  );
 }
 
 export const IMAGE_HEADERS = {

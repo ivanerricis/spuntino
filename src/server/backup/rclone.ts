@@ -10,6 +10,7 @@ import {
   type CloudBackend,
 } from '@shared/backup';
 import { withSecretFile } from './archive';
+import { CLEANUP_TIMEOUT_MS, type UploadState } from './smb';
 import { BackupError, classifyError, startStep, type Step } from './tools';
 
 /**
@@ -21,7 +22,8 @@ import { BackupError, classifyError, startStep, type Step } from './tools';
  *  - `deletefile` answers "doesn't exist" also with wrong credentials or no network, so files are removed with
  *    `delete --include`, which lists the folder and fails for the real reason;
  *  - `copyto` from a missing remote file exits 0 without writing anything;
- *  - on s3 a missing bucket is created unless `--s3-no-check-bucket` is given.
+ *  - on s3 a missing bucket is created unless `--s3-no-check-bucket` is given;
+ *  - `moveto` overwrites, so an upload first checks that the final name is free.
  */
 export interface CloudTarget {
   /** Canonical rclone section, "[spuntino]" first. Replaced here when rclone refreshes a token. */
@@ -37,7 +39,7 @@ export interface CloudClient {
   /** Create the folder, write a probe file, check it and delete it. */
   test(target: CloudTarget, timeoutMs?: number): Promise<void>;
   /** Copies `localFile` as `name` (via name.part + move), then checks size and, when the backend has it, MD5. */
-  upload(target: CloudTarget, localFile: string, name: string): Promise<void>;
+  upload(target: CloudTarget, localFile: string, name: string, state?: UploadState): Promise<void>;
   /** Writes the remote file to the path `outFile`. */
   download(target: CloudTarget, name: string, outFile: string): Promise<void>;
   /** Deletes the remote file; a file already gone is fine. */
@@ -300,6 +302,28 @@ export function createCloudClient(config: RcloneToolsConfig): CloudClient {
     return list.find((e) => !e.IsDir && e.Name === name) ?? null;
   };
 
+  /** Whether a file of that name is there; a folder not created yet means it is not. */
+  const exists = async (s: Session, target: CloudTarget, name: string) => {
+    try {
+      return (await entry(s, target, name, 60_000)) !== null;
+    } catch (err) {
+      if (err instanceof BackupError && err.code === 'cloud_path' && /directory not found/.test(err.detail ?? ''))
+        return false;
+      throw err;
+    }
+  };
+
+  /** Removes what an attempt of this copy left: name.part, and the final file only if it is its own. */
+  const discard = async (s: Session, target: CloudTarget, name: string, state: UploadState, timeoutMs: number) => {
+    const deadline = Date.now() + timeoutMs;
+    const left = () => Math.max(deadline - Date.now(), 1000);
+    await remove(s, target, `${name}.part`, left());
+    if (state.ownsFinal) {
+      await remove(s, target, name, left());
+      state.ownsFinal = false;
+    }
+  };
+
   const verify = async (s: Session, target: CloudTarget, localFile: string, name: string, timeoutMs: number) => {
     const found = await entry(s, target, name, timeoutMs);
     const { size } = await stat(localFile);
@@ -333,18 +357,27 @@ export function createCloudClient(config: RcloneToolsConfig): CloudClient {
       );
     },
 
-    async upload(target, localFile, name) {
+    async upload(target, localFile, name, state = {}) {
       checkName(name);
       const part = `${name}.part`;
       await withSession(config, target, async (s) => {
+        if (state.started) await discard(s, target, name, state, 60_000);
+        if (!state.free) {
+          // Two servers on one folder can pick the same name: that backup is neither replaced nor removed.
+          if (await exists(s, target, name))
+            throw new BackupError('unknown', `${name} è già sul cloud e non è di questa copia`);
+          state.free = true;
+        }
         try {
+          state.started = true;
           await s.rclone(['copyto', await s.input(localFile), remotePath(target, part)], 2 * HOUR);
+          // From here the final file can exist even if the command reports a failure.
+          state.ownsFinal = true;
           await s.rclone(['moveto', remotePath(target, part), remotePath(target, name)], HOUR);
           await verify(s, target, localFile, name, 5 * 60_000);
         } catch (err) {
-          // Do not leave a partial file using up the space; pointless when the service cannot be reached.
-          const code = classifyError(err).code;
-          if (code !== 'network' && code !== 'timeout') await remove(s, target, part).catch(() => {});
+          // Best effort: they would take up space unseen by the retention, and the reason stays `err`.
+          await discard(s, target, name, state, CLEANUP_TIMEOUT_MS).catch(() => {});
           throw err;
         }
       });

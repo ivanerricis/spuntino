@@ -83,6 +83,7 @@ To report a vulnerability see [Reporting a vulnerability](/en/security/report). 
 | Secrets in logs | Passwords, codes, cookies, tokens and SMB credentials are redacted; a test checks this. Cloud configurations are redacted too |
 | Traceability | Log of sign-ins and sensitive operations kept for 90 days, with the network (`/24` for IPv4, `/48` for IPv6) instead of the exact IP |
 | Right to be forgotten | Export of your own data as JSON; account deletion with 30 days to change your mind, then everything is erased |
+| Photos left on disk with no place or user | Maintenance (every 6 hours) moves them to `uploads-orphans`, outside the backups, and deletes them after 7 days, with a line in the log. If it recognises no photo at all, or too many are unknown, it touches nothing and logs it |
 
 ## Backups
 

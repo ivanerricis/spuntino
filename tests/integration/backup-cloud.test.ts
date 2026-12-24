@@ -85,6 +85,16 @@ describe.skipIf(!cloudOk)('rclone wrapper (real MinIO)', () => {
     await cloud.remove(t, name); // already gone: fine
     await cloud.remove(target(), name); // folder never created: fine
     await expect(cloud.download(t, name, path.join(tmp, 'c.bin'))).rejects.toMatchObject({ code: 'not_found' });
+    // A file of that name from elsewhere (another server on the same folder) is neither replaced nor removed.
+    const other = path.join(tmp, 'o.bin');
+    await writeFile(other, 'another server');
+    await cloud.upload(t, other, name);
+    await expect(cloud.upload(t, local, name)).rejects.toMatchObject({ code: 'unknown' });
+    await cloud.download(t, name, path.join(tmp, 'kept.bin'));
+    expect(await readFile(path.join(tmp, 'kept.bin'), 'utf8')).toBe('another server');
+    await cloud.remove(t, name);
+    // A folder not created yet: the name is free.
+    await expect(cloud.upload(target(), local, name)).resolves.toBeUndefined();
     // Only names this app writes.
     await expect(cloud.remove(t, 'altro.txt')).rejects.toMatchObject({ code: 'invalid_archive' });
   }, 90_000);

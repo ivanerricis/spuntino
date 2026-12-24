@@ -51,16 +51,15 @@ import {
   verifyArchive,
   type Manifest,
 } from './archive';
+import { LOCK_SQL, PREVIOUS_UPLOADS, RESTORE_STAGING } from './lock';
 import { createCloudClient, type CloudClient, type CloudTarget } from './rclone';
 import { compareSchemaVersions, isDue, latestSchemaVersion, nextSlot } from './schedule';
-import { createSmbClient, withRetry, type SmbClient, type SmbTarget } from './smb';
+import { createSmbClient, withRetry, type SmbClient, type SmbTarget, type UploadState } from './smb';
 import { BackupError, classifyError, pgStep, runPipeline, type ToolsConfig } from './tools';
 
 const HOUR = 60 * 60 * 1000;
 /** How long the API of another process may go on trusting its last read of the maintenance flag. */
 export const MAINTENANCE_FLAG_CACHE_MS = 2000;
-/** One key for every backup and restore, in every process (server and CLI). */
-const LOCK_SQL = sql`select pg_try_advisory_xact_lock(hashtext('spuntino:backup')) as ok`;
 
 /**
  * `done` settles only once the lock's transaction has committed: the outcome is known a moment earlier, and a
@@ -79,8 +78,6 @@ const SAFETY_COPIES_KEEP = 3;
 const RESTORE_STATUS_KEEP = 20;
 /** Rows per INSERT when audit entries are written back: PostgreSQL allows 65534 parameters per statement. */
 const AUDIT_INSERT_CHUNK = 1000;
-const RESTORE_STAGING = '.spuntino-restore-';
-const PREVIOUS_UPLOADS = '.pre-restore-';
 /** Remote copies being downloaded do not hold the lock: only a file this old is certainly abandoned. */
 const FETCHED_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -194,7 +191,7 @@ type DestinationRow = typeof backupDestinations.$inferSelect;
 
 /** What copies, retention and restores need from a remote destination, whatever its kind. */
 interface Remote {
-  upload(file: string, name: string, sha256: string): Promise<void>;
+  upload(file: string, name: string, sha256: string, state: UploadState): Promise<void>;
   download(name: string, file: string): Promise<void>;
   remove(name: string): Promise<void>;
 }
@@ -231,6 +228,13 @@ export function backupFileName(at: Date, trigger: BackupTrigger): string {
 }
 
 const SAFE_FILE = /^spuntino-\d{8}-\d{6}-[a-z_]+\.tar\.age$/;
+
+/** Name for the local destination row: names are unique across kinds. */
+function freeLocalName(taken: string[]): string {
+  let name = LOCAL_DESTINATION;
+  for (let i = 2; taken.includes(name); i++) name = `${LOCAL_DESTINATION} ${i}`;
+  return name;
+}
 
 export class BackupService {
   readonly keys: AgeKeyPair;
@@ -283,12 +287,21 @@ export class BackupService {
     });
   }
 
-  /** Makes sure the local destination row exists and points at BACKUP_DIR. */
+  /**
+   * Makes sure the local destination row exists and points at BACKUP_DIR. Found by kind: a NAS or cloud may
+   * be called like it (saved by an older release, or before this row existed).
+   */
   async localDestinationId(): Promise<string> {
-    const [row] = await this.deps.db
-      .select({ id: backupDestinations.id, localPath: backupDestinations.localPath })
-      .from(backupDestinations)
-      .where(eq(backupDestinations.name, LOCAL_DESTINATION));
+    const find = async () => {
+      const [row] = await this.deps.db
+        .select({ id: backupDestinations.id, localPath: backupDestinations.localPath })
+        .from(backupDestinations)
+        .where(eq(backupDestinations.kind, 'local'))
+        .orderBy(backupDestinations.createdAt, backupDestinations.id)
+        .limit(1);
+      return row;
+    };
+    const row = await find();
     if (row) {
       if (row.localPath !== this.deps.backupDir) {
         await this.deps.db
@@ -298,13 +311,25 @@ export class BackupService {
       }
       return row.id;
     }
+    const names = await this.deps.db.select({ name: backupDestinations.name }).from(backupDestinations);
     const [created] = await this.deps.db
       .insert(backupDestinations)
-      .values({ kind: 'local', name: LOCAL_DESTINATION, localPath: this.deps.backupDir })
+      .values({ kind: 'local', name: freeLocalName(names.map((n) => n.name)), localPath: this.deps.backupDir })
       .onConflictDoNothing()
       .returning({ id: backupDestinations.id });
-    if (created) return created.id;
-    return this.localDestinationId();
+    // Nothing inserted: another process made it in the meantime.
+    const id = created?.id ?? (await find())?.id;
+    if (!id) throw new BackupError('database', 'destinazione locale non creata');
+    // Runs recorded on a remote of that name by an older release are local files: retention must see them.
+    const remotes = this.deps.db
+      .select({ id: backupDestinations.id })
+      .from(backupDestinations)
+      .where(inArray(backupDestinations.kind, REMOTE_KINDS));
+    await this.deps.db
+      .update(backupRuns)
+      .set({ destinationId: id })
+      .where(or(isNull(backupRuns.destinationId), inArray(backupRuns.destinationId, remotes)));
+    return id;
   }
 
   // ─── Settings & overview ───────────────────────────────────────────────────
@@ -575,14 +600,14 @@ export class BackupService {
     if (d.kind === 'cloud') {
       const target = this.cloudTarget(d);
       return {
-        upload: (file, name) => this.cloud.upload(target, file, name),
+        upload: (file, name, _sha256, state) => this.cloud.upload(target, file, name, state),
         download: (name, file) => this.cloud.download(target, name, file),
         remove: (name) => this.cloud.remove(target, name),
       };
     }
     const target = this.smbTarget(d);
     return {
-      upload: (file, name, sha256) => this.smb.upload(target, file, name, sha256),
+      upload: (file, name, sha256, state) => this.smb.upload(target, file, name, sha256, state),
       download: (name, file) => this.smb.download(target, name, createWriteStream(file)),
       remove: (name) => this.smb.remove(target, name),
     };
@@ -643,6 +668,8 @@ export class BackupService {
   }
 
   async createDestination(input: DestinationInput): Promise<BackupDestinationDto> {
+    // Kept for the server's own folder, whose row may not exist yet.
+    if (input.name === LOCAL_DESTINATION) throw new DestinationInputError('name', 'admin.errors.smb_name_taken');
     const [row] = await this.deps.db
       .insert(backupDestinations)
       .values({ kind: input.kind, ...this.columns(input, null) })
@@ -664,7 +691,10 @@ export class BackupService {
       .select({ id: backupDestinations.id })
       .from(backupDestinations)
       .where(eq(backupDestinations.name, values.name));
-    if (conflict.some((c) => c.id !== id)) throw new DestinationInputError('name', 'admin.errors.smb_name_taken');
+    // A destination already called like the local one can still be edited.
+    const reserved = values.name === LOCAL_DESTINATION && before.name !== LOCAL_DESTINATION;
+    if (reserved || conflict.some((c) => c.id !== id))
+      throw new DestinationInputError('name', 'admin.errors.smb_name_taken');
     const [row] = await this.deps.db
       .update(backupDestinations)
       .set(values)
@@ -751,10 +781,12 @@ export class BackupService {
           .returning({ id: backupCopies.id });
         copyId = copy!.id;
         const remote = this.remote(dest);
+        // One per copy, shared by its attempts.
+        const state: UploadState = {};
         await withRetry(
           async () => {
             attempts++;
-            await remote.upload(file, fileName, sha256);
+            await remote.upload(file, fileName, sha256, state);
           },
           { baseDelayMs: this.deps.retryDelayMs ?? 2000 },
         );
@@ -905,12 +937,16 @@ export class BackupService {
     const { backupDir, uploadsDir } = this.deps;
     const startedAt = this.now();
     const staging = path.join(backupDir, `.staging-${runId}`);
-    const fileName = await this.freeFileName(startedAt, trigger);
-    const finalFile = path.join(backupDir, fileName);
-    const partFile = `${finalFile}.part`;
+    let fileName: string;
+    let finalFile: string | undefined;
+    let partFile: string | undefined;
     let sizeBytes: number;
     let sha256: string;
     try {
+      // Inside the try: a failure here must end the run too, not leave it "running".
+      fileName = await this.freeFileName(startedAt, trigger);
+      finalFile = path.join(backupDir, fileName);
+      partFile = `${finalFile}.part`;
       await mkdir(staging, { recursive: true });
       await mkdir(uploadsDir, { recursive: true });
       try {
@@ -937,8 +973,8 @@ export class BackupService {
     } catch (err) {
       const e = classifyError(err);
       this.deps.logger.error({ runId, trigger, code: e.code, detail: e.detail }, 'backup non riuscito');
-      await rm(partFile, { force: true }).catch(() => {});
-      await rm(finalFile, { force: true }).catch(() => {});
+      if (partFile) await rm(partFile, { force: true }).catch(() => {});
+      if (finalFile) await rm(finalFile, { force: true }).catch(() => {});
       await this.deps.db
         .update(backupRuns)
         .set({ status: 'failed', finishedAt: this.now(), errorCode: e.code, errorMessage: null })
@@ -1350,10 +1386,15 @@ export class BackupService {
           // The rows just restored stay only where this server has nothing of its own. Runs and copies never
           // come back: retention would delete the old server's files.
           if (recoverDestinations) {
-            const own = keep.destinations.map((d) => d.name);
-            await tx
-              .delete(backupDestinations)
-              .where(or(eq(backupDestinations.kind, 'local'), inArray(backupDestinations.name, own)));
+            // Only the local rows go (`keep.destinations` holds nothing else here). A recovered NAS or cloud
+            // may have the same name: this server's row is the one renamed.
+            await tx.delete(backupDestinations).where(eq(backupDestinations.kind, 'local'));
+            const rows = await tx.select({ name: backupDestinations.name }).from(backupDestinations);
+            const taken = rows.map((d) => d.name);
+            for (const own of keep.destinations) {
+              if (taken.includes(own.name)) own.name = freeLocalName(taken);
+              taken.push(own.name);
+            }
             // The test results were the old server's.
             const remotes = await tx
               .update(backupDestinations)

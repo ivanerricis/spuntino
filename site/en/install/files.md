@@ -16,6 +16,7 @@ Where the files of an installation are and which commands to use to check it. Fo
 | `/opt/spuntino/update-history.tsv` | History of updates and rollbacks, with the backup made before each one |
 | `/etc/spuntino/app.env` | Configuration (root:spuntino, 0640). All variables are described in [`.env.example`](https://github.com/ivanerricis/spuntino/blob/main/.env.example) |
 | `/var/lib/spuntino/uploads` | Photos of places and profile pictures |
+| `/var/lib/spuntino/uploads-orphans` | Photos the database no longer knows: they stay here for 7 days, then they are deleted |
 | `/var/backups/spuntino` | Encrypted local backups |
 | `/var/lib/spuntino/update` | Where the app leaves the update request (owned by the service, 0750) |
 | `/var/lib/spuntino-update` | Result and log of the last update from the panel (root:spuntino, 0750) |

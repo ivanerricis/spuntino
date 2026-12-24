@@ -171,11 +171,7 @@ if [ -z "$release" ] && [ -f "$here/../VERSION" ]; then
   # Started from an extracted release (the usual first install): install exactly that one.
   version="v$(cat "$here/../VERSION")"
   valid_version "$version" || die "versione non valida: $version"
-  if [ ! -d "$RELEASES/$version" ]; then
-    cp -a "$(readlink -f "$here/..")" "$RELEASES/$version"
-    chown -R root:root "$RELEASES/$version"
-    chmod -R go-w "$RELEASES/$version"
-  fi
+  place_release "$(readlink -f "$here/..")" "$version"
 elif [ -n "$release" ] && [ -f "$release" ]; then
   if [ -n "$sums" ]; then verify_archive "$release" "$sums"; else warn "nessun SHA256SUMS: checksum non verificato"; fi
   archive="$release"

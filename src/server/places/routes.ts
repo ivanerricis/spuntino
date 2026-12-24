@@ -219,7 +219,7 @@ export function createPlaceRoutes(deps: AuthDeps) {
       .delete(places)
       .where(and(eq(places.userId, me(c)), isNotNull(places.deletedAt)))
       .returning({ id: places.id });
-    await Promise.all(removed.map((p) => removePlaceFiles(config.uploadsDir, p.id)));
+    await Promise.all(removed.map((p) => removePlaceFiles(logger, config.uploadsDir, p.id)));
     return c.body(null, 204);
   });
 
@@ -299,9 +299,7 @@ export function createPlaceRoutes(deps: AuthDeps) {
     const userId = me(c);
     const current = await findPlace(userId, idParam(c.req.param('id')), 'trashed');
     await db.delete(places).where(and(eq(places.id, current.id), eq(places.userId, userId)));
-    await removePlaceFiles(config.uploadsDir, current.id).catch((err: unknown) =>
-      logger.warn({ err }, 'file del luogo non rimossi'),
-    );
+    await removePlaceFiles(logger, config.uploadsDir, current.id);
     return c.body(null, 204);
   });
 
