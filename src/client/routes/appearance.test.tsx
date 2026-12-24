@@ -53,13 +53,15 @@ describe('Appearance page', () => {
     expect(html.dataset.font).toBe('hyperlegible');
   });
 
-  it('takes the words away from the bottom bar, and remembers it', async () => {
+  it('takes the words away from the bottom bar and puts them back, and remembers it', async () => {
     render(<App />);
     const words = await screen.findByRole('switch', { name: /Scritte sotto le icone/ });
     expect(words).toBeChecked();
     await userEvent.click(words);
     expect(words).not.toBeChecked();
     expect(JSON.parse(localStorage.getItem('spuntino:prefs')!)).toMatchObject({ navLabels: 'hide' });
+    await userEvent.click(words);
+    expect(JSON.parse(localStorage.getItem('spuntino:prefs')!)).toMatchObject({ navLabels: 'show' });
   });
 
   it('picks order, view and maps app from their menus', async () => {
