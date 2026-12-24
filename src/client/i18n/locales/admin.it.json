@@ -238,7 +238,9 @@
           "destination_created": "Destinazione di backup aggiunta",
           "destination_changed": "Destinazione di backup modificata",
           "destination_deleted": "Destinazione di backup eliminata",
-          "destination_tested": "Connessione alla destinazione provata"
+          "destination_tested": "Connessione alla destinazione provata",
+          "copied": "Copie del backup rifatte",
+          "restore_tested": "Ripristino del backup provato"
         },
         "update": {
           "requested": "Aggiornamento richiesto",
@@ -381,7 +383,8 @@
       "onlyNas": "Solo nelle copie",
       "copy": {
         "success": "Copiato su {{name}}",
-        "running": "Copia su {{name}}…"
+        "running": "Copia su {{name}}…",
+        "waiting": "Copia su {{name}} in attesa"
       },
       "copyFailed": "Copia su {{name}} non riuscita: {{reason}}",
       "nas": {
@@ -450,6 +453,18 @@
         "pathHint": "Per esempio spuntino-backup.",
         "pathHintS3": "Bucket e cartella, per esempio spuntino/server.",
         "testOk": "Connessione riuscita: il servizio accetta e cancella un file di prova."
+      },
+      "lowSpace": "Spazio insufficiente: finché non ne liberi un po’, i backup non riescono.",
+      "retry": "Riprova copia",
+      "retryLabel": "Riprova le copie del backup del {{date}}",
+      "retryStarted": "Copia avviata.",
+      "testRestore": "Prova",
+      "testLabel": "Prova il ripristino del backup del {{date}}",
+      "testStarted": "Prova di ripristino avviata: non cambia nulla.",
+      "test": {
+        "running": "Prova di ripristino in corso…",
+        "success": "Prova di ripristino riuscita: questo backup si apre ed è completo.",
+        "failed": "Prova di ripristino non riuscita: {{reason}}"
       }
     },
     "updates": {

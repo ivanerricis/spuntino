@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 /** Typed in the restore dialog; the API checks it too. Not translated on purpose: same word in every language. */
 export const RESTORE_CONFIRM_WORD = 'RIPRISTINA';
+/** Page of the app that emails to the admins point to. */
+export const BACKUP_PAGE_PATH = '/impostazioni/amministrazione/backup';
 export const BACKUP_HISTORY_LIMIT = 50;
 
 export const BACKUP_TRIGGERS = ['manual', 'scheduled', 'pre_restore', 'pre_update'] as const;
@@ -41,7 +43,8 @@ export type BackupErrorCode = (typeof BACKUP_ERROR_CODES)[number];
 export interface BackupCopyDto {
   destinationId: string;
   destinationName: string;
-  status: BackupStatus;
+  /** `waiting`: left for after an update, made by itself within a minute or so. */
+  status: BackupStatus | 'waiting';
   errorCode: BackupErrorCode | null;
 }
 
@@ -102,6 +105,14 @@ export interface BackupRunDto {
   available: boolean;
 }
 
+/** Last "prova di ripristino" since the server started. */
+export interface RestoreTestDto {
+  runId: string;
+  status: BackupStatus;
+  errorCode: BackupErrorCode | null;
+  at: string;
+}
+
 export interface BackupSettingsDto {
   enabled: boolean;
   frequency: 'daily' | 'weekly';
@@ -118,10 +129,12 @@ export interface BackupOverview {
   nextRunAt: string | null;
   /** IANA time zone of the server, so the time field is unambiguous. */
   timeZone: string;
-  destination: { path: string; freeBytes: number | null };
+  /** `low`: too little free space for a backup, which would be refused. */
+  destination: { path: string; freeBytes: number | null; low: boolean };
   destinations: BackupDestinationDto[];
   running: boolean;
   runs: BackupRunDto[];
+  restoreTest: RestoreTestDto | null;
 }
 
 // ─── SMB/NAS destination form ─────────────────────────────────────────────────

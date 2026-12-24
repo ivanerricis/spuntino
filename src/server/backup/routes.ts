@@ -133,6 +133,22 @@ export function createBackupRoutes({ db, config, now }: AuthDeps, service: Backu
     }
   });
 
+  /** Makes the missing copies again. Followed through the overview, like a backup. */
+  r.post('/:id/copies', async (c) => {
+    check(c, 'backup.manage');
+    await service.retryCopies(runId(c), me(c).user.id).catch(httpError);
+    return c.json({}, 202);
+  });
+
+  /** Opens the backup as a restore would, without restoring it. The result is in the overview. */
+  r.post('/:id/restore-test', async (c) => {
+    check(c, 'backup.manage');
+    const id = runId(c);
+    if (!(await service.hasFile(id))) throw new ApiException(404, 'not_found');
+    await service.testRestore(id, me(c).user.id).catch(httpError);
+    return c.json({}, 202);
+  });
+
   // ─── SMB/NAS and cloud destinations ──────────────────────────────────────
   /** What the audit log says about where a destination points. Never credentials or the configuration. */
   const describe = (

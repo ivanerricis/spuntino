@@ -37,6 +37,8 @@ export type AuditAction =
   | 'overture.refresh_requested'
   | 'backup.created'
   | 'backup.failed'
+  | 'backup.copied'
+  | 'backup.restore_tested'
   | 'backup.settings_changed'
   | 'backup.downloaded'
   | 'backup.restored'

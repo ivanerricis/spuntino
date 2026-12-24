@@ -1,11 +1,14 @@
 import {
   ArrowCounterClockwise,
+  ArrowsClockwise,
   CheckCircle,
   CircleNotch,
+  Clock,
   DownloadSimple,
   FolderSimple,
   Key,
   Play,
+  ShieldCheck,
   WarningCircle,
 } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -152,6 +155,12 @@ function RunCard({ data }: { data: BackupOverview }) {
               {t('admin.backup.free', { size: formatBytes(data.destination.freeBytes, lang) })}
             </p>
           ) : null}
+          {data.destination.low ? (
+            <p className="mt-1 flex items-start gap-1.5 text-destructive">
+              <WarningCircle aria-hidden weight="fill" className="mt-0.5 size-4 shrink-0" />
+              <span>{t('admin.backup.lowSpace')}</span>
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="flex items-start gap-3 text-sm text-muted-foreground">
@@ -289,15 +298,32 @@ function HistoryCard({ data }: { data: BackupOverview }) {
   const lang = i18n.resolvedLanguage ?? 'it';
   const when = useDateFormat({ dateStyle: 'medium', timeStyle: 'short' });
   const { run, dialogProps } = useReauth();
+  const qc = useQueryClient();
   const [restoring, setRestoring] = useState<BackupRunDto | null>(null);
   const download = useMutation({
     mutationFn: (id: string) => run(() => adminApi.prepareDownload(id)),
     onSuccess: ({ url }) => downloadUrl(url),
-    onError: (err) => {
-      if (err instanceof ReauthCancelled) return;
-      toast.error(errorText(t, err));
-    },
+    onError: (err) => onError(err),
   });
+  const onStarted = (message: string) => async () => {
+    toast.success(message);
+    await qc.invalidateQueries({ queryKey: adminKeys.backups });
+  };
+  const onError = (err: unknown) => {
+    if (err instanceof ReauthCancelled) return;
+    toast.error(errorText(t, err));
+  };
+  const retry = useMutation({
+    mutationFn: (id: string) => run(() => adminApi.retryBackupCopies(id)),
+    onSuccess: onStarted(t('admin.backup.retryStarted')),
+    onError,
+  });
+  const test = useMutation({
+    mutationFn: (id: string) => run(() => adminApi.testRestore(id)),
+    onSuccess: onStarted(t('admin.backup.testStarted')),
+    onError,
+  });
+  const active = new Set(data.destinations.filter((d) => d.enabled).map((d) => d.id));
   return (
     <Card className="gap-0 px-0 py-0">
       <h2 className="px-5 pt-5 pb-3 text-lg font-semibold">{t('admin.backup.history')}</h2>
@@ -307,6 +333,9 @@ function HistoryCard({ data }: { data: BackupOverview }) {
         <ol className="divide-y border-t" aria-label={t('admin.backup.history')}>
           {data.runs.map((r) => {
             const date = when(r.startedAt);
+            const tested = data.restoreTest?.runId === r.id ? data.restoreTest : null;
+            const canRetry =
+              r.status === 'success' && r.copies.some((c) => c.status === 'failed' && active.has(c.destinationId));
             return (
               <li key={r.id} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 space-y-1">
@@ -336,6 +365,8 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                             <CheckCircle aria-hidden weight="fill" className="size-4 shrink-0 text-success" />
                           ) : c.status === 'failed' ? (
                             <WarningCircle aria-hidden weight="fill" className="size-4 shrink-0" />
+                          ) : c.status === 'waiting' ? (
+                            <Clock aria-hidden className="size-4 shrink-0" />
                           ) : (
                             <CircleNotch aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />
                           )}
@@ -351,10 +382,41 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                       ))}
                     </ul>
                   ) : null}
+                  {tested ? (
+                    <p
+                      className={`text-sm ${tested.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}
+                    >
+                      {tested.status === 'failed'
+                        ? t('admin.backup.test.failed', { reason: reason(t, tested.errorCode) })
+                        : t(`admin.backup.test.${tested.status}`)}
+                    </p>
+                  ) : null}
                 </div>
                 {/* Side by side when they fit; wrapped on narrow phones with very large text. */}
                 {r.available ? (
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-80 sm:justify-end">
+                    {canRetry ? (
+                      <Button
+                        variant="outline"
+                        className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
+                        aria-label={t('admin.backup.retryLabel', { date })}
+                        disabled={data.running || retry.isPending}
+                        onClick={() => retry.mutate(r.id)}
+                      >
+                        <ArrowsClockwise aria-hidden className="size-5" />
+                        {t('admin.backup.retry')}
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="outline"
+                      className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
+                      aria-label={t('admin.backup.testLabel', { date })}
+                      disabled={data.running || test.isPending}
+                      onClick={() => test.mutate(r.id)}
+                    >
+                      <ShieldCheck aria-hidden className="size-5" />
+                      {t('admin.backup.testRestore')}
+                    </Button>
                     <Button
                       variant="outline"
                       className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, type Writable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
 import type { BackupTrigger, RestoreStatus } from '@shared/backup';
@@ -150,6 +150,32 @@ async function setMaintenance(ctx: BackupContext, on: boolean): Promise<void> {
     .where(eq(appSettings.id, 1));
 }
 
+/** Opens an archive in `staging` and checks everything that can be checked without the database. */
+export async function unpackBackup(ctx: BackupContext, file: string, staging: string) {
+  const { uploadsEntry } = await extractArchive(file, ctx.keys.identity, staging);
+  const manifest = JSON.parse(await readFile(path.join(staging, MANIFEST), 'utf8')) as Manifest;
+  if (manifest.app !== 'spuntino' || manifest.format !== ARCHIVE_FORMAT) throw new BackupError('invalid_archive');
+  const dumpFile = path.join(staging, DUMP);
+  if ((await sha256File(dumpFile)) !== manifest.dumpSha256) throw new BackupError('checksum', 'dump alterato');
+  const current = latestSchemaVersion(ctx.deps.migrationsDir);
+  const order = compareSchemaVersions(manifest.schemaVersion, current);
+  if (order > 0) throw new BackupError('schema_newer', `${manifest.schemaVersion} > ${current}`);
+  return { manifest, dumpFile, order, uploadsName: uploadsFolder(manifest, uploadsEntry) };
+}
+
+/** Reads the whole dump and writes the SQL that recreates it. */
+export async function dumpToSql(ctx: BackupContext, dumpFile: string, output: Writable): Promise<void> {
+  await runPipeline(
+    [
+      {
+        step: pgStep(ctx.tools, 'pg_restore', ['-f', '-', '--no-owner', '--no-privileges', '--no-comments']),
+        failCode: 'database',
+      },
+    ],
+    { input: createReadStream(dumpFile), output, timeoutMs: 2 * HOUR },
+  );
+}
+
 async function performRestore(
   ctx: BackupContext,
   steps: RestoreSteps,
@@ -190,16 +216,7 @@ async function performRestore(
 
     await rm(staging, { recursive: true, force: true });
     await mkdir(staging, { recursive: true });
-    const { uploadsEntry } = await extractArchive(file, ctx.keys.identity, staging);
-
-    const manifest = JSON.parse(await readFile(path.join(staging, MANIFEST), 'utf8')) as Manifest;
-    if (manifest.app !== 'spuntino' || manifest.format !== ARCHIVE_FORMAT) throw new BackupError('invalid_archive');
-    const dumpFile = path.join(staging, DUMP);
-    if ((await sha256File(dumpFile)) !== manifest.dumpSha256) throw new BackupError('checksum', 'dump alterato');
-    const current = latestSchemaVersion(ctx.deps.migrationsDir);
-    const order = compareSchemaVersions(manifest.schemaVersion, current);
-    if (order > 0) throw new BackupError('schema_newer', `${manifest.schemaVersion} > ${current}`);
-    const uploadsName = uploadsFolder(manifest, uploadsEntry);
+    const { manifest, dumpFile, order, uploadsName } = await unpackBackup(ctx, file, staging);
 
     // The backup history describes files on this server, not in the archive: keep it as it is now.
     const keep = {
@@ -215,15 +232,7 @@ async function performRestore(
     // SQL script from the dump, then BEGIN + clean + script + revoke links + COMMIT through psql.
     // If the input is cut short (crash, kill) psql never sees COMMIT and PostgreSQL rolls everything back.
     const scriptFile = path.join(staging, 'restore.sql');
-    await runPipeline(
-      [
-        {
-          step: pgStep(ctx.tools, 'pg_restore', ['-f', '-', '--no-owner', '--no-privileges', '--no-comments']),
-          failCode: 'database',
-        },
-      ],
-      { input: createReadStream(dumpFile), output: createWriteStream(scriptFile), timeoutMs: 2 * HOUR },
-    );
+    await dumpToSql(ctx, dumpFile, createWriteStream(scriptFile));
     // Read as late as possible. Entries the dump also holds are skipped when written back.
     const newerAudit = await db
       .select()

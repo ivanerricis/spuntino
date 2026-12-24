@@ -23,6 +23,8 @@ import { ConfigError, loadConfig } from '../server/config';
 import { cliLogger, failureReason, reasonFor } from './errors';
 import { notifyPasswordReset } from './password-notice';
 import { createDatabase } from '../server/db/client';
+import { EmailService } from '../server/email/service';
+import { createLogger } from '../server/logger';
 import { runMigrations } from '../server/db/migrate';
 import { defaultUploadsDir, runMaintenance } from '../server/maintenance';
 import { APP_VERSION } from '../server/version';
@@ -131,6 +133,13 @@ async function backupCommand(action: string | undefined, file: string | undefine
     process.exit(78);
   }
   await withDatabase(async (db, ping) => {
+    const mail = new EmailService({
+      db,
+      config,
+      logger: createLogger('silent'),
+      now: () => new Date(),
+      secretKey: keyFromBase64(config.APP_SECRET_KEY!),
+    });
     const service = new BackupService({
       db,
       logger: cliLogger(),
@@ -143,6 +152,8 @@ async function backupCommand(action: string | undefined, file: string | undefine
       rcloneDockerContainer: config.RCLONE_TOOLS_DOCKER,
       // The server process learns of a restore from the database, at most this much later.
       maintenanceSettleMs: MAINTENANCE_FLAG_CACHE_MS + 500,
+      // Waited for: the command exits right after.
+      notify: (kind) => mail.notifyAdmins(kind),
     });
     try {
       switch (action) {
@@ -164,6 +175,12 @@ async function backupCommand(action: string | undefined, file: string | undefine
         case 'tick': {
           // For a systemd timer, as an alternative to the scheduler inside the server.
           await service.markInterrupted();
+          const later = await service.resumeCopies();
+          if (later.copied > 0) console.log(`Copie in attesa completate: ${later.copied}.`);
+          if (later.failed > 0) {
+            console.error(`Copie in attesa non riuscite: ${later.failed}.`);
+            process.exitCode = 1;
+          }
           const runId = await service.tick();
           const run = runId ? (await service.overview()).runs.find((r) => r.id === runId) : undefined;
           if (run?.status === 'failed') {

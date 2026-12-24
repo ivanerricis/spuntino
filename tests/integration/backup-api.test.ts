@@ -54,6 +54,8 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
       ['POST', `/api/admin/backups/${UUID}/download`],
       ['GET', `/api/admin/backups/${UUID}/file`],
       ['POST', `/api/admin/backups/${UUID}/restore`, { confirm: 'RIPRISTINA' }],
+      ['POST', `/api/admin/backups/${UUID}/copies`],
+      ['POST', `/api/admin/backups/${UUID}/restore-test`],
       ['POST', '/api/admin/backups/destinations', {}],
       ['PUT', `/api/admin/backups/destinations/${UUID}`, {}],
       ['DELETE', `/api/admin/backups/destinations/${UUID}`],
@@ -145,6 +147,15 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
     expect((await admin.agent.post(`/api/admin/backups/${UUID}/restore`, { confirm: 'RIPRISTINA' })).status).toBe(404);
     expect((await admin.agent.post('/api/admin/backups/nope/restore', { confirm: 'RIPRISTINA' })).status).toBe(404);
     expect((await admin.agent.post(`/api/admin/backups/${UUID}/download`)).status).toBe(404);
+  });
+
+  it('answers 404 when there is no copy to make again or no backup to test', async () => {
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    for (const action of ['copies', 'restore-test']) {
+      expect((await admin.agent.send('POST', `/api/admin/backups/${UUID}/${action}`)).status).toBe(404);
+      expect((await admin.agent.send('POST', `/api/admin/backups/x/${action}`)).status).toBe(404);
+    }
   });
 
   it('answers 404 for an unknown restore status (public route)', async () => {

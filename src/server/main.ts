@@ -6,6 +6,7 @@ import { ConfigError, loadConfig } from './config';
 import { exitOnCrash } from './crash';
 import { createDatabase, STATEMENT_TIMEOUT_MS } from './db/client';
 import { runMigrations } from './db/migrate';
+import { EmailService } from './email/service';
 import { createLogger } from './logger';
 import { startMaintenance } from './maintenance';
 import { startOvertureScheduler } from './overture/scheduler';
@@ -43,6 +44,16 @@ async function start() {
   }
 
   const overture = database ? new OvertureService({ db: database.db, logger, repo: config.updateRepo }) : undefined;
+  const mail =
+    database && config.APP_SECRET_KEY
+      ? new EmailService({
+          db: database.db,
+          config,
+          logger,
+          now: () => new Date(),
+          secretKey: keyFromBase64(config.APP_SECRET_KEY),
+        })
+      : undefined;
   const backup =
     database && config.DATABASE_URL && config.APP_SECRET_KEY
       ? new BackupService({
@@ -55,6 +66,7 @@ async function start() {
           dockerContainer: config.PG_TOOLS_DOCKER,
           smbDockerContainer: config.SMB_TOOLS_DOCKER,
           rcloneDockerContainer: config.RCLONE_TOOLS_DOCKER,
+          notify: async (kind) => mail?.background(() => mail.notifyAdmins(kind)),
           ...(overture ? { overture } : {}),
         })
       : undefined;

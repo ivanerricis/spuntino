@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startBackupScheduler, type BackupService } from './service';
 
 function fakeService(tick: () => Promise<string | null> = async () => null) {
-  return { markInterrupted: vi.fn(async () => 0), tick: vi.fn(tick) };
+  return { markInterrupted: vi.fn(async () => 0), resumeCopies: vi.fn(async () => {}), tick: vi.fn(tick) };
 }
 
 describe('backup scheduler', () => {
@@ -24,6 +24,17 @@ describe('backup scheduler', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(svc.tick).toHaveBeenCalledTimes(3);
     expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('a problem with the copies left behind does not stop the backups', async () => {
+    const svc = fakeService();
+    svc.resumeCopies.mockRejectedValue(new Error('database'));
+    const logger = { error: vi.fn() };
+    const stop = startBackupScheduler(svc as unknown as BackupService, logger, { intervalMs: 1000, firstDelayMs: 0 });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(svc.tick).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it('stop() before the first check means no check at all', async () => {

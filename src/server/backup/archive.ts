@@ -172,10 +172,12 @@ export async function extractArchive(
 ): Promise<{ uploadsEntry: string | null }> {
   return withIdentityFile(identity, async (id) => {
     const entries = checkEntries(await listArchive(file, id, false), await listArchive(file, id, true));
+    // On Windows (development) GNU tar would read "\b" in the path as an escape.
+    const dir = destDir.split(path.sep).join('/');
     await runPipeline(
       [
         { step: { command: 'age', args: ['-d', '-i', id] }, failCode: 'encrypt' },
-        { step: { command: 'tar', args: ['-xf', '-', '-C', destDir] }, failCode: 'invalid_archive' },
+        { step: { command: 'tar', args: ['-xf', '-', '-C', dir] }, failCode: 'invalid_archive' },
       ],
       { input: createReadStream(file), timeoutMs: 2 * HOUR },
     );

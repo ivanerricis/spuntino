@@ -24,19 +24,23 @@ Un backup è un unico file cifrato (`.tar.age`) con il database e tutte le foto.
 - Frequenza ogni giorno o ogni settimana (con il giorno), all'orario indicato nell'ora del server.
 - **Backup da tenere:** quanti backup riusciti conservare, sul server e su ogni destinazione ([NAS](/admin/nas) e [cloud](/admin/cloud)); i più vecchi vengono eliminati da soli. Di default sono 7. I [backup di sicurezza](/admin/restore) creati prima di un ripristino non contano: restano gli ultimi 3, solo sul server.
 - Il server li fa anche quando nessuno usa l'app.
+- Se un backup automatico non riesce, il server riprova dopo 15 minuti e poi dopo un'ora. Se non riesce nemmeno la terza volta, gli amministratori ricevono un'email; lo stesso quando fallisce una copia sul NAS o sul cloud. Serve l'[invio di email](/admin/email) attivo e un indirizzo confermato.
+- Prima di cominciare Spuntino controlla lo spazio: se sul disco non ce n'è abbastanza, il backup si ferma subito invece di riempirlo.
 
 ## Cronologia
 
 Ogni backup compare con data, tipo (manuale, automatico, prima di un ripristino, prima di un aggiornamento), esito, dimensione e copie sul NAS e sul cloud.
 
 - **Scarica** salva il file cifrato sul tuo computer: è una buona terza copia, fuori casa.
+- **Prova** apre il backup come farebbe un ripristino e controlla che sia completo, senza cambiare nulla. Se il file non è più sul server usa una copia sul NAS o sul cloud. Falla ogni tanto.
+- **Riprova copia** compare quando una copia non è riuscita, e la rifà senza creare un altro backup.
 - Un backup non riuscito mostra il motivo, per esempio spazio su disco esaurito o un programma mancante sul server.
 
 Per tornare a un backup vedi [Ripristino](/admin/restore).
 
 ## Prima di ogni aggiornamento
 
-Lo script `update.sh` fa un backup da solo, con la versione ancora installata.
+Lo script `update.sh` fa un backup da solo, con la versione ancora installata. Le copie sul NAS e sul cloud partono dopo, quando Spuntino è di nuovo attivo, così l'app resta ferma meno: nella Cronologia per un momento sono **in attesa**.
 
 ## Aprire a mano un backup scaricato
 
