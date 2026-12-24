@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- **Ricerca indirizzo:** un suggerimento in ritardo non sostituisce più i risultati cercati col pulsante; Esc chiude prima i risultati e poi la finestra della mappa; scegliendo un suggerimento l'attesa dei dettagli resta breve anche quando il servizio è occupato.
+- **Foto:** il messaggio conta solo le foto caricate davvero. La finestra del voto, aperta da un elenco, resta aperta finché foto e scontrino sono caricati.
+- **Immagine del voto:** se la cambi o la togli su un altro dispositivo si aggiorna in tutta l'app, non solo in Aspetto. Uscendo, chi accede dopo non la eredita.
+- **Tastiera e lettori di schermo:** nelle scelte di Aspetto ci si muove con le frecce; il pulsante per chiudere le finestre è più grande e tradotto, come lo zoom della mappa.
+- **Riduci movimento:** l'impostazione del sistema vale come quella scelta nell'app.
+- **Barra del browser:** prende il colore del tema scelto nell'app.
+- **Messaggi di errore:** quelli lunghi vanno a capo invece di essere tagliati.
+- **Registro attività:** modificando un utente non si registra più una nuova consultazione dei suoi luoghi.
+
 ## [1.5.1] - 2026-12-23
 Backup e ripristino più affidabili, soprattutto quando si passa a un server nuovo, e correzioni di sicurezza su uscita dall'account, cloud e Cloudflare.
 

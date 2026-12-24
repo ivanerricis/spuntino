@@ -707,3 +707,57 @@ describe('Find the place on OpenStreetMap', () => {
     });
   });
 });
+
+describe('Ticking off from a list', () => {
+  const visit = { ...VISIT, rating: 5 };
+  const photo = { id: 'ph1', width: 8, height: 6, url: '/api/photos/ph1', thumbUrl: '/api/photos/ph1?size=thumb' };
+
+  it('"Da visitare": the dialog stays until the photos are up, though the place has left the list', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    let visited = false;
+    let finishUpload = () => {};
+    const fetchMock = mockApi({
+      'GET /api/places': () => (visited ? list([], { toVisit: 0, visited: 1 }) : list([PLACE])),
+      'POST /api/places/p1/visits': () => {
+        visited = true;
+        return json({ place: visitedPlace([visit]), visit }, 201);
+      },
+      'POST /api/visits/v1/photos': () =>
+        new Promise<Response>((ok) => {
+          finishUpload = () => ok(json(photo, 201));
+        }),
+    });
+    openAt('/da-visitare');
+    await userEvent.click(await screen.findByRole('button', { name: 'Segna Da Michele come visitato' }));
+    const dialog = await screen.findByRole('dialog', { name: "Com'è andata?" });
+    within(dialog).getByRole('slider').focus();
+    await userEvent.keyboard('{End}');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi dettagli' }));
+    const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
+
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/visits/v1/photos')).toHaveLength(1));
+    expect(screen.queryByRole('button', { name: 'Segna Da Michele come visitato' })).not.toBeInTheDocument();
+    // Still there, saying it is saving, and nothing closes it until the upload ends.
+    expect(within(dialog).getByRole('button', { name: 'Salvataggio…' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Annulla' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Chiudi' }));
+    expect(screen.getByRole('dialog')).toBe(dialog);
+
+    act(() => finishUpload());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.getElementById('main')).toHaveFocus());
+  });
+
+  it('closing without saving gives the focus back to the button', async () => {
+    mockApi({ 'GET /api/places': () => list([PLACE]) });
+    openAt('/da-visitare');
+    const button = await screen.findByRole('button', { name: 'Segna Da Michele come visitato' });
+    await userEvent.click(button);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+});

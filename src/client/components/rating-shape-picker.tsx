@@ -1,6 +1,7 @@
 import { ImageSquare, Trash, UploadSimple } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef } from 'react';
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { UPLOAD_ACCEPT } from '@shared/places';
@@ -12,6 +13,7 @@ import { errorText } from '@/lib/auth';
 import { RATING_SHAPES, ratingImageUrl, setPreferences, type Preferences, type RatingShape } from '@/lib/preferences';
 import { PROFILE_KEY, profileApi, useProfile } from '@/lib/profile';
 import { SHAPE_ICONS } from '@/lib/rating-icons';
+import { useArrowHeld } from '@/lib/use-arrow-held';
 import { cn } from '@/lib/utils';
 
 /**
@@ -25,12 +27,6 @@ export function RatingShapePicker({ prefs }: { prefs: Preferences }) {
   const profile = useProfile();
   const fileInput = useRef<HTMLInputElement>(null);
   const serverKey = profile.data?.ratingImage ?? null;
-
-  // The image lives on the server, the choice on this device: keep them in step (e.g. removed elsewhere).
-  useEffect(() => {
-    if (!profile.data || prefs.rating !== 'custom' || prefs.ratingImage === serverKey) return;
-    setPreferences(serverKey ? { ratingImage: serverKey } : { rating: 'star' });
-  }, [profile.data, prefs.rating, prefs.ratingImage, serverKey]);
 
   const upload = useMutation({
     mutationFn: (file: File) => profileApi.uploadRatingImage(file),
@@ -52,22 +48,30 @@ export function RatingShapePicker({ prefs }: { prefs: Preferences }) {
   });
   const busy = upload.isPending || remove.isPending;
 
+  const arrows = useArrowHeld();
   const choose = (shape: RatingShape) => {
     if (shape !== 'custom') setPreferences({ rating: shape });
     else if (serverKey) setPreferences({ rating: 'custom', ratingImage: serverKey });
-    else fileInput.current?.click(); // no image yet: pick one first
+  };
+  // No image yet: "my image" asks for one, on click, Space or Enter. The arrows only move onto it.
+  const pickFirst = () => {
+    if (!serverKey && !arrows.held.current) fileInput.current?.click();
   };
 
   const option = (shape: RatingShape, content: React.ReactNode) => {
     const selected = prefs.rating === shape;
     return (
-      <button
+      <RadioGroupPrimitive.Item
         key={shape}
-        type="button"
-        role="radio"
-        aria-checked={selected}
+        value={shape}
         disabled={busy}
-        onClick={() => choose(shape)}
+        {...(shape === 'custom'
+          ? {
+              onClick: pickFirst,
+              // Radix blocks Enter on radios, as the pattern asks; here it is how the file picker opens.
+              onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && pickFirst(),
+            }
+          : {})}
         className={cn(
           'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-sm font-medium outline-none',
           'transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 disabled:opacity-60',
@@ -76,16 +80,18 @@ export function RatingShapePicker({ prefs }: { prefs: Preferences }) {
       >
         {content}
         <span className="text-center leading-tight">{t(`appearance.rating.shapes.${shape}`)}</span>
-      </button>
+      </RadioGroupPrimitive.Item>
     );
   };
 
   return (
     <div className="space-y-4">
-      <div
-        role="radiogroup"
+      <RadioGroupPrimitive.Root
+        value={prefs.rating}
+        onValueChange={(v) => choose(v as RatingShape)}
         aria-label={t('appearance.rating.label')}
         className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2"
+        {...arrows.props}
       >
         {RATING_SHAPES.map((shape) => {
           const Cmp = SHAPE_ICONS[shape];
@@ -101,7 +107,7 @@ export function RatingShapePicker({ prefs }: { prefs: Preferences }) {
             <ImageSquare aria-hidden weight="duotone" className="size-7 text-muted-foreground" />
           ),
         )}
-      </div>
+      </RadioGroupPrimitive.Root>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="text-sm text-muted-foreground">{t('appearance.rating.preview')}</span>

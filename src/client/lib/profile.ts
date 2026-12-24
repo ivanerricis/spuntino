@@ -30,8 +30,8 @@ const nearQuery = (near?: Nearby) => (near ? `&lat=${near.lat}&lng=${near.lng}` 
 
 export const mapApi = {
   config: () => apiFetch<MapConfig>('/api/map/config'),
-  geocode: (q: string, near?: Nearby) =>
-    apiFetch<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(q)}${nearQuery(near)}`),
+  geocode: (q: string, near?: Nearby, signal?: AbortSignal) =>
+    apiFetch<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(q)}${nearQuery(near)}`, signal ? { signal } : {}),
   suggest: (q: string, near?: Nearby, signal?: AbortSignal) =>
     apiFetch<GeocodeResponse>(
       `/api/geocode/suggest?q=${encodeURIComponent(q)}${nearQuery(near)}`,

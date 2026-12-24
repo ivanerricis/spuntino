@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   activePreset,
@@ -9,7 +10,9 @@ import {
   resolveTheme,
   setPreferences,
   STORAGE_KEY,
+  THEME_BACKGROUND,
   THEME_PRESETS,
+  THEMES,
 } from './preferences';
 
 const root = document.documentElement;
@@ -128,5 +131,39 @@ describe('applyPreferences / setPreferences', () => {
       rating: 'custom',
       ratingImage: key,
     });
+  });
+});
+
+describe('colour of the browser bar', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const metas = () => {
+    document.head.innerHTML = html.match(/<meta name="(color-scheme|theme-color)"[^>]*>/g)!.join('');
+    return () => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => m.content);
+  };
+
+  it('follows the theme chosen in the app, and the system one only with "system"', () => {
+    const colors = metas();
+    for (const theme of THEMES) {
+      applyPreferences({ ...DEFAULT_PREFERENCES, theme });
+      expect(colors()).toEqual(
+        theme === 'system'
+          ? [THEME_BACKGROUND.light, THEME_BACKGROUND.dark]
+          : [THEME_BACKGROUND[theme], THEME_BACKGROUND[theme]],
+      );
+    }
+  });
+
+  it('is the same before first paint (prefs-boot.js)', () => {
+    const boot = new Function(readFileSync('public/prefs-boot.js', 'utf8'));
+    window.matchMedia ??= (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+    for (const theme of THEMES) {
+      const colors = metas();
+      applyPreferences({ ...DEFAULT_PREFERENCES, theme });
+      const expected = colors();
+      metas();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme }));
+      boot();
+      expect(colors()).toEqual(expected);
+    }
   });
 });

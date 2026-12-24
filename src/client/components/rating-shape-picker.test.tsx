@@ -1,9 +1,11 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../i18n';
 import { getPreferences, resetPreferences, setPreferences } from '../lib/preferences';
+import { QueryClient } from '@tanstack/react-query';
+import { ME_KEY, fetchMe, signedOut } from '../lib/auth';
 import { PROFILE, apiError, calls, json, mockApi, openAt } from '../test/harness';
 
 beforeAll(() => {
@@ -97,5 +99,94 @@ describe('Rating shape (Aspetto)', () => {
     mockApi({ 'GET /api/profile': () => json(WITH_IMAGE) });
     openAt('/impostazioni/aspetto');
     await waitFor(() => expect(getPreferences()).toMatchObject({ rating: 'custom', ratingImage: 'k1' }));
+  });
+});
+
+const png32 = 'a'.repeat(32);
+
+describe('Rating image, anywhere in the app', () => {
+  it('a change made elsewhere is followed on any page', async () => {
+    setPreferences({ rating: 'custom', ratingImage: 'old' });
+    mockApi({ 'GET /api/profile': () => json(WITH_IMAGE) });
+    openAt('/impostazioni');
+    await waitFor(() => expect(getPreferences()).toMatchObject({ rating: 'custom', ratingImage: 'k1' }));
+  });
+
+  it('asks nothing when a built-in shape is chosen', async () => {
+    const fetchMock = mockApi({});
+    openAt('/impostazioni');
+    await screen.findByRole('heading', { level: 1, name: 'Impostazioni' });
+    expect(calls(fetchMock, 'GET', '/api/profile')).toHaveLength(0);
+  });
+
+  it('keeps the choice when the profile cannot be read', async () => {
+    setPreferences({ rating: 'custom', ratingImage: png32 });
+    const fetchMock = mockApi({ 'GET /api/profile': () => apiError(403, 'forbidden') });
+    openAt('/impostazioni');
+    await waitFor(() => expect(calls(fetchMock, 'GET', '/api/profile')).toHaveLength(1));
+    await act(() => new Promise((ok) => setTimeout(ok, 50)));
+    expect(getPreferences()).toMatchObject({ rating: 'custom', ratingImage: png32 });
+  });
+
+  it('signing out drops the image of that account and keeps the rest', () => {
+    setPreferences({ theme: 'dark', rating: 'custom', ratingImage: png32 });
+    signedOut(new QueryClient());
+    expect(getPreferences()).toMatchObject({ theme: 'dark', rating: 'star' });
+    expect(getPreferences().ratingImage).toBeUndefined();
+    expect(document.documentElement.style.getPropertyValue('--rating-image')).toBe('');
+  });
+
+  it('also when the session ended while the app was closed', async () => {
+    setPreferences({ rating: 'custom', ratingImage: png32 });
+    mockApi({ 'GET /api/auth/me': () => apiError(401, 'auth.unauthenticated') });
+    const client = new QueryClient();
+    client.setQueryData(['public'], 'stays');
+    expect(await fetchMe(client)).toBeNull();
+    expect(getPreferences().rating).toBe('star');
+    expect(client.getQueryData(['public'])).toBe('stays');
+    expect(client.getQueryData(ME_KEY)).toBeUndefined();
+  });
+
+  it('an image kept while another shape is chosen is dropped too', () => {
+    setPreferences({ rating: 'heart', ratingImage: png32 });
+    signedOut(new QueryClient());
+    expect(getPreferences()).toMatchObject({ rating: 'heart' });
+    expect(getPreferences().ratingImage).toBeUndefined();
+  });
+});
+
+describe('Rating shape with the keyboard', () => {
+  let user = userEvent.setup();
+  beforeEach(() => {
+    user = userEvent.setup();
+  });
+  const radio = (name: string) => screen.getByRole('radio', { name });
+
+  it('one stop for Tab; the arrows move and select, but never open the file picker', async () => {
+    mockApi({});
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    openAt('/impostazioni/aspetto');
+    await screen.findByRole('radio', { name: 'La tua immagine' });
+    const group = screen.getByRole('radiogroup', { name: 'Forma del voto' });
+    act(() => radio('Stelle').focus());
+    expect([...group.querySelectorAll('[tabindex="0"]')]).toEqual([radio('Stelle')]);
+
+    await user.keyboard('{ArrowRight>}');
+    await waitFor(() => expect(radio('Cuori')).toHaveFocus());
+    await user.keyboard('{/ArrowRight}');
+    expect(getPreferences().rating).toBe('heart');
+
+    await user.keyboard('{ArrowLeft>}');
+    await waitFor(() => expect(radio('Stelle')).toHaveFocus());
+    await user.keyboard('{/ArrowLeft}{ArrowLeft>}');
+    await waitFor(() => expect(radio('La tua immagine')).toHaveFocus());
+    await user.keyboard('{/ArrowLeft}');
+    expect(click).not.toHaveBeenCalled();
+    expect(getPreferences().rating).toBe('star');
+
+    await user.keyboard('{Enter}');
+    expect(click).toHaveBeenCalledTimes(1);
+    await user.keyboard(' ');
+    expect(click).toHaveBeenCalledTimes(2);
   });
 });

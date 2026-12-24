@@ -108,6 +108,14 @@ export const DEFAULT_PREFERENCES: Preferences = {
 
 export const STORAGE_KEY = 'spuntino:prefs';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
+/** --background of each theme in tokens.css, for the browser's bar. Same values in prefs-boot.js and index.html. */
+export const THEME_BACKGROUND: Record<Exclude<ThemePref, 'system'>, string> = {
+  light: '#FEF9F5',
+  crema: '#FEF2E5',
+  rosa: '#FFEDF4',
+  dark: '#1C1410',
+  nero: '#000000',
+};
 
 const oneOf =
   <T extends string>(values: readonly T[]) =>
@@ -194,6 +202,11 @@ function applyNow(prefs: Preferences, root: HTMLElement) {
   else root.removeAttribute('data-theme');
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (meta) meta.content = prefs.theme === 'system' ? 'light dark' : resolved;
+  // Two metas, one per system setting: with "system" each keeps its own colour and the browser picks.
+  for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const own = bar.getAttribute('media')?.includes('dark') ? 'dark' : 'light';
+    bar.content = THEME_BACKGROUND[prefs.theme === 'system' ? own : prefs.theme];
+  }
   for (const key of ['accent', 'text', 'density', 'contrast', 'motion', 'font', 'rating'] as const) {
     root.setAttribute(`data-${key}`, prefs[key]);
   }
@@ -258,6 +271,23 @@ export function resetPreferences() {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
     /* storage unavailable */
+  }
+  applyPreferences(current);
+  emit();
+}
+
+/**
+ * The rating image belongs to an account, not to the device: whoever signs in next must not inherit it. The
+ * other preferences stay.
+ */
+export function forgetRatingImage() {
+  const { ratingImage, ...rest } = getPreferences();
+  if (rest.rating !== 'custom' && !ratingImage) return;
+  current = { ...rest, rating: rest.rating === 'custom' ? DEFAULT_PREFERENCES.rating : rest.rating };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    /* storage unavailable: still applied for this visit */
   }
   applyPreferences(current);
   emit();

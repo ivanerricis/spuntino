@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiRequestError } from '@/lib/api';
 import { mapApi } from '@/lib/profile';
 import type { Coords } from './place-map';
-import { PlaceLookup } from './place-lookup';
+import { MAX_RETRY_WAIT_S, PlaceLookup, type PlaceLookupHandle } from './place-lookup';
 
 const PlaceMap = lazy(() => import('./place-map'));
 
@@ -53,6 +53,7 @@ export function MapPickerDialog({
   const [looking, setLooking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const request = useRef(0);
+  const lookup = useRef<PlaceLookupHandle>(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -63,9 +64,10 @@ export function MapPickerDialog({
       .reverse(c.lat, c.lng)
       .then((res) => id === request.current && setPlace(res.result))
       .catch((e) => {
-        // The proxy allows one upstream call a second: try once more after the wait it asks for.
-        if (e instanceof ApiRequestError && e.status === 429 && attempt === 0 && id === request.current) {
-          timer.current = setTimeout(() => lookUp(c, 1), (e.retryAfter ?? 1) * 1000);
+        // The proxy allows one upstream call a second: try once more after the wait it asks for, if short.
+        const wait = e instanceof ApiRequestError && e.status === 429 ? (e.retryAfter ?? 1) : Infinity;
+        if (wait <= MAX_RETRY_WAIT_S && attempt === 0 && id === request.current) {
+          timer.current = setTimeout(() => lookUp(c, 1), wait * 1000);
           return;
         }
         if (id === request.current) setPlace(null);
@@ -89,12 +91,18 @@ export function MapPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[95dvh] flex-col gap-3 overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="flex max-h-[95dvh] flex-col gap-3 overflow-y-auto sm:max-w-2xl"
+        // Radix hears Escape first, on the document: with results open it only closes those.
+        onEscapeKeyDown={(e) => {
+          if (lookup.current?.closeResults()) e.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('map.pickTitle')}</DialogTitle>
           <DialogDescription>{t('map.pickHint')}</DialogDescription>
         </DialogHeader>
-        <PlaceLookup label={t('map.pickSearch')} onPick={(r) => moveTo({ lat: r.lat, lng: r.lng }, r)} />
+        <PlaceLookup ref={lookup} label={t('map.pickSearch')} onPick={(r) => moveTo({ lat: r.lat, lng: r.lng }, r)} />
         <Suspense fallback={<Skeleton className="h-[45dvh] rounded-2xl" />}>
           <PlaceMap
             config={config}
@@ -132,12 +140,13 @@ export function MapPickerDialog({
           )}
         </div>
         <DialogFooter className="grid grid-cols-2 gap-3 sm:flex">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" className="h-auto min-h-11" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button
             type="button"
             disabled={!chosen}
+            className="h-auto min-h-11 whitespace-normal"
             onClick={() => {
               onPick({ coords, place });
               onOpenChange(false);
