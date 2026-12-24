@@ -29,7 +29,7 @@ services:
   # From the app: server 127.0.0.1, share "backups", user "spuntino", password as below.
   samba:
     profiles: ['nas']
-    image: ghcr.io/servercontainers/samba@sha256:3326cc85890a3bd02c033618f2b270e3641f20ca57322576564827423d4c45d3
+    image: ghcr.io/servercontainers/samba@sha256:8de9da6e58266c851fdd8bf8fa970203805d473d61ff8cbff4abd01e6683222e
     environment:
       # Spaces and symbols on purpose: the credentials file must cope with them.
       ACCOUNT_spuntino: 'nas dev%only=#;"q'
