@@ -1,6 +1,5 @@
-import { Crosshair, MagnifyingGlass, MapPinArea, MapTrifold, Warning, X } from '@phosphor-icons/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -13,20 +12,19 @@ import {
   type PlaceDto,
   type PlaceStatus,
 } from '@shared/places';
-import { DEFAULT_CURRENCY, REVIEW_MAX, VISIT_PHOTOS_MAX } from '@shared/visits';
+import { REVIEW_MAX, VISIT_PHOTOS_MAX } from '@shared/visits';
 import type { GeocodeResult } from '@shared/profile';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { PageHeader } from '@/components/page-header';
 import { CategorySelect } from '@/components/places/category-select';
+import { FirstVisitFields } from '@/components/places/first-visit-fields';
 import { LeaveGuard } from '@/components/places/leave-guard';
-import { MapPickerDialog } from '@/components/places/map-picker';
+import { LocationSection } from '@/components/places/location-section';
 import { PhotoManager, QueuedPhotoGrid } from '@/components/places/photo-manager';
 import { PlaceLookup } from '@/components/places/place-lookup';
-import { SpentFields } from '@/components/places/spent-fields';
-import { StarRatingInput } from '@/components/places/star-rating';
+import { SimilarPlaces } from '@/components/places/similar-places';
 import { useQueuedPhotos } from '@/components/places/use-queued-photos';
-import { todayIso } from '@/components/places/visit-date';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LoadingBlock } from '@/components/loading-skeletons';
@@ -38,95 +36,10 @@ import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { parseAmount } from '@/lib/format';
 import { guessCategory, isVenue } from '@/lib/osm-category';
+import { draftFrom, FIELD_ORDER, placeFields, plainFields, toCreateInput, type Draft } from '@/lib/place-draft';
 import { invalidatePlaces, placesApi, uploadAll, usePlace } from '@/lib/places';
-import { mapApi, useMapConfig, useProfile } from '@/lib/profile';
-import { useDebounced } from '@/lib/use-debounced';
+import { useMapConfig, useProfile } from '@/lib/profile';
 
-const PlaceMap = lazy(() => import('@/components/places/place-map'));
-
-interface Draft {
-  name: string;
-  categoryId: string;
-  status: PlaceStatus;
-  notes: string;
-  /** First visit (only when creating a place that is already visited). */
-  rating: number | null;
-  visitedOn: string;
-  review: string;
-  spent: string;
-  currency: string;
-  address: string;
-  city: string;
-  mapUrl: string;
-  coords: { lat: number; lng: number } | null;
-}
-
-function draftFrom(place: PlaceDto | undefined, homeCity: string | null): Draft {
-  return {
-    name: place?.name ?? '',
-    categoryId: place?.categoryId ?? '',
-    status: place?.status ?? 'to_visit',
-    notes: place?.notes ?? '',
-    rating: null,
-    visitedOn: '',
-    review: '',
-    spent: '',
-    currency: DEFAULT_CURRENCY,
-    address: place?.address ?? '',
-    city: place?.city ?? homeCity ?? '',
-    mapUrl: place?.mapUrl ?? '',
-    coords: place?.coords ?? null,
-  };
-}
-
-/** The place's own fields, as sent to the API. */
-function placeFields(d: Draft) {
-  return {
-    name: d.name,
-    categoryId: d.categoryId,
-    notes: d.notes,
-    address: d.address,
-    city: d.city,
-    mapUrl: d.mapUrl,
-    coords: d.coords,
-  };
-}
-
-/** The request body to create a place (also validated on the client with the same contract). */
-function toCreateInput(d: Draft) {
-  if (d.status === 'to_visit') return { ...placeFields(d), status: 'to_visit' as const };
-  const spent = d.spent.trim() === '' ? null : (parseAmount(d.spent) ?? Number.NaN);
-  return {
-    ...placeFields(d),
-    status: 'visited' as const,
-    firstVisit: {
-      rating: d.rating ?? Number.NaN,
-      visitedOn: d.visitedOn || null,
-      review: d.review,
-      spent,
-      currency: spent === null ? null : d.currency,
-    },
-  };
-}
-
-/** Order used to focus the first invalid field. */
-const FIELD_ORDER = [
-  'name',
-  'categoryId',
-  'rating',
-  'visitedOn',
-  'review',
-  'spent',
-  'currency',
-  'notes',
-  'address',
-  'city',
-  'mapUrl',
-];
-
-/** Errors about the first visit come as "firstVisit.rating": the form knows them by their plain name. */
-const plainFields = (fields: Record<string, string>) =>
-  Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.replace(/^firstVisit\./, ''), v]));
 export function AddPlacePage() {
   const profile = useProfile();
   // The lookup box at the top depends on the map settings: waiting for them keeps it from pushing the form down.
@@ -368,84 +281,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
         )}
 
         {draft.status === 'visited' && !editing ? (
-          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <FormField id={fid('rating')} label={t('places.fields.rating')} error={err('rating')} required>
-              {({ id, describedBy, invalid, required }) => (
-                <StarRatingInput
-                  id={id}
-                  value={draft.rating}
-                  onChange={(v) => set('rating', v)}
-                  required={required}
-                  invalid={invalid}
-                  describedBy={describedBy}
-                />
-              )}
-            </FormField>
-            <FormField id={fid('visitedOn')} label={t('places.fields.visitedOn')} error={err('visitedOn')}>
-              {({ id, describedBy, invalid }) => (
-                <div className="flex gap-2">
-                  <Input
-                    id={id}
-                    type="date"
-                    className="h-11 w-auto text-base"
-                    max={todayIso()}
-                    value={draft.visitedOn}
-                    onChange={(e) => set('visitedOn', e.target.value)}
-                    aria-invalid={invalid}
-                    aria-describedby={describedBy}
-                  />
-                  {draft.visitedOn ? null : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-11"
-                      onClick={() => set('visitedOn', todayIso())}
-                    >
-                      {t('places.form.today')}
-                    </Button>
-                  )}
-                </div>
-              )}
-            </FormField>
-          </div>
-        ) : null}
-
-        {draft.status === 'visited' && !editing ? (
-          <>
-            <FormField
-              id={fid('review')}
-              label={t('places.fields.review')}
-              hint={t('places.form.reviewHint')}
-              error={err('review')}
-            >
-              {({ id, describedBy, invalid }) => (
-                <>
-                  <Textarea
-                    id={id}
-                    rows={3}
-                    maxLength={REVIEW_MAX}
-                    className="field-sizing-content min-h-24 text-base"
-                    value={draft.review}
-                    onChange={(e) => set('review', e.target.value)}
-                    aria-invalid={invalid}
-                    aria-describedby={[describedBy, `${id}-count`].filter(Boolean).join(' ')}
-                  />
-                  <p id={`${id}-count`} className="text-right text-xs text-muted-foreground">
-                    {t('places.form.charCount', { count: draft.review.length, max: REVIEW_MAX })}
-                  </p>
-                </>
-              )}
-            </FormField>
-            <SpentFields
-              idPrefix={uid}
-              spent={draft.spent}
-              onSpent={(v) => set('spent', v)}
-              currency={draft.currency}
-              onCurrency={(v) => set('currency', v)}
-              spentError={err('spent')}
-              currencyError={err('currency')}
-            />
-          </>
+          <FirstVisitFields uid={uid} draft={draft} set={set} err={err} fid={fid} />
         ) : null}
 
         <FormField
@@ -500,257 +336,5 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
         </div>
       </form>
     </>
-  );
-}
-
-/** "Hai già…?": similar names in the user's list. A warning only: duplicates are allowed. */
-function SimilarPlaces({ name, city, excludeId }: { name: string; city: string; excludeId?: string | undefined }) {
-  const { t } = useTranslation();
-  const q = useDebounced(name.trim(), 400);
-  const c = useDebounced(city.trim(), 400);
-  const similar = useQuery({
-    queryKey: ['places', 'similar', q, c, excludeId],
-    queryFn: () => placesApi.similar(q, c || null, excludeId),
-    enabled: q.length >= 2,
-  });
-  const items = q.length >= 2 ? (similar.data?.items ?? []) : [];
-  if (items.length === 0) return null;
-  const first = items[0]!;
-  // One line in the field's reserved row: the first match as a link, the others counted.
-  return (
-    <p role="status" className="flex items-center gap-1.5 truncate text-muted-foreground">
-      <Warning aria-hidden weight="duotone" className="size-4 shrink-0 text-primary" />
-      <span className="truncate">
-        {t('places.form.similarShort')}{' '}
-        <Link
-          to={`/luoghi/${first.id}`}
-          target="_blank"
-          rel="noopener"
-          className="text-foreground underline underline-offset-2"
-        >
-          {[first.name, first.city].filter(Boolean).join(' · ')}
-        </Link>
-        {items.length > 1 ? ` ${t('places.form.similarMore', { count: items.length - 1 })}` : ''}
-      </span>
-    </p>
-  );
-}
-
-function LocationSection({
-  draft,
-  set,
-  err,
-  fid,
-  onPick,
-}: {
-  draft: Draft;
-  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
-  err: (key: string) => string | null;
-  fid: (key: string) => string;
-  onPick: (r: GeocodeResult | null, coords?: { lat: number; lng: number }) => void;
-}) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const { t } = useTranslation();
-  const config = useMapConfig();
-  const [results, setResults] = useState<GeocodeResult[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const resultsRef = useRef<HTMLDivElement>(null);
-
-  const geocodeQuery = useMemo(() => {
-    const parts = draft.address.trim() ? [draft.address, draft.city] : [draft.name, draft.city];
-    return parts
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .join(', ');
-  }, [draft.address, draft.city, draft.name]);
-
-  const findOnMap = async () => {
-    if (geocodeQuery.length < 3) {
-      toast.error(t('map.needAddress'));
-      return;
-    }
-    setSearching(true);
-    try {
-      const res = await mapApi.geocode(geocodeQuery);
-      setResults(res.results);
-      requestAnimationFrame(() => resultsRef.current?.focus());
-    } catch (e) {
-      toast.error(errorText(t, e));
-    } finally {
-      setSearching(false);
-    }
-  };
-
-  const useMyPosition = () => {
-    if (!('geolocation' in navigator)) {
-      toast.error(t('map.noGeolocation'));
-      return;
-    }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        set('coords', {
-          lat: Math.round(pos.coords.latitude * 1e5) / 1e5,
-          lng: Math.round(pos.coords.longitude * 1e5) / 1e5,
-        });
-        toast.success(t('map.positionSet'));
-      },
-      () => {
-        setLocating(false);
-        toast.error(t('map.positionDenied'));
-      },
-      { enableHighAccuracy: true, timeout: 10_000 },
-    );
-  };
-
-  const pick = (r: GeocodeResult) => {
-    set('coords', { lat: r.lat, lng: r.lng });
-    if (!draft.address.trim() && r.address) set('address', r.address);
-    if (!draft.city.trim() && r.city) set('city', r.city);
-    setResults(null);
-    toast.success(t('map.positionSet'));
-  };
-
-  return (
-    <section className="space-y-2 py-2" aria-labelledby={`${fid('loc')}-title`}>
-      <h2 id={`${fid('loc')}-title`} className="text-lg font-semibold">
-        {t('places.form.where')}
-      </h2>
-      <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <FormField id={fid('address')} label={t('places.fields.address')} error={err('address')}>
-          {({ id, describedBy, invalid }) => (
-            <Input
-              id={id}
-              className="h-11 text-base"
-              maxLength={200}
-              autoComplete="off"
-              value={draft.address}
-              onChange={(e) => set('address', e.target.value)}
-              aria-invalid={invalid}
-              aria-describedby={describedBy}
-            />
-          )}
-        </FormField>
-        <FormField id={fid('city')} label={t('places.fields.city')} error={err('city')}>
-          {({ id, describedBy, invalid }) => (
-            <Input
-              id={id}
-              className="h-11 text-base"
-              maxLength={100}
-              autoComplete="off"
-              value={draft.city}
-              onChange={(e) => set('city', e.target.value)}
-              aria-invalid={invalid}
-              aria-describedby={describedBy}
-            />
-          )}
-        </FormField>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {config.data?.geocodingEnabled ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={() => void findOnMap()}
-            disabled={searching}
-          >
-            <MagnifyingGlass aria-hidden weight="bold" className="size-5" />
-            {searching ? t('map.searching') : t('map.find')}
-          </Button>
-        ) : null}
-        {config.data ? (
-          <Button type="button" variant="outline" className="h-11" onClick={() => setPickerOpen(true)}>
-            <MapTrifold aria-hidden weight="bold" className="size-5" />
-            {t('map.pickOnMap')}
-          </Button>
-        ) : null}
-        <Button type="button" variant="outline" className="h-11" onClick={useMyPosition} disabled={locating}>
-          <Crosshair aria-hidden weight="bold" className="size-5" />
-          {locating ? t('map.locating') : t('map.myPosition')}
-        </Button>
-        {draft.coords ? (
-          <Button type="button" variant="ghost" className="h-11" onClick={() => set('coords', null)}>
-            <X aria-hidden weight="bold" className="size-5" />
-            {t('map.removePosition')}
-          </Button>
-        ) : null}
-      </div>
-
-      {results ? (
-        <div ref={resultsRef} tabIndex={-1} className="space-y-2 rounded-xl border p-3 outline-none">
-          <p className="text-sm font-medium" role="status">
-            {results.length ? t('map.results', { count: results.length }) : t('map.noResults')}
-          </p>
-          <ul className="space-y-1">
-            {results.map((r) => (
-              <li key={`${r.lat},${r.lng}`}>
-                <button
-                  type="button"
-                  onClick={() => pick(r)}
-                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
-                >
-                  <MapPinArea aria-hidden weight="duotone" className="mt-0.5 size-5 shrink-0 text-primary" />
-                  {r.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">{t('map.osmCredit')}</p>
-        </div>
-      ) : null}
-
-      {config.data && pickerOpen ? (
-        <MapPickerDialog
-          open
-          onOpenChange={setPickerOpen}
-          config={config.data}
-          start={draft.coords}
-          onPick={({ coords, place }) => onPick(place, coords)}
-        />
-      ) : null}
-
-      {draft.coords && config.data ? (
-        <div className="space-y-1">
-          <Suspense fallback={<Skeleton className="h-56 rounded-2xl" />}>
-            <PlaceMap
-              config={config.data}
-              coords={draft.coords}
-              editable
-              onChange={(c) => set('coords', c)}
-              label={t('map.editLabel')}
-              className="h-56 w-full"
-            />
-          </Suspense>
-          <p className="text-sm text-muted-foreground">{t('map.dragHint')}</p>
-        </div>
-      ) : null}
-
-      <FormField
-        id={fid('mapUrl')}
-        label={t('places.fields.mapUrl')}
-        hint={t('places.form.mapUrlHint')}
-        error={err('mapUrl')}
-        className="pt-2"
-      >
-        {({ id, describedBy, invalid }) => (
-          <Input
-            id={id}
-            type="url"
-            inputMode="url"
-            className="h-11 text-base"
-            autoComplete="off"
-            spellCheck={false}
-            value={draft.mapUrl}
-            onChange={(e) => set('mapUrl', e.target.value)}
-            aria-invalid={invalid}
-            aria-describedby={describedBy}
-          />
-        )}
-      </FormField>
-    </section>
   );
 }

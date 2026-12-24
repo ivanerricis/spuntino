@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +64,18 @@ describe('Place form: visit', () => {
       firstVisit: { rating: 4, visitedOn: (date as HTMLInputElement).value, review: 'Ottima', spent: null },
     });
   }, 30_000);
+
+  it('the date and the currency of the first visit can be chosen', async () => {
+    mockApi({});
+    openAt('/aggiungi');
+    await userEvent.click(await screen.findByRole('radio', { name: 'Visitato' }));
+    const date = screen.getByLabelText('Data della visita');
+    fireEvent.change(date, { target: { value: '2026-01-02' } });
+    expect(date).toHaveValue('2026-01-02');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Valuta' }));
+    await userEvent.click(await screen.findByRole('option', { name: /USD/ }));
+    expect(screen.getByRole('combobox', { name: 'Valuta' })).toHaveTextContent('USD');
+  });
 
   it('a server error that is not about a field shows under the form', async () => {
     mockApi({ 'POST /api/places': () => apiError(404, 'not_found') });
@@ -265,6 +277,38 @@ describe('Place form: position', () => {
     expect(await screen.findByText('Posizione impostata')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Togli la posizione' })).toBeInTheDocument();
   });
+});
+
+describe('Place form: address and map link', () => {
+  it('sends what was typed, once a wrong link has been put right', async () => {
+    const fetchMock = mockApi({
+      'POST /api/places': () => json(CREATED, 201),
+      'GET /api/places/p9': () => json(CREATED),
+    });
+    openAt('/aggiungi');
+    await fillRequired();
+    const link = screen.getByRole('textbox', { name: 'Link alla mappa' });
+    const city = screen.getByRole('textbox', { name: 'Città' });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Indirizzo' }), 'Via Tribunali 32');
+    await userEvent.clear(city);
+    await userEvent.type(city, 'Napoli');
+    await userEvent.type(link, 'non un link');
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    expect(link).toBeInvalid();
+    expect(link).toHaveFocus();
+    expect(calls(fetchMock, 'POST', '/api/places')).toHaveLength(0);
+
+    await userEvent.clear(link);
+    await userEvent.type(link, 'https://maps.example/abc');
+    expect(link).toBeValid();
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
+    expect(bodyOf(calls(fetchMock, 'POST', '/api/places')[0]![1])).toMatchObject({
+      address: 'Via Tribunali 32',
+      city: 'Napoli',
+      mapUrl: 'https://maps.example/abc',
+    });
+  }, 30_000);
 });
 
 describe('Place form: similar places', () => {

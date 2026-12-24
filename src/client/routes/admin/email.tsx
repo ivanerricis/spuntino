@@ -16,13 +16,13 @@ import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { LoadingBlock } from '@/components/loading-skeletons';
+import { OptionRow } from '@/components/option-row';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
 import { adminApi, adminKeys } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { AUTH_CONFIG_KEY, ME_KEY, errorText, useMe } from '@/lib/auth';
@@ -92,7 +92,6 @@ const FALLBACK_ERRORS: Record<string, string> = {
 function EmailSettings({ saved }: { saved: EmailSettingsDto }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const switchId = useId();
   const securityId = useId();
   const { run, dialogProps } = useReauth();
   const [form, setForm] = useState(() => formFrom(saved));
@@ -188,13 +187,13 @@ function EmailSettings({ saved }: { saved: EmailSettingsDto }) {
             submit();
           }}
         >
-          <div className="flex min-h-11 items-center justify-between gap-4 pb-2">
-            <label htmlFor={switchId} className="flex-1 cursor-pointer">
-              <span className="block font-medium">{t('admin.email.enabled')}</span>
-              <span className="block text-sm text-muted-foreground">{t('admin.email.enabledHint')}</span>
-            </label>
-            <Switch id={switchId} checked={form.enabled} onCheckedChange={(v) => set('enabled', v)} />
-          </div>
+          <OptionRow
+            label={t('admin.email.enabled')}
+            hint={t('admin.email.enabledHint')}
+            checked={form.enabled}
+            onChange={(v) => set('enabled', v)}
+            className="pb-2"
+          />
           {text('host', { inputMode: 'url' })}
           <fieldset className="space-y-1 pb-3">
             <legend id={securityId} className="text-base font-medium">

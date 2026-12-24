@@ -36,18 +36,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { adminApi, adminKeys, downloadUrl, formatBytes, useDateFormat } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { startRestoreWatch } from '@/lib/restore-watch';
-import { useWeekdays } from '@/lib/weekdays';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
 import { cn } from '@/lib/utils';
 import { DestinationsCard } from './backup-destinations';
 import { AdminOnly, BackLink } from './shared';
+import { ScheduleFields } from './schedule-fields';
 
 export function AdminBackupPage() {
   const { t } = useTranslation();
@@ -168,7 +167,6 @@ function ScheduleCard({ data }: { data: BackupOverview }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const switchId = useId();
-  const weekdays = useWeekdays();
   const when = useDateFormat({ dateStyle: 'full', timeStyle: 'short' });
   const { run, dialogProps } = useReauth();
   const [form, setForm] = useState<BackupSettingsDto>(data.settings);
@@ -237,60 +235,16 @@ function ScheduleCard({ data }: { data: BackupOverview }) {
               form.frequency === 'weekly' ? '@sm:grid-cols-2' : '@sm:grid-cols-2 @lg:grid-cols-3',
             )}
           >
-            <FormField id="backup-frequency" label={t('admin.backup.frequency')} error={err('frequency')}>
-              {(ids) => (
-                <Select
-                  value={form.frequency}
-                  onValueChange={(v) => set('frequency', v as BackupSettingsDto['frequency'])}
-                >
-                  <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="daily">{t('admin.backup.daily')}</SelectItem>
-                    <SelectItem value="weekly">{t('admin.backup.weekly')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            </FormField>
-            {form.frequency === 'weekly' ? (
-              <FormField id="backup-weekday" label={t('admin.backup.weekday')} error={err('weekday')}>
-                {(ids) => (
-                  <Select value={String(form.weekday ?? 1)} onValueChange={(v) => set('weekday', Number(v))}>
-                    <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full capitalize">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {weekdays.map((d) => (
-                        <SelectItem key={d.value} value={String(d.value)} className="capitalize">
-                          {d.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </FormField>
-            ) : null}
-            <FormField
-              id="backup-time"
-              label={t('admin.backup.time')}
-              hint={t('admin.backup.timeHint', { zone: data.timeZone })}
-              hintBelow
-              error={err('timeLocal')}
-            >
-              {(ids) => (
-                <Input
-                  id={ids.id}
-                  type="time"
-                  step={60}
-                  aria-describedby={ids.describedBy}
-                  aria-invalid={ids.invalid}
-                  value={form.timeLocal}
-                  onChange={(e) => set('timeLocal', e.target.value)}
-                  className="h-11"
-                />
-              )}
-            </FormField>
+            <ScheduleFields
+              idPrefix="backup"
+              frequency={form.frequency}
+              weekday={form.weekday}
+              timeLocal={form.timeLocal}
+              defaultWeekday={1}
+              timeZone={data.timeZone}
+              err={err}
+              onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+            />
             <FormField
               id="backup-keep"
               label={t('admin.backup.keepLast')}

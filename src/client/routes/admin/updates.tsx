@@ -13,7 +13,6 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { updateSettingsRequest, type UpdateOverview, type UpdateSettingsDto } from '@shared/updates';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
-import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { PageHeader } from '@/components/page-header';
@@ -27,8 +26,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { adminApi, adminKeys, useDateFormat } from '@/lib/admin';
@@ -37,8 +34,8 @@ import { errorText } from '@/lib/auth';
 import { applyUpdate, usePwa } from '@/lib/pwa';
 import { ReauthCancelled, useReauth } from '@/lib/use-reauth';
 import { cn } from '@/lib/utils';
-import { useWeekdays } from '@/lib/weekdays';
 import { AdminOnly, BackLink } from './shared';
+import { ScheduleFields } from './schedule-fields';
 
 const POLL_MS = 2000;
 
@@ -372,7 +369,6 @@ function ScheduleCard({ data }: { data: UpdateOverview }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const switchId = useId();
-  const weekdays = useWeekdays();
   const when = useDateFormat({ dateStyle: 'full', timeStyle: 'short' });
   const { run, dialogProps } = useReauth();
   const [form, setForm] = useState<UpdateSettingsDto>(data.settings);
@@ -438,60 +434,16 @@ function ScheduleCard({ data }: { data: UpdateOverview }) {
               form.frequency === 'weekly' ? '@sm:grid-cols-2 @lg:grid-cols-3' : '@sm:grid-cols-2',
             )}
           >
-            <FormField id="update-frequency" label={t('admin.backup.frequency')} error={err('frequency')}>
-              {(ids) => (
-                <Select
-                  value={form.frequency}
-                  onValueChange={(v) => set('frequency', v as UpdateSettingsDto['frequency'])}
-                >
-                  <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="daily">{t('admin.backup.daily')}</SelectItem>
-                    <SelectItem value="weekly">{t('admin.backup.weekly')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            </FormField>
-            {form.frequency === 'weekly' ? (
-              <FormField id="update-weekday" label={t('admin.backup.weekday')} error={err('weekday')}>
-                {(ids) => (
-                  <Select value={String(form.weekday ?? 7)} onValueChange={(v) => set('weekday', Number(v))}>
-                    <SelectTrigger id={ids.id} aria-describedby={ids.describedBy} className="h-11 w-full capitalize">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {weekdays.map((d) => (
-                        <SelectItem key={d.value} value={String(d.value)} className="capitalize">
-                          {d.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </FormField>
-            ) : null}
-            <FormField
-              id="update-time"
-              label={t('admin.backup.time')}
-              hint={t('admin.backup.timeHint', { zone: data.timeZone })}
-              hintBelow
-              error={err('timeLocal')}
-            >
-              {(ids) => (
-                <Input
-                  id={ids.id}
-                  type="time"
-                  step={60}
-                  aria-describedby={ids.describedBy}
-                  aria-invalid={ids.invalid}
-                  value={form.timeLocal}
-                  onChange={(e) => set('timeLocal', e.target.value)}
-                  className="h-11"
-                />
-              )}
-            </FormField>
+            <ScheduleFields
+              idPrefix="update"
+              frequency={form.frequency}
+              weekday={form.weekday}
+              timeLocal={form.timeLocal}
+              defaultWeekday={7}
+              timeZone={data.timeZone}
+              err={err}
+              onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+            />
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">

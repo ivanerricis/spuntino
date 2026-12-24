@@ -1,10 +1,11 @@
-import { ArrowCounterClockwise, ArrowLeft, Trash } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, Trash } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { TRASH_DAYS } from '@shared/places';
+import { TextBackLink } from '@/components/back-link';
 import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { SwipeRow } from '@/components/swipe-row';
@@ -61,10 +62,9 @@ export function TrashPage() {
 
   return (
     <>
-      <Link to="/" className="mb-2 inline-flex min-h-11 items-center gap-2 text-muted-foreground hover:text-foreground">
-        <ArrowLeft aria-hidden weight="bold" className="size-5" />
+      <TextBackLink to="/" className="mb-2">
         {t('pages.places.title')}
-      </Link>
+      </TextBackLink>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader title={t('trash.title')}>{t('trash.description', { count: TRASH_DAYS })}</PageHeader>
         {items.length ? (

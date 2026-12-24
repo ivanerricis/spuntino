@@ -19,13 +19,13 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
+import { OptionRow } from '@/components/option-row';
 import { PageHeader } from '@/components/page-header';
 import { StarRating } from '@/components/places/star-rating';
 import { RatingShapePicker } from '@/components/rating-shape-picker';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PLACE_SORTS } from '@shared/places';
 import { PALETTE } from '@/lib/palette';
@@ -103,29 +103,6 @@ function Choice<T extends string>({
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  );
-}
-
-function SwitchRow({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string;
-  hint: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-4">
-      <label htmlFor={id} className="flex-1 cursor-pointer">
-        <span className="block font-medium">{label}</span>
-        <span className="block text-sm text-muted-foreground">{hint}</span>
-      </label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </div>
   );
 }
 
@@ -520,7 +497,7 @@ export function AppearancePage() {
           </Section>
 
           <Section title={t('appearance.nav.label')}>
-            <SwitchRow
+            <OptionRow
               label={t('appearance.nav.labels')}
               hint={t('appearance.nav.labelsHint')}
               checked={prefs.navLabels === 'show'}
@@ -534,19 +511,19 @@ export function AppearancePage() {
 
           <Section title={t('appearance.access.label')}>
             <div className="divide-y">
-              <SwitchRow
+              <OptionRow
                 label={t('appearance.access.contrast')}
                 hint={t('appearance.access.contrastHint')}
                 checked={prefs.contrast === 'high'}
                 onChange={(on) => setPreferences({ contrast: on ? 'high' : 'normal' })}
               />
-              <SwitchRow
+              <OptionRow
                 label={t('appearance.access.motion')}
                 hint={t('appearance.access.motionHint')}
                 checked={prefs.motion === 'reduce'}
                 onChange={(on) => setPreferences({ motion: on ? 'reduce' : 'system' })}
               />
-              <SwitchRow
+              <OptionRow
                 label={t('appearance.access.font')}
                 hint={t('appearance.access.fontHint')}
                 checked={prefs.font === 'hyperlegible'}
