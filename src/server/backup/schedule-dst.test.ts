@@ -23,10 +23,9 @@ describe('schedule across the clock changes (Europe/Rome)', () => {
     expect([at(1, 15, 12).getTimezoneOffset(), at(7, 15, 12).getTimezoneOffset()]).toEqual([-60, -120]);
   });
 
-  it.each([
-    ['01:00', at(3, 28, 1)],
-    ['03:00', at(3, 28, 3)],
-  ])('March, daily at %s: the slot of the day before keeps its time, so no extra backup', (_label, now) => {
+  // Hours, not dates: the table is built before beforeAll sets the time zone.
+  it.each([1, 3])('March, daily at %i:00: the slot of the day before keeps its time, so no extra backup', (hour) => {
+    const now = at(3, 28, hour);
     expect(local(previousSlot(daily, now))).toBe('3-27 2:30');
     const ran = { enabled: true, now, settingsUpdatedAt: at(3, 1, 0), lastScheduledStart: at(3, 27, 2, 30) };
     expect(isDue({ ...daily, enabled: true }, ran)).toBe(false);
