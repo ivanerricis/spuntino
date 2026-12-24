@@ -152,7 +152,11 @@ describe('Security page', () => {
   });
 
   it('asks before anything that cannot be taken back, and cancelling does nothing', async () => {
-    const posted = () => fetchMock.mock.calls.filter(([, i]) => i?.method && i.method !== 'GET').map(([u]) => u);
+    // The app's own check of the achievements at the start is not one of the user's actions.
+    const posted = () =>
+      fetchMock.mock.calls
+        .filter(([u, i]) => i?.method && i.method !== 'GET' && u !== '/api/achievements/check')
+        .map(([u]) => u);
     const fetchMock = openSecurity(
       { 'POST /api/auth/logout-others': () => new Response(null, { status: 204 }) },
       'dispositivi',

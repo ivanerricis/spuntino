@@ -147,7 +147,7 @@ describe('admin pages', () => {
     // Client-side check first.
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nome utente' }), 'x');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Crea utente' }));
-    expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(false);
+    expect(fetchMock.mock.calls.some(([u, i]) => u === '/api/admin/users' && i?.method === 'POST')).toBe(false);
     await userEvent.clear(within(dialog).getByRole('textbox', { name: 'Nome utente' }));
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nome utente' }), 'Nuovo');
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Amministratore' }));
