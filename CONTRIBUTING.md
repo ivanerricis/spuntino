@@ -16,7 +16,7 @@ Grazie per l'interesse! Prima di aprire una pull request:
   - esiti delle operazioni con i toast Sonner;
   - icone solo **Phosphor**: Lucide è vietato e bloccato dal lint;
   - lo spazio per i messaggi d'errore è riservato: quelli corti non spostano il layout, quelli lunghi vanno a capo;
-  - ogni testo va in `src/client/i18n/locales/it.json` **e** `en.json`.
+  - ogni testo va in italiano **e** in inglese, nei file di `src/client/i18n/locales/`: `it.json`/`en.json` (testi comuni), `shell.*.json` (navigazione, pagine, aspetto), `places.*.json` (luoghi, categorie, foto, mappa, cestino, profilo) e `admin.*.json` (amministrazione, esportazione ed eliminazione dell'account); i testi delle email stanno in `src/server/email/templates.ts`.
 - **Nessun dominio scritto a mano:** solo percorsi relativi lato client e `APP_BASE_URL` lato server.
 - **Nessun segreto** nel codice, nei test o nei log.
 - **Dipendenze nuove:** vanno discusse prima nella issue.
