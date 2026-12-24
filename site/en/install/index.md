@@ -16,7 +16,7 @@ Everything is done with three scripts included in every release: `install.sh`, `
 - **A domain name** (e.g. `spuntino.example.com`), even for home-only use: the PWA and secure cookies require HTTPS.
 - **SSH access** to the machine with a user that can use `sudo`.
 
-The script installs the rest by itself: PostgreSQL 17, Caddy and the backup tools (`pg_dump`, `age`, `tar`, `smbclient`, `rclone`). Node.js is included in the release: you don't need to install it.
+The script installs the rest by itself: PostgreSQL (the distribution's version: 17 on Debian 13, 16 on Ubuntu 24.04), Caddy and the backup tools (`pg_dump`, `age`, `tar`, `smbclient`, `rclone`). Node.js is included in the release: you don't need to install it.
 
 ## Next steps
 

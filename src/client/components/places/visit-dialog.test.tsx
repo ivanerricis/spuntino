@@ -16,7 +16,7 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(() => {
-  act(() => toast.dismiss());
+  act(() => void toast.dismiss());
   vi.unstubAllGlobals();
 });
 

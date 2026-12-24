@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Monthly extraction of Overture Maps places for the Italian regions.
  *
  *   pnpm overture:extract [--release 2026-12-16.0] [--out overture-out] [--regions IT-67,IT-72]
@@ -8,7 +8,7 @@
  * Meta-sourced food venues with confidence >= 0.7, assigns each to a region with a spatial join and writes one
  * gzip NDJSON per region (contract: src/shared/overture.ts) plus SHA256SUMS and manifest.json.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { DuckDBInstance, type DuckDBConnection } from '@duckdb/node-api';
@@ -26,6 +26,7 @@ import {
   buildRow,
   categoryPredicate,
   checkCounts,
+  isOwnOutput,
   parseArgs,
   parseManifest,
   rawCodesOf,
@@ -176,8 +177,9 @@ async function main() {
   );
   if (invalid > Math.max(10, joined.length * 0.01)) throw new Error(`Too many invalid rows (${invalid})`);
 
-  rmSync(args.out, { recursive: true, force: true });
   mkdirSync(args.out, { recursive: true });
+  // Only what an earlier run wrote: --out can be any folder.
+  for (const name of readdirSync(args.out).filter(isOwnOutput)) rmSync(join(args.out, name), { force: true });
   const files: Array<{ name: string; sha256: string }> = [];
   const counts: Record<string, number> = {};
   for (const code of selected) {

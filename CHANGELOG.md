@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Modificato
+- **Release:** ogni versione passa da tutti i controlli prima della pubblicazione, e l'archivio pubblicato è proprio quello installato e provato, anche su Debian 13.
+- **Guida:** `spuntino sessions purge` spiega che elimina anche il cestino e gli account scaduti; la versione di PostgreSQL dipende dal sistema (17 su Debian 13, 16 su Ubuntu 24.04).
+
 ## [1.5.2] - 2026-12-24
 Copie su NAS e cloud più pulite, installazione che riprende se interrotta e un'interfaccia più accessibile.
 

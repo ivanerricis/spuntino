@@ -121,6 +121,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "vitepress>vite": "^6.4.6",
+      "@vitejs/plugin-vue@5>vite": "^6.4.6"
+    }
   }
 }

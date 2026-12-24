@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release (release.yml) runs all of this on the tag and publishes the package tested here.
+  workflow_call:
 
 permissions:
   contents: read
@@ -73,8 +75,9 @@ jobs:
           cloud-secret-key: ${{ env.CLOUD_TEST_SECRET_KEY }}
       - run: pnpm test:coverage
       # Coverage report to Codecov (CODECOV_TOKEN secret). Informational: never fails the build, also without the
-      # token (pull requests from forks).
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      # token (pull requests from forks). Not for a tag: the same commit was measured on main.
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage/lcov.info
@@ -108,8 +111,47 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  # Built once: the archive that is tested below is the one a release publishes.
+  package:
+    name: Release package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: bash deploy/package-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-x64
+          path: |
+            release/*.tar.gz
+            release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  # The system the guide recommends; the job below runs on the Ubuntu of the runner.
+  debian:
+    name: Install on Debian 13
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux-x64
+          path: release
+      - run: bash tests/deploy/debian-test.sh
+
   deploy:
     name: Release package, install, update, rollback
+    needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -147,15 +189,13 @@ jobs:
           docker logs minio
           exit 1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: bash deploy/package-release.sh
-      - name: Deploy test (install.sh, Caddy, update.sh, rollback.sh)
-        run: bash tests/deploy/ci-deploy.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-linux-x64
-          path: release/
-          retention-days: 7
+          path: release
+      - name: Deploy test (install.sh, Caddy, update.sh, rollback.sh)
+        run: bash tests/deploy/ci-deploy.sh
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

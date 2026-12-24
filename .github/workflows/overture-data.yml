@@ -64,11 +64,12 @@ jobs:
           mkdir -p previous
           tag="$(gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("overture-"))] | sort_by(.createdAt) | reverse | .[0].tagName // empty')"
-          if [ -n "$tag" ] && gh release download "$tag" --pattern manifest.json --dir previous; then
+          if [ -n "$tag" ]; then
+            # Without it the drop in the counts would go unchecked: a failed download stops the run.
+            gh release download "$tag" --pattern manifest.json --dir previous
             echo "Comparing with $tag"
           else
             echo "No previous data release: no comparison."
-            rm -f previous/manifest.json
           fi
       - name: Extract
         if: steps.rel.outputs.skip == 'false'

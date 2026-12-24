@@ -68,7 +68,7 @@ export function PlaceDetailPage() {
     mutationFn: (placeId: string) => placesApi.remove(placeId),
     onSuccess: async (_, placeId) => {
       await invalidatePlaces(qc);
-      navigate('/', { replace: true });
+      void navigate('/', { replace: true });
       toast.success(t('trash.moved', { name: query.data?.name ?? '' }), {
         action: {
           label: t('trash.undo'),

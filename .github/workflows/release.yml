@@ -1,8 +1,9 @@
 name: Release
 
-# Pushing a tag vX.Y.Z (equal to the version in package.json) builds the linux-x64 artefact and
-# creates a DRAFT GitHub release with the archive, SHA256SUMS and get.sh (the one-command installer). Publishing the draft is a manual step:
-# only published releases reach update.sh and the "new version" notice of installed servers.
+# Pushing a tag vX.Y.Z (equal to the version in package.json) runs the whole CI, which builds and tests the
+# linux-x64 archive, and creates a DRAFT GitHub release with that archive, SHA256SUMS and get.sh (the one-command
+# installer). Publishing the draft is a manual step: only published releases reach update.sh and the "new version"
+# notice of installed servers.
 on:
   push:
     tags: ['v*.*.*']
@@ -11,29 +12,38 @@ permissions:
   contents: read
 
 jobs:
-  # Runs the code of the dependencies: read-only token, nothing here can publish or attest.
-  build:
-    name: Build the release
+  tag:
+    name: Tag and package.json agree
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - name: Tag and package.json agree
-        run: |
-          expected="v$(node -p 'require("./package.json").version')"
+      - run: |
+          expected="v$(jq -r .version package.json)"
           [ "$GITHUB_REF_NAME" = "$expected" ] || { echo "Tag $GITHUB_REF_NAME, package.json $expected"; exit 1; }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test:unit
-      - run: pnpm build
-      - run: bash deploy/package-release.sh
+
+  # Every check of the CI, on the tag. It also builds the package and installs it on Ubuntu and Debian 13: the
+  # archive published below is that one. Read-only token: nothing here can publish or attest.
+  ci:
+    name: CI
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+
+  notes:
+    name: Release files
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux-x64
+          path: release
       - name: Release notes from CHANGELOG.md
         run: |
           v="${GITHUB_REF_NAME#v}"
@@ -55,7 +65,7 @@ jobs:
   # Only takes the files built above: no checkout, no dependencies.
   publish:
     name: Attest and draft the release
-    needs: build
+    needs: notes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

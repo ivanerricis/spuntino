@@ -26,7 +26,7 @@ export function createDatabase(url: string, options: { max?: number } = {}) {
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<false>((resolve) => {
         timer = setTimeout(() => {
-          query.cancel();
+          void query.cancel();
           resolve(false);
         }, timeoutMs);
       });

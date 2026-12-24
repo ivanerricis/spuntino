@@ -9,7 +9,7 @@ beforeAll(() => {
   initI18n('it');
 });
 afterEach(async () => {
-  act(() => toast.dismiss());
+  act(() => void toast.dismiss());
   vi.unstubAllGlobals();
   window.history.pushState({}, '', '/');
   await i18n.changeLanguage('it');

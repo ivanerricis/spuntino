@@ -30,18 +30,20 @@ describe('i18n', () => {
       import: 'default',
       eager: true,
     });
-    const NS =
-      /^(places|visits|categories|photos|trash|map|profile|welcome|common|apiErrors|pages|nav|appearance|language|status|app)\.[a-zA-Z0-9_.]+$/;
+    // Every section there is, so a new one is checked from its first day.
+    const sections = new Set(Object.keys(resources.it.translation));
     const used = new Set<string>();
     for (const source of Object.values(sources)) {
       for (const m of source.matchAll(/['"`]([a-zA-Z]+(?:\.[a-zA-Z0-9_]+)+)['"`]/g)) {
-        if (NS.test(m[1]!) && !/\.(tsx?|json|svg|png|css|js)$/.test(m[1]!)) used.add(m[1]!);
+        if (sections.has(m[1]!.split('.')[0]!) && !/\.(tsx?|json|svg|png|css|js)$/.test(m[1]!)) used.add(m[1]!);
       }
     }
     expect(used.size).toBeGreaterThan(100);
     for (const lang of ['it', 'en'] as const) {
       const all = new Set(keys(resources[lang].translation));
-      const has = (k: string) => all.has(k) || all.has(`${k}_one`) || [...all].some((x) => x.startsWith(`${k}.`));
+      // The error codes of the API look like keys (auth.token_expired): their texts are under apiErrors.
+      const has = (k: string) =>
+        all.has(k) || all.has(`apiErrors.${k}`) || all.has(`${k}_one`) || [...all].some((x) => x.startsWith(`${k}.`));
       expect(
         [...used].filter((k) => !has(k)),
         lang,

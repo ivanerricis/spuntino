@@ -12,7 +12,7 @@ beforeAll(() => {
   initI18n('it');
 });
 afterEach(async () => {
-  act(() => toast.dismiss());
+  act(() => void toast.dismiss());
   vi.unstubAllGlobals();
   resetPreferences();
   window.history.pushState({}, '', '/');
