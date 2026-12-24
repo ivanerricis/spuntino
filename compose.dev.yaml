@@ -18,7 +18,7 @@ services:
   # Test mail server: SMTP on 127.0.0.1:1026 (no TLS, no login), web UI and API on http://127.0.0.1:8026.
   # 1025 and 8025 are left free for other projects' Mailpit.
   mailpit:
-    image: axllent/mailpit:v1.33.0
+    image: axllent/mailpit:v1.35.1
     ports: ['127.0.0.1:1026:1025', '127.0.0.1:8026:8025']
     healthcheck:
       test: ['CMD', '/mailpit', 'readyz']
