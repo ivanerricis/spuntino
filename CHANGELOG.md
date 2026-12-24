@@ -14,6 +14,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Spazio per foto e scontrini:** il Profilo mostra quanto ne usi; un amministratore può mettere un limite a ogni utente. All'inizio non c'è nessun limite.
 
 ### Modificato
+- **Avvisi:** su telefono e tablet non hanno più la X; si chiudono scorrendoli o da soli.
 - **Esportazione in JSON:** ogni luogo ha anche il nome della categoria leggibile (`categoryName`).
 
 ### Corretto

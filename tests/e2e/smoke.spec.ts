@@ -135,7 +135,7 @@ test.describe('shell & appearance', () => {
     expect(light).not.toBe('#ffff00');
   });
 
-  test('restoring defaults shows a toast without any layout shift', async ({ page }) => {
+  test('restoring defaults shows a toast without any layout shift', async ({ page, hasTouch }) => {
     await page.goto('/impostazioni/aspetto');
     const heading = page.getByRole('heading', { name: 'Aspetto', level: 1 });
     await expect(heading).toBeVisible();
@@ -147,6 +147,9 @@ test.describe('shell & appearance', () => {
     const before = await top();
     await reset.click();
     await expect(page.getByText('Aspetto ripristinato.')).toBeVisible();
+    // With a finger the toast is swiped away: the button is there only for screen readers and keyboards.
+    const toast = page.getByRole('listitem').filter({ hasText: 'Aspetto ripristinato.' });
+    await expect(toast.getByRole('button', { name: 'Close toast' })).toHaveCSS('opacity', hasTouch ? '0' : '1');
     expect(await top()).toBe(before);
     expect(await cls()).toBe(0);
   });
