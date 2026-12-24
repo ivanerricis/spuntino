@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.5.2] - 2026-12-24
+Copie su NAS e cloud più pulite, installazione che riprende se interrotta e un'interfaccia più accessibile.
+
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+- La manutenzione sposta le foto che il database non conosce più in `uploads-orphans`, accanto alla cartella delle foto, e le cancella dopo 7 giorni.
+
 ### Aggiunto
 - **Foto non più collegate:** quelle rimaste sul disco senza un luogo o un utente vengono spostate in `uploads-orphans` e cancellate dopo 7 giorni. Le cancellazioni di file non riuscite finiscono nei log.
 
