@@ -202,6 +202,59 @@ describe('Shared categories (admin)', () => {
   });
 });
 
+describe('Shared categories: dialogs that cannot complete', () => {
+  it('the new category dialog asks for a name, shows what the server refuses, and closes on Annulla', async () => {
+    let refusals = 0;
+    const fetchMock = mockApi(
+      {
+        'GET /api/admin/categories': () => json({ categories: [CIBO] }),
+        'POST /api/admin/categories': () =>
+          ++refusals === 1 ? apiError(400, 'validation', { name: 'auth.errors.required' }) : apiError(404, 'not_found'),
+      },
+      ADMIN,
+    );
+    openAt('/impostazioni/categorie-comuni');
+    await userEvent.click(await screen.findByRole('button', { name: 'Nuova macro-categoria' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByRole('textbox', { name: 'Nome in italiano' });
+    const save = within(dialog).getByRole('button', { name: 'Salva' });
+    await userEvent.click(save);
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(calls(fetchMock, 'POST', '/api/admin/categories')).toHaveLength(0);
+
+    await userEvent.type(name, 'Musei');
+    await userEvent.click(save);
+    await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'));
+    await userEvent.click(save);
+    expect((await screen.findAllByText('Non trovato: forse è stato eliminato.')).length).toBeGreaterThan(0);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('a refused move says why and keeps the dialog open until Annulla', async () => {
+    const common = CATEGORIES.filter((c) => c.kind === 'common');
+    mockApi(
+      {
+        'GET /api/admin/categories': () => json({ categories: common }),
+        [`POST /api/admin/categories/${PIZZA.id}/move-places`]: () => apiError(404, 'not_found'),
+      },
+      ADMIN,
+    );
+    openAt('/impostazioni/categorie-comuni');
+    await userEvent.click(await screen.findByRole('button', { name: 'Altre azioni per Pizzeria' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sposta i luoghi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sposta i luoghi di Pizzeria' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Nuova categoria' }));
+    await userEvent.click(await screen.findByRole('option', { name: /Gelateria/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sposta' }));
+    expect((await screen.findAllByText('Non trovato: forse è stato eliminato.')).length).toBeGreaterThan(0);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
 describe('Editing a built-in shared category', () => {
   /** Opens the dialog of the built-in "Gelateria" and returns the dialog with what will be PATCHed. */
   async function editGelateria(lang: 'it' | 'en') {

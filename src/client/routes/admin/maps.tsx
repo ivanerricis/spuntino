@@ -1,6 +1,6 @@
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { MAP_DEFAULTS, mapSettingsRequest, type MapSettingsDto } from '@shared/admin';
@@ -8,12 +8,12 @@ import { ReauthDialog } from '@/components/auth/reauth-dialog';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { LoadingBlock } from '@/components/loading-skeletons';
+import { OptionRow } from '@/components/option-row';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
 import { adminApi, adminKeys } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
@@ -52,7 +52,6 @@ function MapsLoader() {
 function MapsForm({ initial }: { initial: MapSettingsDto }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const switchId = useId();
   const { run, dialogProps } = useReauth();
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -112,13 +111,13 @@ function MapsForm({ initial }: { initial: MapSettingsDto }) {
         {text('attribution', t('admin.maps.attributionHint'))}
         {text('geocoderUrl', t('admin.maps.geocoderUrlHint'))}
         {text('suggestUrl', t('admin.maps.suggestUrlHint'))}
-        <div className="flex min-h-11 items-center justify-between gap-4 pb-4">
-          <label htmlFor={switchId} className="flex-1 cursor-pointer">
-            <span className="block font-medium">{t('admin.maps.geocoding')}</span>
-            <span className="block text-sm text-muted-foreground">{t('admin.maps.geocodingHint')}</span>
-          </label>
-          <Switch id={switchId} checked={form.geocodingEnabled} onCheckedChange={(v) => set('geocodingEnabled', v)} />
-        </div>
+        <OptionRow
+          label={t('admin.maps.geocoding')}
+          hint={t('admin.maps.geocodingHint')}
+          checked={form.geocodingEnabled}
+          onChange={(v) => set('geocodingEnabled', v)}
+          className="pb-4"
+        />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
           <Button
             type="button"

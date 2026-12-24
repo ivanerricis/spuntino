@@ -563,6 +563,22 @@ describe('NAS destinations', () => {
     expect(await screen.findByText('Destinazione eliminata.')).toBeInTheDocument();
     expect(await screen.findByText(/Nessuna destinazione/)).toBeInTheDocument();
   });
+
+  it('a refused delete says why and keeps the NAS; Annulla closes the question', async () => {
+    const user = userEvent.setup();
+    open({
+      'GET /api/admin/backups': () => json(overview({ destinations: [NAS] })),
+      [`DELETE /api/admin/backups/destinations/${NAS.id}`]: () => err(404, 'not_found'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Elimina NAS casa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminare NAS casa?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Elimina' }));
+    expect(await screen.findByText('Non trovato: forse è stato eliminato.')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Elimina NAS casa' })).toBeInTheDocument();
+  });
 });
 
 describe('cloud destinations', () => {

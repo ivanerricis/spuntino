@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +64,18 @@ describe('Place form: visit', () => {
       firstVisit: { rating: 4, visitedOn: (date as HTMLInputElement).value, review: 'Ottima', spent: null },
     });
   }, 30_000);
+
+  it('the date and the currency of the first visit can be chosen', async () => {
+    mockApi({});
+    openAt('/aggiungi');
+    await userEvent.click(await screen.findByRole('radio', { name: 'Visitato' }));
+    const date = screen.getByLabelText('Data della visita');
+    fireEvent.change(date, { target: { value: '2026-01-02' } });
+    expect(date).toHaveValue('2026-01-02');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Valuta' }));
+    await userEvent.click(await screen.findByRole('option', { name: /USD/ }));
+    expect(screen.getByRole('combobox', { name: 'Valuta' })).toHaveTextContent('USD');
+  });
 
   it('a server error that is not about a field shows under the form', async () => {
     mockApi({ 'POST /api/places': () => apiError(404, 'not_found') });

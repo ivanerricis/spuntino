@@ -1,6 +1,5 @@
 import {
   ArrowCounterClockwise,
-  ArrowLeft,
   ArrowSquareOut,
   CalendarCheck,
   CheckCircle,
@@ -16,6 +15,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { TextBackLink } from '@/components/back-link';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { ShareButton } from '@/components/places/share-button';
 import { StarRating } from '@/components/places/star-rating';
@@ -134,13 +134,9 @@ export function PlaceDetailPage() {
 
   return (
     <article className="max-w-3xl space-y-5">
-      <Link
-        to={trashed ? '/cestino' : '/'}
-        className="inline-flex min-h-11 items-center gap-2 text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft aria-hidden weight="bold" className="size-5" />
+      <TextBackLink to={trashed ? '/cestino' : '/'}>
         {trashed ? t('trash.title') : t('places.detail.backToList')}
-      </Link>
+      </TextBackLink>
 
       {trashed ? (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl bg-destructive/10 p-4">
