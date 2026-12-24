@@ -1,10 +1,11 @@
 import { ImageSquare, Trash, UploadSimple } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { UPLOAD_ACCEPT } from '@shared/places';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { checkImageFile } from '@/components/places/photo-files';
 import { StarRating } from '@/components/places/star-rating';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ export function RatingShapePicker({ prefs }: { prefs: Preferences }) {
     },
     onError: (err) => toast.error(errorText(t, err)),
   });
+  const [asking, setAsking] = useState(false);
   const busy = upload.isPending || remove.isPending;
 
   const arrows = useArrowHeld();
@@ -139,13 +141,22 @@ export function RatingShapePicker({ prefs }: { prefs: Preferences }) {
           {serverKey ? t('appearance.rating.change') : t('appearance.rating.upload')}
         </label>
         {serverKey ? (
-          <Button type="button" variant="ghost" className="h-11" disabled={busy} onClick={() => remove.mutate()}>
+          <Button type="button" variant="ghost" className="h-11" disabled={busy} onClick={() => setAsking(true)}>
             <Trash aria-hidden weight="bold" className="size-5" />
             {t('appearance.rating.remove')}
           </Button>
         ) : null}
       </div>
       <p className="text-sm text-muted-foreground">{t('appearance.rating.hint')}</p>
+      <ConfirmDialog
+        open={asking}
+        title={t('appearance.rating.removeTitle')}
+        text={t('appearance.rating.removeText')}
+        action={t('appearance.rating.remove')}
+        destructive
+        onClose={() => setAsking(false)}
+        onConfirm={() => remove.mutate()}
+      />
     </div>
   );
 }

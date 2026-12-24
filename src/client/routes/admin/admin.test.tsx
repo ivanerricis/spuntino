@@ -183,6 +183,38 @@ describe('admin pages', () => {
     expect(await within(dialog).findByText('Nome già usato.')).toBeInTheDocument();
   });
 
+  /** Presses a button, then the same words in the question it asks. */
+  const confirmed = async (name: string) => {
+    await userEvent.click(await screen.findByRole('button', { name }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
+  };
+
+  it('user detail: role, disable and enable ask first, and do nothing on Annulla', async () => {
+    let current = user();
+    const fetchMock = open(`/impostazioni/amministrazione/utenti/${current.id}`, {
+      [`GET ${USER_URL}`]: () => json(current),
+      [`PATCH ${USER_URL}`]: (init) =>
+        json((current = { ...current, ...(JSON.parse(init!.body as string) as Partial<AdminUserDto>) })),
+    });
+    const sent = () => fetchMock.mock.calls.filter(([, i]) => i?.method === 'PATCH').length;
+    for (const [name, title] of [
+      ['Rendi amministratore', 'Rendere giulia amministratore?'],
+      ['Rendi utente', 'Togliere a giulia il ruolo di amministratore?'],
+      ['Disattiva', "Disattivare l'account di giulia?"],
+      ['Riattiva', "Riattivare l'account di giulia?"],
+    ] as const) {
+      const before = sent();
+      await userEvent.click(await screen.findByRole('button', { name }));
+      const dialog = await screen.findByRole('alertdialog', { name: title });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(sent()).toBe(before);
+      await confirmed(name);
+      await waitFor(() => expect(screen.queryByRole('button', { name })).not.toBeInTheDocument());
+      expect(sent()).toBe(before + 1);
+    }
+  });
+
   it('user detail: disable, reset password, reset 2FA with a reason, delete', async () => {
     let current = user();
     const fetchMock = open(`/impostazioni/amministrazione/utenti/${current.id}`, {
@@ -223,7 +255,7 @@ describe('admin pages', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Giulia', level: 1 })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Disattiva' }));
+    await confirmed('Disattiva');
     expect(await screen.findByRole('button', { name: 'Riattiva' })).toBeInTheDocument();
     expect(bodyOf(fetchMock, `PATCH ${USER_URL}`)).toEqual({ status: 'disabled' });
 
@@ -248,7 +280,7 @@ describe('admin pages', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Elimina account' }),
     );
     expect(await screen.findByText(/Cancellato definitivamente il/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Annulla cancellazione' }));
+    await confirmed('Annulla cancellazione');
     expect(await screen.findByRole('button', { name: 'Disattiva' })).toBeInTheDocument();
 
     // Places load only on request (each view is audited).
@@ -262,7 +294,7 @@ describe('admin pages', () => {
     const placeLoads = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/places')).length;
     const userLoads = () => fetchMock.mock.calls.filter(([u, i]) => u === USER_URL && !i?.method).length;
     const before = userLoads();
-    await userEvent.click(screen.getByRole('button', { name: 'Disattiva' }));
+    await confirmed('Disattiva');
     expect(await screen.findByRole('button', { name: 'Riattiva' })).toBeInTheDocument();
     await waitFor(() => expect(userLoads()).toBeGreaterThan(before));
     act(() => {

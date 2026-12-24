@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,6 +69,9 @@ describe('Rating shape (Aspetto)', () => {
     expect(calls(fetchMock, 'POST', '/api/profile/rating-image')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: 'Rimuovi immagine' }));
+    const question = await screen.findByRole('alertdialog', { name: 'Rimuovere la tua immagine?' });
+    expect(getPreferences().rating).toBe('custom');
+    await user.click(within(question).getByRole('button', { name: 'Rimuovi immagine' }));
     expect(await screen.findByText('Immagine rimossa: si torna alle stelle.')).toBeInTheDocument();
     expect(getPreferences().rating).toBe('star');
   });

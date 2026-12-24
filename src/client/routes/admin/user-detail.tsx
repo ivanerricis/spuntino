@@ -16,20 +16,11 @@ import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { REASON_MAX, reset2faRequest, type AdminUserDto } from '@shared/admin';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { PageHeader } from '@/components/page-header';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -62,14 +53,14 @@ export function AdminUserPage() {
   );
 }
 
-type Confirm = 'resetPassword' | 'delete' | null;
-
 function UserDetail({ id }: { id: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const user = useQuery({ queryKey: adminKeys.user(id), queryFn: () => adminApi.user(id) });
   const { run, dialogProps } = useReauth();
-  const [confirm, setConfirm] = useState<Confirm>(null);
+  // The action stays while the dialog closes, so its text doesn't change during the fade.
+  const [asked, setAsked] = useState<{ kind: Action; open: boolean }>({ kind: 'disable', open: false });
+  const setConfirm = (kind: Action) => setAsked({ kind, open: true });
   const [resetting2fa, setResetting2fa] = useState(false);
   const [password, setPassword] = useState<{ username: string; password: string } | null>(null);
   const date = useDateFormat({ dateStyle: 'medium' });
@@ -157,11 +148,7 @@ function UserDetail({ id }: { id: string }) {
           {u.isSelf ? (
             <p className="text-sm text-muted-foreground">{t('admin.users.selfNote')}</p>
           ) : u.status === 'pending_deletion' ? (
-            <ActionButton
-              icon={ArrowCounterClockwise}
-              disabled={busy}
-              onClick={() => act.mutate({ kind: 'cancelDeletion' })}
-            >
+            <ActionButton icon={ArrowCounterClockwise} disabled={busy} onClick={() => setConfirm('cancelDeletion')}>
               {t('admin.users.cancelDeletion')}
             </ActionButton>
           ) : (
@@ -169,14 +156,14 @@ function UserDetail({ id }: { id: string }) {
               <ActionButton
                 icon={UserCircleGear}
                 disabled={busy}
-                onClick={() => act.mutate({ kind: u.role === 'admin' ? 'makeUser' : 'makeAdmin' })}
+                onClick={() => setConfirm(u.role === 'admin' ? 'makeUser' : 'makeAdmin')}
               >
                 {u.role === 'admin' ? t('admin.users.makeUser') : t('admin.users.makeAdmin')}
               </ActionButton>
               <ActionButton
                 icon={u.status === 'active' ? Prohibit : UserCheck}
                 disabled={busy}
-                onClick={() => act.mutate({ kind: u.status === 'active' ? 'disable' : 'enable' })}
+                onClick={() => setConfirm(u.status === 'active' ? 'disable' : 'enable')}
               >
                 {u.status === 'active' ? t('admin.users.disable') : t('admin.users.enable')}
               </ActionButton>
@@ -199,20 +186,13 @@ function UserDetail({ id }: { id: string }) {
       {u.isSelf ? null : <UserPlaces user={u} />}
 
       <ConfirmDialog
-        open={confirm !== null}
-        title={
-          confirm === 'delete'
-            ? t('admin.users.deleteTitle', { username: u.username })
-            : t('admin.users.resetPasswordTitle', { username: u.username })
-        }
-        text={confirm === 'delete' ? t('admin.users.deleteText') : t('admin.users.resetPasswordText')}
-        action={confirm === 'delete' ? t('admin.users.delete') : t('admin.users.resetPassword')}
-        destructive={confirm === 'delete'}
-        onClose={() => setConfirm(null)}
-        onConfirm={() => {
-          if (confirm) act.mutate({ kind: confirm });
-          setConfirm(null);
-        }}
+        open={asked.open}
+        title={t(`admin.users.${asked.kind}Title`, { username: u.username })}
+        text={t(`admin.users.${asked.kind}Text`)}
+        action={t(`admin.users.${asked.kind}`)}
+        destructive={asked.kind === 'delete' || asked.kind === 'disable'}
+        onClose={() => setAsked((a) => ({ ...a, open: false }))}
+        onConfirm={() => act.mutate({ kind: asked.kind })}
       />
       <Reset2faDialog
         user={resetting2fa ? u : null}
@@ -262,42 +242,6 @@ function ActionButton({
       <IconCmp aria-hidden className="size-5" />
       {children}
     </Button>
-  );
-}
-
-function ConfirmDialog({
-  open,
-  title,
-  text,
-  action,
-  destructive,
-  onClose,
-  onConfirm,
-}: {
-  open: boolean;
-  title: string;
-  text: string;
-  action: string;
-  destructive: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <AlertDialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{text}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="h-11">{t('common.cancel')}</AlertDialogCancel>
-          <AlertDialogAction variant={destructive ? 'destructive' : 'default'} className="h-11" onClick={onConfirm}>
-            {action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

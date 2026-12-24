@@ -9,6 +9,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Barra in basso:** in Aspetto puoi togliere le scritte sotto le icone, su telefono e tablet.
 
 ### Corretto
+- **Conferma prima delle azioni importanti:** ora la chiedono anche cambio di ruolo, disattivazione, riattivazione e annullamento della cancellazione di un utente, l'eliminazione di una foto già salvata e la rimozione dell'immagine del voto.
 - **Icona installata:** ha due morsi, come il simbolo dentro l'app. Su Android può volerci qualche giorno; su iPhone va tolta e aggiunta di nuovo alla schermata Home.
 
 ## [1.6.0] - 2026-12-24
