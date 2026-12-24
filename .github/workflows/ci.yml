@@ -31,6 +31,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm check:domain
+      - run: pnpm check:unused
       # The documentation site: a broken internal link fails here.
       - run: pnpm docs:build
 
@@ -131,6 +132,7 @@ jobs:
           name: release-linux-x64
           path: |
             release/*.tar.gz
+            release/*-sbom.cdx.json
             release/SHA256SUMS
           if-no-files-found: error
           retention-days: 7

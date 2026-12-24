@@ -116,5 +116,6 @@ Dai a ogni servizio il minimo indispensabile:
 - Il database è raggiungibile solo dal socket locale, senza password e senza porte aperte.
 - Le release hanno checksum SHA-256 e un'attestazione di provenienza di GitHub; `update.sh` verifica il checksum prima di installare. Il Node.js incluso è il binario ufficiale, verificato con le firme del progetto Node.js.
 - Aggiornamento dal pannello: l'app non diventa mai root. Crea solo un file vuoto; un servizio di systemd separato lo cancella senza leggerlo e lancia `update.sh` sull'ultima release pubblicata. Un'app compromessa può quindi al massimo far installare l'ultima release ufficiale, non una versione o un archivio scelti da lei. L'esito sta in una cartella di root che il servizio può solo leggere. Si spegne con `/etc/spuntino/no-panel-update`.
-- In CI: lint, controllo dei tipi, test, `pnpm audit`; Dependabot aggiorna le dipendenze.
+- Ogni release elenca i componenti npm che contiene in un file SBOM (formato CycloneDX), da dare a uno strumento che cerca le vulnerabilità note.
+- In CI: lint, controllo dei tipi, test, analisi del codice con CodeQL, `pnpm audit`; Dependabot aggiorna le dipendenze.
 - Il controllo degli aggiornamenti chiede solo l'ultima release a GitHub, senza dominio, versione o cookie dell'istanza.

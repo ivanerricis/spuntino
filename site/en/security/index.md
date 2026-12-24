@@ -116,5 +116,6 @@ Give each service the bare minimum:
 - The database can be reached only from the local socket, with no password and no open ports.
 - Releases have SHA-256 checksums and a GitHub provenance attestation; `update.sh` verifies the checksum before installing. The bundled Node.js is the official binary, verified with the signatures of the Node.js project.
 - Updating from the panel: the app never becomes root. It only creates an empty file; a separate systemd service deletes it without reading it and runs `update.sh` on the latest published release. A compromised app can therefore at most cause the latest official release to be installed, not a version or an archive of its choosing. The outcome is kept in a folder owned by root that the service can only read. You turn it off with `/etc/spuntino/no-panel-update`.
-- In CI: lint, type checking, tests, `pnpm audit`; Dependabot updates the dependencies.
+- Every release lists the npm components it contains in an SBOM file (CycloneDX format), to feed to a tool that looks for known vulnerabilities.
+- In CI: lint, type checking, tests, code analysis with CodeQL, `pnpm audit`; Dependabot updates the dependencies.
 - The update check only asks GitHub for the latest release, without the instance's domain, version or cookies.

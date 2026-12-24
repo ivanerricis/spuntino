@@ -133,4 +133,23 @@ describe('Map picker: choosing the point', () => {
     await map.settle();
     expect(screen.queryByText('Via Vecchia 1')).not.toBeInTheDocument();
   });
+
+  it('never hands over the address of the previous point with the new one', async () => {
+    let release = () => {};
+    const map = mount(
+      () =>
+        new Promise<Response>((ok) => {
+          release = () => ok(json({ result: answer }));
+        }),
+    );
+    await map.tapMap();
+    await map.settle();
+    expect(map.asked()).toBe(1);
+    // Moved again while the first answer is on its way: it comes before the new point is even asked.
+    await map.tapMap();
+    await act(async () => release());
+    expect(screen.queryByText('Via Roma 1, Milano')).not.toBeInTheDocument();
+    await map.press(confirm);
+    expect(map.onPick).toHaveBeenCalledWith({ coords: { lat: 45.4, lng: 9.1 }, place: null });
+  });
 });

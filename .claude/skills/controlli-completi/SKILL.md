@@ -25,7 +25,7 @@ Run the checks in this order and stop to look at the first one that fails: the l
 | 1 | `pnpm exec prettier --check .` | formatting (fix with `pnpm format`, then look at the diff) |
 | 2 | `pnpm exec eslint .` | lint: errors fail, the known warnings (react-refresh) are accepted |
 | 3 | `pnpm typecheck` | TypeScript, strict with `exactOptionalPropertyTypes` |
-| 4 | `pnpm check:domain` | no hardcoded domain anywhere |
+| 4 | `pnpm check:domain`, `pnpm check:unused` | no hardcoded domain anywhere; no unused file, export or dependency |
 | 5 | `pnpm docs:build` | the documentation site: a broken internal link fails |
 | 6 | `pnpm test:coverage` | unit + DOM + integration (real PostgreSQL), with the coverage floors in `vitest.config.ts` |
 | 7 | `pnpm build` | client (Vite, PWA) and server (tsup) |

@@ -11,8 +11,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Server più resistente:** una richiesta al database che dura più di 30 secondi viene fermata e l'app chiede di riprovare, così una sola ricerca lenta non blocca tutti gli altri. Importazioni, backup e ripristini non hanno limite.
 - **Errori imprevisti:** se il server si ferma per un errore, il motivo finisce sempre nei log.
 - **`spuntino doctor`** avvisa se l'app è pubblicata in https ma non sa di avere un proxy davanti: in quel caso tutti i visitatori sembrerebbero arrivare dallo stesso indirizzo.
+- **Release:** ogni versione ha anche l'elenco dei componenti che contiene (SBOM), con la sua attestazione.
 
 ### Corretto
+- **Scelta del punto sulla mappa:** spostando di nuovo il segnaposto mentre si cerca l'indirizzo, non arriva più l'indirizzo del punto precedente.
 - **Caricamento:** il segnaposto che rimbalza ha la forma e l'arancione del simbolo dell'app: due morsi e non uno solo.
 
 ## [1.5.3] - 2026-12-24

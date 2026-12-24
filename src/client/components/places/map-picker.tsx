@@ -79,8 +79,9 @@ export function MapPickerDialog({
     setCoords(c);
     setChosen(true);
     clearTimeout(timer.current);
+    // A pending answer is about the previous point: without this it would arrive as the address of the new one.
+    request.current += 1;
     if (known) {
-      request.current += 1;
       setPlace(known);
       setLooking(false);
       return;
