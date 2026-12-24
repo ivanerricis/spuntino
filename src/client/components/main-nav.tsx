@@ -2,6 +2,7 @@ import { Bookmarks, GearSix, MapPin, Plus, Trophy, UserCircle, type Icon } from 
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useMatch } from 'react-router';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { usePreferences } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -65,6 +66,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
   const { t } = useTranslation();
   const { to, labelKey, icon: IconCmp, primary, end } = item;
   const { pathname } = useLocation();
+  const iconsOnly = usePreferences().navLabels === 'hide' && variant === 'bottom';
   const inSection = item.alsoActive?.some((p) => pathname.startsWith(p)) ?? false;
   return (
     <li>
@@ -76,7 +78,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
           return cn(
             'group flex rounded-xl font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
             variant === 'bottom'
-              ? 'min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs'
+              ? cn('flex-col items-center justify-center gap-0.5 px-1 text-xs', iconsOnly ? 'min-h-12' : 'min-h-14')
               : 'min-h-11 items-center gap-3 px-3 text-base',
             isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             variant === 'side' && isActive && 'bg-accent',
@@ -100,7 +102,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
               >
                 <IconCmp aria-hidden weight={isActive || primary ? 'fill' : 'regular'} className="size-6" />
               </span>
-              <span className="truncate">{t(labelKey)}</span>
+              <span className={iconsOnly ? 'sr-only' : 'truncate'}>{t(labelKey)}</span>
             </>
           );
         }}

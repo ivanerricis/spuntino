@@ -64,6 +64,8 @@ export interface Preferences {
   sort: PlaceSort;
   maps: MapsApp;
   listView: ListView;
+  /** Words under the icons of the bottom bar (phones and tablets); screen readers always get them. */
+  navLabels: 'show' | 'hide';
 }
 
 /**
@@ -104,6 +106,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sort: 'recent',
   maps: 'google',
   listView: 'auto',
+  navLabels: 'show',
 };
 
 export const STORAGE_KEY = 'spuntino:prefs';
@@ -138,6 +141,7 @@ const validators: { [K in keyof Preferences]-?: (v: unknown) => boolean } = {
   sort: oneOf(PLACE_SORTS),
   maps: oneOf(MAPS_APPS),
   listView: oneOf(LIST_VIEWS),
+  navLabels: oneOf(['show', 'hide']),
 };
 
 /** Parses untrusted stored JSON, keeping only valid fields. */

@@ -91,6 +91,11 @@
       "compact": "Compatta",
       "hint": "Sugli schermi touch i pulsanti restano comunque grandi abbastanza da toccare."
     },
+    "nav": {
+      "label": "Barra in basso",
+      "labels": "Scritte sotto le icone",
+      "labelsHint": "Su telefono e tablet; senza, restano solo le icone"
+    },
     "access": {
       "label": "Accessibilità",
       "contrast": "Alto contrasto",

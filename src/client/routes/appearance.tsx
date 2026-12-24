@@ -510,6 +510,15 @@ export function AppearancePage() {
             />
           </Section>
 
+          <Section title={t('appearance.nav.label')}>
+            <SwitchRow
+              label={t('appearance.nav.labels')}
+              hint={t('appearance.nav.labelsHint')}
+              checked={prefs.navLabels === 'show'}
+              onChange={(on) => setPreferences({ navLabels: on ? 'show' : 'hide' })}
+            />
+          </Section>
+
           <Section title={t('appearance.places.label')} hint={t('appearance.places.hint')}>
             <PlacesPrefs prefs={prefs} />
           </Section>

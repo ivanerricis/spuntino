@@ -22,7 +22,7 @@ runs:
           -e "ACCOUNT_spuntino=$SMB_PASSWORD" -e UID_spuntino=1000 \
           -e "SAMBA_VOLUME_CONFIG_backups=[backups]; path=/shares/backups; valid users = spuntino; guest ok = no; read only = no; browseable = yes" \
           --entrypoint /bin/sh \
-          ghcr.io/servercontainers/samba@sha256:3326cc85890a3bd02c033618f2b270e3641f20ca57322576564827423d4c45d3 \
+          ghcr.io/servercontainers/samba@sha256:8de9da6e58266c851fdd8bf8fa970203805d473d61ff8cbff4abd01e6683222e \
           -c 'mkdir -p /shares/backups && chown 1000:1000 /shares/backups && exec /container/scripts/entrypoint.sh runsvdir -P /container/config/runit'
         for i in $(seq 1 30); do
           [ "$(docker inspect -f '{{.State.Health.Status}}' samba)" = healthy ] && exit 0

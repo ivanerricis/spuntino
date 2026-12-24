@@ -91,6 +91,11 @@
       "compact": "Compact",
       "hint": "On touch screens buttons stay large enough to tap."
     },
+    "nav": {
+      "label": "Bottom bar",
+      "labels": "Words under the icons",
+      "labelsHint": "On phones and tablets; without them only the icons stay"
+    },
     "access": {
       "label": "Accessibility",
       "contrast": "High contrast",
