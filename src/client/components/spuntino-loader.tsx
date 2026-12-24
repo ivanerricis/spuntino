@@ -1,7 +1,8 @@
 import { cn } from '@/lib/utils';
 
 /**
- * Full-page wait: the Spuntino pin (the shape of public/brand/spuntino-symbol.svg, with its two bites) bounces and its shadow follows.
+ * Full-page wait: the Spuntino pin bounces and its shadow follows. Same shape and orange as the symbol
+ * (public/brand/spuntino-symbol.svg), whatever the accent chosen in Aspetto.
  * It shows up after 300 ms, so a quick answer doesn't flash it. Decorative: the caller gives the status text.
  * Animations live in index.css (spuntino-loader*); with reduced motion the pin stands still, right away.
  */
@@ -10,7 +11,7 @@ export function SpuntinoLoader({ className }: { className?: string }) {
     <svg
       aria-hidden
       viewBox="0 -60 256 330"
-      className={cn('spuntino-loader h-20 w-16 text-primary', className)}
+      className={cn('spuntino-loader h-20 w-16 text-[#E8571F]', className)}
       data-testid="spuntino-loader"
     >
       <ellipse className="spuntino-loader__shadow" cx="128" cy="252" rx="46" ry="9" fill="currentColor" />

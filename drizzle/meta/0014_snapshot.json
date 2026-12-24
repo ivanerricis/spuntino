@@ -366,12 +366,8 @@
           "name": "backup_copies_run_id_backup_runs_id_fk",
           "tableFrom": "backup_copies",
           "tableTo": "backup_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -379,12 +375,8 @@
           "name": "backup_copies_destination_id_backup_destinations_id_fk",
           "tableFrom": "backup_copies",
           "tableTo": "backup_destinations",
-          "columnsFrom": [
-            "destination_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["destination_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -683,12 +675,8 @@
           "name": "backup_runs_destination_id_backup_destinations_id_fk",
           "tableFrom": "backup_runs",
           "tableTo": "backup_destinations",
-          "columnsFrom": [
-            "destination_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["destination_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -919,12 +907,8 @@
           "name": "categories_parent_id_categories_id_fk",
           "tableFrom": "categories",
           "tableTo": "categories",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -932,12 +916,8 @@
           "name": "categories_owner_id_users_id_fk",
           "tableFrom": "categories",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1142,12 +1122,8 @@
           "name": "email_tokens_user_id_users_id_fk",
           "tableFrom": "email_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1443,12 +1419,8 @@
           "name": "place_photos_place_id_places_id_fk",
           "tableFrom": "place_photos",
           "tableTo": "places",
-          "columnsFrom": [
-            "place_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["place_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1456,12 +1428,8 @@
           "name": "place_photos_visit_id_place_visits_id_fk",
           "tableFrom": "place_photos",
           "tableTo": "place_visits",
-          "columnsFrom": [
-            "visit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["visit_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1600,12 +1568,8 @@
           "name": "place_visits_place_id_places_id_fk",
           "tableFrom": "place_visits",
           "tableTo": "places",
-          "columnsFrom": [
-            "place_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["place_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1874,12 +1838,8 @@
           "name": "places_user_id_users_id_fk",
           "tableFrom": "places",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1887,12 +1847,8 @@
           "name": "places_category_id_categories_id_fk",
           "tableFrom": "places",
           "tableTo": "categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1986,12 +1942,8 @@
           "name": "recovery_codes_user_id_users_id_fk",
           "tableFrom": "recovery_codes",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2106,12 +2058,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2164,12 +2112,8 @@
           "name": "totp_credentials_user_id_users_id_fk",
           "tableFrom": "totp_credentials",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2325,12 +2269,8 @@
           "name": "user_achievements_user_id_users_id_fk",
           "tableFrom": "user_achievements",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2431,12 +2371,8 @@
           "name": "user_preferences_user_id_users_id_fk",
           "tableFrom": "user_preferences",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2704,107 +2640,62 @@
     "public.avatar_kind": {
       "name": "avatar_kind",
       "schema": "public",
-      "values": [
-        "initials",
-        "illustration",
-        "photo"
-      ]
+      "values": ["initials", "illustration", "photo"]
     },
     "public.backup_dest_kind": {
       "name": "backup_dest_kind",
       "schema": "public",
-      "values": [
-        "local",
-        "smb",
-        "cloud"
-      ]
+      "values": ["local", "smb", "cloud"]
     },
     "public.backup_frequency": {
       "name": "backup_frequency",
       "schema": "public",
-      "values": [
-        "daily",
-        "weekly"
-      ]
+      "values": ["daily", "weekly"]
     },
     "public.backup_trigger": {
       "name": "backup_trigger",
       "schema": "public",
-      "values": [
-        "manual",
-        "scheduled",
-        "pre_restore",
-        "pre_update"
-      ]
+      "values": ["manual", "scheduled", "pre_restore", "pre_update"]
     },
     "public.density": {
       "name": "density",
       "schema": "public",
-      "values": [
-        "comfortable",
-        "compact"
-      ]
+      "values": ["comfortable", "compact"]
     },
     "public.font_pref": {
       "name": "font_pref",
       "schema": "public",
-      "values": [
-        "default",
-        "hyperlegible"
-      ]
+      "values": ["default", "hyperlegible"]
     },
     "public.place_status": {
       "name": "place_status",
       "schema": "public",
-      "values": [
-        "to_visit",
-        "visited"
-      ]
+      "values": ["to_visit", "visited"]
     },
     "public.run_status": {
       "name": "run_status",
       "schema": "public",
-      "values": [
-        "running",
-        "success",
-        "failed"
-      ]
+      "values": ["running", "success", "failed"]
     },
     "public.text_size": {
       "name": "text_size",
       "schema": "public",
-      "values": [
-        "sm",
-        "md",
-        "lg",
-        "xl"
-      ]
+      "values": ["sm", "md", "lg", "xl"]
     },
     "public.theme_pref": {
       "name": "theme_pref",
       "schema": "public",
-      "values": [
-        "system",
-        "light",
-        "dark"
-      ]
+      "values": ["system", "light", "dark"]
     },
     "public.user_role": {
       "name": "user_role",
       "schema": "public",
-      "values": [
-        "user",
-        "admin"
-      ]
+      "values": ["user", "admin"]
     },
     "public.user_status": {
       "name": "user_status",
       "schema": "public",
-      "values": [
-        "active",
-        "disabled",
-        "pending_deletion"
-      ]
+      "values": ["active", "disabled", "pending_deletion"]
     }
   },
   "schemas": {},
