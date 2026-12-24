@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { deleteAccountRequest } from '@shared/admin';
 import { avatarRequest, profileRequest, type ProfileDto } from '@shared/profile';
 import { fromCents, fromHalves } from '@shared/visits';
-import { scheduleAccountDeletion } from '../admin/routes';
+import { scheduleAccountDeletion } from '../admin/accounts';
 import { audit } from '../audit/audit';
 import { authorize, requireAuth, requireCan } from '../authz/middleware';
 import { clearSessionCookie, requestInfo, type AuthDeps } from '../auth/context';
@@ -22,6 +22,7 @@ import {
   removeFiles,
   writeFileAtomic,
 } from '../media/storage';
+import { replaceUserImage } from '../media/store';
 import { readUploadedFile } from '../media/upload';
 import { avatarDto } from './avatar';
 
@@ -117,17 +118,12 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
     const userId = uid(c);
     const image = await processAvatar(await readUploadedFile(c));
     const key = newFileKey();
-    const file = avatarFile(config.uploadsDir, userId, key);
-    await writeFileAtomic(file, image);
-    let old: string | null;
-    try {
-      old = await currentPhotoFile(userId);
-      await db.update(users).set({ avatarKind: 'photo', avatarKey: key }).where(eq(users.id, userId));
-    } catch (err) {
-      await removeFiles(logger, [file]);
-      throw err;
-    }
-    if (old) await removeFiles(logger, [old]);
+    await replaceUserImage(logger, {
+      file: avatarFile(config.uploadsDir, userId, key),
+      image,
+      current: () => currentPhotoFile(userId),
+      save: () => db.update(users).set({ avatarKind: 'photo', avatarKey: key }).where(eq(users.id, userId)),
+    });
     await log(c, userId, ['avatar']);
     return c.json(await profileOf(userId));
   });
@@ -160,17 +156,12 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
     const userId = uid(c);
     const image = await processRatingImage(await readUploadedFile(c));
     const key = newFileKey();
-    const file = ratingImageFile(config.uploadsDir, userId, key);
-    await writeFileAtomic(file, image);
-    let old: string | null;
-    try {
-      old = await currentRatingFile(userId);
-      await db.update(users).set({ ratingImageKey: key }).where(eq(users.id, userId));
-    } catch (err) {
-      await removeFiles(logger, [file]);
-      throw err;
-    }
-    if (old) await removeFiles(logger, [old]);
+    await replaceUserImage(logger, {
+      file: ratingImageFile(config.uploadsDir, userId, key),
+      image,
+      current: () => currentRatingFile(userId),
+      save: () => db.update(users).set({ ratingImageKey: key }).where(eq(users.id, userId)),
+    });
     await log(c, userId, ['ratingImage']);
     return c.json(await profileOf(userId));
   });

@@ -11,6 +11,7 @@ import { parseBody, parseQuery } from '../http/validate';
 import { idParam, photoDto, photosOf } from '../places/dto';
 import { processPhoto } from './images';
 import { IMAGE_HEADERS, newFileKey, placePhotoFiles, readImage, removeFiles, writeFileAtomic } from './storage';
+import { storePhoto } from './store';
 import { readUploadedFile } from './upload';
 
 const photoQuery = z.object({ size: z.enum(['thumb', 'full']).default('full') });
@@ -33,50 +34,26 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
     const userId = userOf(c);
     const placeId = idParam(c.req.param('id'));
     await activePlace(userId, placeId);
-    const [{ n } = { n: 0 }] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(placePhotos)
-      .where(and(eq(placePhotos.placeId, placeId), isNull(placePhotos.visitId)));
-    if (n >= PLACE_PHOTOS_MAX) throw new ApiException(409, 'photos_limit');
-
-    const processed = await processPhoto(await readUploadedFile(c));
-    const key = newFileKey();
-    const files = placePhotoFiles(config.uploadsDir, placeId, key);
-    await writeFileAtomic(files.full, processed.full);
-    await writeFileAtomic(files.thumb, processed.thumb);
-    try {
-      const inserted = await db.transaction(async (tx) => {
-        // The lock serialises concurrent uploads, so the limit cannot be overshot.
-        const [locked] = await tx
-          .select({ id: places.id })
-          .from(places)
-          .where(and(eq(places.id, placeId), eq(places.userId, userId), isNull(places.deletedAt)))
-          .for('update');
-        if (!locked) throw new ApiException(404, 'not_found');
-        const [stats] = await tx
-          .select({ n: sql<number>`count(*)::int`, next: sql<number>`coalesce(max(${placePhotos.sortOrder}) + 1, 0)` })
-          .from(placePhotos)
-          .where(and(eq(placePhotos.placeId, placeId), isNull(placePhotos.visitId)));
-        if ((stats?.n ?? 0) >= PLACE_PHOTOS_MAX) throw new ApiException(409, 'photos_limit');
-        const [photo] = await tx
-          .insert(placePhotos)
-          .values({
-            placeId,
-            fileKey: key,
-            width: processed.width,
-            height: processed.height,
-            sizeBytes: processed.full.length,
-            sortOrder: stats?.next ?? 0,
-          })
-          .returning();
-        await tx.update(places).set({ updatedAt: now() }).where(eq(places.id, placeId));
-        return photo!;
-      });
-      return c.json<PhotoDto>(photoDto(inserted), 201);
-    } catch (err) {
-      await removeFiles(logger, [files.full, files.thumb]);
-      throw err;
-    }
+    const photo = await storePhoto(
+      { db, uploadsDir: config.uploadsDir, logger },
+      {
+        placeId,
+        visitId: null,
+        siblings: and(eq(placePhotos.placeId, placeId), isNull(placePhotos.visitId))!,
+        max: PLACE_PHOTOS_MAX,
+        read: () => readUploadedFile(c),
+        lock: async (tx) => {
+          const [locked] = await tx
+            .select({ id: places.id })
+            .from(places)
+            .where(and(eq(places.id, placeId), eq(places.userId, userId), isNull(places.deletedAt)))
+            .for('update');
+          if (!locked) throw new ApiException(404, 'not_found');
+        },
+        touch: (tx) => tx.update(places).set({ updatedAt: now() }).where(eq(places.id, placeId)),
+      },
+    );
+    return c.json<PhotoDto>(photo, 201);
   });
 
   r.put('/places/:id/photos/order', requireAuth, async (c) => {
