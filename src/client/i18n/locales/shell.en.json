@@ -155,5 +155,73 @@
     "title": "Update in progress",
     "text": "Spuntino will be back in a few minutes. This page tries again by itself: nothing to do.",
     "retry": "Try again now"
+  },
+  "achievements": {
+    "unlocked": "Achievement unlocked!",
+    "unlockedMany_one": "{{count}} achievement unlocked!",
+    "unlockedMany_other": "{{count}} achievements unlocked!",
+    "show": "View",
+    "taken": "Unlocked ({{count}})",
+    "toTake": "Still to unlock",
+    "takenOn": "Unlocked on {{date}}",
+    "progress": "{{current}} of {{target}}",
+    "stats": {
+      "title": "Your numbers",
+      "places": "Places visited",
+      "visits": "Visits",
+      "rating": "Average rating",
+      "ratingOf5": "{{rating}} out of 5",
+      "favourite": "Favourite category"
+    },
+    "badges": {
+      "first_place": {
+        "title": "First pin",
+        "how": "Save your first place."
+      },
+      "first_visit": {
+        "title": "First tick",
+        "how": "Visit your first place."
+      },
+      "visited_10": {
+        "title": "Good appetite",
+        "how": "Visit 10 places."
+      },
+      "visited_50": {
+        "title": "Always hungry",
+        "how": "Visit 50 places."
+      },
+      "visited_100": {
+        "title": "Legend of the table",
+        "how": "Visit 100 places."
+      },
+      "categories_5": {
+        "title": "A taste for everything",
+        "how": "Visit places in 5 different categories."
+      },
+      "cities_5": {
+        "title": "Travelling for food",
+        "how": "Visit places in 5 different cities."
+      },
+      "pizzerias_10": {
+        "title": "All the pizza",
+        "how": "Visit 10 pizzerias."
+      },
+      "regular_5": {
+        "title": "Just like home",
+        "how": "Visit the same place 5 times."
+      },
+      "top_rating": {
+        "title": "Love at first bite",
+        "how": "Give a visit the highest rating."
+      },
+      "reviews_10": {
+        "title": "Sharp pen",
+        "how": "Write a review for 10 visits."
+      },
+      "photos_25": {
+        "title": "Photo first",
+        "how": "Add 25 photos."
+      }
+    }
   }
 }

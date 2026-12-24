@@ -7,6 +7,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Note di migrazione
 - Una migrazione del database (`0014`), applicata da sola con l'aggiornamento: toglie quattro colonne mai usate. I backup delle versioni precedenti si ripristinano come prima.
 
+### Aggiunto
+- **Traguardi:** la pagina ora ha 12 badge da raggiungere, con i progressi e la data, e i tuoi numeri: luoghi visitati, visite, voto medio e categoria preferita. Quando ne raggiungi uno compare un piccolo avviso; quelli già meritati li trovi subito, con la data in cui li hai raggiunti.
+
 ### Modificato
 - **Server più resistente:** una richiesta al database che dura più di 30 secondi viene fermata e l'app chiede di riprovare, così una sola ricerca lenta non blocca tutti gli altri. Importazioni, backup e ripristini non hanno limite.
 - **Errori imprevisti:** se il server si ferma per un errore, il motivo finisce sempre nei log.

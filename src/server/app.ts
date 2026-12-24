@@ -1,3 +1,4 @@
+import { createAchievementRoutes } from './achievements/routes';
 import { createAdminRoutes } from './admin/routes';
 import { createEmailAdminRoutes } from './admin/email-routes';
 import { createEmailRoutes } from './auth/email-routes';
@@ -193,6 +194,7 @@ export function createApp({
     api.route('/categories', categoryRoutes.user);
     api.route('/admin/categories', categoryRoutes.admin);
     api.route('/profile', createProfileRoutes(deps));
+    api.route('/achievements', createAchievementRoutes(deps));
     if (backup) api.route('/admin/backups', createBackupRoutes(deps, backup));
     updater =
       updaterService ??
