@@ -21,7 +21,7 @@ export function ServerUpdatingScreen() {
   return (
     <div className="grid min-h-dvh place-items-center px-4">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-        <SpuntinoLoader className="size-24" />
+        <SpuntinoLoader className="h-24 w-20" />
         <div role="status" className="space-y-2">
           <h1 className="font-heading text-xl font-semibold">{t('serverUpdate.title')}</h1>
           <p className="text-pretty text-muted-foreground">{t('serverUpdate.text')}</p>

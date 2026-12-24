@@ -617,9 +617,7 @@ export const appSettings = pgTable(
   {
     id: smallint('id').primaryKey().default(1),
     /** Leaflet tile URL template; default OpenStreetMap. Validated (https, {z}/{x}/{y}). */
-    mapTileUrl: varchar('map_tile_url', { length: 300 })
-      .notNull()
-      .default(MAP_DEFAULTS.tileUrl),
+    mapTileUrl: varchar('map_tile_url', { length: 300 }).notNull().default(MAP_DEFAULTS.tileUrl),
     mapAttribution: varchar('map_attribution', { length: 300 }).notNull().default(MAP_DEFAULTS.attribution),
     geocoderUrl: varchar('geocoder_url', { length: 300 }).notNull().default(MAP_DEFAULTS.geocoderUrl),
     /** Photon-compatible service for results while typing (Nominatim forbids that); empty = off. */
