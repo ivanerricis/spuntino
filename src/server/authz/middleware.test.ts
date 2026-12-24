@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { AuthState } from '../auth/types';
 import type { AppEnv } from '../http/env';
 import { ApiException, exceptionResponse } from '../http/errors';
-import { requireAuth, requireCan, requireElevated, requireRole } from './middleware';
+import type { Action } from './can';
+import { authorize, requireAuth, requireCan } from './middleware';
 
 const NOW = new Date('2026-12-14T10:00:00Z');
 
@@ -47,33 +48,38 @@ describe('authz middlewares', () => {
     expect(await call(appWith(state(), requireAuth))).toEqual([200, 'ok']);
   });
 
-  it('requireRole: admin only', async () => {
-    const mw = requireRole('admin');
-    expect(await call(appWith(null, mw))).toEqual([401, 'auth.unauthenticated']);
-    expect(await call(appWith(state({ step: 'setup_2fa', role: 'admin' }), mw))).toEqual([403, 'auth.step_required']);
-    expect(await call(appWith(state(), mw))).toEqual([403, 'auth.forbidden']);
-    expect(await call(appWith(state({ role: 'admin' }), mw))).toEqual([200, 'ok']);
+  const inTime = new Date(NOW.getTime() + 1000);
+
+  it('authorize: the role first, then the password typed again for the sensitive actions', () => {
+    const code = (auth: AuthState | null, action: Action) => {
+      try {
+        return authorize(auth, action, NOW) === auth ? 'ok' : 'another session';
+      } catch (err) {
+        return (err as ApiException).code;
+      }
+    };
+    expect(code(null, 'backup.read')).toBe('auth.unauthenticated');
+    expect(code(state({ elevatedUntil: inTime }), 'backup.manage')).toBe('auth.forbidden');
+    const admin = (elevatedUntil: Date | null) => state({ role: 'admin', elevatedUntil });
+    expect(code(admin(null), 'backup.read')).toBe('ok');
+    expect(code(admin(null), 'backup.manage')).toBe('auth.reauth_required');
+    expect(code(admin(new Date(NOW.getTime() - 1)), 'backup.manage')).toBe('auth.reauth_required');
+    expect(code(admin(inTime), 'backup.manage')).toBe('ok');
   });
 
-  it('requireElevated: needs an unexpired elevation', async () => {
-    const mw = requireElevated(() => NOW);
-    expect(await call(appWith(null, mw))).toEqual([401, 'auth.unauthenticated']);
-    expect(await call(appWith(state(), mw))).toEqual([403, 'auth.reauth_required']);
-    expect(await call(appWith(state({ elevatedUntil: new Date(NOW.getTime() - 1) }), mw))).toEqual([
+  it('authorize: looks at the owner when there is one', () => {
+    expect(authorize(state(), 'place.update', NOW, { ownerId: 'u1' }).user.id).toBe('u1');
+    expect(() => authorize(state(), 'place.update', NOW, { ownerId: 'other' })).toThrow(ApiException);
+  });
+
+  it('requireCan: the same check for a whole router', async () => {
+    const now = () => NOW;
+    expect(await call(appWith(null, requireCan('audit.read', now)))).toEqual([401, 'auth.unauthenticated']);
+    expect(await call(appWith(state(), requireCan('audit.read', now)))).toEqual([403, 'auth.forbidden']);
+    expect(await call(appWith(state({ role: 'admin' }), requireCan('audit.read', now)))).toEqual([200, 'ok']);
+    expect(await call(appWith(state({ role: 'admin' }), requireCan('update.start', now)))).toEqual([
       403,
       'auth.reauth_required',
-    ]);
-    expect(await call(appWith(state({ elevatedUntil: new Date(NOW.getTime() + 1000) }), mw))).toEqual([200, 'ok']);
-  });
-
-  it('requireCan: delegates to can()', async () => {
-    expect(await call(appWith(null, requireCan('audit.read')))).toEqual([401, 'auth.unauthenticated']);
-    expect(await call(appWith(state(), requireCan('audit.read')))).toEqual([403, 'auth.forbidden']);
-    expect(await call(appWith(state({ role: 'admin' }), requireCan('audit.read')))).toEqual([200, 'ok']);
-    expect(await call(appWith(state(), requireCan('place.update', { ownerId: 'u1' })))).toEqual([200, 'ok']);
-    expect(await call(appWith(state(), requireCan('place.update', { ownerId: 'other' })))).toEqual([
-      403,
-      'auth.forbidden',
     ]);
   });
 });

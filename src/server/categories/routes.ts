@@ -59,7 +59,7 @@ export function createCategoryRoutes(deps: AuthDeps) {
   const user = new Hono<AppEnv>();
   const admin = new Hono<AppEnv>();
   user.use('*', requireAuth);
-  admin.use('*', requireAuth, requireCan('category.common.manage'));
+  admin.use('*', requireAuth, requireCan('category.common.manage', now));
   const me = (c: { get(k: 'auth'): AppEnv['Variables']['auth'] }) => c.get('auth')!.user.id;
 
   async function placeCounts(ids: string[], ownerId?: string): Promise<Map<string, number>> {

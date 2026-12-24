@@ -14,8 +14,10 @@ import { loadConfig } from '../../../src/server/config';
 import type { Database } from '../../../src/server/db/client';
 import { users } from '../../../src/server/db/schema';
 import type { MailTransportFactory } from '../../../src/server/email/mailer';
+import type { BackupService } from '../../../src/server/backup/service';
 import type { OvertureService } from '../../../src/server/overture/service';
 import { createLogger } from '../../../src/server/logger';
+import type { UpdateService } from '../../../src/server/updater';
 import type { UpdateChecker } from '../../../src/server/updates';
 
 export const SECRET_KEY = randomBytes(32).toString('base64');
@@ -52,6 +54,8 @@ export function makeTestApp(
     hibpFetch?: FetchLike | null;
     geocodeFetch?: FetchLike;
     overture?: OvertureService;
+    backup?: BackupService;
+    updater?: UpdateService;
     updates?: UpdateChecker;
     mailTransport?: MailTransportFactory;
     onBackgroundMail?: (task: Promise<void>) => void;
@@ -84,6 +88,8 @@ export function makeTestApp(
     ...(opts.geocodeFetch ? { geocodeFetch: opts.geocodeFetch } : {}),
     ...(opts.overture ? { overture: opts.overture } : {}),
     ...(opts.updates ? { updates: opts.updates } : {}),
+    ...(opts.backup ? { backup: opts.backup } : {}),
+    ...(opts.updater ? { updater: opts.updater } : {}),
     ...(opts.mailTransport ? { mailTransport: opts.mailTransport } : {}),
     ...(opts.onBackgroundMail ? { onBackgroundMail: opts.onBackgroundMail } : {}),
   });

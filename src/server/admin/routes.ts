@@ -28,8 +28,8 @@ import { hashPassword } from '../auth/password';
 import { deleteAllSessions } from '../auth/sessions';
 import { keys, resetKey } from '../auth/throttle';
 import { generateTemporaryPassword } from '../auth/users';
-import { can, type Action } from '../authz/can';
-import { assertElevated, requireAuth } from '../authz/middleware';
+import type { Action } from '../authz/can';
+import { authorize, requireAuth } from '../authz/middleware';
 import type { Database } from '../db/client';
 import {
   appSettings,
@@ -70,12 +70,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   const me = (c: C) => c.get('auth')!;
   /** PostgreSQL accepts UUIDs in any case: normalized, so that comparing them with the caller's id is safe. */
   const idParam = (c: C) => (c.req.param('id') ?? '').toLowerCase();
-  /** Permission + elevation for a change. */
-  const allow = (c: C, action: Action) => {
-    const auth = me(c);
-    if (!can({ id: auth.user.id, role: auth.user.role }, action)) throw new ApiException(403, 'auth.forbidden');
-    assertElevated(auth, now());
-  };
+  const allow = (c: C, action: Action) => authorize(me(c), action, now());
   const log = (c: C, action: AuditAction, targetId: string | null, metadata?: Record<string, unknown>) =>
     audit(db, {
       actorId: me(c).user.id,
@@ -126,7 +121,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   };
 
   r.get('/users', async (c) => {
-    allowRead(c);
+    allow(c, 'audit.read');
     const q = parseQuery(c, adminUserListQuery);
     const conds: SQL[] = [];
     if (q.q) {
@@ -138,7 +133,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
   });
 
   r.get('/users/:id', async (c) => {
-    allowRead(c);
+    allow(c, 'audit.read');
     return c.json(await oneUser(idParam(c), me(c).user.id));
   });
 
@@ -283,7 +278,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   /** Read-only list of a user's places (trash excluded). Every view is audited. */
   r.get('/users/:id/places', async (c) => {
-    allowRead(c);
+    allow(c, 'audit.read');
     const id = idParam(c);
     const user = await oneUser(id, me(c).user.id);
     const rows = await db
@@ -319,7 +314,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   // ─── Audit log ────────────────────────────────────────────────────────────
   r.get('/audit', async (c) => {
-    allowRead(c);
+    allow(c, 'audit.read');
     const q = parseQuery(c, auditQuery);
     const conds: SQL[] = [];
     if (q.action) {
@@ -390,7 +385,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
     };
   };
   r.get('/settings/maps', async (c) => {
-    allowRead(c);
+    allow(c, 'audit.read');
     return c.json(await readMaps());
   });
   r.put('/settings/maps', async (c) => {
@@ -419,7 +414,7 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
 
   // ─── Summary ──────────────────────────────────────────────────────────────
   r.get('/summary', async (c) => {
-    allowRead(c);
+    allow(c, 'audit.read');
     const byStatus = await db.select({ s: users.status, n: count() }).from(users).groupBy(users.status);
     const n = (s: string) => byStatus.find((r) => r.s === s)?.n ?? 0;
     const [admins] = await db
@@ -496,12 +491,6 @@ export function createAdminRoutes({ db, config, now }: AuthDeps, updates?: Updat
       update: updates?.available() ?? null,
     });
   });
-
-  /** Reading the admin area needs no re-authentication, only the admin role. */
-  function allowRead(c: C) {
-    const auth = me(c);
-    if (!can({ id: auth.user.id, role: auth.user.role }, 'audit.read')) throw new ApiException(403, 'auth.forbidden');
-  }
 
   return r;
 }

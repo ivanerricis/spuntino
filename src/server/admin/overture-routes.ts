@@ -2,8 +2,7 @@ import { Hono, type Context } from 'hono';
 import { overtureRegionsRequest, type OvertureStatusDto } from '@shared/overture';
 import { audit, type AuditAction } from '../audit/audit';
 import { requestInfo, type AuthDeps } from '../auth/context';
-import { can } from '../authz/can';
-import { assertElevated, requireAuth } from '../authz/middleware';
+import { authorize, requireAuth } from '../authz/middleware';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
@@ -20,11 +19,7 @@ export function createOvertureRoutes({ db, config, now }: AuthDeps, service: Ove
   r.use('*', requireAuth);
 
   const me = (c: C) => c.get('auth')!;
-  const check = (c: C, action: 'audit.read' | 'maps.configure') => {
-    const auth = me(c);
-    if (!can({ id: auth.user.id, role: auth.user.role }, action)) throw new ApiException(403, 'auth.forbidden');
-    if (action === 'maps.configure') assertElevated(auth, now());
-  };
+  const check = (c: C, action: 'audit.read' | 'maps.configure') => authorize(me(c), action, now());
   const log = (c: C, action: AuditAction, metadata: Record<string, unknown>) =>
     audit(db, {
       actorId: me(c).user.id,

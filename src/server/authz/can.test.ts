@@ -39,10 +39,13 @@ const rows: Row[] = [
   ['user.reset_2fa', 'none', false, true],
   ['audit.read', 'none', false, true],
   ['maps.configure', 'none', false, true],
+  ['email.read', 'none', false, true],
   ['email.configure', 'none', false, true],
+  ['backup.read', 'none', false, true],
   ['backup.manage', 'none', false, true],
   ['backup.download', 'none', false, true],
   ['backup.restore', 'none', false, true],
+  ['update.read', 'none', false, true],
   ['update.start', 'none', false, true],
 ];
 
@@ -75,6 +78,8 @@ describe('can()', () => {
       expect(requiresElevation(a)).toBe(true);
     }
     expect(requiresElevation('place.create')).toBe(false);
-    expect(requiresElevation('audit.read')).toBe(false);
+    for (const a of ['audit.read', 'email.read', 'backup.read', 'update.read'] as const) {
+      expect(requiresElevation(a)).toBe(false);
+    }
   });
 });
