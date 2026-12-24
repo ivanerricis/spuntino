@@ -30,7 +30,7 @@ import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ADMIN_KEY, adminApi, adminKeys, useDateFormat } from '@/lib/admin';
+import { adminApi, adminKeys, invalidateAdmin, useDateFormat } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { useDebounced } from '@/lib/use-debounced';
@@ -192,7 +192,7 @@ function CreateUserDialog({
   const create = useMutation({
     mutationFn: (body: CreateUserRequest) => run(() => adminApi.create(body)),
     onSuccess: async (res) => {
-      await qc.invalidateQueries({ queryKey: ADMIN_KEY });
+      await invalidateAdmin(qc);
       toast.success(t('admin.users.created'));
       reset();
       onCreated(res.user.username, res.temporaryPassword);
@@ -291,11 +291,11 @@ function CreateUserDialog({
                   </label>
                 ))}
               </RadioGroup>
-              <p className="h-5 truncate text-sm text-muted-foreground">
+              <p className="min-h-5 text-sm text-muted-foreground">
                 {role === 'admin' ? t('admin.users.adminRoleHint') : ''}
               </p>
             </fieldset>
-            <p role="alert" className="line-clamp-2 h-10 text-sm text-destructive">
+            <p role="alert" className="min-h-10 text-sm text-destructive">
               {formError ?? ''}
             </p>
             <DialogFooter>

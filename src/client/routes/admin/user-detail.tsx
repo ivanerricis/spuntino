@@ -42,7 +42,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { ADMIN_KEY, adminApi, adminKeys, useDateFormat } from '@/lib/admin';
+import { adminApi, adminKeys, invalidateAdmin, useDateFormat } from '@/lib/admin';
 import { ApiRequestError } from '@/lib/api';
 import { formatRating } from '@/lib/format';
 import { errorText } from '@/lib/auth';
@@ -99,7 +99,7 @@ function UserDetail({ id }: { id: string }) {
       }),
     onSuccess: async (res, a) => {
       qc.setQueryData(adminKeys.user(id), res.user);
-      await qc.invalidateQueries({ queryKey: ADMIN_KEY });
+      await invalidateAdmin(qc);
       if (res.password) setPassword({ username: res.user.username, password: res.password });
       else toast.success(t(DONE[a.kind]));
     },
@@ -220,7 +220,7 @@ function UserDetail({ id }: { id: string }) {
         run={run}
         onDone={(next) => {
           qc.setQueryData(adminKeys.user(id), next);
-          void qc.invalidateQueries({ queryKey: ADMIN_KEY });
+          void invalidateAdmin(qc);
           setResetting2fa(false);
           toast.success(t('admin.users.reset2faDone'));
         }}
@@ -398,7 +398,12 @@ function UserPlaces({ user }: { user: AdminUserDto }) {
     queryKey: adminKeys.places(user.id),
     queryFn: () => adminApi.places(user.id),
     enabled: shown,
+    // One request per time the administrator asks: never again by itself, and never from memory later
+    // (that would be a look at the places with nothing in the log).
     staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   return (
     <section className="mt-6 space-y-3">

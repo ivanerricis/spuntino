@@ -200,6 +200,8 @@
   },
   "map": {
     "find": "Trova coordinate",
+    "zoomIn": "Ingrandisci la mappa",
+    "zoomOut": "Rimpicciolisci la mappa",
     "searching": "Ricerca…",
     "needAddress": "Scrivi prima l'indirizzo o la città.",
     "noResults": "Nessun risultato: prova a scrivere l'indirizzo in un altro modo.",

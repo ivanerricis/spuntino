@@ -131,7 +131,7 @@ function RecoveryForm({
           className="h-12 text-center font-mono text-lg tracking-widest uppercase"
         />
       </div>
-      <p id="recovery-error" role="alert" className="h-5 truncate text-sm text-destructive">
+      <p id="recovery-error" role="alert" className="min-h-5 text-sm text-destructive">
         {error ?? ''}
       </p>
       <Button type="submit" className="h-11 w-full text-base" disabled={busy}>

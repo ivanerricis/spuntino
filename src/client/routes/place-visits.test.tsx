@@ -203,3 +203,42 @@ describe('Places list with visits', () => {
     expect(last.searchParams.get('sort')).toBe('visits');
   });
 });
+
+describe('Focus after the visit dialog', () => {
+  it('goes back to the button that opened it', async () => {
+    mockApi({ 'GET /api/places/p1': () => json(TWICE) });
+    openAt('/luoghi/p1');
+    const button = await screen.findByRole('button', { name: 'Aggiungi visita' });
+    await userEvent.click(button);
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(button).toHaveFocus());
+
+    const edit = screen.getAllByRole('button', { name: /^Modifica / })[0]!;
+    await userEvent.click(edit);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(edit).toHaveFocus());
+  });
+
+  it('after the first visit is saved, it is on the button that took its place', async () => {
+    let place = PLACE;
+    mockApi({
+      'GET /api/places/p1': () => json(place),
+      'POST /api/places/p1/visits': () => {
+        place = visitedPlace([NEW]);
+        return json({ place, visit: NEW }, 201);
+      },
+    });
+    openAt('/luoghi/p1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Segna come visitato' }));
+    const dialog = await screen.findByRole('dialog');
+    within(dialog).getByRole('slider').focus();
+    await userEvent.keyboard('{End}');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.body).not.toHaveFocus());
+    expect([screen.getByRole('button', { name: 'Aggiungi visita' }), document.getElementById('main')]).toContain(
+      document.activeElement,
+    );
+  });
+});

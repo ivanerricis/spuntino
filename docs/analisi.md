@@ -978,7 +978,7 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Condivisione:** il pulsante Condividi usa la Web Share API con nome, categoria, voto, indirizzo e link a Google Maps; senza Web Share copia il testo. Nessun link pubblico: il luogo resta privato.
 - **Impostazioni sul telefono:** ingranaggio nell'intestazione in alto a destra; su desktop resta in fondo alla barra laterale.
 - **Sicurezza:** menu laterale (sul telefono una riga di schede) con 2FA, Password e Dispositivi, ognuna con il proprio indirizzo (`/impostazioni/sicurezza/2fa`, `/password`, `/dispositivi`).
-- **Moduli:** solo i campi obbligatori sono segnati, con un asterisco (`aria-required` sul controllo); i facoltativi non hanno etichette aggiuntive. Gli errori occupano una riga riservata di altezza fissa e non spostano il resto.
+- **Moduli:** solo i campi obbligatori sono segnati, con un asterisco (`aria-required` sul controllo); i facoltativi non hanno etichette aggiuntive. Sotto ogni campo è riservata una riga per l'errore: i messaggi corti non spostano il resto, quelli lunghi vanno a capo per intero.
 - **Forma del voto (aggiunta richiesta il 15/12/2026):** preferenza in Impostazioni → Aspetto: stelle, cuori, pizze, forchette, fiammelle (icone Phosphor) oppure un'immagine dell'utente. L'immagine sta sul server come l'avatar (128×128 WebP, trasparenza conservata, metadati rimossi) ed è visibile solo all'utente; la scelta della forma, come le altre preferenze di aspetto, vale per ora sul dispositivo.
 
 ### 22.10b Visite multiple (release 1.3)

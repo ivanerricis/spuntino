@@ -108,3 +108,23 @@ describe('PhotoManager', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Non trovato: forse è stato eliminato.'));
   });
 });
+
+describe('PhotoManager: the message counts what arrived', () => {
+  it('says nothing about success when every upload fails', async () => {
+    api.uploadPhoto.mockRejectedValue(new ApiRequestError(500, 'internal_error', 'x'));
+    const { container } = mount([]);
+    await userEvent.upload(fileInput(container), [jpeg('a.jpg'), jpeg('b.jpg')], { applyAccept: false });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Caricamento della foto…')).not.toBeInTheDocument());
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(toast.success).not.toHaveBeenCalled();
+    api.uploadPhoto.mockResolvedValue({});
+  });
+
+  it('counts only the successful ones', async () => {
+    api.uploadPhoto.mockRejectedValueOnce(new ApiRequestError(500, 'internal_error', 'x'));
+    const { container } = mount([]);
+    await userEvent.upload(fileInput(container), [jpeg('a.jpg'), jpeg('b.jpg')], { applyAccept: false });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Foto aggiunta'));
+  });
+});

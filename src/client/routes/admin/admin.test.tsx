@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AdminSummary, AdminUserDto, AuditEntryDto, MapSettingsDto } from '@shared/admin';
 import type { Me } from '@shared/auth';
@@ -256,6 +257,22 @@ describe('admin pages', () => {
     expect(await screen.findByText('Da Gino')).toBeInTheDocument();
     expect(screen.getByText('Ottima')).toBeInTheDocument();
     expect(screen.getByText(/Pizzeria · Napoli/)).toBeInTheDocument();
+
+    // A later change reloads the user, not the places: that would be a new "viewed" entry in the log.
+    const placeLoads = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/places')).length;
+    const userLoads = () => fetchMock.mock.calls.filter(([u, i]) => u === USER_URL && !i?.method).length;
+    const before = userLoads();
+    await userEvent.click(screen.getByRole('button', { name: 'Disattiva' }));
+    expect(await screen.findByRole('button', { name: 'Riattiva' })).toBeInTheDocument();
+    await waitFor(() => expect(userLoads()).toBeGreaterThan(before));
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    expect(placeLoads()).toBe(1);
+    focusManager.setFocused(undefined);
   });
 
   it('my own account in the list offers no actions', async () => {

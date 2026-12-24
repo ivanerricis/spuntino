@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { MapConfig } from '@shared/profile';
 
 export interface Coords {
@@ -39,6 +40,9 @@ export default function PlaceMap({
   /** Initial zoom (16 = street level). */
   zoom?: number;
 }) {
+  const { t } = useTranslation();
+  const zoomInTitle = t('map.zoomIn');
+  const zoomOutTitle = t('map.zoomOut');
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
@@ -53,6 +57,8 @@ export default function PlaceMap({
       center: [coords.lat, coords.lng],
       zoom,
       scrollWheelZoom: false,
+      // Added below, with translated names.
+      zoomControl: false,
       attributionControl: true,
     });
     map.attributionControl.setPrefix(false);
@@ -87,6 +93,15 @@ export default function PlaceMap({
     // The map is created once per config; coordinate changes are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.tileUrl, config.attribution, editable]);
+
+  // Its own effect: a change of language renames the buttons without rebuilding the map.
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const control = L.control.zoom({ zoomInTitle, zoomOutTitle }).addTo(mapRef.current);
+    return () => {
+      control.remove();
+    };
+  }, [zoomInTitle, zoomOutTitle, config.tileUrl, config.attribution, editable]);
 
   useEffect(() => {
     const marker = markerRef.current;

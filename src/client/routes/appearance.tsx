@@ -11,6 +11,7 @@ import {
   Sun,
   type Icon,
 } from '@phosphor-icons/react';
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -40,6 +41,7 @@ import {
   type ThemePref,
 } from '@/lib/preferences';
 import { SHAPE_ICONS } from '@/lib/rating-icons';
+import { useArrowHeld } from '@/lib/use-arrow-held';
 import { cn } from '@/lib/utils';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -128,23 +130,28 @@ function AccentPicker({ prefs }: { prefs: Preferences }) {
   const { t } = useTranslation();
   const resolved = useResolvedTheme();
   const groupLabel = t('appearance.accent.label');
+  const arrows = useArrowHeld();
+  const choose = (value: string) => {
+    if (value !== 'custom') setPreferences({ accent: value as Preferences['accent'] });
+    // The hue chosen before; without one there is nothing to select until the picker gives a colour.
+    else if (prefs.accentCustom) setPreferences({ accentCustom: prefs.accentCustom });
+  };
   return (
-    <div
-      role="radiogroup"
+    <RadioGroupPrimitive.Root
+      value={prefs.accent}
+      onValueChange={choose}
       aria-label={groupLabel}
       className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] justify-items-center gap-3"
+      {...arrows.props}
     >
       {ACCENTS.map((name) => {
         const selected = prefs.accent === name;
         return (
-          <button
+          <RadioGroupPrimitive.Item
             key={name}
-            type="button"
-            role="radio"
-            aria-checked={selected}
+            value={name}
             aria-label={t(`appearance.accent.names.${name}`)}
             title={t(`appearance.accent.names.${name}`)}
-            onClick={() => setPreferences({ accent: name })}
             className={cn(
               'grid size-11 shrink-0 place-items-center rounded-full outline-none',
               'ring-offset-2 ring-offset-card focus-visible:ring-3 focus-visible:ring-ring/60',
@@ -159,21 +166,28 @@ function AccentPicker({ prefs }: { prefs: Preferences }) {
                 className={cn('size-5', resolved === 'dark' ? 'text-[#2A1A14]' : 'text-white')}
               />
             ) : null}
-          </button>
+          </RadioGroupPrimitive.Item>
         );
       })}
-      <CustomAccent prefs={prefs} />
-    </div>
+      <CustomAccent prefs={prefs} arrowHeld={arrows.held} />
+    </RadioGroupPrimitive.Root>
   );
 }
 
-/** The last swatch: a native colour input styled as a swatch; the chosen hue is made accessible in OKLCH. */
-function CustomAccent({ prefs }: { prefs: Preferences }) {
+/**
+ * The last swatch; the chosen hue is made accessible in OKLCH. For the keyboard it is a radio like the others;
+ * a tap lands on the invisible native colour input lying on top of it, which opens the picker by itself.
+ */
+function CustomAccent({ prefs, arrowHeld }: { prefs: Preferences; arrowHeld: { readonly current: boolean } }) {
   const { t } = useTranslation();
   const resolved = useResolvedTheme();
   const selected = prefs.accent === 'custom';
   const shown = selected ? (resolved === 'dark' ? prefs.customDark : prefs.customLight) : undefined;
   // Dragging in the native picker fires dozens of events a second: apply at most one per frame.
+  const input = useRef<HTMLInputElement>(null);
+  const openPicker = () => {
+    if (!arrowHeld.current) input.current?.click();
+  };
   const pending = useRef<string | null>(null);
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
@@ -186,36 +200,41 @@ function CustomAccent({ prefs }: { prefs: Preferences }) {
     });
   };
   return (
-    <label
-      title={t('appearance.accent.custom')}
-      className={cn(
-        'relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-full',
-        'ring-offset-2 ring-offset-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60',
-        selected
-          ? 'ring-3 ring-foreground'
-          : 'bg-[conic-gradient(from_0deg,#d93733,#9e6b06,#01873d,#3770df,#9958c5,#d2367c,#d93733)]',
-      )}
-      style={shown ? { backgroundColor: shown } : undefined}
-    >
-      <input
-        type="color"
-        role="radio"
-        aria-checked={selected}
+    <span className="relative size-11 shrink-0" title={t('appearance.accent.custom')}>
+      <RadioGroupPrimitive.Item
+        value="custom"
         aria-label={t('appearance.accent.customPick')}
+        onClick={openPicker}
+        onKeyDown={(e) => e.key === 'Enter' && openPicker()}
+        className={cn(
+          'grid size-11 place-items-center rounded-full outline-none',
+          'ring-offset-2 ring-offset-card focus-visible:ring-3 focus-visible:ring-ring/60',
+          selected
+            ? 'ring-3 ring-foreground'
+            : 'bg-[conic-gradient(from_0deg,#d93733,#9e6b06,#01873d,#3770df,#9958c5,#d2367c,#d93733)]',
+        )}
+        style={shown ? { backgroundColor: shown } : undefined}
+      >
+        {selected ? (
+          <Check
+            aria-hidden
+            weight="bold"
+            className={cn('size-5', resolved === 'dark' ? 'text-[#2A1A14]' : 'text-white')}
+          />
+        ) : (
+          <Eyedropper aria-hidden weight="bold" className="size-5 text-white drop-shadow" />
+        )}
+      </RadioGroupPrimitive.Item>
+      <input
+        ref={input}
+        type="color"
+        tabIndex={-1}
+        aria-hidden
         value={prefs.accentCustom ?? '#c55104'}
         onChange={(e) => pick(e.target.value)}
         className="absolute inset-0 size-full cursor-pointer opacity-0"
       />
-      {selected ? (
-        <Check
-          aria-hidden
-          weight="bold"
-          className={cn('size-5', resolved === 'dark' ? 'text-[#2A1A14]' : 'text-white')}
-        />
-      ) : (
-        <Eyedropper aria-hidden weight="bold" className="size-5 text-white drop-shadow" />
-      )}
-    </label>
+    </span>
   );
 }
 
@@ -260,7 +279,15 @@ function PresetPicker({ prefs }: { prefs: Preferences }) {
   const { t } = useTranslation();
   const active = activePreset(prefs);
   return (
-    <div role="radiogroup" aria-label={t('appearance.presets.label')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <RadioGroupPrimitive.Root
+      value={active?.id ?? ''}
+      onValueChange={(id) => {
+        const preset = THEME_PRESETS.find((p) => p.id === id);
+        if (preset) setPreferences({ theme: preset.theme, accent: preset.accent, rating: preset.rating });
+      }}
+      aria-label={t('appearance.presets.label')}
+      className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+    >
       {THEME_PRESETS.map((preset) => {
         const selected = active?.id === preset.id;
         const Shape = SHAPE_ICONS[preset.rating];
@@ -272,12 +299,9 @@ function PresetPicker({ prefs }: { prefs: Preferences }) {
             ? `linear-gradient(135deg, ${SWATCH.light.bg} 50%, ${SWATCH.dark.bg} 50%)`
             : look.bg;
         return (
-          <button
+          <RadioGroupPrimitive.Item
             key={preset.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => setPreferences({ theme: preset.theme, accent: preset.accent, rating: preset.rating })}
+            value={preset.id}
             className={cn(
               'flex flex-col gap-2 rounded-2xl border p-2 text-left transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/60',
               selected && 'border-primary bg-accent',
@@ -299,10 +323,10 @@ function PresetPicker({ prefs }: { prefs: Preferences }) {
               {t(`appearance.presets.${preset.id}`)}
               {selected ? <Check aria-hidden weight="bold" className="size-4 text-primary" /> : null}
             </span>
-          </button>
+          </RadioGroupPrimitive.Item>
         );
       })}
-    </div>
+    </RadioGroupPrimitive.Root>
   );
 }
 

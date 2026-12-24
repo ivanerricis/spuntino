@@ -3,13 +3,14 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
-import { PLACE_SORTS, type PlaceListQuery, type PlaceSort, type PlaceStatus } from '@shared/places';
+import { PLACE_SORTS, type PlaceListQuery, type PlaceSort, type PlaceStatus, type PlaceSummary } from '@shared/places';
 import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { PlaceCard } from '@/components/places/place-card';
 import { TopPlaces } from '@/components/places/top-places';
+import { VisitDialog } from '@/components/places/visit-dialog';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -41,6 +42,16 @@ import { useQuery } from '@tanstack/react-query';
 import { errorText } from '@/lib/auth';
 import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
+
+/** After the "spunta" dialog: its button, or the place's card if the button is gone, or else the page. */
+function focusAfterVisit(placeId: string) {
+  const id = CSS.escape(placeId);
+  const target =
+    document.querySelector<HTMLElement>(`[data-visit="${id}"]`) ??
+    document.querySelector<HTMLElement>(`[data-place="${id}"]`) ??
+    document.getElementById('main');
+  target?.focus();
+}
 
 const PAGE = 30;
 const ALL = 'all';
@@ -85,6 +96,9 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const { tree, nameOf } = useCategoryTree();
   const prefs = usePreferences();
   const format = useFormat();
+  // The place being ticked off. Held here, above the list: once visited it may drop out of the list, and
+  // its photos are still uploading.
+  const [visiting, setVisiting] = useState<PlaceSummary | null>(null);
 
   const statusParam = params.get('stato');
   const status: PlaceStatus | undefined =
@@ -381,6 +395,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                   category={category}
                   categoryName={nameOf(category)}
                   layout={isCards(prefs.listView) ? 'card' : 'row'}
+                  onVisit={setVisiting}
                 />
               );
             })}
@@ -404,6 +419,17 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
           ) : null}
         </>
       )}
+      {visiting ? (
+        <VisitDialog
+          place={visiting}
+          open
+          onOpenChange={(open) => !open && setVisiting(null)}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            focusAfterVisit(visiting.id);
+          }}
+        />
+      ) : null}
     </>
   );
 }

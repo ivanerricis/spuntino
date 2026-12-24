@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
 import { useOnline } from '@/lib/pwa';
+import { useRatingImageSync } from '@/lib/use-rating-image-sync';
 import { cn } from '@/lib/utils';
 import { EmailBanner } from './email-banner';
 import { MainNav } from './main-nav';
@@ -32,6 +33,7 @@ function Brand() {
 export function AppShell({ children, status }: { children: ReactNode; status?: ReactNode }) {
   const { t } = useTranslation();
   const online = useOnline();
+  useRatingImageSync();
   const message = status ?? (online ? null : <OfflineNotice />);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">

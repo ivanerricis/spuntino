@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app';
 import i18n, { initI18n } from '../i18n';
-import { getPreferences, resetPreferences } from '../lib/preferences';
+import { getPreferences, resetPreferences, setPreferences } from '../lib/preferences';
 
 const ME = {
   id: 'u1',
@@ -86,5 +86,61 @@ describe('Appearance page', () => {
       await userEvent.click(first!);
       expect(await screen.findByRole('heading', { name: heading, level: 1 })).toBeInTheDocument();
     }
+  });
+});
+
+describe('Appearance page with the keyboard', () => {
+  let user = userEvent.setup();
+  beforeEach(() => {
+    user = userEvent.setup();
+  });
+  const radio = (name: string) => screen.getByRole('radio', { name });
+  const tabStops = (group: string) => [
+    ...screen.getByRole('radiogroup', { name: group }).querySelectorAll('[tabindex="0"]'),
+  ];
+  async function arrow(key: string, to: string) {
+    await user.keyboard(`{${key}>}`);
+    await waitFor(() => expect(radio(to)).toHaveFocus());
+    await user.keyboard(`{/${key}}`);
+  }
+
+  it('ready-made themes: one stop for Tab, arrows choose', async () => {
+    render(<App />);
+    await screen.findByRole('radiogroup', { name: 'Temi pronti' });
+    act(() => radio('Classico').focus());
+    expect(tabStops('Temi pronti')).toEqual([radio('Classico')]);
+    await arrow('ArrowRight', 'Trattoria');
+    expect(getPreferences()).toMatchObject({ theme: 'crema', accent: 'pomodoro', rating: 'pizza' });
+  });
+
+  it('colours: the custom one is in the same group, and arrows never open the picker', async () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    render(<App />);
+    await screen.findByRole('radiogroup', { name: 'Colore principale' });
+    const custom = 'Scegli un colore personalizzato';
+    act(() => radio('Arancio').focus());
+    await arrow('ArrowLeft', custom);
+    expect(tabStops('Colore principale')).toEqual([radio(custom)]);
+    expect(click).not.toHaveBeenCalled();
+    expect(getPreferences().accent).toBe('arancio');
+
+    await user.keyboard('{Enter}');
+    expect(click).toHaveBeenCalledTimes(1);
+    await user.keyboard(' ');
+    expect(click).toHaveBeenCalledTimes(2);
+    fireEvent.change(document.querySelector('input[type="color"]')!, { target: { value: '#3770df' } });
+    await waitFor(() => expect(getPreferences().accent).toBe('custom'));
+    expect(radio(custom)).toHaveAttribute('aria-checked', 'true');
+    click.mockRestore();
+  });
+
+  it('a colour chosen before comes back with the arrows', async () => {
+    setPreferences({ accentCustom: '#3770df' });
+    setPreferences({ accent: 'arancio' });
+    render(<App />);
+    await screen.findByRole('radiogroup', { name: 'Colore principale' });
+    act(() => radio('Arancio').focus());
+    await arrow('ArrowLeft', 'Scegli un colore personalizzato');
+    expect(getPreferences().accent).toBe('custom');
   });
 });

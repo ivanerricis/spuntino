@@ -52,6 +52,7 @@ export function VisitDialog({
   open,
   onOpenChange,
   onDone,
+  onCloseAutoFocus,
 }: {
   place: { id: string; name: string; status?: PlaceStatus };
   /** The visit being edited; none = a new visit. */
@@ -59,15 +60,25 @@ export function VisitDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDone?: () => void;
+  /** Where the focus goes on close, when the button that opened the dialog may be gone by then. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   const uid = useId();
   const qc = useQueryClient();
   const editing = Boolean(visit);
-  // A place already visited gets one more visit: no "spunta" wording there.
-  const again = !editing && place.status === 'visited';
+  // A place already visited gets one more visit: no "spunta" wording there. Read once: saving changes the
+  // status while the photos are still uploading.
+  const [again] = useState(() => !editing && place.status === 'visited');
   const add = useAddVisit();
   const update = useUpdateVisit();
+  // The dialog has no Radix trigger, so it remembers who had the focus to give it back on close.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  const returnFocus = (event: Event) => {
+    event.preventDefault();
+    const back = opener?.isConnected && opener !== document.body ? opener : document.getElementById('main');
+    back?.focus();
+  };
 
   const [rating, setRating] = useState<number | null>(visit?.rating ?? null);
   const [day, setDay] = useState(visit ? (visit.visitedOn ?? '') : todayIso());
@@ -174,8 +185,12 @@ export function VisitDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] flex-col gap-3 overflow-hidden p-0 sm:max-w-md">
+    // While saving and uploading the dialog stays: Escape, a tap outside and X wait for the end.
+    <Dialog open={open} onOpenChange={(next) => (next || !saving) && onOpenChange(next)}>
+      <DialogContent
+        className="flex max-h-[calc(100dvh-1.5rem)] flex-col gap-3 overflow-hidden p-0 sm:max-w-md"
+        onCloseAutoFocus={onCloseAutoFocus ?? returnFocus}
+      >
         <DialogHeader className="px-5 pt-5">
           <DialogTitle>{t(editing ? 'places.visit.editTitle' : 'places.visit.title')}</DialogTitle>
           <DialogDescription>
@@ -338,12 +353,27 @@ export function VisitDialog({
             </div>
           </div>
           <DialogFooter className="gap-2 border-t px-5 py-3">
-            <Button type="button" variant="ghost" className="h-11" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11"
+              disabled={saving}
+              onClick={() => onOpenChange(false)}
+            >
               {t('common.cancel')}
             </Button>
             <Button type="submit" className="h-11" disabled={saving}>
               <CheckCircle aria-hidden weight="bold" className="size-5" />
-              {t(editing ? 'common.save' : again ? 'places.visit.confirmAgain' : 'places.visit.confirm')}
+              {/* The dialog cannot be closed until photos and receipt are up. */}
+              {t(
+                saving
+                  ? 'places.form.saving'
+                  : editing
+                    ? 'common.save'
+                    : again
+                      ? 'places.visit.confirmAgain'
+                      : 'places.visit.confirm',
+              )}
             </Button>
           </DialogFooter>
         </form>

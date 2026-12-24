@@ -85,7 +85,7 @@ export function ChangePasswordForm({ firstAccess = false }: { firstAccess?: bool
           aria-invalid={currentErr ? true : undefined}
           aria-describedby={`${uid}-cur-err`}
         />
-        <p id={`${uid}-cur-err`} className="h-5 truncate text-sm text-destructive">
+        <p id={`${uid}-cur-err`} className="min-h-5 text-sm text-destructive">
           {currentErr ?? ''}
         </p>
       </div>
@@ -104,12 +104,12 @@ export function ChangePasswordForm({ firstAccess = false }: { firstAccess?: bool
           aria-invalid={newErr ? true : undefined}
           aria-describedby={`${uid}-rules ${uid}-new-err`}
         />
-        <p id={`${uid}-new-err`} className="h-5 truncate text-sm text-destructive">
+        <p id={`${uid}-new-err`} className="min-h-5 text-sm text-destructive">
           {newErr ?? ''}
         </p>
         <PasswordChecklist id={`${uid}-rules`} password={newPw} username={me?.username ?? ''} current={currentPw} />
       </div>
-      <p role="alert" className="line-clamp-2 h-10 text-sm text-destructive">
+      <p role="alert" className="min-h-10 text-sm text-destructive">
         {generalErr ?? ''}
       </p>
       <Button type="submit" className={firstAccess ? 'h-11 w-full text-base' : 'h-11'} disabled={busy}>
