@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.5.3] - 2026-12-24
+Correzioni su accesso, categorie e ricerca degli indirizzi, e ogni release viene provata anche su Debian 13.
+
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+
 ### Modificato
 - **Primo caricamento un po' più leggero:** le pagine di amministrazione si scaricano solo quando le apri, e a schermo intero le foto si caricano man mano che ti avvicini.
 - **Ricerca indirizzi:** se più persone cercano nello stesso momento, si aspetta il proprio turno per un paio di secondi invece di ricevere subito un errore.
