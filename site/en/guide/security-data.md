@@ -29,7 +29,9 @@ You change your email from your profile: we ask you to confirm your password and
 
 In **Profile → Your account**:
 
+- **Photos and receipts:** how much space they take, including those of places in the trash. If the administrator set a limit you see that too; when it is used up you cannot upload more photos, but everything else works.
 - **Export my data:** you download a JSON file with your profile, email, places, visits (with ratings, reviews and spending) and categories.
+- **Export with photos and receipts:** you download a ZIP archive with the same file (`dati.json`) and the images, in one folder per place.
 - **Delete my account:** you are signed out of all devices immediately. After 30 days the account is deleted along with places, visits, photos and receipts. To cancel before then, ask an administrator.
 
 Administrators cannot read your password: it is stored only in a non-reversible form.

@@ -28,6 +28,7 @@ import {
   removeFiles,
   writeFileAtomic,
 } from '../media/storage';
+import { assertSpace, lockStorageLimit } from '../media/quota';
 import { storePhoto } from '../media/store';
 import { readUploadedFile } from '../media/upload';
 import { idParam, photoDto, receiptDto, visitDtoOf, visitPhotosOf, type PhotoRow, type VisitRow } from './dto';
@@ -207,6 +208,7 @@ export function createVisitRoutes({ db, config, now, logger }: AuthDeps) {
     const photo = await storePhoto(
       { db, uploadsDir: config.uploadsDir, logger },
       {
+        userId,
         placeId: visit.placeId,
         visitId,
         siblings: eq(placePhotos.visitId, visitId),
@@ -260,7 +262,10 @@ export function createVisitRoutes({ db, config, now, logger }: AuthDeps) {
     let saved: VisitRow;
     try {
       ({ previousKey, saved } = await db.transaction(async (tx) => {
+        const limit = await lockStorageLimit(tx, userId);
         const current = await lockVisit(tx, userId, visitId);
+        // The receipt it replaces gives its space back.
+        await assertSpace(tx, userId, limit, processed.full.length - (current.receiptSize ?? 0));
         const t = now();
         const [row] = await tx
           .update(placeVisits)

@@ -52,6 +52,8 @@ const user = (over: Partial<AdminUserDto> = {}): AdminUserDto => ({
   lastLoginAt: now,
   createdAt: now,
   purgeAfter: null,
+  storageUsedBytes: 0,
+  storageLimitMb: null,
   places: 3,
   isSelf: false,
   ...over,
@@ -213,6 +215,34 @@ describe('admin pages', () => {
       await waitFor(() => expect(screen.queryByRole('button', { name })).not.toBeInTheDocument());
       expect(sent()).toBe(before + 1);
     }
+  });
+
+  it('user detail: space used, a new limit, a wrong one, no limit', async () => {
+    let current = user({ storageUsedBytes: 3_500_000 });
+    const fetchMock = open(`/impostazioni/amministrazione/utenti/${current.id}`, {
+      [`GET ${USER_URL}`]: () => json(current),
+      [`PUT ${USER_URL}/storage-limit`]: (init) => {
+        const { limitMb } = JSON.parse(init!.body as string) as { limitMb: number | null };
+        return json((current = { ...current, storageLimitMb: limitMb }));
+      },
+      [`GET ${USER_URL}/places`]: () => json({ user: current, items: [] }),
+    });
+    expect(await screen.findByText(/Usati 3,5/)).toBeInTheDocument();
+    const field = () => screen.getByRole('textbox', { name: 'Limite in MB' });
+    const save = () => userEvent.click(screen.getByRole('button', { name: 'Salva il limite' }));
+    await userEvent.type(field(), '1,5');
+    await save();
+    expect(field()).toBeInvalid();
+    expect(screen.getByText(/Scrivi un numero intero/)).toBeInTheDocument();
+    await userEvent.clear(field());
+    await userEvent.type(field(), '500');
+    await save();
+    expect(await screen.findByText('Limite aggiornato')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, `PUT ${USER_URL}/storage-limit`)).toEqual({ limitMb: 500 });
+    await waitFor(() => expect(field()).toHaveValue('500'));
+    await userEvent.clear(field());
+    await save();
+    await waitFor(() => expect(current.storageLimitMb).toBeNull());
   });
 
   it('user detail: disable, reset password, reset 2FA with a reason, delete', async () => {

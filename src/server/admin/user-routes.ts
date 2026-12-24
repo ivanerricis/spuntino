@@ -4,6 +4,7 @@ import {
   adminUserListQuery,
   createUserRequest,
   reset2faRequest,
+  storageLimitRequest,
   updateUserRequest,
   type AdminPlaceDto,
   type AdminUserDto,
@@ -43,12 +44,14 @@ export function createUserRoutes(deps: AuthDeps) {
         u: users,
         has2fa: sql<boolean>`${totpCredentials.confirmedAt} IS NOT NULL`,
         places: sql<number>`(SELECT count(*)::int FROM ${places} p WHERE p.user_id = ${users.id} AND p.deleted_at IS NULL)`,
+        photoBytes: sql<string>`(SELECT coalesce(sum(ph.size_bytes), 0) FROM ${placePhotos} ph JOIN ${places} p ON p.id = ph.place_id WHERE p.user_id = ${users.id})`,
+        receiptBytes: sql<string>`(SELECT coalesce(sum(v.receipt_size), 0) FROM ${placeVisits} v JOIN ${places} p ON p.id = v.place_id WHERE p.user_id = ${users.id})`,
       })
       .from(users)
       .leftJoin(totpCredentials, eq(totpCredentials.userId, users.id))
       .where(where)
       .orderBy(users.username);
-    return rows.map(({ u, has2fa, places: n }) => ({
+    return rows.map(({ u, has2fa, places: n, photoBytes, receiptBytes }) => ({
       id: u.id,
       username: u.username,
       role: u.role,
@@ -62,6 +65,8 @@ export function createUserRoutes(deps: AuthDeps) {
       createdAt: u.createdAt.toISOString(),
       purgeAfter: u.purgeAfter?.toISOString() ?? null,
       places: Number(n),
+      storageUsedBytes: Number(photoBytes) + Number(receiptBytes),
+      storageLimitMb: u.storageLimitMb,
       isSelf: u.id === selfId,
     }));
   }
@@ -196,6 +201,19 @@ export function createUserRoutes(deps: AuthDeps) {
       await deleteAllSessions(tx, id);
     });
     await log(c, 'user.2fa_reset', id, { reason: body.reason });
+    return c.json(await oneUser(id, me(c).user.id));
+  });
+
+  /** A lower limit deletes nothing: it only stops new photos and receipts. Allowed on one's own account too. */
+  r.put('/users/:id/storage-limit', async (c) => {
+    allow(c, 'user.set_storage_limit');
+    const id = idParam(c);
+    const { limitMb } = await parseBody(c, storageLimitRequest);
+    const target = await oneUser(id, me(c).user.id);
+    if (target.storageLimitMb !== limitMb) {
+      await db.update(users).set({ storageLimitMb: limitMb }).where(eq(users.id, id));
+      await log(c, 'user.storage_limit_changed', id, { from: target.storageLimitMb, to: limitMb });
+    }
     return c.json(await oneUser(id, me(c).user.id));
   });
 

@@ -18,7 +18,8 @@
     "not_found": "Not found: it may have been deleted.",
     "validation": "Check the highlighted fields.",
     "csrf": "Invalid request: reload the page and try again.",
-    "visit_photos_limit": "You can add up to 10 photos per visit."
+    "visit_photos_limit": "You can add up to 10 photos per visit.",
+    "storage_limit": "You have run out of space for photos and receipts."
   },
   "places": {
     "status": {

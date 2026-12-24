@@ -65,6 +65,9 @@ export const reverseGeocodeQuery = z.strictObject({
   lng: z.coerce.number().min(-180).max(180),
 });
 
+/** GET /api/profile/export */
+export const exportQuery = z.strictObject({ format: z.enum(['json', 'zip']).default('json') });
+
 export type ProfileRequest = z.input<typeof profileRequest>;
 export type AvatarRequest = z.input<typeof avatarRequest>;
 
@@ -90,6 +93,8 @@ export interface ProfileDto {
   ratingImage: string | null;
   createdAt: string;
   stats: { places: number; toVisit: number; visited: number; personalCategories: number };
+  /** Photos and receipts, the trash included. No limit: null. */
+  storage: { usedBytes: number; limitBytes: number | null };
 }
 
 /** GET /api/map/config: what the client needs to draw maps. */

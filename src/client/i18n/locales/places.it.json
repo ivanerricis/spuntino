@@ -18,7 +18,8 @@
     "not_found": "Non trovato: forse è stato eliminato.",
     "validation": "Controlla i campi evidenziati.",
     "csrf": "Richiesta non valida: ricarica la pagina e riprova.",
-    "visit_photos_limit": "Puoi aggiungere al massimo 10 foto per visita."
+    "visit_photos_limit": "Puoi aggiungere al massimo 10 foto per visita.",
+    "storage_limit": "Hai finito lo spazio per foto e scontrini."
   },
   "places": {
     "status": {

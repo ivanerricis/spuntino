@@ -37,6 +37,7 @@ const rows: Row[] = [
   ['user.reset_password', 'none', false, true],
   ['user.delete', 'none', false, true],
   ['user.reset_2fa', 'none', false, true],
+  ['user.set_storage_limit', 'none', false, true],
   ['audit.read', 'none', false, true],
   ['maps.configure', 'none', false, true],
   ['email.read', 'none', false, true],

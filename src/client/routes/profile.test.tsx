@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../i18n';
@@ -111,6 +111,32 @@ describe('Your account', () => {
     openAt('/profilo');
     await userEvent.click(await screen.findByRole('button', { name: 'Esporta i miei dati' }));
     expect(await screen.findByText(/Riprova/)).toBeInTheDocument();
+  });
+
+  it('downloads the archive with the files through the browser, without loading it in the page', async () => {
+    let href = '';
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      href = this.getAttribute('href') ?? '';
+    });
+    mockApi({});
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Esporta con foto e scontrini' }));
+    expect(href).toBe('/api/profile/export?format=zip');
+    click.mockRestore();
+  });
+
+  it('shows the space used: alone without a limit, with a bar and a warning near the limit', async () => {
+    mockApi({ 'GET /api/profile': () => json({ ...PROFILE, storage: { usedBytes: 12_300_000, limitBytes: null } }) });
+    openAt('/profilo');
+    expect(await screen.findByText(/Foto e scontrini: 12,3/)).toBeInTheDocument();
+    expect(screen.queryByRole('meter', { name: /Foto e scontrini/ })).not.toBeInTheDocument();
+    cleanup();
+    mockApi({
+      'GET /api/profile': () => json({ ...PROFILE, storage: { usedBytes: 95_000_000, limitBytes: 100_000_000 } }),
+    });
+    openAt('/profilo');
+    expect(await screen.findByRole('meter', { name: /95.+su 100/ })).toHaveValue(95_000_000);
+    expect(screen.getByText(/Lo spazio sta per finire/)).toBeInTheDocument();
   });
 
   it('deletes my account only with my username typed, then signs me out', async () => {

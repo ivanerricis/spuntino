@@ -29,6 +29,10 @@ export interface AdminUserDto {
   purgeAfter: string | null;
   /** Places not in the trash. */
   places: number;
+  /** Photos and receipts, the trash included. */
+  storageUsedBytes: number;
+  /** Null: no limit. */
+  storageLimitMb: number | null;
   /** The admin looking at the list: the actions that would lock them out are not offered. */
   isSelf: boolean;
 }
@@ -65,6 +69,16 @@ export const updateUserRequest = z
   })
   .refine((v) => v.role !== undefined || v.status !== undefined, { message: 'auth.errors.required' });
 export type UpdateUserRequest = z.input<typeof updateUserRequest>;
+
+/** PUT /admin/users/:id/storage-limit: megabytes for photos and receipts, null for no limit. */
+export const STORAGE_LIMIT_MAX_MB = 1_000_000;
+export const storageLimitRequest = z.strictObject({
+  limitMb: z
+    .int('admin.errors.storage_limit')
+    .min(1, 'admin.errors.storage_limit')
+    .max(STORAGE_LIMIT_MAX_MB, 'admin.errors.storage_limit')
+    .nullable(),
+});
 
 export const REASON_MIN = 5;
 export const REASON_MAX = 200;

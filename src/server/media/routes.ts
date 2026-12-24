@@ -36,6 +36,7 @@ export function createPhotoRoutes({ db, config, now, logger }: AuthDeps) {
     const photo = await storePhoto(
       { db, uploadsDir: config.uploadsDir, logger },
       {
+        userId,
         placeId,
         visitId: null,
         siblings: and(eq(placePhotos.placeId, placeId), isNull(placePhotos.visitId))!,

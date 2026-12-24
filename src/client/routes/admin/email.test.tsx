@@ -239,6 +239,8 @@ describe('Admin: users and email', () => {
     lastLoginAt: null,
     createdAt: SAVED.updatedAt!,
     purgeAfter: null,
+    storageUsedBytes: 0,
+    storageLimitMb: null,
     places: 0,
     isSelf: false,
   };

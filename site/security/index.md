@@ -82,7 +82,7 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 | Segreti salvati nel database | Segreti 2FA, password dei NAS, password SMTP e configurazioni del cloud cifrati con AES-256-GCM, chiave derivata da `APP_SECRET_KEY`. Password e configurazioni non tornano mai al browser |
 | Segreti nei log | Password, codici, cookie, token e credenziali SMB vengono oscurati; un test lo verifica. Anche le configurazioni del cloud vengono oscurate |
 | Tracciabilità | Registro di accessi e operazioni sensibili per 90 giorni, con la rete (`/24` per IPv4, `/48` per IPv6) invece dell'IP esatto |
-| Diritto all'oblio | Esportazione dei propri dati in JSON; eliminazione dell'account con 30 giorni per ripensarci, poi cancellazione di tutto |
+| Diritto all'oblio | Esportazione dei propri dati in JSON, o in ZIP con foto e scontrini; eliminazione dell'account con 30 giorni per ripensarci, poi cancellazione di tutto |
 | Foto rimaste sul disco senza più un luogo o un utente | La manutenzione (ogni 6 ore) le sposta in `uploads-orphans`, fuori dai backup, e le cancella dopo 7 giorni, con una riga nei log. Se non riconosce nessuna foto, o gli sconosciuti sono troppi, non tocca nulla e lo scrive nei log |
 
 ## Backup

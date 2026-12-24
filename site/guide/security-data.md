@@ -29,7 +29,9 @@ L'email si cambia dal tuo profilo: ti chiediamo di confermare di nuovo password 
 
 In **Profilo → Il tuo account**:
 
+- **Foto e scontrini:** quanto spazio occupano, compresi quelli dei luoghi nel cestino. Se l'amministratore ha messo un limite, vedi anche quello; quando è finito non puoi caricare altre foto, ma tutto il resto funziona.
 - **Esporta i miei dati:** scarichi un file JSON con profilo, email, luoghi, visite (con voti, recensioni e spese) e categorie.
+- **Esporta con foto e scontrini:** scarichi un archivio ZIP con lo stesso file (`dati.json`) e le immagini, in una cartella per ogni luogo.
 - **Elimina il mio account:** esci subito da tutti i dispositivi. Dopo 30 giorni l'account viene cancellato con luoghi, visite, foto e scontrini. Per annullare prima, chiedi a un amministratore.
 
 Gli amministratori non possono leggere la tua password: è salvata solo in forma non reversibile.

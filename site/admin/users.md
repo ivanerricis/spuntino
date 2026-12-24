@@ -24,6 +24,7 @@ Premi **Nuovo utente**, poi:
 | **Reimposta password** | La password attuale smette di funzionare, l'utente riceve una nuova password temporanea, tutti i dispositivi vengono scollegati |
 | **Reimposta 2FA** | Toglie app di autenticazione e codici di recupero, scollega tutti i dispositivi. Va indicato un **Motivo** (es. "telefono perso"), che finisce nel registro. Al prossimo accesso l'utente configura di nuovo la 2FA (obbligatoria se è admin) |
 | **Elimina account** | L'account viene disattivato subito e **cancellato con tutti i suoi dati dopo 30 giorni**. Fino ad allora c'è **Annulla cancellazione**: l'account torna com'era, quindi se era disattivato resta disattivato |
+| **Spazio per foto e scontrini** | Mostra lo spazio usato e permette un limite in MB. Vuoto (com'è all'inizio) = nessun limite. Un limite sotto lo spazio già usato non cancella niente, blocca solo i nuovi caricamenti |
 | **Vedi i luoghi** | Sola lettura; ogni consultazione resta nel registro attività |
 
 ::: warning
