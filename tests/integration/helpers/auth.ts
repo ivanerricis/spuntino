@@ -133,6 +133,19 @@ export interface RawReply {
   json: () => Body & Record<string, any>;
 }
 
+/**
+ * An IPv4 address of its own for each client. Failed sign-ins are counted per /24 in a database that outlives the
+ * run, and tests that move their clock leave locks set in the future: with only 10.x.y to draw from, a later client
+ * now and then landed on a locked network and got 429. Loopback and the documentation ranges, which some tests use
+ * on purpose, are left out (all of 192, 198 and 203, to keep it simple).
+ */
+function randomIp(): string {
+  let first: number;
+  do first = randomInt(1, 224);
+  while ([127, 192, 198, 203].includes(first));
+  return `${first}.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+}
+
 /** A browser-like client: keeps the cookie, sends Origin and JSON, has its own fake IP. */
 export class Agent {
   cookie: string | null = null;
@@ -143,7 +156,7 @@ export class Agent {
     readonly clock: Clock,
     ip?: string,
   ) {
-    this.ip = ip ?? `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+    this.ip = ip ?? randomIp();
   }
 
   async send<T = Body>(

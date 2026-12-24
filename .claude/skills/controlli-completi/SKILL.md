@@ -1,6 +1,6 @@
 ---
 name: controlli-completi
-description: Run every check Spuntino's CI runs, locally and in the right order (format, lint, types, hardcoded domain, tests with coverage, build, e2e, shellcheck), then summarise what failed. Use before a commit, a release, or when the user asks for "tutti i controlli", "i test completi", "è tutto verde?".
+description: Run every check Spuntino's CI runs, locally and in the right order (format, lint, types, hardcoded domain, docs, tests with coverage, build, e2e, shellcheck, dependency audit), then summarise what failed. Use before a commit, a release, or when the user asks for "tutti i controlli", "i test completi", "è tutto verde?".
 ---
 
 # Controlli completi
@@ -13,8 +13,9 @@ Run the checks in this order and stop to look at the first one that fails: the l
 - On the Windows dev machine, open PowerShell and load the environment first (fnm, age, `TEST_DATABASE_URL`,
   `PG_TOOLS_DOCKER`); it lives in the session scratchpad as `env.ps1`. If it is missing, rebuild it from
   `.env.example` and the dev compose file: never write real secrets into the repo.
-- Make sure the containers are up: `pnpm db:up` (PostgreSQL on port 5434) and, for the NAS tests,
-  the Samba container (`SMB_TOOLS_DOCKER=spuntino-samba-1`).
+- Make sure the containers are up: `pnpm db:up` (PostgreSQL on port 5434 and Mailpit for the email tests),
+  `pnpm nas:up` for the NAS tests (`SMB_TOOLS_DOCKER=spuntino-samba-1`) and `pnpm cloud:up` for the cloud ones
+  (MinIO, `RCLONE_TOOLS_DOCKER=spuntino-rclone-1`). Without them those tests are skipped here, not in CI.
 - `.claude/launch.json` holds the dev `APP_SECRET_KEY`: never print it, never commit it.
 
 ## The checks
@@ -24,13 +25,21 @@ Run the checks in this order and stop to look at the first one that fails: the l
 | 1 | `pnpm exec prettier --check .` | formatting (fix with `pnpm format`, then look at the diff) |
 | 2 | `pnpm exec eslint .` | lint: errors fail, the known warnings (react-refresh) are accepted |
 | 3 | `pnpm typecheck` | TypeScript, strict with `exactOptionalPropertyTypes` |
-| 4 | `pnpm check:domain` | no hardcoded domain anywhere |
-| 5 | `pnpm test:coverage` | unit + DOM + integration (real PostgreSQL), with the coverage floors in `vitest.config.ts` |
-| 6 | `pnpm build` | client (Vite, PWA) and server (tsup) |
-| 7 | `pnpm test:e2e` | Playwright desktop + mobile, with axe; **always after `pnpm build`**: it runs on `dist/` |
-| 8 | `docker run --rm -v "${PWD}:/mnt" -w /mnt koalaman/shellcheck:stable -x deploy/*.sh deploy/spuntino-cli tests/deploy/*.sh` | shell scripts |
+| 4 | `pnpm check:domain`, `pnpm check:unused` | no hardcoded domain anywhere; no unused file, export or dependency |
+| 5 | `pnpm docs:build` | the documentation site: a broken internal link fails |
+| 6 | `pnpm test:coverage` | unit + DOM + integration (real PostgreSQL), with the coverage floors in `vitest.config.ts` |
+| 7 | `pnpm build` | client (Vite, PWA) and server (tsup) |
+| 8 | `pnpm test:e2e` | Playwright desktop + mobile, with axe; **always after `pnpm build`**: it runs on `dist/` |
+| 9 | `docker run --rm -v "${PWD}:/mnt" -w /mnt koalaman/shellcheck:stable -x deploy/*.sh deploy/spuntino-cli tests/deploy/*.sh` | shell scripts |
+| 10 | `bash tests/deploy/cloudflare-tunnel-test.sh` | the Cloudflare Tunnel script, with a fake `cloudflared` (needs Linux: a container on Windows) |
+| 11 | `pnpm audit --prod --audit-level high` | known vulnerabilities in the production dependencies |
 
-Long steps (5, 7) go in the background; wait for the notification instead of polling.
+The package checks run in CI, because the archive is built on Linux x86_64: `deploy/package-release.sh`, then the
+install on Debian 13 (`tests/deploy/debian-test.sh`, needs only Docker and an archive) and on Ubuntu with update and
+rollback (`tests/deploy/ci-deploy.sh`, installs on the machine it runs on: never run it here). Say in the report that
+they were not run.
+
+Long steps (6, 8) go in the background; wait for the notification instead of polling.
 
 ## When something fails
 

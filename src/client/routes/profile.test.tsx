@@ -67,6 +67,21 @@ describe('Profile', () => {
     expect(await screen.findByText('Formato non supportato: usa una foto JPEG, PNG o WebP.')).toBeInTheDocument();
     expect(calls(fetchMock, 'POST', '/api/profile/avatar/photo')).toHaveLength(0);
   });
+
+  it('says why the server refused the photo, and lets you try again', async () => {
+    const fetchMock = mockApi({ 'POST /api/profile/avatar/photo': () => apiError(413, 'payload_too_large') });
+    openAt('/profilo');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambia immagine del profilo' }));
+    const dialog = await screen.findByRole('dialog');
+    const input = dialog.querySelector('input[type=file]') as HTMLInputElement;
+    const photo = new File(['x'], 'me.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(input, photo);
+    expect(await screen.findByText('La foto è troppo grande: il massimo è 10 MB.')).toBeInTheDocument();
+    // The field is emptied, so choosing the same file again sends it again.
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Gelato' })).toBeEnabled());
+    await userEvent.upload(input, photo);
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/profile/avatar/photo')).toHaveLength(2));
+  });
 });
 
 describe('Your account', () => {

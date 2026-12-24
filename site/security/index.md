@@ -36,7 +36,7 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 | Password indovinate o provate in massa | Password di almeno 12 caratteri (fino a 128, nessun troncamento, Unicode normalizzato NFKC); rifiutate se contengono il nome utente o se sono comuni. Controllo facoltativo su Have I Been Pwned con k-anonimato: escono dal server solo 5 caratteri dell'hash SHA-1 (`HIBP_ENABLED`, attivo per default) |
 | Hash delle password rubati | Argon2id (19 MiB, 2 passaggi, parallelismo 1), ricalcolato al login se i parametri cambiano. Nessuno, admin compreso, può leggere le password |
 | Brute force | 5 tentativi falliti in 10 minuti bloccano per 10 minuti, per utente e per rete; risposta 429 con `Retry-After`. Messaggi d'errore generici, anche se l'utente non esiste |
-| Furto della password | Verifica in due passaggi TOTP (RFC 6238: 6 cifre, 30 secondi, tolleranza di ±1 passo), con anti-replay e al massimo 5 codici per tentativo di accesso. Obbligatoria per gli admin. 10 codici di recupero monouso, salvati come hash Argon2id |
+| Furto della password | Verifica in due passaggi TOTP (RFC 6238: 6 cifre, 30 secondi, tolleranza di ±1 passo), con anti-replay e al massimo 5 codici per tentativo di accesso. Obbligatoria per gli admin, anche dopo che un altro admin l'ha reimpostata (gli utenti invece ricevono solo il promemoria). 10 codici di recupero monouso, salvati come hash Argon2id |
 | Account senza 2FA | Promemoria periodico agli utenti; il Riepilogo admin mostra quanti sono |
 
 ## Email e reset della password
@@ -50,7 +50,7 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 | Raffiche di richieste | Le richieste hanno un limite di frequenza |
 | Sessione rubata prima del reset | Impostata la nuova password, tutte le sessioni vengono chiuse |
 | Casella email violata | La 2FA resta: all'accesso serve ancora il codice |
-| Indirizzo sbagliato o di altri | Con l'SMTP attivo un indirizzo nuovo vale solo dopo il link di conferma. Cambiarlo richiede password e codice |
+| Indirizzo sbagliato o di altri | Con l'SMTP attivo un indirizzo aggiunto o cambiato dall'utente vale solo dopo il link di conferma. Cambiarlo richiede password e, con la 2FA, il codice. L'indirizzo scritto dall'amministratore quando crea l'account fa eccezione: vale subito per l'accesso, senza conferma, ma non riceve link per reimpostare la password finché non è confermato |
 | Cambio di indirizzo chiesto da chi conosceva la vecchia password | Cambiando o reimpostando la password, l'indirizzo in attesa di conferma viene scartato e il suo link non vale più |
 
 ::: warning
@@ -116,5 +116,6 @@ Dai a ogni servizio il minimo indispensabile:
 - Il database è raggiungibile solo dal socket locale, senza password e senza porte aperte.
 - Le release hanno checksum SHA-256 e un'attestazione di provenienza di GitHub; `update.sh` verifica il checksum prima di installare. Il Node.js incluso è il binario ufficiale, verificato con le firme del progetto Node.js.
 - Aggiornamento dal pannello: l'app non diventa mai root. Crea solo un file vuoto; un servizio di systemd separato lo cancella senza leggerlo e lancia `update.sh` sull'ultima release pubblicata. Un'app compromessa può quindi al massimo far installare l'ultima release ufficiale, non una versione o un archivio scelti da lei. L'esito sta in una cartella di root che il servizio può solo leggere. Si spegne con `/etc/spuntino/no-panel-update`.
-- In CI: lint, controllo dei tipi, test, `pnpm audit`; Dependabot aggiorna le dipendenze.
+- Ogni release elenca i componenti npm che contiene in un file SBOM (formato CycloneDX), da dare a uno strumento che cerca le vulnerabilità note.
+- In CI: lint, controllo dei tipi, test, analisi del codice con CodeQL, `pnpm audit`; Dependabot aggiorna le dipendenze.
 - Il controllo degli aggiornamenti chiede solo l'ultima release a GitHub, senza dominio, versione o cookie dell'istanza.

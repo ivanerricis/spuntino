@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // The server, the CLI and the documentation site are found through package.json and the tools' own settings.
+  "entry": ["src/client/main.tsx", "scripts/**/*.ts", "tests/e2e/*.{ts,mjs}"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "tests/**/*.{ts,mjs}", "site/.vitepress/**/*.ts"],
+  // shadcn components: kept whole, as they are generated.
+  "ignore": ["src/client/components/ui/**"],
+  // Imported from CSS, which knip does not follow.
+  "ignoreDependencies": ["@fontsource-variable/atkinson-hyperlegible-next", "tailwindcss", "tw-animate-css"],
+  "ignoreExportsUsedInFile": true,
+  // Its settings ask for a test database just to be loaded; the e2e files are listed above.
+  "playwright": false,
+}

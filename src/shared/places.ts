@@ -7,10 +7,7 @@
 import { z } from 'zod';
 import { longText, visitInput, type SpendingDto, type VisitDto } from './visits';
 
-export { ratingSchema, visitedOnSchema } from './visits';
-
 export const PLACE_NAME_MAX = 120;
-export { REVIEW_MAX as PLACE_REVIEW_MAX } from './visits';
 /** Notes of a place (any status): what to try, who suggested it… */
 export const PLACE_NOTES_MAX = 5000;
 export const PLACE_ADDRESS_MAX = 200;

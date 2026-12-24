@@ -65,6 +65,7 @@ Per provare le email c'è Mailpit in `compose.dev.yaml`: SMTP su `127.0.0.1:1026
 | `pnpm docs:dev` / `pnpm docs:build` | Sito della documentazione in locale, o la sua build (fallisce se un link interno è rotto) |
 | `pnpm docs:screenshots` | Rifà gli screenshot del sito dalla build dell'app, su un database temporaneo con dati inventati. Serve `TEST_DATABASE_URL` |
 | `pnpm check:domain` | Verifica che il codice non contenga domini scritti a mano |
+| `pnpm check:unused` | Cerca file, funzioni e dipendenze non più usati (knip) |
 | `pnpm cli sessions purge` | Rimuove subito sessioni scadute, blocchi vecchi e audit oltre 90 giorni (il server lo fa da solo ogni 6 ore) |
 
 > **Windows:** se la cartella del progetto ha un percorso molto lungo, `esbuild.exe` può non partire (errore `ENOENT`, limite MAX_PATH). Sposta il progetto in un percorso più corto, oppure imposta `ESBUILD_BINARY_PATH` verso una copia di `esbuild.exe` in una cartella breve.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds release/spuntino-vX.Y.Z-linux-x64.tar.gz and release/SHA256SUMS from a built checkout (pnpm build).
+# Builds release/spuntino-vX.Y.Z-linux-x64.tar.gz, its SHA256SUMS and the list of its npm components (SBOM,
+# CycloneDX) from a built checkout (pnpm build).
 # Runs on linux-x64 only (CI): native modules (sharp, argon2) must be the Linux ones.
 # Bundles the official Node.js binary of the same version that ran the tests, checked against nodejs.org's
 # signed SHASUMS256.txt (release keys from github.com/nodejs/release-keys).
@@ -24,7 +25,7 @@ rm -rf "$out"
 mkdir -p "$stage/deploy/examples"
 
 echo "==> Codice e migrazioni"
-cp -R dist drizzle package.json pnpm-lock.yaml LICENSE README.md CHANGELOG.md .env.example "$stage/"
+cp -R dist drizzle package.json pnpm-lock.yaml pnpm-workspace.yaml LICENSE README.md CHANGELOG.md .env.example "$stage/"
 cp deploy/install.sh deploy/update.sh deploy/rollback.sh deploy/lib.sh deploy/cloudflare-tunnel.sh deploy/spuntino.service deploy/spuntino-update.service deploy/spuntino-update.path deploy/update-runner.sh deploy/ensure-packages.sh \
   deploy/spuntino-cli "$stage/deploy/"
 cp deploy/examples/* "$stage/deploy/examples/"
@@ -34,7 +35,11 @@ printf '%s\n' "$version" >"$stage/VERSION"
 
 echo "==> Dipendenze di produzione (node_modules piatto, senza symlink)"
 (cd "$stage" && pnpm install --prod --frozen-lockfile --config.node-linker=hoisted --ignore-scripts --reporter=silent)
-rm -f "$stage/pnpm-lock.yaml"
+rm -f "$stage/pnpm-lock.yaml" "$stage/pnpm-workspace.yaml"
+
+echo "==> Elenco dei componenti (SBOM)"
+pnpm sbom --sbom-format cyclonedx --sbom-type application --prod --lockfile-only --out "$out/spuntino-v$version-sbom.cdx.json"
+[ -s "$out/spuntino-v$version-sbom.cdx.json" ]
 
 echo "==> Node.js $node_version"
 work="$(mktemp -d)"
@@ -43,7 +48,10 @@ tarball="node-v$node_version-linux-x64.tar.xz"
 base="https://nodejs.org/dist/v$node_version"
 curl -fsSL --proto '=https' -o "$work/$tarball" "$base/$tarball"
 curl -fsSL --proto '=https' -o "$work/SHASUMS256.txt.asc" "$base/SHASUMS256.txt.asc"
-curl -fsSL --proto '=https' -o "$work/pubring.kbx" https://github.com/nodejs/release-keys/raw/HEAD/gpg/pubring.kbx
+# Pinned: a moving branch would let whoever can write to that repository choose the keys we trust.
+# Bump it together with .nvmrc, and when gpgv reports an unknown key (a new Node releaser).
+keys_commit=47a8f4e30fa1951b69510aa070a3e2d70b80307b
+curl -fsSL --proto '=https' -o "$work/pubring.kbx" "https://github.com/nodejs/release-keys/raw/$keys_commit/gpg/pubring.kbx"
 gpgv --keyring "$work/pubring.kbx" --output "$work/SHASUMS256.txt" "$work/SHASUMS256.txt.asc"
 (cd "$work" && grep " $tarball\$" SHASUMS256.txt | sha256sum -c -)
 mkdir -p "$stage/node/bin"

@@ -24,14 +24,14 @@ export function averageHalves(halves: readonly number[]): number | null {
   return Math.round(halves.reduce((a, b) => a + b, 0) / halves.length);
 }
 
-export const ratingSchema = z
+const ratingSchema = z
   .number('places.errors.rating_required')
   .min(RATING_MIN, 'places.errors.rating_required')
   .max(RATING_MAX, 'places.errors.rating_required')
   .refine((v) => Number.isInteger(v * 2), 'places.errors.rating_required');
 
 /** ISO date (YYYY-MM-DD), a real calendar day, not after tomorrow (time zones). */
-export const visitedOnSchema = z.iso
+const visitedOnSchema = z.iso
   .date('places.errors.date_invalid')
   // PostgreSQL has no year 0.
   .refine((v) => !v.startsWith('0000'), 'places.errors.date_invalid')

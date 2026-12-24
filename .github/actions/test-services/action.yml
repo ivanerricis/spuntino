@@ -1,0 +1,48 @@
+name: Test services
+description: >-
+  The test NAS (Samba) and the fake S3 (MinIO), started and ready. One definition for the tests (test-env action) and
+  for the deploy job, so that they cannot drift apart.
+inputs:
+  smb-password:
+    description: Password of the test NAS user.
+    required: true
+  cloud-secret-key:
+    description: Secret key of the fake S3 (at least 8 characters).
+    required: true
+runs:
+  using: composite
+  steps:
+    # Started by hand, not as a service: the share folder must exist and belong to the Samba user first.
+    - name: Test NAS (Samba)
+      shell: bash
+      env:
+        SMB_PASSWORD: ${{ inputs.smb-password }}
+      run: |
+        docker run -d --name samba -p 127.0.0.1:445:445 \
+          -e "ACCOUNT_spuntino=$SMB_PASSWORD" -e UID_spuntino=1000 \
+          -e "SAMBA_VOLUME_CONFIG_backups=[backups]; path=/shares/backups; valid users = spuntino; guest ok = no; read only = no; browseable = yes" \
+          --entrypoint /bin/sh \
+          ghcr.io/servercontainers/samba@sha256:3326cc85890a3bd02c033618f2b270e3641f20ca57322576564827423d4c45d3 \
+          -c 'mkdir -p /shares/backups && chown 1000:1000 /shares/backups && exec /container/scripts/entrypoint.sh runsvdir -P /container/config/runit'
+        for i in $(seq 1 30); do
+          [ "$(docker inspect -f '{{.State.Health.Status}}' samba)" = healthy ] && exit 0
+          sleep 2
+        done
+        docker logs samba
+        exit 1
+    # Same port and bucket as compose.dev.yaml (CLOUD_TEST_* in the tests).
+    - name: Fake S3 (MinIO)
+      shell: bash
+      env:
+        CLOUD_SECRET_KEY: ${{ inputs.cloud-secret-key }}
+      run: |
+        docker run -d --name minio -p 127.0.0.1:9010:9000 \
+          -e MINIO_ROOT_USER=spuntino -e "MINIO_ROOT_PASSWORD=$CLOUD_SECRET_KEY" \
+          -e MINIO_DEFAULT_BUCKETS=spuntino-test \
+          bitnamilegacy/minio:2025.7.23-debian-12-r5
+        for i in $(seq 1 30); do
+          curl -fsS http://127.0.0.1:9010/minio/health/live && docker exec minio mc ls local/spuntino-test && exit 0
+          sleep 2
+        done
+        docker logs minio
+        exit 1

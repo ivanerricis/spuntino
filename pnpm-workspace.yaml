@@ -1,0 +1,9 @@
+# Settings of pnpm (since version 11 it no longer reads them from package.json). One package: no `packages` list.
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - knip@6.58.0
+overrides:
+  # VitePress 1 asks for Vite 5, which has known vulnerabilities in its dev server.
+  'vitepress>vite': ^6.4.6
+  '@vitejs/plugin-vue@5>vite': ^6.4.6

@@ -103,7 +103,7 @@ Le domande sono numerate per area. Te le pongo con il questionario, quattro alla
 | P6 | Gestisce categorie e sottocategorie? | No, solo l'admin |
 | P7 | L'admin gestisce utenti, ruoli, categorie, luoghi, recensioni e moderazione? | Sì |
 | P8 | L'admin può cancellare un utente? Cosa succede ai suoi dati? | Sì. Le recensioni vengono anonimizzate ("utente eliminato") e i luoghi restano; in alternativa, cancellazione a cascata |
-| P9 | L'admin può resettare la 2FA? Con quale procedura? | Sì: riautenticazione dell'admin (password + TOTP o codice di recupero), motivazione obbligatoria, revoca di tutte le sessioni dell'utente, nuova configurazione 2FA obbligatoria al login, voce nell'audit log |
+| P9 | L'admin può resettare la 2FA? Con quale procedura? | Sì: riautenticazione dell'admin (password + TOTP o codice di recupero), motivazione obbligatoria, revoca di tutte le sessioni dell'utente, nuova configurazione 2FA al login (obbligatoria solo per gli admin; gli utenti ricevono il promemoria), voce nell'audit log |
 | P10 | L'admin vede l'audit log? Per quanto tempo? | Sì, conservazione 365 giorni, in sola lettura |
 | P11 | L'admin fa backup manuali, configura gli automatici e ripristina? | Sì, ogni operazione richiede la riautenticazione |
 | P12 | L'admin può esportare dati o backup? | Collegata a D-B2 |
@@ -393,7 +393,7 @@ L'autorizzazione si applica **sul server**, in un unico modulo `can(user, action
 - **Rotazione del token:** dopo la 2FA, dopo l'elevazione e dopo il cambio password.
 - **Logout:** cancella la riga sul server e svuota il cookie. È disponibile anche "esci da tutti i dispositivi".
 - **Sessioni multiple:** ammesse. L'utente le vede (dispositivo e ultimo accesso) e può revocarle una per una.
-- **Reset della 2FA da parte dell'admin:** revoca **tutte** le sessioni dell'utente; al login successivo la configurazione della 2FA è obbligatoria.
+- **Reset della 2FA da parte dell'admin:** revoca **tutte** le sessioni dell'utente; al login successivo la configurazione della 2FA è obbligatoria solo per gli admin; gli altri utenti ricevono il promemoria e possono rifarla quando vogliono.
 - **Account disattivato o cambio di ruolo:** revoca tutte le sessioni.
 - **Pulizia:** un job giornaliero cancella le sessioni scadute.
 

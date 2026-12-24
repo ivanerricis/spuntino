@@ -26,6 +26,7 @@ afterEach(async () => {
   // Toasts live outside the rendered tree: clear them so they don't leak into the next test.
   act(() => void toast.dismiss());
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   resetPreferences();
   window.history.pushState({}, '', '/');
   await i18n.changeLanguage('it');
@@ -532,14 +533,17 @@ describe('Find the place on OpenStreetMap', () => {
         }),
       'GET /api/geocode/suggest': suggest,
     });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     openAt('/aggiungi');
     const box = await screen.findByRole('searchbox', { name: 'Cerca il locale' });
-    await userEvent.type(box, 'ne');
-    await new Promise((r) => setTimeout(r, 500));
+    await user.type(box, 'ne');
+    // Longer than the pause before a suggestion is asked.
+    await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(suggest).not.toHaveBeenCalled(); // fewer than 3 characters
-    await userEvent.type(box, 'nnella');
+    await user.type(box, 'nnella');
     // one call for the whole burst of typing, with the last text
-    await userEvent.click(await screen.findByRole('button', { name: /Trattoria da Nennella \(nennella\)/ }));
+    await user.click(await screen.findByRole('button', { name: /Trattoria da Nennella \(nennella\)/ }));
     expect(suggest).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Trattoria da Nennella (nennella)');
     // the full search (Nominatim) is still the button's

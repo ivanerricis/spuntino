@@ -12,6 +12,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   Reflect.deleteProperty(navigator, 'geolocation');
   Reflect.deleteProperty(navigator, 'permissions');
   window.history.pushState({}, '', '/');
@@ -96,8 +97,12 @@ const suggestApi = (extra: Parameters<typeof mockApi>[0] = {}) =>
     'GET /api/geocode': () => json({ results: [FOUND] }),
     ...extra,
   });
-/** Longer than the pause before a suggestion is asked. */
-const afterSuggestDelay = () => act(() => new Promise((ok) => setTimeout(ok, 500)));
+/** Fake timers that still move on their own, and a user that moves them: the pauses are skipped, not slept. */
+function fakeTime() {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+}
+const elapse = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 function mountLookup() {
   const onPick = vi.fn();
@@ -109,19 +114,21 @@ function mountLookup() {
   return { onPick, ...view };
 }
 /** Types, waits for the suggestion and picks it. */
-async function pickSuggestion() {
-  await userEvent.type(screen.getByRole('searchbox'), 'da mario');
-  await userEvent.click(await screen.findByRole('button', { name: /Da Suggerimento/ }));
+async function pickSuggestion(user: Pick<typeof userEvent, 'type' | 'click'> = userEvent) {
+  await user.type(screen.getByRole('searchbox'), 'da mario');
+  await user.click(await screen.findByRole('button', { name: /Da Suggerimento/ }));
 }
 
 describe('Place lookup: searching and suggestions', () => {
   it('a suggestion still waiting to be sent does not replace the results of the button', async () => {
+    const user = fakeTime();
     const fetchMock = suggestApi();
     mountLookup();
     await waitFor(() => expect(calls(fetchMock, 'GET', '/api/map/config')).toHaveLength(1));
-    await userEvent.type(screen.getByRole('searchbox'), 'da mario{Enter}');
+    await user.type(screen.getByRole('searchbox'), 'da mario{Enter}');
     expect(await screen.findByRole('button', { name: /Da Ricerca/ })).toBeInTheDocument();
-    await afterSuggestDelay();
+    // Longer than the pause before a suggestion is asked.
+    await elapse(2000);
     expect(screen.queryByRole('button', { name: /Da Suggerimento/ })).not.toBeInTheDocument();
     expect(calls(fetchMock, 'GET', '/api/geocode/suggest')).toHaveLength(0);
   });
@@ -184,12 +191,13 @@ describe('Place lookup: searching and suggestions', () => {
   });
 
   it('gone while waiting: nothing is picked and no second request starts', async () => {
+    const user = fakeTime();
     const fetchMock = suggestApi({ 'GET /api/geocode/details': () => apiError(429, 'too_many_requests') });
     const { onPick, unmount } = mountLookup();
-    await pickSuggestion();
+    await pickSuggestion(user);
     await waitFor(() => expect(calls(fetchMock, 'GET', '/api/geocode/details')).toHaveLength(1));
     unmount();
-    await act(() => new Promise((ok) => setTimeout(ok, 1300)));
+    await elapse(10_000);
     expect(onPick).not.toHaveBeenCalled();
     expect(calls(fetchMock, 'GET', '/api/geocode/details')).toHaveLength(1);
   });
