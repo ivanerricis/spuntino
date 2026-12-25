@@ -392,13 +392,13 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                     </p>
                   ) : null}
                 </div>
-                {/* Side by side when they fit; wrapped on narrow phones with very large text. */}
+                {/* As many per line as their words allow; the others wrap. */}
                 {r.available ? (
                   <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-80 sm:justify-end">
                     {canRetry ? (
                       <Button
                         variant="outline"
-                        className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
+                        className="h-auto min-h-11 max-w-full flex-auto whitespace-normal sm:flex-none"
                         aria-label={t('admin.backup.retryLabel', { date })}
                         disabled={data.running || retry.isPending}
                         onClick={() => retry.mutate(r.id)}
@@ -409,7 +409,7 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                     ) : null}
                     <Button
                       variant="outline"
-                      className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
+                      className="h-auto min-h-11 max-w-full flex-auto whitespace-normal sm:flex-none"
                       aria-label={t('admin.backup.testLabel', { date })}
                       disabled={data.running || test.isPending}
                       onClick={() => test.mutate(r.id)}
@@ -419,7 +419,7 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                     </Button>
                     <Button
                       variant="outline"
-                      className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
+                      className="h-auto min-h-11 max-w-full flex-auto whitespace-normal sm:flex-none"
                       aria-label={t('admin.backup.downloadLabel', { date })}
                       disabled={download.isPending}
                       onClick={() => download.mutate(r.id)}
@@ -429,7 +429,7 @@ function HistoryCard({ data }: { data: BackupOverview }) {
                     </Button>
                     <Button
                       variant="outline"
-                      className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:flex-none"
+                      className="h-auto min-h-11 max-w-full flex-auto whitespace-normal sm:flex-none"
                       aria-label={t('admin.backup.restoreLabel', { date })}
                       disabled={data.running}
                       onClick={() => setRestoring(r)}
