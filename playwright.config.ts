@@ -16,6 +16,8 @@ export default defineConfig({
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], locale: 'it-IT' } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'], locale: 'it-IT' } },
+    // The engine of every browser on iPhone and iPad. Slower than Chromium to open a page.
+    { name: 'mobile-webkit', timeout: 90_000, use: { ...devices['iPhone 15'], locale: 'it-IT' } },
   ],
   webServer: {
     command: 'node tests/e2e/prepare-db.mjs && node dist/server/main.js',

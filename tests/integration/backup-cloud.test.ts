@@ -98,6 +98,28 @@ describe.skipIf(!cloudOk)('rclone wrapper (real MinIO)', () => {
     // Only names this app writes.
     await expect(cloud.remove(t, 'altro.txt')).rejects.toMatchObject({ code: 'invalid_archive' });
   }, 90_000);
+
+  it('a copy cut off while renaming: kept if it had arrived, refused if different, sent if missing', async () => {
+    const t = target();
+    const name = 'spuntino-20261215-043000-manual.tar.age';
+    const local = path.join(tmp, 'r.bin');
+    await writeFile(local, randomBytes(50_000));
+    // Nothing there: it is sent.
+    await cloud.upload(t, local, name, { started: true, renaming: true });
+    const back = path.join(tmp, 'r-back.bin');
+    await cloud.download(t, name, back);
+    expect((await readFile(back)).equals(await readFile(local))).toBe(true);
+    // Already there and equal: done. Without `renaming` the same name is refused (see above).
+    await expect(cloud.upload(t, local, name, { started: true, renaming: true })).resolves.toBeUndefined();
+    // Already there but different: not taken for a good copy, and not removed.
+    const other = path.join(tmp, 'r-other.bin');
+    await writeFile(other, randomBytes(50_000));
+    await expect(cloud.upload(t, other, name, { started: true, renaming: true })).rejects.toMatchObject({
+      code: 'verify_failed',
+    });
+    await cloud.download(t, name, back);
+    expect((await readFile(back)).equals(await readFile(local))).toBe(true);
+  }, 120_000);
 });
 
 const enabled = Boolean(testDatabaseUrl) && cloudOk && backupToolsAvailable();

@@ -94,7 +94,7 @@ Il sito è fatto con VitePress e sta in [`site/`](site): `pnpm docs:dev` lo apre
 
 Solo nel repository:
 - [Analisi e decisioni di progetto](docs/analisi.md)
-- [Schema del database](docs/schema-db.md)
+- [Architettura](docs/architettura.md) · [API](docs/api.md) · [Schema del database](docs/schema-db.md)
 - [Design system](docs/brand/design-system.md) · [Guida d'uso del logo](docs/brand/linee-guida-logo.md)
 
 ## Contribuire e sicurezza

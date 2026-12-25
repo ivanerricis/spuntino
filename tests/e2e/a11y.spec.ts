@@ -122,8 +122,9 @@ const THEMES: [string, Prefs][] = [
 ];
 
 for (const [name, prefs] of THEMES) {
-  test(`every screen, theme ${name}`, async ({ page }) => {
-    test.setTimeout(180_000);
+  test(`every screen, theme ${name}`, async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit' && !['chiaro', 'scuro'].includes(name), 'colours do not depend on the engine');
+    test.setTimeout(browserName === 'webkit' ? 360_000 : 180_000);
     const found: string[] = [];
     for (const path of pages()) {
       await open(page, path, prefs);
@@ -209,9 +210,11 @@ test('keyboard focus is never hidden behind the bottom bar', async ({ page, isMo
   expect(hidden).toEqual([]);
 });
 
-test('a skip link reaches the main content first', async ({ page }) => {
+test('a skip link reaches the main content first', async ({ page, browserName }) => {
   await open(page, '/', {});
-  await page.keyboard.press('Tab');
+  // Safari's Tab skips links unless its settings say otherwise: there the link is only reached another way.
+  if (browserName === 'webkit') await page.locator('a[href="#main"]').focus();
+  else await page.keyboard.press('Tab');
   const first = page.locator(':focus');
   await expect(first).toHaveAttribute('href', '#main');
   await page.keyboard.press('Enter');
