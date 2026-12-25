@@ -240,7 +240,7 @@ export async function resumeCopies(
   }
 }
 
-/** "Riprova copia": every copy of this run that is missing on an active destination. Resolves once it starts. */
+/** "Riprova copia": the copies of this run that failed, on the destinations still active. Resolves once it starts. */
 export function retryCopies(
   ctx: BackupContext,
   steps: LaterCopySteps,

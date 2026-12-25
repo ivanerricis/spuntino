@@ -4,7 +4,7 @@ import path from 'node:path';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackupDestinationDto, BackupOverview } from '@shared/backup';
-import { auditLog, backupDestinations } from '../../src/server/db/schema';
+import { auditLog, backupCopies, backupDestinations } from '../../src/server/db/schema';
 import {
   backupToolsAvailable,
   pgToolsDocker,
@@ -192,8 +192,52 @@ describe.skipIf(!testDatabaseUrl)('backup API', { timeout: 60_000 }, () => {
       expect(bytes.length).toBe(run!.sizeBytes);
       expect(await lastAudit('backup.created', admin.id)).toMatchObject({ targetId: runId });
       expect(await lastAudit('backup.downloaded', admin.id)).toMatchObject({ targetId: runId });
+
+      const overview = async () => (await admin.agent.get<BackupOverview>('/api/admin/backups')).body;
+      expect((await admin.agent.post(`/api/admin/backups/${runId}/restore-test`)).status).toBe(202);
+      await expect
+        .poll(async () => (await overview()).restoreTest, { timeout: 60_000 })
+        .toMatchObject({ runId, status: 'success' });
+      await expect.poll(() => lastAudit('backup.restore_tested', admin.id)).toMatchObject({ targetId: runId });
+
+      // A copy that failed earlier, on a host that does not exist: it is made again, and fails again.
+      const nas = await admin.agent.post('/api/admin/backups/destinations', {
+        kind: 'smb',
+        name: 'NAS assente',
+        enabled: true,
+        host: 'nessuno.invalid',
+        share: 'x',
+        path: '',
+        domain: '',
+        username: 'x',
+        password: 'segreta',
+      });
+      expect(nas.status).toBe(201);
+      try {
+        const [dest] = await fx.t.db
+          .select({ id: backupDestinations.id })
+          .from(backupDestinations)
+          .where(eq(backupDestinations.name, 'NAS assente'));
+        const failed = { runId, destinationId: dest!.id, status: 'failed' as const, errorCode: 'timeout' };
+        await fx.t.db.insert(backupCopies).values(failed);
+        expect((await admin.agent.post(`/api/admin/backups/${runId}/copies`)).status).toBe(202);
+        await expect
+          .poll(
+            async () =>
+              (await overview()).runs
+                .find((r) => r.id === runId)
+                ?.copies.map((c) => [c.status, c.errorCode === 'timeout']),
+            {
+              timeout: 90_000,
+            },
+          )
+          .toEqual([['failed', false]]);
+        await expect.poll(() => lastAudit('backup.copied', admin.id)).toMatchObject({ targetId: runId });
+      } finally {
+        await fx.t.db.delete(backupDestinations).where(eq(backupDestinations.name, 'NAS assente'));
+      }
     },
-    180_000,
+    300_000,
   );
 
   it('manages NAS destinations: password encrypted and never returned, strict fields, audited', async () => {

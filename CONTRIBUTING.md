@@ -1,6 +1,6 @@
 # Contribuire a Spuntino
 
-Grazie per l'interesse! Prima di aprire una pull request:
+Grazie per l'interesse! Per orientarti nel codice leggi [Architettura](docs/architettura.md) e [API](docs/api.md). Prima di aprire una pull request:
 
 1. Apri una issue per discutere modifiche non banali.
 2. Crea un branch dal `main` e mantieni le modifiche piccole e mirate.

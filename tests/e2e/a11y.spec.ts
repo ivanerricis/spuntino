@@ -122,8 +122,9 @@ const THEMES: [string, Prefs][] = [
 ];
 
 for (const [name, prefs] of THEMES) {
-  test(`every screen, theme ${name}`, async ({ page }) => {
-    test.setTimeout(180_000);
+  test(`every screen, theme ${name}`, async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit' && !['chiaro', 'scuro'].includes(name), 'colours do not depend on the engine');
+    test.setTimeout(browserName === 'webkit' ? 360_000 : 180_000);
     const found: string[] = [];
     for (const path of pages()) {
       await open(page, path, prefs);
@@ -134,22 +135,26 @@ for (const [name, prefs] of THEMES) {
 }
 
 // Shown only after a failed backup or when a release is out, so the screens above may never include them.
-test('overview notices, in every theme', async ({ page }) => {
-  await page.route('**/api/admin/summary', async (route) => {
-    const response = await route.fetch();
-    const summary = (await response.json()) as object;
-    const update = { version: '99.0.0', url: 'https://example.test/release' };
-    const lastBackup = { status: 'failed', at: new Date().toISOString() };
-    await route.fulfill({ response, json: { ...summary, update, lastBackup } });
+test.describe('made-up answers', () => {
+  // The service worker would answer in place of page.route (seen in WebKit).
+  test.use({ serviceWorkers: 'block' });
+  test('overview notices, in every theme', async ({ page }) => {
+    await page.route('**/api/admin/summary', async (route) => {
+      const response = await route.fetch();
+      const summary = (await response.json()) as object;
+      const update = { version: '99.0.0', url: 'https://example.test/release' };
+      const lastBackup = { status: 'failed', at: new Date().toISOString() };
+      await route.fulfill({ response, json: { ...summary, update, lastBackup } });
+    });
+    const found: string[] = [];
+    for (const [name, prefs] of THEMES) {
+      await open(page, '/impostazioni/amministrazione', prefs);
+      await expect(page.getByText(/99\.0\.0/)).toBeVisible();
+      await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+      found.push(...(await violations(page, name)));
+    }
+    expect(found).toEqual([]);
   });
-  const found: string[] = [];
-  for (const [name, prefs] of THEMES) {
-    await open(page, '/impostazioni/amministrazione', prefs);
-    await expect(page.getByText(/99\.0\.0/)).toBeVisible();
-    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
-    found.push(...(await violations(page, name)));
-  }
-  expect(found).toEqual([]);
 });
 
 // One test per background, so they run side by side.
@@ -209,9 +214,11 @@ test('keyboard focus is never hidden behind the bottom bar', async ({ page, isMo
   expect(hidden).toEqual([]);
 });
 
-test('a skip link reaches the main content first', async ({ page }) => {
+test('a skip link reaches the main content first', async ({ page, browserName }) => {
   await open(page, '/', {});
-  await page.keyboard.press('Tab');
+  // Safari's Tab skips links unless its settings say otherwise: there the link is only reached another way.
+  if (browserName === 'webkit') await page.locator('a[href="#main"]').focus();
+  else await page.keyboard.press('Tab');
   const first = page.locator(':focus');
   await expect(first).toHaveAttribute('href', '#main');
   await page.keyboard.press('Enter');

@@ -15,7 +15,8 @@ export function e2eDatabaseUrl(): string {
 }
 
 export const E2E_PORT = 4174;
-export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+/** CI runs one project on another address (E2E_HOST): the app must work behind any APP_BASE_URL. */
+export const E2E_BASE_URL = `http://${process.env.E2E_HOST ?? '127.0.0.1'}:${E2E_PORT}`;
 export const E2E_USER = 'e2e.user';
 export const E2E_PASSWORD = 'pizza margherita sul lungomare';
 export const E2E_EMAIL = `${E2E_USER}@example.test`;
@@ -26,11 +27,12 @@ export const ADMIN_STORAGE_STATE = 'tests/e2e/.auth/admin.json';
 export const E2E_ADMIN_EMAIL = `${E2E_ADMIN}@example.test`;
 /**
  * Accounts without an email address, stopped at the add_email step (not signed in by global-setup).
- * One per Playwright project, because desktop and mobile run in parallel and each uses its account up.
+ * One per Playwright project, because they run in parallel and each uses its account up.
  */
 export const E2E_NOEMAIL_USERS: Record<string, string> = {
   'desktop-chromium': 'e2e.noemail.desktop',
   'mobile-chromium': 'e2e.noemail.mobile',
+  'mobile-webkit': 'e2e.noemail.webkit',
 };
 export const E2E_NOEMAIL_PASSWORD = 'focaccia calda appena sfornata';
 /** Test mail server (compose.dev.yaml and CI): SMTP on MAILPIT_SMTP_PORT, messages read from MAILPIT_API. */
