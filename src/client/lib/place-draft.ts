@@ -1,6 +1,7 @@
 import type { PlaceDto, PlaceStatus } from '@shared/places';
 import { DEFAULT_CURRENCY } from '@shared/visits';
 import { parseAmount } from '@/lib/format';
+import type { SharedPlace } from '@/lib/shared-place';
 
 /** What the place form holds while it is being filled in. */
 export interface Draft {
@@ -19,6 +20,10 @@ export interface Draft {
   mapUrl: string;
   coords: { lat: number; lng: number } | null;
 }
+
+/** The form filled in with what another app shared. The city is not guessed: it is rarely the user's own. */
+export const withShared = (draft: Draft, shared: SharedPlace | null): Draft =>
+  shared ? { ...draft, ...shared, city: '' } : draft;
 
 export function draftFrom(place: PlaceDto | undefined, homeCity: string | null): Draft {
   return {

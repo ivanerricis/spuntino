@@ -38,6 +38,26 @@ export default defineConfig(({ mode }) => {
             { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
             { src: '/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
+          // Long press on the icon.
+          shortcuts: [
+            {
+              name: 'Aggiungi un luogo',
+              short_name: 'Aggiungi',
+              url: '/aggiungi',
+              icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Da visitare',
+              url: '/da-visitare',
+              icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
+          // "Condividi" in another app (Android and Chromium on computers): read by src/client/lib/shared-place.ts.
+          share_target: {
+            action: '/aggiungi',
+            method: 'GET',
+            params: { title: 'title', text: 'text', url: 'url' },
+          },
         },
         workbox: {
           // The app shell only. API answers are never cached (private data, and never stale).

@@ -8,6 +8,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - La migrazione `0015` aggiunge due colonne agli utenti. Si applica da sola all'avvio e non tocca i dati.
 
 ### Aggiunto
+- **Condividi verso Spuntino (Android):** da Google Maps e altre app, "Condividi" apre il modulo di un nuovo luogo con nome, indirizzo e link già scritti. Serve l'app installata; su iPhone non è possibile.
+- **Scorciatoie dell'icona:** tenendo premuta l'icona trovi "Aggiungi un luogo" e "Da visitare".
 - **Tre temi nuovi:** Menta e Lavanda, chiari, e Blu notte, scuro. Sono in Aspetto, accanto agli altri.
 - **Barra in basso:** in Aspetto puoi togliere le scritte sotto le icone, su telefono e tablet.
 - **Esportazione con foto e scontrini:** nel Profilo, un archivio ZIP con i dati e le immagini, in una cartella per ogni luogo.
@@ -29,6 +31,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Corretto
 - **Conferma prima delle azioni importanti:** ora la chiedono anche cambio di ruolo, disattivazione, riattivazione e annullamento della cancellazione di un utente, l'eliminazione di una foto già salvata e la rimozione dell'immagine del voto.
 - **Fine del ripristino:** la pagina lo dà per concluso solo quando l'app risponde di nuovo, non un attimo prima.
+- **Foto non caricate:** se lo spazio è finito, ora il messaggio lo dice.
 - **Icona installata:** ha due morsi, come il simbolo dentro l'app. Su Android può volerci qualche giorno; su iPhone va tolta e aggiunta di nuovo alla schermata Home.
 
 ### Sicurezza

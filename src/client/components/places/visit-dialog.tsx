@@ -28,7 +28,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { amountForInput, parseAmount } from '@/lib/format';
-import { invalidatePlaces, placesApi, uploadAll, useAddVisit, useUpdateVisit, versioned } from '@/lib/places';
+import {
+  invalidatePlaces,
+  placesApi,
+  uploadAll,
+  uploadReason,
+  useAddVisit,
+  useUpdateVisit,
+  versioned,
+} from '@/lib/places';
 import { cn } from '@/lib/utils';
 import { checkImageFile } from './photo-files';
 import { PhotoManager, QueuedPhotoGrid } from './photo-manager';
@@ -144,28 +152,30 @@ export function VisitDialog({
         ? await update.mutateAsync({ id: visit.id, input })
         : await add.mutateAsync({ placeId: place.id, input });
       const visitId = res.visit.id;
-      let failed = 0;
+      const errors: unknown[] = [];
       let touched = false;
       if (!visit && photoQueue.queued.length) {
         touched = true;
-        failed += await uploadAll(
-          photoQueue.queued.map((q) => q.file),
-          (file) => placesApi.uploadVisitPhoto(visitId, file),
+        errors.push(
+          ...(await uploadAll(
+            photoQueue.queued.map((q) => q.file),
+            (file) => placesApi.uploadVisitPhoto(visitId, file),
+          )),
         );
       }
       if (receiptFile) {
         touched = true;
-        failed += await uploadAll([receiptFile.file], (file) => placesApi.uploadReceipt(visitId, file));
+        errors.push(...(await uploadAll([receiptFile.file], (file) => placesApi.uploadReceipt(visitId, file))));
       } else if (receiptRemoved && visit?.receipt) {
         touched = true;
         try {
           await placesApi.removeReceipt(visitId);
-        } catch {
-          failed += 1;
+        } catch (err) {
+          errors.push(err);
         }
       }
       if (touched) await invalidatePlaces(qc);
-      if (failed) toast.error(t('visits.someFailed', { count: failed }));
+      if (errors.length) toast.error(t('visits.someFailed', { count: errors.length }), uploadReason(t, errors));
       toast.success(
         t(editing ? 'places.visit.updated' : again ? 'places.visit.added' : 'places.visit.done', { name: place.name }),
         {

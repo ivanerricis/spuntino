@@ -32,6 +32,35 @@ async function fillRequired(name = 'Sorbillo') {
   await userEvent.click(await screen.findByRole('option', { name: /Pizzeria/ }));
 }
 
+describe('Place form: shared by another app', () => {
+  it('fills in what was shared, cleans the address and asks before losing it', async () => {
+    const fetchMock = mockApi({
+      'POST /api/places': () => json(CREATED, 201),
+      'GET /api/places/p9': () => json(CREATED),
+    });
+    const text = 'Sorbillo\nVia Tribunali 32, 80138 Napoli\nhttps://maps.example/abc';
+    openAt(`/aggiungi?${new URLSearchParams({ text })}`);
+    expect(await screen.findByRole('textbox', { name: 'Nome' })).toHaveValue('Sorbillo');
+    await waitFor(() => expect(window.location.search).toBe(''));
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Sorbillo');
+    await userEvent.click(screen.getAllByRole('link', { name: 'Traguardi' })[0]!);
+    const ask = await screen.findByRole('alertdialog');
+    await userEvent.click(within(ask).getAllByRole('button')[0]!);
+    expect(window.location.pathname).toBe('/aggiungi');
+    await userEvent.click(screen.getByRole('combobox', { name: /Categoria/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Pizzeria/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il luogo' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
+    expect(bodyOf(calls(fetchMock, 'POST', '/api/places')[0]![1])).toMatchObject({
+      name: 'Sorbillo',
+      address: 'Via Tribunali 32, 80138 Napoli',
+      city: '',
+      mapUrl: 'https://maps.example/abc',
+      coords: null,
+    });
+  }, 30_000);
+});
+
 describe('Place form: visit', () => {
   it('a visited place needs a rating; "Oggi" fills the date and the review counter follows', async () => {
     const fetchMock = mockApi({
@@ -103,7 +132,7 @@ describe('Place form: photos of a new place', () => {
       'POST /api/places/p9/photos': () =>
         ++uploads === 1
           ? json({ id: 'ph1', width: 800, height: 600, url: '/api/photos/ph1', thumbUrl: '/api/photos/ph1?size=thumb' })
-          : apiError(500, 'internal'),
+          : apiError(409, 'storage_limit'),
     });
     const user = userEvent.setup({ applyAccept: false });
     openAt('/aggiungi');
@@ -130,6 +159,7 @@ describe('Place form: photos of a new place', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/luoghi/p9'));
     expect(calls(fetchMock, 'POST', '/api/places/p9/photos')).toHaveLength(2);
     expect(await screen.findByText('1 foto non è stata caricata.')).toBeInTheDocument();
+    expect(screen.getByText('Hai finito lo spazio per foto e scontrini.')).toBeInTheDocument();
   });
 });
 
