@@ -13,7 +13,9 @@ import type {
 } from '@shared/places';
 import type { ReceiptDto, VisitDto, VisitInput } from '@shared/visits';
 import { ACHIEVEMENTS_KEY } from './achievements';
-import { apiFetch, apiSend, apiUpload } from './api';
+import { ApiRequestError, apiFetch, apiSend, apiUpload } from './api';
+import { errorText } from './auth';
+import type { TFunction } from 'i18next';
 import type { MapsApp } from './preferences';
 
 export const PLACES_KEY = ['places'] as const;
@@ -141,18 +143,24 @@ export function useClearVisits() {
   });
 }
 
-/** Uploads files one by one (a failure does not stop the others); returns how many failed. */
-export async function uploadAll(files: readonly Blob[], upload: (file: Blob) => Promise<unknown>): Promise<number> {
-  let failed = 0;
+/** Uploads files one by one (a failure does not stop the others); returns the errors. */
+export async function uploadAll(files: readonly Blob[], upload: (file: Blob) => Promise<unknown>): Promise<unknown[]> {
+  const errors: unknown[] = [];
   for (const file of files) {
     try {
       await upload(file);
-    } catch {
-      failed += 1;
+    } catch (err) {
+      errors.push(err);
     }
   }
-  return failed;
+  return errors;
 }
+
+/** The reason to add to "some photos were not uploaded", when trying again cannot help: no space left. */
+export const uploadReason = (t: TFunction, errors: readonly unknown[]) => {
+  const full = errors.find((e) => e instanceof ApiRequestError && e.code === 'storage_limit');
+  return full ? { description: errorText(t, full) } : undefined;
+};
 
 /** Google Maps search link: coordinates when known, otherwise name + address + city. No key, no SDK. */
 export function googleMapsUrl(place: Pick<PlaceDto, 'name' | 'address' | 'city' | 'coords'>): string {

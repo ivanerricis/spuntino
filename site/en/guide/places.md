@@ -22,6 +22,8 @@ Use the **Add** button.
 - **Notes:** who recommended it, what you want to try. Every place has them, even after you have visited.
 - **Photos:** up to 10 per place (JPEG, PNG or WebP, 10 MB each at most). We remove location and camera data before saving them.
 
+**From another app (Android):** with Spuntino [installed](/en/guide/install-app), open the venue in Google Maps, tap **Share** and choose **Spuntino**. The form opens with name, address and link already filled in: pick the category and save. This is not possible on iPhone: copy the link and paste it in **Map link**.
+
 If you already have a place with a similar name, we tell you, but you can save it anyway. If you leave the form without saving, we ask you to confirm.
 
 ## More actions on the place page

@@ -22,6 +22,8 @@ Usa il pulsante **Aggiungi**.
 - **Note:** chi te l'ha consigliato, cosa vuoi provare. Valgono per ogni luogo, anche dopo le visite.
 - **Foto:** fino a 10 per luogo (JPEG, PNG o WebP, al massimo 10 MB ciascuna). Togliamo posizione e dati della fotocamera prima di salvarle.
 
+**Da un'altra app (Android):** con Spuntino [installato](/guide/install-app), apri il locale in Google Maps, tocca **Condividi** e scegli **Spuntino**. Il modulo si apre con nome, indirizzo e link già scritti: scegli la categoria e salva. Su iPhone non si può: copia il link e incollalo in **Link alla mappa**.
+
 Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comunque. Se esci dal modulo senza salvare, ti chiediamo conferma.
 
 ## Altre azioni nella scheda del luogo

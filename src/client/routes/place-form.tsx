@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
   PLACE_NAME_MAX,
@@ -36,17 +36,33 @@ import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { parseAmount } from '@/lib/format';
 import { guessCategory, isVenue } from '@/lib/osm-category';
-import { draftFrom, FIELD_ORDER, placeFields, plainFields, toCreateInput, type Draft } from '@/lib/place-draft';
-import { invalidatePlaces, placesApi, uploadAll, usePlace } from '@/lib/places';
+import {
+  draftFrom,
+  FIELD_ORDER,
+  placeFields,
+  plainFields,
+  toCreateInput,
+  withShared,
+  type Draft,
+} from '@/lib/place-draft';
+import { invalidatePlaces, placesApi, uploadAll, uploadReason, usePlace } from '@/lib/places';
 import { useMapConfig, useProfile } from '@/lib/profile';
+import { readShared, type SharedPlace } from '@/lib/shared-place';
 
 export function AddPlacePage() {
   const profile = useProfile();
   // The lookup box at the top depends on the map settings: waiting for them keeps it from pushing the form down.
   const mapConfig = useMapConfig();
+  // Sent by "Condividi" in another app. Read once, then taken out of the address: it would come back on a reload.
+  const [params, setParams] = useSearchParams();
+  const [shared] = useState(() => readShared(params));
+  const hasParams = params.size > 0;
+  useEffect(() => {
+    if (hasParams) setParams({}, { replace: true });
+  }, [hasParams, setParams]);
   // Only the first answer: asking again after an error goes back to "pending" and would replace the open form.
   if (!profile.isFetched || !mapConfig.isFetched) return <FormSkeleton />;
-  return <PlaceForm homeCity={profile.data?.homeCity ?? null} />;
+  return <PlaceForm homeCity={profile.data?.homeCity ?? null} shared={shared} />;
 }
 
 export function EditPlacePage() {
@@ -88,7 +104,15 @@ function FormSkeleton() {
   );
 }
 
-function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | null }) {
+function PlaceForm({
+  place,
+  homeCity,
+  shared = null,
+}: {
+  place?: PlaceDto;
+  homeCity: string | null;
+  shared?: SharedPlace | null;
+}) {
   const { t } = useTranslation();
   const uid = useId();
   const navigate = useNavigate();
@@ -96,7 +120,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
   const editing = Boolean(place);
   // The form as it opened: a later refetch of the place does not count as something typed.
   const [initial] = useState<Draft>(() => draftFrom(place, homeCity));
-  const [draft, setDraft] = useState<Draft>(initial);
+  const [draft, setDraft] = useState<Draft>(() => withShared(initial, shared));
   const savedRef = useRef(false);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -117,7 +141,7 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
   const mapConfig = useMapConfig();
   const categories = useCategoryTree().data?.categories ?? [];
   // The name last written by a lookup: a later lookup may replace it, a name typed by the user is kept.
-  const autoName = useRef<string | null>(null);
+  const autoName = useRef<string | null>(shared?.name ?? null);
   /** A venue or point chosen on the map: fills everything it knows (name, address, city, position, category). */
   const fillFrom = (r: GeocodeResult | null, coords?: { lat: number; lng: number }) => {
     const guessed = r && isVenue(r) ? guessCategory(r, categories) : null;
@@ -168,18 +192,18 @@ function PlaceForm({ place, homeCity }: { place?: PlaceDto; homeCity: string | n
       const saved = place
         ? await placesApi.update(place.id, placeFields(draft))
         : await placesApi.create(toCreateInput(draft));
-      let failed = 0;
+      let errors: unknown[] = [];
       const files = queue.queued.map((q) => q.file);
       const firstVisit = saved.visits[0];
       if (files.length && !place) {
-        failed = await uploadAll(files, (file) =>
+        errors = await uploadAll(files, (file) =>
           firstVisit ? placesApi.uploadVisitPhoto(firstVisit.id, file) : placesApi.uploadPhoto(saved.id, file),
         );
       }
       savedRef.current = true;
       await invalidatePlaces(qc, saved);
       if (files.length) await qc.invalidateQueries({ queryKey: ['places', 'detail', saved.id] });
-      if (failed) toast.error(t('photos.someFailed', { count: failed }));
+      if (errors.length) toast.error(t('photos.someFailed', { count: errors.length }), uploadReason(t, errors));
       toast.success(t(place ? 'places.form.saved' : 'places.form.created', { name: saved.name }));
       void navigate(`/luoghi/${saved.id}`, { replace: !place });
     } catch (e) {

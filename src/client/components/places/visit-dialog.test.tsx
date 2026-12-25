@@ -124,7 +124,7 @@ describe('VisitDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
     // The failed photo does not stop the others.
     expect(calls(fetchMock, 'POST', '/api/visits/v1/photos')).toHaveLength(2);
-    expect(error).toHaveBeenCalledWith('2 foto non sono state caricate.');
+    expect(error).toHaveBeenCalledWith('2 foto non sono state caricate.', undefined);
     error.mockRestore();
   });
 
