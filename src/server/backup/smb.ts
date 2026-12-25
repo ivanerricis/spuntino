@@ -28,7 +28,7 @@ export interface SmbTarget {
 export interface UploadState {
   /** Something may have been written: the next attempt starts by removing it. */
   started?: boolean;
-  /** SMB: the rename was sent and no answer came back. */
+  /** The final file may already be there, complete: a rename with no answer, or a copy interrupted earlier. */
   renaming?: boolean;
   /** Cloud: the final name was free before this copy wrote anything. */
   free?: boolean;

@@ -16,7 +16,10 @@ export type SecurityEmailKind =
   | 'totp_replaced'
   | 'totp_reset';
 
-export type EmailKind = 'verify_email' | 'reset_password' | 'test' | SecurityEmailKind;
+/** Problems nobody was looking at, sent to the admins. */
+export type AdminEmailKind = 'backup_failed' | 'backup_copy_failed';
+
+export type EmailKind = 'verify_email' | 'reset_password' | 'test' | SecurityEmailKind | AdminEmailKind;
 
 interface Copy {
   subject: string;
@@ -47,6 +50,20 @@ const COPY: Record<AccountLocale, Record<EmailKind, Copy>> = {
       title: 'Funziona!',
       body: 'Se leggi questo messaggio, Spuntino riesce a inviare email con le impostazioni salvate.',
       note: 'Messaggio di prova chiesto dal pannello di amministrazione.',
+    },
+    backup_failed: {
+      subject: 'Il backup automatico di Spuntino non è riuscito',
+      title: 'Backup non riuscito',
+      body: 'Il backup automatico di Spuntino non è riuscito, nemmeno riprovando. Il prossimo tentativo è all’orario previsto.',
+      button: 'Vedi il motivo',
+      note: 'Ricevi questo messaggio perché amministri Spuntino.',
+    },
+    backup_copy_failed: {
+      subject: 'Il backup di Spuntino non è stato copiato fuori dal server',
+      title: 'Copia non riuscita',
+      body: 'Il backup di Spuntino è pronto sul server, ma almeno una copia sul NAS o sul cloud non è riuscita. Puoi rifarla dalla pagina dei backup.',
+      button: 'Vedi il motivo',
+      note: 'Ricevi questo messaggio perché amministri Spuntino.',
     },
     password_changed: {
       subject: 'La password di Spuntino è cambiata',
@@ -117,6 +134,20 @@ const COPY: Record<AccountLocale, Record<EmailKind, Copy>> = {
       title: 'It works!',
       body: 'If you can read this, Spuntino can send email with the saved settings.',
       note: 'Test message requested from the administration panel.',
+    },
+    backup_failed: {
+      subject: 'The automatic Spuntino backup failed',
+      title: 'Backup failed',
+      body: 'The automatic Spuntino backup failed, even after trying again. The next attempt is at the scheduled time.',
+      button: 'See the reason',
+      note: 'You get this message because you are an administrator of Spuntino.',
+    },
+    backup_copy_failed: {
+      subject: 'The Spuntino backup was not copied off the server',
+      title: 'Copy failed',
+      body: 'The Spuntino backup is ready on the server, but at least one copy on the NAS or in the cloud failed. You can make it again from the backup page.',
+      button: 'See the reason',
+      note: 'You get this message because you are an administrator of Spuntino.',
     },
     password_changed: {
       subject: 'Your Spuntino password was changed',

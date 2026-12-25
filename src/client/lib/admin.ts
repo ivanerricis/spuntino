@@ -102,6 +102,8 @@ export const adminApi = {
   /** Checks the re-authentication and returns the file URL; the browser then downloads it (streamed, not in memory). */
   prepareDownload: (id: string) =>
     apiSend<{ url: string }>('POST', `/api/admin/backups/${encodeURIComponent(id)}/download`),
+  retryBackupCopies: (id: string) => apiSend<object>('POST', `/api/admin/backups/${encodeURIComponent(id)}/copies`),
+  testRestore: (id: string) => apiSend<object>('POST', `/api/admin/backups/${encodeURIComponent(id)}/restore-test`),
   restore: (id: string, confirm: string) =>
     apiSend<{ restoreId: string }>('POST', `/api/admin/backups/${encodeURIComponent(id)}/restore`, { confirm }),
   /** Public route: the restore signs everybody out, so it is polled without a session. */

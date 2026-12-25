@@ -2,10 +2,11 @@ import type { BackupOverview, BackupSettingsDto, BackupTrigger, BackupErrorCode,
 import type { AgeKeyPair } from './age-key';
 import * as backupRun from './backup-run';
 import { BackupContext, type BackupOutcome, type BackupServiceDeps } from './context';
-import { copyToDestinations } from './copies';
+import * as copies from './copies';
 import * as destinations from './destinations';
 import type { DestinationInput, DestinationTestInput } from './destinations';
 import * as restoring from './restore';
+import { startRestoreTest } from './restore-test';
 import type { RestoreOutcome } from './restore';
 import * as retention from './retention';
 import * as runs from './runs';
@@ -95,8 +96,28 @@ export class BackupService {
   }
 
   private async copyToDestinations(runId: string, file: string, fileName: string, sha256: string) {
-    const enabled = (await this.remoteDestinations()).filter((d) => d.enabled);
-    return copyToDestinations(this.ctx, enabled, { runId, file, fileName, sha256 });
+    return copies.copyToDestinations(this.ctx, await this.activeDestinations(), { runId, file, fileName, sha256 });
+  }
+
+  private async activeDestinations() {
+    return (await this.remoteDestinations()).filter((d) => d.enabled);
+  }
+
+  private get laterCopies(): copies.LaterCopySteps {
+    return { runFile: (runId) => this.runFile(runId), applyRetention: () => this.applyRetention() };
+  }
+
+  /** Copies left behind by an update or a restart. */
+  resumeCopies() {
+    return copies.resumeCopies(this.ctx, this.laterCopies);
+  }
+
+  retryCopies(runId: string, actorId: string | null) {
+    return copies.retryCopies(this.ctx, this.laterCopies, runId, actorId);
+  }
+
+  testRestore(runId: string, actorId: string | null) {
+    return startRestoreTest(this.ctx, { runFile: (id) => this.runFile(id) }, runId, actorId);
   }
 
   backup(opts: { trigger: BackupTrigger; startedBy?: string | null }) {
@@ -127,6 +148,7 @@ export class BackupService {
     const steps: backupRun.PerformBackupSteps = {
       freeFileName: (at, t) => this.freeFileName(at, t),
       copyToDestinations: (id, file, fileName, sha256) => this.copyToDestinations(id, file, fileName, sha256),
+      postponeCopies: async (id) => copies.postponeCopies(this.ctx, await this.activeDestinations(), id),
       applyRetention: () => this.applyRetention(),
     };
     return backupRun.performBackup(this.ctx, steps, runId, trigger, actorId, opts);
@@ -140,8 +162,10 @@ export class BackupService {
     });
   }
 
-  markInterrupted(): Promise<number> {
-    return retention.markInterrupted(this.ctx);
+  async markInterrupted(): Promise<number> {
+    const interrupted = await retention.markInterrupted(this.ctx);
+    await scheduler.noticeInterrupted(this.ctx, { loadSettings: () => this.loadSettings() }, interrupted);
+    return interrupted.length;
   }
 
   tick(): Promise<string | null> {

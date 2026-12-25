@@ -19,6 +19,7 @@ import {
 import { afterUnlock, HOUR, type BackupContext, type BackupOutcome } from './context';
 import { backupFileName, filePath } from './files';
 import { latestSchemaVersion } from './schedule';
+import { assertBackupSpace } from './space';
 import { BackupError, classifyError, pgStep, runPipeline } from './tools';
 
 /** The steps of a backup that go through the service. */
@@ -30,6 +31,8 @@ export interface BackupRunSteps {
 export interface PerformBackupSteps {
   freeFileName(at: Date, trigger: BackupTrigger): Promise<string>;
   copyToDestinations(runId: string, file: string, fileName: string, sha256: string): Promise<BackupOutcome['copies']>;
+  /** Leaves the copies to the server that starts after the update. */
+  postponeCopies(runId: string): Promise<void>;
   applyRetention(): Promise<number>;
 }
 
@@ -183,6 +186,7 @@ export async function performBackup(
     partFile = `${finalFile}.part`;
     await mkdir(staging, { recursive: true });
     await mkdir(uploadsDir, { recursive: true });
+    await assertBackupSpace(ctx);
     try {
       await writeArchive(ctx, staging, partFile, trigger, startedAt);
     } catch (err) {
@@ -236,7 +240,9 @@ export async function performBackup(
   let copiesError = false;
   if (trigger !== 'pre_restore') {
     try {
-      copies = await steps.copyToDestinations(runId, finalFile, fileName, sha256);
+      // Before an update the app is off: the copies wait for it to be back.
+      if (trigger === 'pre_update') await steps.postponeCopies(runId);
+      else copies = await steps.copyToDestinations(runId, finalFile, fileName, sha256);
     } catch (err) {
       copiesError = true;
       logger.error({ runId, err }, 'copie remote non riuscite');

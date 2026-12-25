@@ -36,6 +36,8 @@ const ROUTES: Record<string, 'read' | 'confirm'> = {
   'POST /api/admin/backups/:id/download': 'confirm',
   'GET /api/admin/backups/:id/file': 'confirm',
   'POST /api/admin/backups/:id/restore': 'confirm',
+  'POST /api/admin/backups/:id/copies': 'confirm',
+  'POST /api/admin/backups/:id/restore-test': 'confirm',
   'POST /api/admin/backups/destinations': 'confirm',
   'PUT /api/admin/backups/destinations/:id': 'confirm',
   'DELETE /api/admin/backups/destinations/:id': 'confirm',

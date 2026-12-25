@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import { RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH, type AccountLocale } from '../../shared/auth';
+import { BACKUP_PAGE_PATH } from '../../shared/backup';
 import { decrypt } from '../auth/secret-box';
 import { absoluteUrl, type AppConfig } from '../config';
 import type { Database } from '../db/client';
@@ -14,7 +15,7 @@ import {
   type MailTransportFactory,
   type SmtpConfig,
 } from './mailer';
-import { LOGO_CID, renderEmail, type EmailKind, type SecurityEmailKind } from './templates';
+import { LOGO_CID, renderEmail, type AdminEmailKind, type EmailKind, type SecurityEmailKind } from './templates';
 import { issueToken } from './tokens';
 
 export type EmailSettingsRow = typeof emailSettings.$inferSelect;
@@ -102,6 +103,25 @@ export class EmailService {
   securityNotice(kind: SecurityEmailKind, userId: string, to?: string): void {
     const at = this.deps.now();
     this.background(() => this.notifySecurity(kind, userId, to, at));
+  }
+
+  /**
+   * Tells every active admin with a confirmed address about a backup problem. One address that is refused does not
+   * keep the message from the others; the first error is thrown at the end.
+   */
+  async notifyAdmins(kind: AdminEmailKind, at = this.deps.now()): Promise<void> {
+    if (!(await this.enabled())) return;
+    const admins = await this.deps.db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(and(eq(users.role, 'admin'), eq(users.status, 'active'), isNotNull(users.emailVerifiedAt)));
+    const link = absoluteUrl(this.deps.config, BACKUP_PAGE_PATH);
+    const errors: unknown[] = [];
+    for (const { id, email } of admins) {
+      if (!email) continue;
+      await this.send(kind, email, await this.localeOf(id), { link, at }).catch((err: unknown) => errors.push(err));
+    }
+    if (errors.length > 0) throw errors[0];
   }
 
   private async localeOf(userId: string): Promise<AccountLocale> {

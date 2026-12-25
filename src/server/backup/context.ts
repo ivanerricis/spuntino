@@ -1,13 +1,14 @@
 import path from 'node:path';
 import type { Logger } from 'pino';
-import type { BackupErrorCode, RestoreStatus } from '@shared/backup';
+import type { BackupErrorCode, RestoreStatus, RestoreTestDto } from '@shared/backup';
 import type { Database } from '../db/client';
+import type { AdminEmailKind } from '../email/templates';
 import type { OvertureService } from '../overture/service';
 import { deriveAgeKeyPair, type AgeKeyPair } from './age-key';
 import { LOCK_SQL } from './lock';
 import { createCloudClient, type CloudClient } from './rclone';
 import { createSmbClient, type SmbClient } from './smb';
-import { BackupError, type ToolsConfig } from './tools';
+import { BackupError, classifyError, type ToolsConfig } from './tools';
 
 export const HOUR = 60 * 60 * 1000;
 
@@ -38,6 +39,10 @@ export interface BackupServiceDeps {
   migrationsDir?: string;
   /** After a restore the Overture venues (left out of backups) are imported again. */
   overture?: Pick<OvertureService, 'resetAfterRestore'>;
+  /** Tells the admins about a backup nobody was looking at. The server sends in the background, the CLI waits. */
+  notify?: (kind: AdminEmailKind) => Promise<void>;
+  /** Injected in tests. */
+  freeBytes?: () => Promise<number | null>;
 }
 
 export interface BackupOutcome {
@@ -69,6 +74,8 @@ export class BackupContext {
   readonly now: () => Date;
   maintenance: { since: Date; reason: string } | null = null;
   readonly restores = new Map<string, RestoreStatus>();
+  /** The last restore test of this process. */
+  restoreTest: RestoreTestDto | null = null;
   running = 0;
 
   constructor(readonly deps: BackupServiceDeps) {
@@ -83,6 +90,16 @@ export class BackupContext {
         cacheDir: path.join(path.dirname(deps.uploadsDir), 'rclone-cache'),
         dockerContainer: deps.rcloneDockerContainer,
       });
+  }
+
+  /** Never throws: the backup is what matters. */
+  async notify(kind: AdminEmailKind): Promise<void> {
+    try {
+      await this.deps.notify?.(kind);
+    } catch {
+      // Not the error: the messages of SMTP servers may echo addresses.
+      this.deps.logger.error({}, 'avviso per email agli amministratori non inviato');
+    }
   }
 
   // ─── Lock ──────────────────────────────────────────────────────────────────
@@ -102,4 +119,29 @@ export class BackupContext {
       }
     });
   }
+}
+
+/**
+ * Work that goes on after the answer. `prepare` runs under the lock and returns the work itself; the promise resolves
+ * when that starts, or rejects with a BackupError when the lock is taken or `prepare` fails.
+ */
+export function startLocked<T>(
+  ctx: BackupContext,
+  unexpected: string,
+  prepare: () => Promise<() => Promise<T>>,
+): Promise<{ done: Promise<T> }> {
+  return new Promise((resolve, reject) => {
+    let started = false;
+    const lock = ctx.withLock(async () => {
+      const work = await prepare();
+      started = true;
+      const outcome = work();
+      resolve({ done: afterUnlock(outcome, lock) });
+      return outcome;
+    });
+    lock.catch((err: unknown) => {
+      if (!started) reject(classifyError(err));
+      else ctx.deps.logger.error({ err }, unexpected);
+    });
+  });
 }

@@ -361,6 +361,15 @@ export function createCloudClient(config: RcloneToolsConfig): CloudClient {
       checkName(name);
       const part = `${name}.part`;
       await withSession(config, target, async (s) => {
+        if (state.renaming) {
+          // Taken up after an interruption: the file may have got there before it.
+          if (await exists(s, target, name)) {
+            await verify(s, target, localFile, name, 5 * 60_000);
+            await discard(s, target, name, state, CLEANUP_TIMEOUT_MS).catch(() => {});
+            return;
+          }
+          state.renaming = false;
+        }
         if (state.started) await discard(s, target, name, state, 60_000);
         if (!state.free) {
           // Two servers on one folder can pick the same name: that backup is neither replaced nor removed.

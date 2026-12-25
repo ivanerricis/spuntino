@@ -186,6 +186,55 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     expect((await readdir(path.dirname(uploadsDir))).sort()).toEqual(['uploads']);
   }, 180_000);
 
+  it('a backup before an update leaves its copies to the next server; a restore test changes nothing', async () => {
+    const uploads: string[] = [];
+    const own = bare({
+      smb: {
+        test: async () => {},
+        upload: async (_t, file, name) => void uploads.push(`${name}:${existsSync(file)}`),
+        download: async () => {},
+        remove: async () => {},
+      },
+    });
+    const nas = await own.createDestination({
+      kind: 'smb',
+      name: 'NAS dopo',
+      enabled: true,
+      host: 'nas.test',
+      share: 'x',
+      path: '',
+      domain: '',
+      username: 'x',
+      password: 'segreta',
+    });
+    const { runId, done } = await own.backup({ trigger: 'pre_update' });
+    const outcome = await done;
+    expect(outcome).toMatchObject({ status: 'success', copies: [] });
+    expect(uploads).toEqual([]);
+    const copies = async () => (await own.overview()).runs.find((r) => r.id === runId)!.copies;
+    expect(await copies()).toMatchObject([{ destinationName: 'NAS dopo', status: 'waiting', errorCode: null }]);
+    expect(await own.resumeCopies()).toEqual({ copied: 1, failed: 0 });
+    expect(uploads).toEqual([`${outcome.fileName}:true`]);
+    expect(await copies()).toMatchObject([{ status: 'success' }]);
+    await own.deleteDestination(nas.id);
+
+    const before = await usernames();
+    const test = await own.testRestore(runId, null);
+    expect((await own.overview()).restoreTest).toMatchObject({ runId, status: 'running' });
+    expect(await test.done).toMatchObject({ runId, status: 'success', errorCode: null });
+    expect(await usernames()).toEqual(before);
+    // Same length, one byte changed.
+    const file = path.join(backupDir, outcome.fileName!);
+    const bytes = await readFile(file);
+    bytes[bytes.length - 20]! ^= 0xff;
+    await writeFile(file, bytes);
+    expect(await (await own.testRestore(runId, null)).done).toMatchObject({ status: 'failed', errorCode: 'checksum' });
+    expect((await own.overview()).restoreTest).toMatchObject({ status: 'failed', errorCode: 'checksum' });
+    expect((await readdir(backupDir)).filter((f) => f.startsWith('.'))).toEqual([]);
+    await rm(file);
+    await database.db.delete(backupRuns).where(eq(backupRuns.id, runId));
+  }, 120_000);
+
   it('refuses a second backup while one is running', async () => {
     const first = await service.backup({ trigger: 'manual' });
     await expect(service.backup({ trigger: 'manual' })).rejects.toMatchObject({ code: 'busy' });

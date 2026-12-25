@@ -74,10 +74,11 @@ const overview = (over: Partial<BackupOverview> = {}): BackupOverview => ({
   settings: { enabled: true, frequency: 'daily', timeLocal: '03:30', weekday: null, keepLast: 14 },
   nextRunAt: '2026-12-16T02:30:00.000Z',
   timeZone: 'Europe/Rome',
-  destination: { path: '/var/backups/spuntino', freeBytes: 12_000_000_000 },
+  destination: { path: '/var/backups/spuntino', freeBytes: 12_000_000_000, low: false },
   destinations: [],
   running: false,
   runs: [RUN_FAILED, RUN_OK],
+  restoreTest: null,
   ...over,
 });
 
@@ -163,6 +164,84 @@ describe('backup page', () => {
     ).toHaveLength(2);
   });
 
+  const NAS: BackupDestinationDto = {
+    id: 'd1',
+    name: 'NAS',
+    kind: 'smb',
+    enabled: true,
+    lastTestAt: null,
+    lastTestOk: null,
+    lastTestError: null,
+    host: 'nas.test',
+    share: 'x',
+    path: '',
+    domain: '',
+    username: 'u',
+    passwordSet: true,
+  };
+  const copy = (status: 'failed' | 'waiting'): BackupRunDto => ({
+    ...RUN_OK,
+    copies: [
+      {
+        destinationId: 'd1',
+        destinationName: 'NAS',
+        status,
+        errorCode: status === 'failed' ? 'network' : null,
+      },
+    ],
+  });
+  it('makes a failed copy again, but not towards a destination that is off', async () => {
+    const user = userEvent.setup();
+    const off = { ...NAS, id: 'd2', name: 'NAS spento', enabled: false };
+    const other: BackupRunDto = {
+      ...RUN_OK,
+      id: '01900000-0000-7000-8000-0000000000b3',
+      copies: [{ destinationId: 'd2', destinationName: 'NAS spento', status: 'failed', errorCode: 'network' }],
+    };
+    let current = overview({ destinations: [NAS, off], runs: [other, copy('failed')] });
+    const { fetchMock } = open({
+      'GET /api/admin/backups': () => json(current),
+      [`POST /api/admin/backups/${RUN_OK.id}/copies`]: () => {
+        current = overview({ destinations: [NAS, off], runs: [other, copy('waiting')] });
+        return json({}, 202);
+      },
+    });
+    // Only one: getByRole would refuse two.
+    await user.click(await screen.findByRole('button', { name: /Riprova le copie del backup/ }));
+    expect(await screen.findByText('Copia avviata.')).toBeInTheDocument();
+    expect(await screen.findByText('Copia su NAS in attesa')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Riprova le copie/ })).toBeNull();
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/copies'))).toHaveLength(1);
+  });
+  it('tests a restore and says how it went; warns when the disk is too full', async () => {
+    const user = userEvent.setup();
+    const at = '2026-12-16T10:00:00.000Z';
+    let current = overview({
+      destination: { path: '/var/backups/spuntino', freeBytes: 1000, low: true },
+      restoreTest: { runId: RUN_OK.id, status: 'failed', errorCode: 'checksum', at },
+    });
+    open({
+      'GET /api/admin/backups': () => json(current),
+      [`POST /api/admin/backups/${RUN_OK.id}/restore-test`]: () => {
+        current = overview({ restoreTest: { runId: RUN_OK.id, status: 'success', errorCode: null, at } });
+        return json({}, 202);
+      },
+    });
+    expect(await screen.findByText(/Spazio insufficiente/)).toBeInTheDocument();
+    expect(screen.getByText('Prova di ripristino non riuscita: il file è stato modificato')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Prova il ripristino del backup/ }));
+    expect(await screen.findByText(/Prova di ripristino riuscita/)).toBeInTheDocument();
+    expect(screen.queryByText(/Spazio insufficiente/)).toBeNull();
+  });
+  it('a restore test the server refuses is explained', async () => {
+    const user = userEvent.setup();
+    open({
+      'GET /api/admin/backups': () => json(overview()),
+      [`POST /api/admin/backups/${RUN_OK.id}/restore-test`]: () => err(409, 'backup_busy'),
+    });
+    await user.click(await screen.findByRole('button', { name: /Prova il ripristino del backup/ }));
+    expect(await screen.findByText(/già in corso/)).toBeInTheDocument();
+  });
   it('validates and saves a weekly schedule', async () => {
     const user = userEvent.setup();
     const { fetchMock } = open({

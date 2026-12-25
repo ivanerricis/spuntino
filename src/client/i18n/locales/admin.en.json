@@ -238,7 +238,9 @@
           "destination_created": "Backup destination added",
           "destination_changed": "Backup destination changed",
           "destination_deleted": "Backup destination deleted",
-          "destination_tested": "Destination connection tested"
+          "destination_tested": "Destination connection tested",
+          "copied": "Backup copies made again",
+          "restore_tested": "Backup restore tested"
         },
         "update": {
           "requested": "Update requested",
@@ -381,7 +383,8 @@
       "onlyNas": "Only in the copies",
       "copy": {
         "success": "Copied to {{name}}",
-        "running": "Copying to {{name}}…"
+        "running": "Copying to {{name}}…",
+        "waiting": "Copy to {{name}} waiting"
       },
       "copyFailed": "Copy to {{name}} failed: {{reason}}",
       "nas": {
@@ -450,6 +453,18 @@
         "pathHint": "For example spuntino-backup.",
         "pathHintS3": "Bucket and folder, for example spuntino/server.",
         "testOk": "Connection works: the service accepts and deletes a test file."
+      },
+      "lowSpace": "Not enough space: backups will fail until you free some.",
+      "retry": "Retry copy",
+      "retryLabel": "Retry the copies of the backup of {{date}}",
+      "retryStarted": "Copy started.",
+      "testRestore": "Test",
+      "testLabel": "Test restoring the backup of {{date}}",
+      "testStarted": "Restore test started: nothing changes.",
+      "test": {
+        "running": "Restore test in progress…",
+        "success": "Restore test passed: this backup opens and is complete.",
+        "failed": "Restore test failed: {{reason}}"
       }
     },
     "updates": {

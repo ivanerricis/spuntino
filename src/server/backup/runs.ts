@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, rm, stat, statfs } from 'node:fs/promises';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
@@ -14,10 +14,12 @@ import {
 import { backupCopies, backupDestinations, backupRuns } from '../db/schema';
 import { ARCHIVE_EXT, sha256File } from './archive';
 import type { BackupContext } from './context';
+import { isWaiting, shownErrorCode } from './copies';
 import { destinationDto, openRemote, REMOTE_KINDS, type DestinationRow } from './destinations';
 import { filePath, SAFE_FILE } from './files';
 import { nextSlot } from './schedule';
 import { withRetry } from './smb';
+import { backupSpace } from './space';
 import { BackupError, classifyError } from './tools';
 
 function toDto(
@@ -55,14 +57,9 @@ export async function overview(ctx: BackupContext, steps: OverviewSteps): Promis
     .from(backupRuns)
     .orderBy(desc(backupRuns.startedAt))
     .limit(BACKUP_HISTORY_LIMIT);
-  let freeBytes: number | null = null;
-  try {
-    await mkdir(ctx.deps.backupDir, { recursive: true });
-    const fs = await statfs(ctx.deps.backupDir);
-    freeBytes = Number(fs.bavail) * Number(fs.bsize);
-  } catch {
-    // Free space is only informative: unknown on file systems that do not report it.
-  }
+  // Without the folder there is no free space to read.
+  await mkdir(ctx.deps.backupDir, { recursive: true }).catch(() => {});
+  const { freeBytes, low } = await backupSpace(ctx);
   const { updatedAt: _ignored, ...dto } = settings;
   const destinations = await steps.remoteDestinations();
   const names = new Map(destinations.map((d) => [d.id, d]));
@@ -77,16 +74,17 @@ export async function overview(ctx: BackupContext, steps: OverviewSteps): Promis
           ),
         )
     : [];
-  const copiesOf = (runId: string) =>
+  const copiesOf = (run: (typeof runs)[number]) =>
     copyRows
-      .filter((c) => c.runId === runId && names.has(c.destinationId))
+      .filter((c) => c.runId === run.id && names.has(c.destinationId))
       .map((c) => {
         const dest = names.get(c.destinationId)!;
+        const waiting = isWaiting(ctx, c, run, dest);
         return {
           destinationId: c.destinationId,
           destinationName: dest.name,
-          status: c.status,
-          errorCode: (c.errorCode as BackupErrorCode | null) ?? null,
+          status: waiting ? ('waiting' as const) : c.status,
+          errorCode: waiting ? null : (shownErrorCode(c.errorCode) as BackupErrorCode | null),
           usable: c.status === 'success' && dest.enabled,
         };
       });
@@ -94,10 +92,11 @@ export async function overview(ctx: BackupContext, steps: OverviewSteps): Promis
     settings: dto,
     nextRunAt: settings.enabled ? nextSlot(settings, ctx.now()).toISOString() : null,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    destination: { path: ctx.deps.backupDir, freeBytes },
+    destination: { path: ctx.deps.backupDir, freeBytes, low },
     destinations: destinations.map((d) => destinationDto(d)),
     running: ctx.running > 0 || runs.some((r) => r.status === 'running'),
-    runs: runs.map((r) => toDto(ctx, r, copiesOf(r.id))),
+    runs: runs.map((r) => toDto(ctx, r, copiesOf(r))),
+    restoreTest: ctx.restoreTest,
   };
 }
 

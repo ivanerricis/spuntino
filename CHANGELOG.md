@@ -14,15 +14,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Spazio per foto e scontrini:** il Profilo mostra quanto ne usi; un amministratore può mettere un limite a ogni utente. All'inizio non c'è nessun limite.
 - **Avvisi di sicurezza per email:** quando cambiano la password, l'email o la verifica in due passaggi di un account, il proprietario riceve un messaggio nella sua lingua (con le email attive, solo a indirizzi confermati).
 - **Codici di recupero:** la pagina Sicurezza dice quanti ne restano e avvisa quando sono 3 o meno.
+- **Backup, avvisi per email:** se il backup automatico non riesce nemmeno al terzo tentativo, o se fallisce una copia sul NAS o sul cloud, gli amministratori ricevono un messaggio.
+- **Backup, "Prova":** apre un backup come farebbe un ripristino e controlla che sia completo, senza cambiare nulla.
+- **Backup, "Riprova copia":** rifà una copia non riuscita senza creare un altro backup.
 
 ### Modificato
 - **"Aggiungi":** il pulsante della barra mostra solo il +, senza il quadrato bianco.
 - **Avvisi:** su telefono e tablet non hanno più la X; si chiudono scorrendoli o da soli.
+- **Backup automatici:** quando uno non riesce, il server riprova dopo 15 minuti e poi dopo un'ora. Se lo spazio sul disco non basta, si ferma subito invece di riempirlo.
+- **Aggiornamenti più brevi:** le copie del backup sul NAS e sul cloud partono dopo il riavvio, con l'app già attiva. Vale dal prossimo aggiornamento, perché questo backup lo fa ancora la versione installata.
 - **Esportazione in JSON:** ogni luogo ha anche il nome della categoria leggibile (`categoryName`).
 - **Password temporanee:** durano 7 giorni. L'elenco utenti segnala quelle scadute.
 
 ### Corretto
 - **Conferma prima delle azioni importanti:** ora la chiedono anche cambio di ruolo, disattivazione, riattivazione e annullamento della cancellazione di un utente, l'eliminazione di una foto già salvata e la rimozione dell'immagine del voto.
+- **Fine del ripristino:** la pagina lo dà per concluso solo quando l'app risponde di nuovo, non un attimo prima.
 - **Icona installata:** ha due morsi, come il simbolo dentro l'app. Su Android può volerci qualche giorno; su iPhone va tolta e aggiunta di nuovo alla schermata Home.
 
 ### Sicurezza

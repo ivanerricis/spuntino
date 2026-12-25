@@ -1,7 +1,7 @@
 import { readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { and, desc, eq, inArray, isNotNull, lt, ne, type SQL } from 'drizzle-orm';
-import type { BackupSettingsDto } from '@shared/backup';
+import type { BackupSettingsDto, BackupTrigger } from '@shared/backup';
 import { appSettings, backupCopies, backupRuns } from '../db/schema';
 import { ARCHIVE_EXT, DUMP } from './archive';
 import type { BackupContext } from './context';
@@ -105,14 +105,14 @@ export async function applyRetention(ctx: BackupContext, steps: RetentionSteps):
  * the API would answer 503 forever. Temporary files (some hold the database in clear) are removed, and a photo
  * folder swap cut in half is completed. Runs at server start and at every scheduler check. Returns the runs fixed.
  */
-export async function markInterrupted(ctx: BackupContext): Promise<number> {
+export async function markInterrupted(ctx: BackupContext): Promise<Array<{ trigger: BackupTrigger; startedAt: Date }>> {
   try {
     return await ctx.withLock(async () => {
       const rows = await ctx.deps.db
         .update(backupRuns)
         .set({ status: 'failed', finishedAt: ctx.now(), errorCode: 'interrupted' })
         .where(eq(backupRuns.status, 'running'))
-        .returning({ id: backupRuns.id });
+        .returning({ trigger: backupRuns.trigger, startedAt: backupRuns.startedAt });
       await ctx.deps.db
         .update(backupCopies)
         .set({ status: 'failed', errorCode: 'interrupted' })
@@ -127,10 +127,10 @@ export async function markInterrupted(ctx: BackupContext): Promise<number> {
       await cleanLeftovers(ctx).catch((err: unknown) =>
         ctx.deps.logger.error({ err }, 'file temporanei dei backup non rimossi'),
       );
-      return rows.length;
+      return rows;
     });
   } catch (err) {
-    if (err instanceof BackupError && err.code === 'busy') return 0;
+    if (err instanceof BackupError && err.code === 'busy') return [];
     throw err;
   }
 }

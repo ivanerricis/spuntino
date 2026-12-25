@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { BackupSettingsDto } from '@shared/backup';
+import type { BackupSettingsDto, BackupStatus, BackupTrigger } from '@shared/backup';
 import { findMigrationsDir } from '../db/migrate';
 
 type Schedule = Pick<BackupSettingsDto, 'frequency' | 'timeLocal' | 'weekday'>;
@@ -47,6 +47,27 @@ export function isDue(
   const slot = previousSlot(s, opts.now);
   if (slot < opts.settingsUpdatedAt) return false;
   return opts.lastScheduledStart === null || opts.lastScheduledStart < slot;
+}
+
+/** A failed scheduled backup is tried again after these minutes, then left to the next slot. */
+const RETRY_AFTER_MINUTES = [15, 60];
+export const SCHEDULED_ATTEMPTS = RETRY_AFTER_MINUTES.length + 1;
+
+/**
+ * Number of the attempt to make now, given the runs since the latest slot, or null when there is nothing to try
+ * again: no attempt yet (that is isDue's job), all used up, too early, or a good backup of any other kind exists.
+ */
+export function retryAttempt(
+  runs: Array<{ trigger: BackupTrigger; status: BackupStatus; finishedAt: Date | null }>,
+  now: Date,
+): number | null {
+  // The safety copy of a restore holds what was there before it: not the backup of today.
+  if (runs.some((r) => r.status === 'success' && r.trigger !== 'pre_restore')) return null;
+  const tries = runs.filter((r) => r.trigger === 'scheduled');
+  if (tries.length === 0 || tries.length >= SCHEDULED_ATTEMPTS) return null;
+  if (tries.some((r) => r.finishedAt === null)) return null;
+  const last = Math.max(...tries.map((r) => r.finishedAt!.getTime()));
+  return now.getTime() >= last + RETRY_AFTER_MINUTES[tries.length - 1]! * 60_000 ? tries.length + 1 : null;
 }
 
 /** Tag of the newest migration this release ships, e.g. 0004_rating_image. */

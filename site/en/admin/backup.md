@@ -24,19 +24,23 @@ A backup is a single encrypted file (`.tar.age`) with the database and all the p
 - Frequency is every day or every week (with the day), at the time you set in server time.
 - **Backups to keep:** how many successful backups to keep, on the server and on each destination ([NAS](/en/admin/nas) and [cloud](/en/admin/cloud)); older ones are deleted automatically. The default is 7. The [safety backups](/en/admin/restore) made before a restore do not count: the last 3 are kept, on the server only.
 - The server makes them even when nobody is using the app.
+- If an automatic backup fails, the server tries again after 15 minutes and then after an hour. If the third attempt fails too, the administrators get an email; the same happens when a copy on the NAS or in the cloud fails. This needs [email sending](/en/admin/email) turned on and a confirmed address.
+- Before starting, Spuntino checks the space: if the disk does not have enough, the backup stops at once instead of filling it.
 
 ## History
 
 Each backup is listed with date, type (manual, automatic, before a restore, before an update), outcome, size and copies on the NAS and in the cloud.
 
 - **Download** saves the encrypted file to your computer: it is a good third copy, off-site.
+- **Test** opens the backup as a restore would and checks that it is complete, without changing anything. If the file is no longer on the server it uses a copy on the NAS or in the cloud. Do it from time to time.
+- **Retry copy** appears when a copy failed, and makes it again without creating another backup.
 - A failed backup shows the reason, for example a full disk or a program missing on the server.
 
 To go back to a backup see [Restore](/en/admin/restore).
 
 ## Before every update
 
-The `update.sh` script makes a backup on its own, with the version still installed.
+The `update.sh` script makes a backup on its own, with the version still installed. The copies on the NAS and in the cloud start later, once Spuntino is running again, so the app is off for less time: for a moment the History shows them as **waiting**.
 
 ## Opening a downloaded backup by hand
 
