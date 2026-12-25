@@ -96,7 +96,11 @@ export function DestinationsCard({ data }: { data: BackupOverview }) {
         </ul>
       )}
       <div className="border-t px-5 py-4">
-        <Button variant="outline" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto" onClick={() => setEditing('new')}>
+        <Button
+          variant="outline"
+          className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
+          onClick={() => setEditing('new')}
+        >
           <Plus aria-hidden className="size-5" />
           {t('admin.backup.nas.add')}
         </Button>
