@@ -32,6 +32,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Conferma prima delle azioni importanti:** ora la chiedono anche cambio di ruolo, disattivazione, riattivazione e annullamento della cancellazione di un utente, l'eliminazione di una foto già salvata e la rimozione dell'immagine del voto.
 - **Fine del ripristino:** la pagina lo dà per concluso solo quando l'app risponde di nuovo, non un attimo prima.
 - **Foto non caricate:** se lo spazio è finito, ora il messaggio lo dice.
+- **Pulsanti tagliati:** nella scheda di un utente, su computer, le scritte lunghe ora si leggono per intero.
 - **Icona installata:** ha due morsi, come il simbolo dentro l'app. Su Android può volerci qualche giorno; su iPhone va tolta e aggiunta di nuovo alla schermata Home.
 
 ### Sicurezza
