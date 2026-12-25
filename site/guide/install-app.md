@@ -13,7 +13,7 @@ Spuntino è una PWA: si installa dal browser, senza store, e si apre a tutto sch
 - **iPhone e iPad (Safari):** tocca **Condividi**, poi **Aggiungi alla schermata Home**.
 - **Computer (Chrome, Edge):** clicca l'icona di installazione nella barra dell'indirizzo, oppure **Installa** dal menu.
 
-Su Android, tenendo premuta l'icona dell'app trovi le scorciatoie **Aggiungi un luogo** e **Da visitare**, e Spuntino compare tra le app con cui [condividere un locale](/guide/places).
+Su Android, tenendo premuta l'icona dell'app trovi le scorciatoie **Aggiungi un luogo** e **Da visitare**, e Spuntino compare tra le app con cui [condividere un locale](/guide/places). Se l'app era già installata, possono comparire dopo qualche giorno.
 
 ## Aggiornamenti
 

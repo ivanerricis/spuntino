@@ -4,12 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.7.0] - 2026-12-25
+Puoi mandare un locale a Spuntino da un'altra app, i backup avvisano quando qualcosa non va e arrivano tre temi nuovi.
+
 ### Note di migrazione
-- La migrazione `0015` aggiunge due colonne agli utenti. Si applica da sola all'avvio e non tocca i dati.
+- La migrazione `0015` aggiunge due colonne agli utenti. Si applica da sola con l'aggiornamento e non tocca i dati.
+- Per tornare alla 1.6.0 usa `rollback.sh`: rimette anche il database com'era prima dell'aggiornamento, quindi si perde ciò che è stato salvato dopo.
+- Nessuna variabile nuova.
 
 ### Aggiunto
 - **Condividi verso Spuntino (Android):** da Google Maps e altre app, "Condividi" apre il modulo di un nuovo luogo con nome, indirizzo e link già scritti. Serve l'app installata; su iPhone non è possibile.
-- **Scorciatoie dell'icona:** tenendo premuta l'icona trovi "Aggiungi un luogo" e "Da visitare".
+- **Scorciatoie dell'icona:** tenendo premuta l'icona trovi "Aggiungi un luogo" e "Da visitare". Se Spuntino è già installato, Android può metterci qualche giorno a mostrare le scorciatoie e la condivisione; per averle subito, disinstalla l'app e installala di nuovo: i tuoi dati restano sul server.
 - **Tre temi nuovi:** Menta e Lavanda, chiari, e Blu notte, scuro. Sono in Aspetto, accanto agli altri.
 - **Barra in basso:** in Aspetto puoi togliere le scritte sotto le icone, su telefono e tablet.
 - **Esportazione con foto e scontrini:** nel Profilo, un archivio ZIP con i dati e le immagini, in una cartella per ogni luogo.
