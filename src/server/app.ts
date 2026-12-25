@@ -209,7 +209,7 @@ export function createApp({
     api.route('/admin/updates', createUpdateRoutes(deps, updater));
     if (overture) api.route('/admin/overture', createOvertureRoutes(deps, overture));
     api.route('/admin/settings/email', createEmailAdminRoutes(deps, mail));
-    api.route('/admin', createAdminRoutes(deps, updates));
+    api.route('/admin', createAdminRoutes(deps, mail, updates));
     api.route(
       '/',
       createMapRoutes({ ...deps, geocodeFetch: geocodeFetch ?? (fetch as unknown as FetchLike), overture }),

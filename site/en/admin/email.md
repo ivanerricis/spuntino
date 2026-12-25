@@ -5,7 +5,7 @@ description: Connect Spuntino to an SMTP service to confirm email addresses and 
 
 # Email (SMTP)
 
-This page tells administrators how to turn on email sending. Spuntino uses email to confirm addresses and for **Forgot your password?**. It has no mail server of its own: it relies on an SMTP service of your choice. Any SMTP service will do.
+This page tells administrators how to turn on email sending. Spuntino uses email to confirm addresses, for **Forgot your password?** and for security notices (password, email or 2FA changes). It has no mail server of its own: it relies on an SMTP service of your choice. Any SMTP service will do.
 
 **Without SMTP** the app works all the same: users save their email without confirmation and, if they forget their password, ask the administrator.
 

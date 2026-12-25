@@ -9,7 +9,7 @@ Spuntino è un'app per salvare i posti da provare e quelli già provati: ristora
 
 ## Cosa ti serve
 
-Non c'è una registrazione pubblica: l'account lo crea un amministratore, che ti dà il **nome utente** e una **password temporanea**. Serve anche un tuo indirizzo email.
+Non c'è una registrazione pubblica: l'account lo crea un amministratore, che ti dà il **nome utente** e una **password temporanea**, che vale 7 giorni. Serve anche un tuo indirizzo email.
 
 ## I passi
 

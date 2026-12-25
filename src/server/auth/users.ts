@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { RECOVERY_CODE_ALPHABET, usernameSchema } from '@shared/auth';
+import { RECOVERY_CODE_ALPHABET, TEMPORARY_PASSWORD_DAYS, usernameSchema } from '@shared/auth';
 import { audit } from '../audit/audit';
 import type { Database } from '../db/client';
 import { users } from '../db/schema';
@@ -23,6 +23,10 @@ export function generateTemporaryPassword(): string {
   return [group(), group(), group(), group()].join('-');
 }
 
+/** When a temporary password created at `now` stops working. */
+export const temporaryPasswordExpiry = (now: Date): Date =>
+  new Date(now.getTime() + TEMPORARY_PASSWORD_DAYS * 24 * 60 * 60 * 1000);
+
 /** `spuntino admin create`: first login forces a password change, then 2FA setup. */
 export async function createAdmin(db: Database, rawUsername: string, now: Date = new Date()) {
   const parsed = usernameSchema.safeParse(rawUsername);
@@ -38,6 +42,7 @@ export async function createAdmin(db: Database, rawUsername: string, now: Date =
       passwordHash: await hashPassword(temporaryPassword),
       role: 'admin',
       mustChangePassword: true,
+      temporaryPasswordExpiresAt: temporaryPasswordExpiry(now),
       mustSetup2fa: true,
     })
     .onConflictDoNothing()
@@ -65,7 +70,13 @@ export async function resetPassword(db: Database, rawUsername: string, now: Date
   await db.transaction(async (tx) => {
     await tx
       .update(users)
-      .set({ passwordHash, mustChangePassword: true, passwordChangedAt: now, pendingEmail: null })
+      .set({
+        passwordHash,
+        mustChangePassword: true,
+        temporaryPasswordExpiresAt: temporaryPasswordExpiry(now),
+        passwordChangedAt: now,
+        pendingEmail: null,
+      })
       .where(eq(users.id, user.id));
     await deleteAllSessions(tx, user.id);
     await invalidateTokens(tx, user.id, 'reset_password', now);

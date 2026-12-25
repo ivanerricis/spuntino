@@ -998,6 +998,8 @@ Se una skill propone qualcosa fuori da questi vincoli (un'altra libreria UI o di
 - **Senza SMTP:** l'indirizzo si salva senza conferma e per la password si chiede all'amministratore.
 - **Reset:** risposta sempre uguale (non rivela se l'account esiste), link di 30 minuti e monouso, una nuova richiesta annulla il precedente, limite di frequenza, tutte le sessioni chiuse. La **2FA resta**: l'email da sola non basta per gli account che la usano.
 - **Token:** salvati solo come hash; nel link stanno nel frammento (`#token=…`), così non finiscono nei log.
+- **Avvisi di sicurezza (#99):** dopo un cambio di password, email o 2FA il proprietario riceve un messaggio (solo con l'SMTP attivo e a indirizzi confermati; al cambio di email anche quello vecchio).
+- **Password temporanee (#100):** valgono 7 giorni; scadute, l'accesso le rifiuta (`auth.temporary_password_expired`, nel registro come accesso negato).
 - **Resto:** l'admin può sempre reimpostare le password; eventi nel registro attività; l'email è nell'esportazione dei dati. Migrazione `0010_email` (schema-db.md).
 
 ### 22.11 Amministrazione e account (15/12/2026)

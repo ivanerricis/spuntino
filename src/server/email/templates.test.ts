@@ -31,6 +31,31 @@ describe('email templates', () => {
     expect(mail.text.includes('https://spuntino.test/x#token=t')).toBe(kind !== 'test');
   });
 
+  const NOTICES = [
+    'password_changed',
+    'password_reset_admin',
+    'email_changed_old',
+    'email_changed_new',
+    'totp_enabled',
+    'totp_disabled',
+    'totp_replaced',
+    'totp_reset',
+  ] as const;
+
+  it.each(['it', 'en'] as const)('writes every security notice in %s, with when it happened', (locale) => {
+    const at = new Date('2026-03-04T12:00:00Z');
+    const bodies = NOTICES.map((kind) => {
+      const mail = renderEmail(kind, { locale, at, logo: false });
+      expect(mail.text).toContain(locale === 'it' ? 'Quando: 4 marzo 2026' : 'When: 4 March 2026');
+      expect(mail.html).toContain(locale === 'it' ? 'Quando: 4 marzo 2026' : 'When: 4 March 2026');
+      // Nothing to click, and no em dashes besides the signature.
+      expect(mail.html).not.toContain('<a ');
+      expect(mail.subject + mail.text.replace('— Spuntino', '')).not.toContain('—');
+      return mail.text;
+    });
+    expect(new Set(bodies).size).toBe(NOTICES.length);
+  });
+
   it('falls back to Italian and to a text wordmark', () => {
     const mail = renderEmail('reset_password', { locale: null, link: 'https://spuntino.test/r', logo: false });
     expect(mail.subject).toBe('Reimposta la password di Spuntino');

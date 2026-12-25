@@ -27,6 +27,8 @@ Qui trovi come rientrare in Spuntino dopo il primo accesso, e cosa fare se non h
 
 Se le email non sono attive (o non hai un indirizzo confermato), chiedi all'amministratore di reimpostarla. Riceverai una nuova password temporanea.
 
+Una **password temporanea vale 7 giorni**: se non accedi in tempo, chiedine una nuova all'amministratore.
+
 ## Conferma per le operazioni delicate
 
 Alcune operazioni delicate (per esempio disattivare la 2FA o eliminare l'account) chiedono di confermare di nuovo password e codice. Se non hai il telefono, puoi usare un codice di recupero al posto del codice dell'app. La conferma vale 10 minuti.

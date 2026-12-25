@@ -21,6 +21,10 @@ Prima di chiudere sessioni, creare nuovi codici di recupero o disattivare la 2FA
 Se vedi un dispositivo che non riconosci, chiudi la sessione e cambia subito la password.
 :::
 
+## Avvisi per email
+
+Con le email attive e un indirizzo confermato, Spuntino ti avvisa quando la password cambia (anche se l'ha reimpostata un amministratore), quando cambia l'email (scrive sia al vecchio sia al nuovo indirizzo) e quando la verifica in due passaggi viene attivata, disattivata, spostata su un altro telefono o reimpostata. Se non sei stato tu, segui le indicazioni del messaggio.
+
 ## Email
 
 L'email si cambia dal tuo profilo: ti chiediamo di confermare di nuovo password e codice, anche se l'indirizzo di prima non è ancora confermato. Con le email attive il nuovo indirizzo vale solo dopo che hai aperto il link di conferma; nel frattempo continua a funzionare quello vecchio. Se prima di aprire il link cambi o reimposti la password, la richiesta viene annullata: ripeti il cambio dell'email.

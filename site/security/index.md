@@ -51,6 +51,7 @@ Per segnalare una vulnerabilità vedi [Segnalare una vulnerabilità](/security/r
 | Sessione rubata prima del reset | Impostata la nuova password, tutte le sessioni vengono chiuse |
 | Casella email violata | La 2FA resta: all'accesso serve ancora il codice |
 | Indirizzo sbagliato o di altri | Con l'SMTP attivo un indirizzo aggiunto o cambiato dall'utente vale solo dopo il link di conferma. Cambiarlo richiede password e, con la 2FA, il codice. L'indirizzo scritto dall'amministratore quando crea l'account fa eccezione: vale subito per l'accesso, senza conferma, ma non riceve link per reimpostare la password finché non è confermato |
+| Accesso di un estraneo che cambia password, email o 2FA | Con l'SMTP attivo il proprietario riceve un avviso al suo indirizzo confermato (al cambio di email anche a quello vecchio). Le password temporanee scadono dopo 7 giorni |
 | Cambio di indirizzo chiesto da chi conosceva la vecchia password | Cambiando o reimpostando la password, l'indirizzo in attesa di conferma viene scartato e il suo link non vale più |
 
 ::: warning

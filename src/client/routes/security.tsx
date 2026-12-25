@@ -8,9 +8,10 @@ import {
   ShieldCheck,
   ShieldWarning,
   SignOut,
+  Warning,
 } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Me, SessionInfo } from '@shared/auth';
+import { RECOVERY_CODES_LOW, RECOVERY_CODE_COUNT, type Me, type SessionInfo } from '@shared/auth';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
@@ -246,6 +247,19 @@ function TwoFactorSection({ me }: { me: Me }) {
                 : t('auth.ui.twoFactorOn')
               : t('auth.ui.twoFactorOff')}
           </p>
+          {me.recoveryCodesLeft === undefined ? null : (
+            <div className="space-y-2">
+              <p className="font-medium">
+                {t('auth.ui.codesLeft', { left: me.recoveryCodesLeft, total: RECOVERY_CODE_COUNT })}
+              </p>
+              {me.recoveryCodesLeft <= RECOVERY_CODES_LOW ? (
+                <p className="flex items-start gap-2 rounded-xl border border-destructive/40 px-4 py-3 text-sm text-destructive">
+                  <Warning aria-hidden weight="fill" className="size-5 shrink-0" />
+                  {t('auth.ui.codesLow')}
+                </p>
+              ) : null}
+            </div>
+          )}
           <div className="flex flex-wrap gap-3">
             {me.twoFactorEnabled ? (
               <>
@@ -262,6 +276,7 @@ function TwoFactorSection({ me }: { me: Me }) {
                       const res = await authApi.regenerateCodes();
                       setCodes(res.recoveryCodes);
                       setMode('codes');
+                      await refreshMe();
                     })
                   }
                   trigger={

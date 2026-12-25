@@ -63,6 +63,43 @@ function mockApi(routes: Record<string, Handler>) {
   return fetchMock;
 }
 
+function openCodes(left: number) {
+  return openSecurity({ 'GET /api/auth/me': () => json({ ...ME, recoveryCodesLeft: left }) });
+}
+
+describe('recovery codes left', () => {
+  it('shows how many there are, next to the button for new ones', async () => {
+    openCodes(7);
+    expect(await screen.findByText('Codici di recupero rimasti: 7 di 10')).toBeVisible();
+    expect(screen.queryByText(/pochi codici o nessuno/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nuovi codici di recupero' })).toBeVisible();
+  });
+
+  it('warns when three or fewer are left', async () => {
+    openCodes(3);
+    expect(await screen.findByText('Codici di recupero rimasti: 3 di 10')).toBeVisible();
+    expect(screen.getByText(/pochi codici o nessuno/)).toBeVisible();
+  });
+
+  it('counts again after new codes', async () => {
+    let left = 1;
+    openSecurity({
+      'GET /api/auth/me': () => json({ ...ME, recoveryCodesLeft: left }),
+      'POST /api/auth/2fa/recovery-codes': () => {
+        left = 10;
+        return json({ recoveryCodes: ['AAAAA-BBBBB'] });
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nuovi codici di recupero' }));
+    await user.click(await screen.findByRole('button', { name: 'Crea nuovi codici' }));
+    expect(await screen.findByText('AAAAA-BBBBB')).toBeVisible();
+    await user.click(screen.getByRole('switch'));
+    await user.click(screen.getByRole('button', { name: 'Fatto' }));
+    expect(await screen.findByText('Codici di recupero rimasti: 10 di 10')).toBeVisible();
+  });
+});
+
 function openSecurity(routes: Record<string, Handler> = {}, section = '2fa') {
   const fetchMock = mockApi({
     'GET /api/auth/me': () => json(ME),

@@ -31,4 +31,6 @@ From **Settings → Security → 2FA → Change phone**, administrators included
 
 ## New recovery codes
 
+The **Settings → Security → 2FA** page shows how many codes you have left and warns you when there are 3 or fewer.
+
 If you run out of codes, or think someone has seen them, create new ones from **Settings → Security → 2FA → New recovery codes**: the old ones stop working.

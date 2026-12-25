@@ -174,6 +174,22 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
       }
       throw new ApiException(401, 'auth.invalid_credentials');
     }
+    // Only after the password: a wrong one never tells that a temporary password has expired.
+    const expiry = user.temporaryPasswordExpiresAt;
+    if (user.mustChangePassword && expiry !== null && expiry <= now()) {
+      await audit(db, {
+        actorId: null,
+        action: 'auth.login',
+        targetType: 'user',
+        targetId: user.id,
+        ipPrefix: info.prefix,
+        result: 'denied',
+        metadata: { reason: 'temporary_password_expired' },
+        at: now(),
+      });
+      await noteLock(attempts, { actorId: null, userId: user.id, prefix: info.prefix, scope: 'login' });
+      throw new ApiException(403, 'auth.temporary_password_expired');
+    }
 
     const t = now();
     await resetKey(db, userKey);
@@ -296,7 +312,13 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
       // A link to confirm a new address, sent before the change, must not take over the account after it.
       await tx
         .update(users)
-        .set({ passwordHash, mustChangePassword: false, passwordChangedAt: t, pendingEmail: null })
+        .set({
+          passwordHash,
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+          passwordChangedAt: t,
+          pendingEmail: null,
+        })
         .where(eq(users.id, user.id));
       await invalidateTokens(tx, user.id, 'reset_password', t);
       await invalidateTokens(tx, user.id, 'verify_email', t);
@@ -312,6 +334,8 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
     await resetKey(db, limitKey);
     writeSessionCookie(c, config, issued.token, issued.expiresAt, t);
     await log(c, user.id, 'auth.password_changed');
+    // Replacing a temporary password at the first access is expected: no message.
+    if (!user.mustChangePassword) mail.securityNotice('password_changed', user.id);
     if (revoked.length > 0) await log(c, user.id, 'auth.sessions_revoked', { metadata: { count: revoked.length } });
     return c.json(await stateResponse(issued.token));
   });
@@ -449,6 +473,7 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
       return deleteOtherSessions(tx, auth.user.id, auth.sessionId);
     });
     await log(c, auth.user.id, 'auth.2fa_enabled');
+    mail.securityNotice('totp_enabled', auth.user.id);
     if (revoked.length > 0)
       await log(c, auth.user.id, 'auth.sessions_revoked', { metadata: { count: revoked.length } });
     return c.json<RecoveryCodesResponse>({ recoveryCodes: codes });
@@ -465,6 +490,7 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
       await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, auth.user.id));
     });
     await log(c, auth.user.id, 'auth.2fa_disabled');
+    mail.securityNotice('totp_disabled', auth.user.id);
     return c.body(null, 204);
   });
 
@@ -482,6 +508,7 @@ export function createAuthRoutes(deps: AuthDeps, mail: EmailService) {
       await tx.update(sessions).set({ elevatedUntil: null }).where(eq(sessions.id, auth.sessionId));
     });
     await log(c, auth.user.id, 'auth.2fa_replaced');
+    mail.securityNotice('totp_replaced', auth.user.id);
     return c.body(null, 204);
   });
 

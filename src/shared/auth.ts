@@ -9,6 +9,10 @@ export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 128;
 export const TOTP_DIGITS = 6;
 export const RECOVERY_CODE_COUNT = 10;
+/** With this many unused recovery codes or fewer, the security page warns. */
+export const RECOVERY_CODES_LOW = 3;
+/** A temporary password (set by an admin or the CLI) stops working after this many days. */
+export const TEMPORARY_PASSWORD_DAYS = 7;
 /** 10 chars from an unambiguous base32 alphabet, shown as XXXXX-XXXXX. */
 export const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 
@@ -128,6 +132,8 @@ export interface Me {
   username: string;
   role: 'user' | 'admin';
   twoFactorEnabled: boolean;
+  /** Unused recovery codes; only when 2FA is on. */
+  recoveryCodesLeft?: number;
   /** Show the "enable 2FA" reminder now (users without 2FA, at most once every 7 days). */
   show2faReminder: boolean;
   /** Re-authentication still valid until (ISO), or null. */

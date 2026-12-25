@@ -49,6 +49,7 @@ const user = (over: Partial<AdminUserDto> = {}): AdminUserDto => ({
   email: 'giulia@example.com',
   emailVerified: true,
   mustChangePassword: false,
+  temporaryPasswordExpired: false,
   lastLoginAt: now,
   createdAt: now,
   purgeAfter: null,
@@ -344,6 +345,15 @@ describe('admin pages', () => {
     expect(await screen.findByText(/Questo è il tuo account/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Disattiva' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vedi i luoghi' })).not.toBeInTheDocument();
+  });
+
+  it('the list says when a temporary password has expired', async () => {
+    open('/impostazioni/amministrazione/utenti', {
+      'GET /api/admin/users': () =>
+        json({ items: [user({ mustChangePassword: true, temporaryPasswordExpired: true })] }),
+    });
+    expect(await screen.findByText('Password temporanea scaduta')).toBeVisible();
+    expect(screen.queryByText('Password temporanea', { exact: true })).not.toBeInTheDocument();
   });
 
   it('activity log: entries, labels, more pages', async () => {

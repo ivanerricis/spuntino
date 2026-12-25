@@ -34,6 +34,9 @@ export async function saveRecoveryCodes(
   await tx.insert(recoveryCodes).values(hashes.map((codeHash) => ({ userId, codeHash })));
 }
 
+export const countUnusedRecoveryCodes = (db: Database, userId: string): Promise<number> =>
+  db.$count(recoveryCodes, and(eq(recoveryCodes.userId, userId), isNull(recoveryCodes.usedAt)));
+
 /** Consumes a code (already normalized to 10 uppercase chars). Atomic: a code works exactly once. */
 export async function consumeRecoveryCode(db: Database, userId: string, code: string, now: Date): Promise<boolean> {
   const rows = await db

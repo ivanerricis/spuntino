@@ -21,6 +21,10 @@ Before closing sessions, creating new recovery codes or turning off 2FA, Spuntin
 If you see a device you do not recognise, close its session and change your password straight away.
 :::
 
+## Email notices
+
+With email turned on and a confirmed address, Spuntino tells you when your password changes (also when an administrator resets it), when your email changes (it writes to both the old and the new address) and when two-step verification is turned on, turned off, moved to another phone or reset. If it was not you, follow the advice in the message.
+
 ## Email
 
 You change your email from your profile: we ask you to confirm your password and code again, even if the previous address is not confirmed yet. With email turned on, the new address only counts once you have opened the confirmation link; until then the old one keeps working. If you change or reset your password before opening the link, the request is cancelled: change the email again.
