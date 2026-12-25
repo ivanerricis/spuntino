@@ -189,6 +189,7 @@ async function performRestore(
   let file: string;
   let label: string;
   let committed = false;
+  let status: RestoreOutcome | undefined;
   /** A stricter retention than this server's may be in the database now. */
   let stricterRetention = false;
   let cleanupSource = async () => {};
@@ -376,13 +377,12 @@ async function performRestore(
       }),
     );
     logger.info({ restoreId, fileName: label, migrated }, 'ripristino completato');
-    const status: RestoreOutcome = {
+    status = {
       status: 'success',
       errorCode: null,
       committed: true,
       ...(recoveredOff && { recoveredOff }),
     };
-    setRestoreStatus(ctx, restoreId, status);
     return status;
   } catch (err) {
     const e = classifyError(err);
@@ -397,13 +397,14 @@ async function performRestore(
       metadata: { error: e.code, committed },
       at: ctx.now(),
     }).catch(() => {});
-    const status: RestoreStatus = { status: 'failed', errorCode: e.code, committed };
-    setRestoreStatus(ctx, restoreId, status);
+    status = { status: 'failed', errorCode: e.code, committed };
     return status;
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => {});
     await cleanupSource().catch(() => {});
     await setMaintenance(ctx, false).catch((err: unknown) => logger.error({ err }, 'manutenzione non disattivata'));
+    // Only now: whoever reads that it is over goes straight back to the app, which must answer.
+    if (status) setRestoreStatus(ctx, restoreId, status);
     // Pruning skipped for the safety copy happens now, when the archive is no longer needed. Not right after
     // taking another server's stricter retention: it would delete local backups this server was keeping.
     if (!stricterRetention)
