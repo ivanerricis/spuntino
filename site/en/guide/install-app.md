@@ -13,7 +13,7 @@ Spuntino is a PWA: you install it from the browser, with no app store, and it op
 - **iPhone and iPad (Safari):** tap **Share**, then **Add to Home Screen**.
 - **Computer (Chrome, Edge):** click the install icon in the address bar, or **Install** from the menu.
 
-On Android, press and hold the app icon to find the shortcuts for adding a place and for places to visit, and Spuntino appears among the apps you can [share a venue](/en/guide/places) with.
+On Android, press and hold the app icon to find the shortcuts for adding a place and for places to visit, and Spuntino appears among the apps you can [share a venue](/en/guide/places) with. If the app was already installed, they may take a few days to appear.
 
 ## Updates
 

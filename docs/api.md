@@ -35,8 +35,9 @@ Hanno sempre questa forma:
 | 403 | Permesso mancante, passaggio di accesso da completare (`auth.step_required`) o identità da confermare (`auth.reauth_required`) |
 | 404 | Non esiste, oppure è di un altro utente |
 | 409 | Contrasta con lo stato attuale (categoria in uso, limite raggiunto, backup già in corso) |
+| 413, 415 | Contenuto troppo grande o di un tipo non accettato |
 | 429 | Troppi tentativi: `Retry-After` dice quanti secondi aspettare |
-| 503 | Manutenzione o database troppo occupato |
+| 503 | Manutenzione, database troppo occupato o servizio esterno che non risponde (ricerca degli indirizzi) |
 
 ## Permessi
 
