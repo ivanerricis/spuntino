@@ -100,7 +100,8 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
                   variant === 'side' && isActive && !primary && 'text-primary',
                 )}
               >
-                <IconCmp aria-hidden weight={isActive || primary ? 'fill' : 'regular'} className="size-6" />
+                {/* A filled plus would be a white square around it. */}
+                <IconCmp aria-hidden weight={primary ? 'bold' : isActive ? 'fill' : 'regular'} className="size-6" />
               </span>
               <span className={iconsOnly ? 'sr-only' : 'truncate'}>{t(labelKey)}</span>
             </>

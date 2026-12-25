@@ -6,7 +6,8 @@ import { useResolvedTheme } from '@/lib/preferences';
 /**
  * Sonner toaster themed with Spuntino tokens and Phosphor icons.
  * Toasts are fixed overlays: they never push page content (no layout shift).
- * Dismiss: the close button, or a swipe (touch or mouse drag) sideways or down.
+ * Dismiss: a swipe (touch or mouse drag) sideways or down, or the close button. On touch screens the button is not
+ * shown, only kept for screen readers and keyboards, which cannot swipe.
  */
 const Toaster = (props: ToasterProps) => {
   const theme = useResolvedTheme();
@@ -25,7 +26,7 @@ const Toaster = (props: ToasterProps) => {
         classNames: {
           toast: '!font-sans',
           title: '!font-semibold',
-          closeButton: '!size-6',
+          closeButton: '!size-6 pointer-coarse:not-focus-visible:!opacity-0',
           actionButton:
             '!h-9 !rounded-lg !bg-primary-fill !px-3 !text-sm !font-semibold !text-primary-foreground hover:!brightness-95 focus-visible:!ring-3 focus-visible:!ring-ring/60',
         },

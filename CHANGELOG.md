@@ -16,6 +16,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Codici di recupero:** la pagina Sicurezza dice quanti ne restano e avvisa quando sono 3 o meno.
 
 ### Modificato
+- **"Aggiungi":** il pulsante della barra mostra solo il +, senza il quadrato bianco.
+- **Avvisi:** su telefono e tablet non hanno più la X; si chiudono scorrendoli o da soli.
 - **Esportazione in JSON:** ogni luogo ha anche il nome della categoria leggibile (`categoryName`).
 - **Password temporanee:** durano 7 giorni. L'elenco utenti segnala quelle scadute.
 
