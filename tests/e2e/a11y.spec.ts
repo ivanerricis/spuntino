@@ -135,22 +135,26 @@ for (const [name, prefs] of THEMES) {
 }
 
 // Shown only after a failed backup or when a release is out, so the screens above may never include them.
-test('overview notices, in every theme', async ({ page }) => {
-  await page.route('**/api/admin/summary', async (route) => {
-    const response = await route.fetch();
-    const summary = (await response.json()) as object;
-    const update = { version: '99.0.0', url: 'https://example.test/release' };
-    const lastBackup = { status: 'failed', at: new Date().toISOString() };
-    await route.fulfill({ response, json: { ...summary, update, lastBackup } });
+test.describe('made-up answers', () => {
+  // The service worker would answer in place of page.route (seen in WebKit).
+  test.use({ serviceWorkers: 'block' });
+  test('overview notices, in every theme', async ({ page }) => {
+    await page.route('**/api/admin/summary', async (route) => {
+      const response = await route.fetch();
+      const summary = (await response.json()) as object;
+      const update = { version: '99.0.0', url: 'https://example.test/release' };
+      const lastBackup = { status: 'failed', at: new Date().toISOString() };
+      await route.fulfill({ response, json: { ...summary, update, lastBackup } });
+    });
+    const found: string[] = [];
+    for (const [name, prefs] of THEMES) {
+      await open(page, '/impostazioni/amministrazione', prefs);
+      await expect(page.getByText(/99\.0\.0/)).toBeVisible();
+      await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+      found.push(...(await violations(page, name)));
+    }
+    expect(found).toEqual([]);
   });
-  const found: string[] = [];
-  for (const [name, prefs] of THEMES) {
-    await open(page, '/impostazioni/amministrazione', prefs);
-    await expect(page.getByText(/99\.0\.0/)).toBeVisible();
-    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
-    found.push(...(await violations(page, name)));
-  }
-  expect(found).toEqual([]);
 });
 
 // One test per background, so they run side by side.
