@@ -1,7 +1,14 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CategoryDto } from '@shared/categories';
-import type { CitiesResponse, PlaceDto, PlaceListResponse, SimilarPlacesResponse, TrashResponse } from '@shared/places';
+import type {
+  CitiesResponse,
+  PlaceDto,
+  PlaceListResponse,
+  PlaceMapResponse,
+  SimilarPlacesResponse,
+  TrashResponse,
+} from '@shared/places';
 import { categories, places } from '../../src/server/db/schema';
 import { purgeTrashedPlaces } from '../../src/server/maintenance';
 import { DAY } from './helpers/auth';
@@ -42,6 +49,7 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
         ['POST', '/api/places'],
         ['GET', '/api/places/trash'],
         ['GET', '/api/places/cities'],
+        ['GET', '/api/places/map'],
         ['GET', '/api/places/similar?name=ab'],
       ] as const) {
         expect((await a.send(m, u, m === 'POST' ? {} : undefined)).status, `${m} ${u}`).toBe(401);
@@ -355,6 +363,57 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       );
       expect(excluded.body.items).toEqual([]);
       expect((await agent.get('/api/places/similar?name=a')).status).toBe(400);
+    });
+  });
+
+  describe('map and distance', () => {
+    it('returns the places with a position, with the filters of the list, and counts the others', async () => {
+      const { agent } = await loginUser(fx.t);
+      const { agent: other } = await loginUser(fx.t);
+      const add = async (a: typeof agent, name: string, categoryId: string, lat?: number, lng = 11.34) =>
+        (
+          await a.post<PlaceDto>('/api/places', {
+            name,
+            categoryId,
+            status: 'to_visit',
+            ...(lat === undefined ? {} : { coords: { lat, lng } }),
+          })
+        ).body;
+      const near = await add(agent, 'Vicino', pizzeria, 44.494);
+      await add(agent, 'Lontano', gelateria, 45.46, 9.19);
+      await add(agent, 'Medio', pizzeria, 44.7);
+      await add(agent, 'Senza posizione', pizzeria);
+      const trashed = await add(agent, 'Nel cestino', pizzeria, 44.5);
+      await agent.send('DELETE', `/api/places/${trashed.id}`);
+      await add(other, 'Di un altro', pizzeria, 44.494);
+
+      const all = (await agent.get<PlaceMapResponse>('/api/places/map')).body;
+      expect(all.items.map((p) => p.name)).toEqual(['Lontano', 'Medio', 'Vicino']);
+      expect(all.items[2]).toMatchObject({ id: near.id, coords: { lat: 44.494, lng: 11.34 }, cover: null });
+      expect(all.withoutPosition).toBe(1);
+      const some = (await agent.get<PlaceMapResponse>(`/api/places/map?categoryId=${gelateria}`)).body;
+      expect(some.items.map((p) => p.name)).toEqual(['Lontano']);
+      expect(some.withoutPosition).toBe(0);
+      expect((await agent.get('/api/places/map?limit=3')).status).toBe(400);
+
+      const closest = await agent.get<PlaceListResponse>('/api/places?sort=distance&lat=44.49&lng=11.34');
+      expect(names(closest.body)).toEqual(['Vicino', 'Medio', 'Lontano', 'Senza posizione']);
+      const fromMilan = await agent.get<PlaceListResponse>('/api/places?sort=distance&lat=45.46&lng=9.18');
+      expect(names(fromMilan.body)).toEqual(['Lontano', 'Medio', 'Vicino', 'Senza posizione']);
+      expect((await agent.get('/api/places?sort=distance')).status).toBe(400);
+      expect((await agent.get('/api/places?sort=distance&lat=95&lng=1')).status).toBe(400);
+    });
+
+    it('measures the short way round the 180th meridian', async () => {
+      const { agent } = await loginUser(fx.t);
+      for (const [name, lng] of [
+        ['Oltre la linea', -179.9],
+        ['Da questa parte', 178],
+      ] as const) {
+        await agent.post('/api/places', { name, categoryId: pizzeria, status: 'to_visit', coords: { lat: 0, lng } });
+      }
+      const res = await agent.get<PlaceListResponse>('/api/places?sort=distance&lat=0&lng=179.9');
+      expect(names(res.body)).toEqual(['Oltre la linea', 'Da questa parte']);
     });
   });
 

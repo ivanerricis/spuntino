@@ -331,6 +331,66 @@ meter.rating {
   z-index: 0;
 }
 
+/* Map of all places: filled = visited, hollow = still to visit. */
+.places-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--primary);
+  border: 3px solid var(--primary);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.places-pin::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  border: 6px solid transparent;
+  border-top-color: var(--primary);
+  border-bottom: 0;
+}
+.places-pin svg {
+  width: 20px;
+  height: 20px;
+}
+.places-pin.is-visited {
+  background: var(--primary-fill);
+  color: var(--primary-foreground);
+  border-color: var(--card);
+}
+.places-pin.is-visited::after {
+  border-top-color: var(--card);
+}
+.places-pin.is-on {
+  transform: scale(1.25);
+  transform-origin: 50% 100%;
+}
+.leaflet-marker-icon:has(.is-on) {
+  z-index: 1000 !important;
+}
+.leaflet-marker-icon.map-pin:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 1rem;
+}
+/* Where the user is: blue on every theme, as on other maps. */
+.places-me {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 10px rgb(37 99 235 / 0.22);
+}
+
 /*
  * Toasts (Sonner) sit at the bottom. While the bottom navigation bar is on screen (below 1024px) they go above
  * it instead of covering it; elsewhere (sign-in pages, desktop sidebar) they keep Sonner's own offsets.

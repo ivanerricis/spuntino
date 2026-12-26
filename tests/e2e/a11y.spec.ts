@@ -52,6 +52,7 @@ test.beforeAll(async ({ browser }) => {
       firstVisit: { rating: 4.5, review: 'Pistacchio ottimo, coda lunga la sera.', spent: 12.5, currency: 'EUR' },
       notes: 'Provare anche la nocciola.',
       city: 'Bologna',
+      coords: { lat: 44.494, lng: 11.343 },
     },
   });
   expect(created.status(), await created.text()).toBe(201);
@@ -59,9 +60,13 @@ test.beforeAll(async ({ browser }) => {
   await context.close();
 });
 
+// The maps need no real tiles, and the tests ask nothing of OpenStreetMap.
+test.beforeEach(({ page }) => page.route('**/tile.openstreetmap.org/**', (route) => route.abort()));
+
 function pages(): string[] {
   return [
     '/',
+    '/?vista=mappa',
     '/da-visitare',
     '/aggiungi',
     `/luoghi/${placeId}`,

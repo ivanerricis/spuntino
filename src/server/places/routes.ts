@@ -1,14 +1,17 @@
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
+import type { z } from 'zod';
 import {
   PLACE_NAME_MAX,
   placeCreateInput,
   placeListQuery,
+  placeMapQuery,
   placeUpdateInput,
   similarPlacesQuery,
   type CitiesResponse,
   type PlaceDto,
   type PlaceListResponse,
+  type PlaceMapResponse,
   type SimilarPlacesResponse,
   type TopPlacesResponse,
   type TrashResponse,
@@ -33,6 +36,15 @@ const INVALID_CATEGORY = () =>
 
 /** Escapes LIKE wildcards so user input is always matched literally. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+
+/**
+ * Order by distance (haversine, without the constant factors: only the order matters). Also right across the
+ * antimeridian. Places without a position come last.
+ */
+const distanceFrom = (lat: number, lng: number) => sql`
+  power(sin(radians(${places.lat} - ${lat}::double precision) / 2), 2)
+  + cos(radians(${lat}::double precision)) * cos(radians(${places.lat}))
+  * power(sin(radians(${places.lng} - ${lng}::double precision) / 2), 2) asc nulls last`;
 
 export function createPlaceRoutes(deps: AuthDeps) {
   const { db, now, config, logger } = deps;
@@ -90,10 +102,8 @@ export function createPlaceRoutes(deps: AuthDeps) {
     asc(places.id),
   ];
 
-  // ─── List ─────────────────────────────────────────────────────────────────
-  r.get('/', async (c) => {
-    const userId = me(c);
-    const q = parseQuery(c, placeListQuery);
+  /** The filters shared by the list and the map: the caller's own places, never the trash. */
+  function filtersOf(userId: string, q: z.output<typeof placeMapQuery>): SQL | undefined {
     const conds: SQL[] = [eq(places.userId, userId), isNull(places.deletedAt)];
     if (q.status) conds.push(eq(places.status, q.status));
     if (q.minRating) conds.push(sql`${places.rating} >= ${toHalves(q.minRating)}`);
@@ -109,13 +119,21 @@ export function createPlaceRoutes(deps: AuthDeps) {
         WHERE (c.id = ${q.categoryId} OR c.parent_id = ${q.categoryId})
           AND (c.owner_id IS NULL OR c.owner_id = ${userId}))`);
     }
-    const where = and(...conds);
+    return and(...conds);
+  }
+
+  // ─── List ─────────────────────────────────────────────────────────────────
+  r.get('/', async (c) => {
+    const userId = me(c);
+    const q = parseQuery(c, placeListQuery);
+    const where = filtersOf(userId, q);
     const order = {
       recent: [desc(places.updatedAt), asc(places.id)],
       name: [asc(places.nameNormalized), asc(places.id)],
       rating: [sql`${places.rating} desc nulls last`, asc(places.nameNormalized), asc(places.id)],
       visited: [sql`${places.visitedOn} desc nulls last`, desc(places.updatedAt), asc(places.id)],
       visits: mostVisited,
+      distance: [distanceFrom(q.lat ?? 0, q.lng ?? 0), asc(places.nameNormalized), asc(places.id)],
     }[q.sort];
 
     // Independent queries in parallel: one round trip to the database instead of three.
@@ -144,6 +162,33 @@ export function createPlaceRoutes(deps: AuthDeps) {
       items: rows.map((p) => summaryOf(p, covers.get(p.id) ?? null)),
       total,
       counts,
+    });
+  });
+
+  /** Every place with a position that matches the filters, for the map; registered before /:id. */
+  r.get('/map', async (c) => {
+    const where = filtersOf(me(c), parseQuery(c, placeMapQuery));
+    const [rows, [{ n } = { n: 0 }]] = await Promise.all([
+      db
+        .select()
+        .from(places)
+        .where(and(where, isNotNull(places.lat), isNotNull(places.lng)))
+        .orderBy(asc(places.nameNormalized), asc(places.id)),
+      db
+        .select({ n: count() })
+        .from(places)
+        .where(and(where, isNull(places.lat))),
+    ]);
+    const covers = await coversOf(
+      db,
+      rows.map((p) => p.id),
+    );
+    return c.json<PlaceMapResponse>({
+      items: rows.map((p) => ({
+        ...summaryOf(p, covers.get(p.id) ?? null),
+        coords: { lat: p.lat!, lng: p.lng! },
+      })),
+      withoutPosition: n,
     });
   });
 

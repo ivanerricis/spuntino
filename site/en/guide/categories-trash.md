@@ -17,4 +17,4 @@ This page shows how to organise your places into categories and what happens whe
 
 A deleted place goes to the **trash** for **30 days**: from there you can restore it or delete it forever. After 30 days it disappears on its own, with its visits, photos and receipts. Right after deleting, an **Undo** button also appears.
 
-The trash is in **Settings → Trash**.
+Open the trash from the icon next to the title of **Places** (on a computer, from the sidebar) or from **Settings → Trash**.

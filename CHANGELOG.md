@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+
+### Aggiunto
+- **Mappa dei tuoi luoghi:** in Luoghi e Da visitare, il pulsante "Mappa" mostra tutti i luoghi insieme, con la stessa ricerca e gli stessi filtri dell'elenco. I segnaposti pieni sono i visitati, quelli vuoti i da visitare; toccandone uno compare la scheda del luogo.
+- **Vicino a me:** sulla mappa ti porta dove sei; nell'elenco c'è l'ordine "Più vicini a me". La posizione non viene salvata.
+
+### Modificato
+- **Cestino su computer:** è nella barra laterale, sopra il profilo, invece che accanto al titolo.
+
 ## [1.7.0] - 2026-12-25
 Puoi mandare un locale a Spuntino da un'altra app, i backup avvisano quando qualcosa non va e arrivano tre temi nuovi.
 

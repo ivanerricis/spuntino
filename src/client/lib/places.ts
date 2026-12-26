@@ -6,6 +6,8 @@ import type {
   PlaceDto,
   PlaceListQuery,
   PlaceListResponse,
+  PlaceMapQuery,
+  PlaceMapResponse,
   PlaceUpdateInput,
   SimilarPlacesResponse,
   TopPlacesResponse,
@@ -46,6 +48,7 @@ const enc = encodeURIComponent;
 
 export const placesApi = {
   list: (query: PlaceListQuery) => apiFetch<PlaceListResponse>(`/api/places?${listParams(query)}`),
+  map: (query: PlaceMapQuery) => apiFetch<PlaceMapResponse>(`/api/places/map?${listParams(query)}`),
   get: (id: string) => apiFetch<PlaceDto>(`/api/places/${enc(id)}`),
   create: (input: PlaceCreateInput) => apiSend<PlaceDto>('POST', '/api/places', input),
   update: (id: string, input: PlaceUpdateInput) => apiSend<PlaceDto>('PUT', `/api/places/${enc(id)}`, input),
