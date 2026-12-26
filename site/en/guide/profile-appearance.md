@@ -21,8 +21,9 @@ All of this is optional, and only you and the administrators can see it. You als
 
 <Shot name="appearance" alt="The Appearance page with themes and colours" />
 
-In **Settings → Appearance** (your choices stay on this device):
+In **Settings → Appearance**:
 
+- **the same on every device:** your choices follow your account. Switch it off on a device and its choices stay there only; switch it on again and it goes back to those of the account. The maps app is always chosen on each device;
 - **ready-made themes** (Classic, Trattoria, Gelato, Strawberry, Cotton candy, Garden, Wine bar, Night): one tap changes background, main colour and rating shape;
 - light, cream, pink, mint, lavender, dark, night blue, black (pure black, for OLED screens) or system theme;
 - main colour, from twelve colours or a custom one (they all stay readable);
@@ -30,5 +31,6 @@ In **Settings → Appearance** (your choices stay on this device):
 - comfortable or compact density (less space inside cards and between rows; buttons and fields keep their size);
 - high contrast, reduce motion, high-legibility font;
 - rating shape: stars, hearts, pizzas, forks, flames or an image of your own;
-- **bottom bar** (phones and tablets): icons only, or with the words too;
+- **list cards:** what each place shows, among photo or icon, category, city, rating and number of visits. The name and the button to tick it off are always there;
+- **bottom bar** (phones and tablets): choose what goes in the second and fourth place among To visit, Map, Achievements and Trash, and whether to have words under the icons. What you leave out stays close: To visit and Trash from **Places**, Achievements from your **Profile**;
 - **places and maps:** start page (Your places or To visit), default list order and view, maps app (Google Maps, Apple Maps, OpenStreetMap, Waze).
