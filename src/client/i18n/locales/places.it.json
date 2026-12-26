@@ -95,6 +95,7 @@
       "saving": "Salvataggio…",
       "categoryPlaceholder": "Scegli una categoria",
       "today": "Oggi",
+      "pickDate": "Scegli una data",
       "reviewHint": "Cosa ti è piaciuto, cosa ordinare, cosa evitare.",
       "notesHint": "Chi te l'ha consigliato, cosa vuoi provare.",
       "charCount": "{{count}} di {{max}} caratteri",
@@ -198,8 +199,7 @@
     "previous": "Foto precedente",
     "next": "Foto successiva",
     "goTo": "Mostra la foto {{n}}",
-    "carousel": "carosello",
-    "toFirstVisit": "Le foto che scegli ora vanno alla prima visita."
+    "carousel": "carosello"
   },
   "map": {
     "find": "Trova coordinate",
