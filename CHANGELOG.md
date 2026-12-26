@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.8.0] - 2026-12-26
+I tuoi luoghi sulla mappa, un dado per decidere dove mangiare, una grafica più leggera sul telefono e 16 traguardi nuovi.
+
 ### Note di migrazione
 - Nessuna migrazione del database e nessuna variabile nuova.
 
