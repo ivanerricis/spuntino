@@ -167,6 +167,7 @@ export function mockApi(routes: Record<string, Handler>, me: Me = ME) {
       }),
     'POST /api/achievements/check': () => json({ unlocked: [] }),
     'GET /api/places/cities': () => json({ cities: ['Napoli'] }),
+    'GET /api/places/tags': () => json({ tags: [] }),
     'GET /api/places/top': () => json({ items: [] }),
     'GET /api/places/similar': () => json({ items: [] }),
     ...routes,

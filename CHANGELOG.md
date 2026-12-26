@@ -5,10 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ## [Non rilasciato]
 
 ### Note di migrazione
-- La migrazione `0016` aggiunge una colonna alle preferenze degli utenti. Si applica da sola con l'aggiornamento e non tocca i dati.
+- Le migrazioni `0016` e `0017` aggiungono una colonna alle preferenze degli utenti e una ai luoghi. Si applicano da sole con l'aggiornamento e non toccano i dati.
 - Le scelte di Aspetto ora seguono l'account: vale quello che c'è sul primo dispositivo che apri dopo l'aggiornamento, se lo avevi personalizzato. Per tenere un dispositivo diverso, spegni "Uguale su tutti i dispositivi" lì, in Aspetto.
 
 ### Aggiunto
+- **Etichette tue:** parole scelte da te ("Con amici", "All'aperto") da mettere sui luoghi. Si aggiungono dal modulo del luogo, si trovano con la ricerca e nei Filtri, anche più di una insieme. Nelle schede dell'elenco compaiono solo se le accendi in Aspetto.
 - **Preferenze sull'account:** tema, colori, testo, elenco e barra sono gli stessi su tutti i tuoi dispositivi. L'app di mappe resta di ognuno.
 - **Schede dell'elenco a scelta:** in Aspetto decidi cosa mostrare di ogni luogo tra foto, categoria, città, voto e visite.
 - **Barra in basso a scelta:** al secondo e al quarto posto puoi mettere Da visitare, Mappa, Traguardi o Cestino.

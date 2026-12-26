@@ -48,6 +48,16 @@ it('shows only the fields chosen, without loose separators', () => {
   expect(screen.queryByText('4,5')).not.toBeInTheDocument();
 });
 
+it('shows the tags only when they are switched on', () => {
+  const tagged = { ...place, tags: ['Con amici', 'Economico'] };
+  const { unmount } = open(tagged);
+  expect(screen.queryByText('Con amici')).not.toBeInTheDocument();
+  unmount();
+  setPreferences({ cardFields: ['tags'] });
+  open(tagged);
+  expect(screen.getByRole('list', { name: 'Etichette' })).toHaveTextContent('Con amiciEconomico');
+});
+
 it('a place still to visit always says so, with the button to tick it off', () => {
   setPreferences({ cardFields: [] });
   open({ ...place, status: 'to_visit', rating: null, visitCount: 0 });

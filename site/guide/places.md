@@ -19,6 +19,7 @@ Usa il pulsante **Aggiungi**.
 - **Cerca il locale:** scrivi nome e città, per esempio "Sorbillo Napoli", e scegli il risultato giusto: compiliamo noi nome, indirizzo e posizione. I suggerimenti compaiono mentre scrivi; se il locale non c'è, premi **Cerca** per la ricerca completa. I dati vengono da OpenStreetMap: un locale che nessuno ha ancora mappato lì non si trova, ma puoi sempre scriverlo a mano. Se l'amministratore l'ha attivato, tra i risultati ci sono anche locali del dataset di Overture Maps Foundation. I risultati in Italia vengono prima di quelli all'estero. Con **Mostra prima i più vicini a me** l'app usa la tua posizione, approssimata a circa 1 km, per ordinarli: non viene salvata.
 - **Dove si trova:** indirizzo, città, **Trova coordinate**, **Usa la mia posizione**, oppure **Scegli sulla mappa** e tocca il punto esatto.
 - **Link alla mappa:** puoi incollare il link di Google Maps, Apple Mappe o del sito del locale.
+- **Etichette:** parole tue per ritrovare il luogo, come "Con amici" o "All'aperto". Tocca quelle che usi già o **Nuova** per scriverne un'altra: al massimo 10 per luogo. Nella pagina del luogo, toccandone una vedi tutti i luoghi che la hanno. Un'etichetta che non è più su nessun luogo sparisce da sola.
 - **Note:** chi te l'ha consigliato, cosa vuoi provare. Valgono per ogni luogo, anche dopo le visite.
 - **Foto:** fino a 10 per luogo (JPEG, PNG o WebP, al massimo 10 MB ciascuna). Togliamo posizione e dati della fotocamera prima di salvarle.
 
@@ -31,7 +32,7 @@ Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comu
 <Shot name="place" alt="Scheda di un luogo con le sue azioni" />
 
 - **Modifica**
-- **Condividi:** manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo. Recensioni, note, spese e scontrini restano privati.
+- **Condividi:** manda nome, categoria, voto, indirizzo e link a Google Maps con le app del telefono, oppure copia il testo. Recensioni, note, etichette, spese e scontrini restano privati.
 - **Apri in Google Maps** (o nell'app di mappe scelta in [**Aspetto**](/guide/profile-appearance))
 - **Sposta nel cestino**
 

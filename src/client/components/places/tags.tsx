@@ -132,7 +132,7 @@ export function TagsField({ value, onChange }: { value: string[]; onChange: (tag
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 pb-4">
       <div>
         <p id={`${uid}-label`} className="text-base font-medium">
           {t('places.tags.label')}

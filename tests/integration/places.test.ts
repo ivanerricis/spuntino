@@ -8,6 +8,7 @@ import type {
   PlaceMapResponse,
   PlacePickResponse,
   SimilarPlacesResponse,
+  TagsResponse,
   TrashResponse,
 } from '@shared/places';
 import { categories, places } from '../../src/server/db/schema';
@@ -42,6 +43,64 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
 
   const names = (r: PlaceListResponse) => r.items.map((i) => i.name);
 
+  describe('tags', () => {
+    it('keeps them clean, gives them back everywhere, and filters by all of those asked', async () => {
+      const { agent } = await loginUser(fx.t);
+      const make = async (name: string, tags: string[], extra = {}) =>
+        (await agent.post<PlaceDto>('/api/places', { name, categoryId: pizzeria, status: 'to_visit', tags, ...extra }))
+          .body;
+      const a = await make('A', ['  Con   amici ', 'con AMICI', 'All, aperto']);
+      expect(a.tags).toEqual(['Con amici', 'All aperto']);
+      // Other capitals on another place: the spelling already in use wins.
+      const b = await make('B', ['CON AMICI', 'Économico']);
+      expect(b.tags).toEqual(['Con amici', 'Économico']);
+      await make('C', []);
+      expect((await agent.get<TagsResponse>('/api/places/tags')).body.tags.sort()).toEqual(
+        ['All aperto', 'Con amici', 'Économico'].sort(),
+      );
+      const list = async (tags: string) =>
+        names((await agent.get<PlaceListResponse>(`/api/places?sort=name&tags=${encodeURIComponent(tags)}`)).body);
+      expect(await list('con amici')).toEqual(['A', 'B']);
+      expect(await list('Con amici,Économico')).toEqual(['B']);
+      expect(await list('Con amici,Mai vista')).toEqual([]);
+      expect(await list('')).toEqual(['A', 'B', 'C']);
+      const all = (await agent.get<PlaceListResponse>('/api/places?sort=name')).body.items;
+      expect(all.map((p) => p.tags.length)).toEqual([2, 2, 0]);
+      // The search finds them too.
+      expect(names((await agent.get<PlaceListResponse>('/api/places?q=economico')).body)).toEqual(['B']);
+      const { body: file } = await agent.get<{ places: { name: string; tags: string[] }[] }>('/api/profile/export');
+      expect(file.places.find((p) => p.name === 'B')?.tags).toEqual(['Con amici', 'Économico']);
+    });
+
+    it('an update without tags keeps them, an empty list takes them away, and unused ones are gone', async () => {
+      const { agent } = await loginUser(fx.t);
+      const { body } = await agent.post<PlaceDto>('/api/places', {
+        name: 'A',
+        categoryId: pizzeria,
+        status: 'to_visit',
+        tags: ['Romantico'],
+      });
+      const put = (extra: object) =>
+        agent.put<PlaceDto>(`/api/places/${body.id}`, { name: 'A', categoryId: pizzeria, ...extra });
+      expect((await put({})).body.tags).toEqual(['Romantico']);
+      expect((await put({ tags: [] })).body.tags).toEqual([]);
+      expect((await agent.get<TagsResponse>('/api/places/tags')).body.tags).toEqual([]);
+    });
+
+    it('refuses empty, long or too many tags, and never shows those of others', async () => {
+      const { agent } = await loginUser(fx.t);
+      const post = (tags: unknown) =>
+        agent.post('/api/places', { name: 'A', categoryId: pizzeria, status: 'to_visit', tags });
+      for (const tags of [[' '], [','], ['x'.repeat(31)], Array.from({ length: 11 }, (_, i) => `t${i}`), 'x']) {
+        expect((await post(tags)).status, JSON.stringify(tags)).toBe(400);
+      }
+      expect((await post(['Solo mia'])).status).toBe(201);
+      const other = await loginUser(fx.t);
+      expect((await other.agent.get<TagsResponse>('/api/places/tags')).body.tags).toEqual([]);
+      expect((await other.agent.get<PlaceListResponse>('/api/places?tags=Solo%20mia')).body.total).toBe(0);
+    });
+  });
+
   describe('CRUD', () => {
     it('requires a session', async () => {
       const a = fx.t.agent();
@@ -50,6 +109,7 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
         ['POST', '/api/places'],
         ['GET', '/api/places/trash'],
         ['GET', '/api/places/cities'],
+        ['GET', '/api/places/tags'],
         ['GET', '/api/places/map'],
         ['GET', '/api/places/pick?from=to_visit'],
         ['GET', '/api/places/similar?name=ab'],
