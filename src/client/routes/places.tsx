@@ -437,8 +437,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
           // What is left of the screen: the tabs are only in "Luoghi".
           className={
             mode === 'all'
-              ? 'h-[calc(100dvh-23rem)] lg:h-[calc(100dvh-18.5rem)]'
-              : 'h-[calc(100dvh-19.5rem)] lg:h-[calc(100dvh-15rem)]'
+              ? 'h-[calc(100dvh-24.25rem)] lg:h-[calc(100dvh-18.5rem)]'
+              : 'h-[calc(100dvh-20.75rem)] lg:h-[calc(100dvh-15rem)]'
           }
         />
       ) : (

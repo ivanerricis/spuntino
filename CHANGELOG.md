@@ -13,6 +13,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 - **Dove mangio stasera?** In Luoghi e Da visitare, una riga sotto i filtri pesca un luogo a caso tra quelli da provare o tra i tuoi preferiti (almeno 4 stelle), anche per categoria e città.
 
 ### Modificato
+- **Barra in basso (telefono e tablet):** è una pillola staccata dai bordi e un po' trasparente, con le sole icone e il tuo avatar al posto dell'omino. Chi vuole le scritte sotto le icone le attiva in Aspetto, anche se prima le aveva.
 - **Cestino su computer:** è nella barra laterale, sopra il profilo, invece che accanto al titolo.
 
 ### Corretto

@@ -49,7 +49,7 @@
     /* The scrollbar's room is always there: a page that gets shorter (a filter) does not slide sideways. */
     scrollbar-gutter: stable;
     /* Focused elements are scrolled clear of the fixed bottom navigation (WCAG 2.4.11). */
-    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
   }
   @media (width >= 64rem) {
     html {
@@ -401,8 +401,29 @@ meter.rating {
 }
 @media (width < 64rem) {
   :root:has([data-bottom-nav]) {
-    --toast-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    --toast-bottom: calc(6rem + env(safe-area-inset-bottom));
     --toast-bottom-mobile: var(--toast-bottom);
+  }
+}
+
+/*
+ * The bottom bar: frosted glass, the page shows through it out of focus. Solid where the blur is not there to keep
+ * the icons readable, and for whoever asks for high contrast or for less transparency.
+ */
+.nav-glass {
+  --nav-solid: var(--card);
+  background: var(--nav-solid);
+}
+.dark .nav-glass {
+  --nav-solid: color-mix(in oklab, var(--card), white 5%);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    :root:not([data-contrast='high']) .nav-glass {
+      background: color-mix(in srgb, var(--nav-solid) 75%, transparent);
+      -webkit-backdrop-filter: blur(16px) saturate(1.6);
+      backdrop-filter: blur(16px) saturate(1.6);
+    }
   }
 }
 

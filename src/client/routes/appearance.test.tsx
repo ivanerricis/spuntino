@@ -6,6 +6,8 @@ import i18n, { initI18n } from '../i18n';
 import { getPreferences, resetPreferences, setPreferences } from '../lib/preferences';
 
 const ME = {
+  displayName: null,
+  avatar: { kind: 'initials', illustration: null, photoUrl: null },
   id: 'u1',
   username: 'mario',
   role: 'user',
@@ -53,15 +55,15 @@ describe('Appearance page', () => {
     expect(html.dataset.font).toBe('hyperlegible');
   });
 
-  it('takes the words away from the bottom bar and puts them back, and remembers it', async () => {
+  it('puts the words in the bottom bar and takes them away, and remembers it', async () => {
     render(<App />);
     const words = await screen.findByRole('switch', { name: /Scritte sotto le icone/ });
-    expect(words).toBeChecked();
-    await userEvent.click(words);
     expect(words).not.toBeChecked();
-    expect(JSON.parse(localStorage.getItem('spuntino:prefs')!)).toMatchObject({ navLabels: 'hide' });
     await userEvent.click(words);
-    expect(JSON.parse(localStorage.getItem('spuntino:prefs')!)).toMatchObject({ navLabels: 'show' });
+    expect(words).toBeChecked();
+    expect(JSON.parse(localStorage.getItem('spuntino:prefs')!)).toMatchObject({ navWords: 'show' });
+    await userEvent.click(words);
+    expect(JSON.parse(localStorage.getItem('spuntino:prefs')!)).toMatchObject({ navWords: 'hide' });
   });
 
   it('picks order, view and maps app from their menus', async () => {

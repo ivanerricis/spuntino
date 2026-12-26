@@ -1,8 +1,11 @@
 import { act, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { initI18n } from '../i18n';
 import { resetPreferences, setPreferences } from '../lib/preferences';
+import { ME_KEY } from '../lib/auth';
+import { ME } from '../test/harness';
 import { MainNav } from './main-nav';
 import { TooltipProvider } from './ui/tooltip';
 
@@ -11,28 +14,40 @@ beforeAll(() => {
 });
 afterEach(() => act(() => resetPreferences()));
 
-const open = (variant: 'bottom' | 'side') =>
-  render(
-    <TooltipProvider>
-      <MemoryRouter>
-        <MainNav variant={variant} />
-      </MemoryRouter>
-    </TooltipProvider>,
+const open = (variant: 'bottom' | 'side') => {
+  const client = new QueryClient();
+  client.setQueryData(ME_KEY, { ...ME, displayName: 'Ada Lovelace', avatar: { kind: 'initials' } });
+  return render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <MemoryRouter>
+          <MainNav variant={variant} />
+        </MemoryRouter>
+      </TooltipProvider>
+    </QueryClientProvider>,
   );
+};
 const NAMES = ['Luoghi', 'Da visitare', 'Aggiungi', 'Traguardi', 'Profilo'];
 
-it('the bottom bar shows the words, and drops them only from sight when they are switched off', () => {
+it('the bottom bar shows icons, with the words only for screen readers until they are switched on', () => {
   open('bottom');
-  for (const name of NAMES) expect(screen.getByText(name)).not.toHaveClass('sr-only');
-  act(() => setPreferences({ navLabels: 'hide' }));
   for (const name of NAMES) expect(screen.getByText(name)).toHaveClass('sr-only');
   // Screen readers and voice control still find every link by its name.
   expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(NAMES.length);
   for (const name of NAMES) expect(screen.getByRole('link', { name })).toBeInTheDocument();
+  act(() => setPreferences({ navWords: 'show' }));
+  for (const name of NAMES) expect(screen.getByText(name)).not.toHaveClass('sr-only');
+});
+
+it("the profile is the user's own picture in the bottom bar, an icon in the sidebar", () => {
+  const { unmount } = open('bottom');
+  expect(screen.getByText('AL')).toBeInTheDocument();
+  unmount();
+  open('side');
+  expect(screen.queryByText('AL')).not.toBeInTheDocument();
 });
 
 it('the sidebar of computers keeps its words', () => {
-  act(() => setPreferences({ navLabels: 'hide' }));
   open('side');
   for (const name of NAMES) expect(screen.getByText(name)).not.toHaveClass('sr-only');
 });

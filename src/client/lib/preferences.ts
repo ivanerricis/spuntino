@@ -67,8 +67,12 @@ export interface Preferences {
   sort: PlaceSort;
   maps: MapsApp;
   listView: ListView;
-  /** Words under the icons of the bottom bar (phones and tablets); screen readers always get them. */
-  navLabels: 'show' | 'hide';
+  /**
+   * Words under the icons of the bottom bar (phones and tablets); screen readers always get them.
+   * Up to 1.7 it was `navLabels`, on by default and stored with every other choice: the new name lets everyone
+   * start from the bar without words.
+   */
+  navWords: 'show' | 'hide';
 }
 
 /**
@@ -109,7 +113,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sort: 'recent',
   maps: 'google',
   listView: 'auto',
-  navLabels: 'show',
+  navWords: 'hide',
 };
 
 export const STORAGE_KEY = 'spuntino:prefs';
@@ -147,7 +151,7 @@ const validators: { [K in keyof Preferences]-?: (v: unknown) => boolean } = {
   sort: oneOf(PLACE_SORTS),
   maps: oneOf(MAPS_APPS),
   listView: oneOf(LIST_VIEWS),
-  navLabels: oneOf(['show', 'hide']),
+  navWords: oneOf(['show', 'hide']),
 };
 
 /** Parses untrusted stored JSON, keeping only valid fields. */

@@ -1,7 +1,9 @@
 import { Bookmarks, GearSix, MapPin, Plus, Trash, Trophy, UserCircle, type Icon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useMatch } from 'react-router';
+import { Avatar } from '@/components/avatar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useMe } from '@/lib/auth';
 import { usePreferences } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 
@@ -11,6 +13,8 @@ interface NavItem {
   icon: Icon;
   /** The central "add" action, emphasised in the bottom bar. */
   primary?: boolean;
+  /** In the bottom bar the user's own picture takes the place of the icon. */
+  avatar?: boolean;
   end?: boolean;
   /** Shown only in the sidebar: the bottom bar keeps at most 5 items. */
   sideOnly?: boolean;
@@ -36,7 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
   { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true },
   { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
-  { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true },
+  { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true, avatar: true },
   { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideOnly: true, sideBottom: true, iconOnly: true },
 ];
 
@@ -71,14 +75,15 @@ function IconItem({ item }: { item: NavItem }) {
 }
 
 /**
- * One navigation list, two presentations: a fixed bottom bar below 1024px, a sidebar from 1024px.
+ * One navigation list, two presentations: a floating bottom bar below 1024px, a sidebar from 1024px.
  * NavLink sets aria-current="page"; the active item also changes icon weight and gets a pill, not colour alone.
  */
 function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) {
   const { t } = useTranslation();
   const { to, labelKey, icon: IconCmp, primary, end } = item;
   const { pathname } = useLocation();
-  const iconsOnly = usePreferences().navLabels === 'hide' && variant === 'bottom';
+  const me = useMe().data;
+  const iconsOnly = usePreferences().navWords === 'hide' && variant === 'bottom';
   const section = [...(item.alsoActive ?? []), ...(variant === 'bottom' ? (item.bottomAlsoActive ?? []) : [])];
   const inSection = section.some((p) => pathname.startsWith(p));
   return (
@@ -89,10 +94,14 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
         className={({ isActive: exact }) => {
           const isActive = exact || inSection;
           return cn(
-            'group flex rounded-xl font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
+            'group flex font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
             variant === 'bottom'
-              ? cn('flex-col items-center justify-center gap-0.5 px-1 text-xs', iconsOnly ? 'min-h-12' : 'min-h-14')
-              : 'min-h-11 items-center gap-3 px-3 text-base',
+              ? cn(
+                  'flex-col items-center justify-center rounded-full px-1 text-[0.6875rem] leading-tight',
+                  iconsOnly ? 'min-h-12' : 'min-h-14',
+                  isActive && !primary && 'bg-accent text-primary',
+                )
+              : 'min-h-11 items-center gap-3 rounded-xl px-3 text-base',
             isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             variant === 'side' && isActive && 'bg-accent',
             variant === 'side' && !isActive && 'hover:bg-accent/60',
@@ -106,15 +115,21 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
               <span
                 className={cn(
                   'grid place-items-center rounded-full transition-colors',
-                  variant === 'bottom' ? 'h-8 w-14' : 'size-8',
-                  primary
-                    ? 'bg-primary-fill text-primary-foreground shadow-sm'
-                    : variant === 'bottom' && isActive && 'bg-accent text-primary',
+                  variant === 'bottom' ? (primary ? (iconsOnly ? 'size-11' : 'h-7 w-11') : 'size-7') : 'size-8',
+                  primary ? 'bg-primary-fill text-primary-foreground shadow-sm' : '',
                   variant === 'side' && isActive && !primary && 'text-primary',
                 )}
               >
-                {/* A filled plus would be a white square around it. */}
-                <IconCmp aria-hidden weight={primary ? 'bold' : isActive ? 'fill' : 'regular'} className="size-6" />
+                {item.avatar && variant === 'bottom' && me ? (
+                  <Avatar
+                    avatar={me.avatar}
+                    name={me.displayName ?? me.username}
+                    className={cn('size-7', isActive && 'ring-2 ring-primary')}
+                  />
+                ) : (
+                  // A filled plus would be a white square around it.
+                  <IconCmp aria-hidden weight={primary ? 'bold' : isActive ? 'fill' : 'regular'} className="size-6" />
+                )}
               </span>
               <span className={iconsOnly ? 'sr-only' : 'truncate'}>{t(labelKey)}</span>
             </>
@@ -126,7 +141,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
 }
 
 /**
- * One navigation, two presentations: a fixed bottom bar below 1024px (5 items), a sidebar from 1024px
+ * One navigation, two presentations: a floating bottom bar below 1024px (5 items), a sidebar from 1024px
  * with the account area (Settings, Profile) pinned to the bottom. NavLink sets aria-current="page";
  * the active item also changes icon weight and gets a pill, so colour is never the only signal.
  */

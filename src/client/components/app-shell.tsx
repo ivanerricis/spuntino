@@ -25,7 +25,7 @@ function Brand() {
 
 /**
  * Page frame, mobile first:
- * - below 1024px: header, content, fixed bottom navigation (padded by the safe-area inset);
+ * - below 1024px: header, content, a bottom navigation floating over the page (above the safe-area inset);
  * - from 1024px: sidebar with brand, navigation and the account area at the bottom, content on the right.
  * The language is chosen in Settings.
  * The status region reserves its height from 1024px; on phones it takes space only while it shows a
@@ -80,7 +80,7 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
         <main
           id="main"
           tabIndex={-1}
-          className="flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-10 lg:pb-10"
+          className="flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-10 lg:pb-10"
         >
           <div className="mx-auto w-full max-w-3xl">
             <EmailBanner />
@@ -91,9 +91,11 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
 
       <div
         data-bottom-nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-[max(0.25rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
       >
-        <MainNav variant="bottom" />
+        <div className="nav-glass pointer-events-auto mx-auto max-w-md rounded-full border border-foreground/5 p-1.5 shadow-[0_6px_24px_rgb(0_0_0/0.16)] dark:shadow-[0_6px_24px_rgb(0_0_0/0.5)]">
+          <MainNav variant="bottom" />
+        </div>
       </div>
     </div>
   );
