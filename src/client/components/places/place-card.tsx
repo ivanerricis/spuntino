@@ -115,9 +115,9 @@ export function PlaceCard({
       </h3>
       {meta ? <p className="truncate text-sm text-muted-foreground">{meta}</p> : null}
       {!visited || rating || many ? (
-        <div className="mt-1 flex h-5 items-center">
+        <div className="mt-1 flex min-h-5 items-center">
           {visited ? (
-            <span className="flex items-center gap-1.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
               {rating ? (
                 <>
                   <StarRating value={rating} size={1} />
