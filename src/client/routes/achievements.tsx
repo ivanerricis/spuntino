@@ -1,17 +1,33 @@
 import {
+  AirplaneTilt,
   Armchair,
+  BookOpenText,
   Buildings,
+  Cake,
+  CalendarCheck,
   Camera,
   CheckCircle,
   Compass,
+  Confetti,
   CookingPot,
   Crown,
   ForkKnife,
+  GlobeHemisphereWest,
+  Hamburger,
+  HourglassMedium,
+  IceCream,
+  Lightning,
+  ListHeart,
   LockSimple,
   MapPinPlus,
+  Medal,
   PencilLine,
+  PiggyBank,
   Pizza,
+  Receipt,
   Star,
+  ThumbsDown,
+  Trophy,
   type Icon,
 } from '@phosphor-icons/react';
 import { useId, type ReactNode } from 'react';
@@ -41,6 +57,22 @@ const ICONS: Record<AchievementCode, Icon> = {
   top_rating: Star,
   reviews_10: PencilLine,
   photos_25: Camera,
+  gelaterie_5: IceCream,
+  pasticcerie_5: Cake,
+  street_food_5: Hamburger,
+  ethnic_5: GlobeHemisphereWest,
+  harsh_rating: ThumbsDown,
+  bargain: PiggyBank,
+  patience_6_months: HourglassMedium,
+  wishlist_20: ListHeart,
+  months_3: CalendarCheck,
+  months_12: Medal,
+  new_places_month_5: Lightning,
+  spent_10: Receipt,
+  visited_250: Trophy,
+  categories_10: Confetti,
+  cities_15: AirplaneTilt,
+  reviews_50: BookOpenText,
 };
 
 function Badge({ badge }: { badge: AchievementDto }) {
@@ -138,13 +170,17 @@ function Stats({ stats }: { stats: AchievementStats }) {
   );
 }
 
-/** Badges taken (latest first) and still to take, with a few numbers about the user's own visits. */
+/** Badges taken (latest first) and still to take (nearest first), with a few numbers about the user's own visits. */
 export function AchievementsPage() {
   const { t } = useTranslation();
   const { data, isLoadingError, error, refetch } = useAchievements();
   const taken = (data?.badges ?? [])
     .filter((b) => b.unlockedAt !== null)
     .sort((a, b) => b.unlockedAt!.localeCompare(a.unlockedAt!));
+  // The nearest to be taken first; the sort is stable, so the ones not started keep the order of the list.
+  const toTake = (data?.badges ?? [])
+    .filter((b) => b.unlockedAt === null)
+    .sort((a, b) => b.current / b.target - a.current / a.target);
   return (
     <>
       <PageHeader title={t('pages.achievements.title')} />
@@ -165,7 +201,7 @@ export function AchievementsPage() {
             </EmptyState>
           )}
           <BadgeList title={t('achievements.taken', { count: taken.length })} badges={taken} />
-          <BadgeList title={t('achievements.toTake')} badges={data.badges.filter((b) => b.unlockedAt === null)} />
+          <BadgeList title={t('achievements.toTake')} badges={toTake} />
         </div>
       )}
     </>

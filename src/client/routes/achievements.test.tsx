@@ -28,7 +28,7 @@ describe('Achievements page', () => {
     mockApi({ 'GET /api/achievements': () => json(page()) });
     openAt('/traguardi');
     const list = within(await screen.findByRole('region', { name: 'Da raggiungere' }));
-    expect(list.getAllByRole('listitem')).toHaveLength(12);
+    expect(list.getAllByRole('listitem')).toHaveLength(ACHIEVEMENT_CODES.length);
     expect(screen.getByText('Nessun traguardo, per ora')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'I tuoi numeri' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /^Raggiunti/ })).not.toBeInTheDocument();
@@ -56,6 +56,20 @@ describe('Achievements page', () => {
     expect(screen.getByText('3,7 su 5')).toBeInTheDocument();
     // A category the client does not know has no name.
     expect(screen.getByText('–')).toBeInTheDocument();
+  });
+
+  it('puts the nearest to take first', async () => {
+    const progress: Partial<Record<string, number>> = { visited_10: 4, cities_5: 4, visited_50: 4 };
+    const badges = page().badges.map((b) => ({ ...b, current: progress[b.code] ?? 0 }));
+    mockApi({ 'GET /api/achievements': () => json(page({ badges })) });
+    openAt('/traguardi');
+    const list = within(await screen.findByRole('region', { name: /Da raggiungere/i }));
+    expect(
+      list
+        .getAllByRole('heading', { level: 3 })
+        .slice(0, 4)
+        .map((h) => h.textContent),
+    ).toEqual(['In viaggio per fame', 'Buona forchetta', 'Che appetito!', 'Primo segnaposto']);
   });
 
   it('says so when it cannot load, and tries again', async () => {

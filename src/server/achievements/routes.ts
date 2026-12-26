@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
   ACHIEVEMENT_CODES,
@@ -14,11 +14,11 @@ import type { Database } from '../db/client';
 import { categories, placePhotos, placeVisits, places, userAchievements } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { parseBody } from '../http/validate';
-import { achievementStats, evaluateAchievements, type AchievementFacts } from './evaluate';
+import { achievementStats, BADGE_CATEGORIES, evaluateAchievements, type AchievementFacts } from './evaluate';
 
 async function factsOf(db: Database, userId: string): Promise<AchievementFacts> {
   const mine = and(eq(places.userId, userId), isNull(places.deletedAt));
-  const [placeRows, visits, photos, [pizzeria]] = await Promise.all([
+  const [placeRows, visits, photos, common] = await Promise.all([
     db
       .select({ id: places.id, categoryId: places.categoryId, city: places.city, createdAt: places.createdAt })
       .from(places)
@@ -28,6 +28,9 @@ async function factsOf(db: Database, userId: string): Promise<AchievementFacts> 
         placeId: placeVisits.placeId,
         rating: placeVisits.rating,
         reviewed: sql<boolean>`${placeVisits.review} is not null`,
+        visitedOn: placeVisits.visitedOn,
+        spentCents: placeVisits.spentCents,
+        currency: placeVisits.currency,
         createdAt: placeVisits.createdAt,
       })
       .from(placeVisits)
@@ -43,11 +46,11 @@ async function factsOf(db: Database, userId: string): Promise<AchievementFacts> 
       .limit(ACHIEVEMENT_TARGETS.photos_25),
     // Archived too: its places are still there.
     db
-      .select({ id: categories.id })
+      .select({ id: categories.id, slug: categories.slug })
       .from(categories)
-      .where(and(eq(categories.slug, 'pizzeria'), isNull(categories.ownerId))),
+      .where(and(inArray(categories.slug, [...BADGE_CATEGORIES]), isNull(categories.ownerId))),
   ]);
-  return { places: placeRows, visits, photos, pizzeriaId: pizzeria?.id ?? null };
+  return { places: placeRows, visits, photos, categoryIds: Object.fromEntries(common.map((c) => [c.slug, c.id])) };
 }
 
 /** Mounted at /api/achievements. */
