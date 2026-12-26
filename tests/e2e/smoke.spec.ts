@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { E2E_BASE_URL } from './e2e-env';
 import { settle } from './settle';
 
 async function trackLayoutShift(page: Page) {
@@ -92,8 +93,8 @@ test.describe('shell & appearance', () => {
     await page.goto('/impostazioni/aspetto');
     const html = page.locator('html');
     const presets = page.getByRole('radiogroup', { name: 'Temi pronti' });
-    await presets.getByRole('radio', { name: 'Notte' }).click();
-    await expect(presets.getByRole('radio', { name: 'Notte' })).toHaveAttribute('aria-checked', 'true');
+    await presets.getByRole('radio', { name: 'Notte', exact: true }).click();
+    await expect(presets.getByRole('radio', { name: 'Notte', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(html).toHaveClass(/dark/);
     await expect(html).toHaveAttribute('data-theme', 'nero');
     await expect(html).toHaveAttribute('data-accent', 'zafferano');
@@ -152,6 +153,29 @@ test.describe('shell & appearance', () => {
     await expect(toast.getByRole('button', { name: 'Close toast' })).toHaveCSS('opacity', hasTouch ? '0' : '1');
     expect(await top()).toBe(before);
     expect(await cls()).toBe(0);
+  });
+
+  test('a choice made on one device reaches another one of the same account', async ({ page, browser }) => {
+    const { cookies } = await page.context().storageState();
+    const device = async () => {
+      const context = await browser.newContext({ storageState: { cookies, origins: [] }, baseURL: E2E_BASE_URL });
+      return { context, page: await context.newPage() };
+    };
+    const first = await device();
+    await first.page.goto('/impostazioni/aspetto');
+    const saved = first.page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/profile/preferences') &&
+        r.status() === 204 &&
+        Boolean(r.request().postData()?.includes('"nero"')),
+    );
+    await first.page.getByRole('radio', { name: 'Notte', exact: true }).click();
+    await saved;
+    await first.context.close();
+    const second = await device();
+    await second.page.goto('/');
+    await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'nero');
+    await second.context.close();
   });
 
   test('applies saved preferences before first paint', async ({ page }) => {

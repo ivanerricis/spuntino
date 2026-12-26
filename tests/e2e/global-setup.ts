@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { request } from '@playwright/test';
 import { eq } from 'drizzle-orm';
@@ -116,6 +116,9 @@ async function signIn(username: string, password: string, statePath: string, tot
     if (!code.ok()) throw new Error(`e2e 2FA failed: ${code.status()} ${await code.text()}`);
   }
   mkdirSync(dirname(statePath), { recursive: true });
-  await ctx.storageState({ path: statePath });
+  const { cookies } = await ctx.storageState();
+  // Every test shares the account: with the preferences following it, the theme chosen by one would reach the others.
+  const localStorage = [{ name: 'spuntino:prefs-sync', value: JSON.stringify({ off: true }) }];
+  writeFileSync(statePath, JSON.stringify({ cookies, origins: [{ origin: E2E_BASE_URL, localStorage }] }));
   await ctx.dispose();
 }
