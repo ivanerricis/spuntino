@@ -66,7 +66,7 @@ describe('evaluateAchievements', () => {
   it('pizzerias: different places of that category; without the category the badge is not offered', () => {
     const facts = visited(10, () => ({ categoryId: 'pizza' }));
     expect(evaluateAchievements(facts).pizzerias_10).toEqual({ current: 10, reachedAt: day(10) });
-    expect(evaluateAchievements({ ...facts, categoryIds: { ...COMMON, pizzeria: undefined } })).not.toHaveProperty(
+    expect(evaluateAchievements({ ...facts, categoryIds: { gelateria: COMMON.gelateria } })).not.toHaveProperty(
       'pizzerias_10',
     );
   });
