@@ -97,6 +97,9 @@ export const placeUpdateInput = z.strictObject(baseFields);
  */
 export const PLACE_SORTS = ['recent', 'name', 'rating', 'visited', 'visits'] as const;
 export type PlaceSort = (typeof PLACE_SORTS)[number];
+/** Orders of one list: also by distance, which needs `near` and so cannot be a device's default. */
+export const LIST_SORTS = [...PLACE_SORTS, 'distance'] as const;
+export type ListSort = (typeof LIST_SORTS)[number];
 
 /**
  * GET /api/places query string. All filters combine with AND.
@@ -104,7 +107,7 @@ export type PlaceSort = (typeof PLACE_SORTS)[number];
  * `categoryId` may be a macro-category: then every subcategory under it matches.
  * `minRating` compares with the place's average (0.5-5 in steps of 0.5).
  */
-export const placeListQuery = z.strictObject({
+const listFilters = {
   q: z.string().trim().max(100).optional(),
   status: z.enum(PLACE_STATUSES).optional(),
   categoryId: z.uuid().optional(),
@@ -115,10 +118,22 @@ export const placeListQuery = z.strictObject({
     .max(5)
     .refine((v) => Number.isInteger(v * 2))
     .optional(),
-  sort: z.enum(PLACE_SORTS).default('recent'),
-  offset: z.coerce.number().int().min(0).max(100_000).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(30),
-});
+};
+
+export const placeListQuery = z
+  .strictObject({
+    ...listFilters,
+    sort: z.enum(LIST_SORTS).default('recent'),
+    /** Where the user is, only for sort=distance: the client sends it rounded to about 100 m. */
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+  })
+  .refine((q) => q.sort !== 'distance' || (q.lat !== undefined && q.lng !== undefined), { path: ['lat'] });
+
+/** GET /api/places/map: the same filters as the list, without order and pages. */
+export const placeMapQuery = z.strictObject(listFilters);
 
 /** GET /api/places/similar: duplicate warning while typing a new place (never blocks). */
 export const similarPlacesQuery = z.strictObject({
@@ -134,6 +149,7 @@ export const photoOrderRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).
 export type PlaceCreateInput = z.input<typeof placeCreateInput>;
 export type PlaceUpdateInput = z.input<typeof placeUpdateInput>;
 export type PlaceListQuery = z.input<typeof placeListQuery>;
+export type PlaceMapQuery = z.input<typeof placeMapQuery>;
 
 // ─── Responses ──────────────────────────────────────────────────────────────
 export interface PhotoDto {
@@ -162,6 +178,17 @@ export interface PlaceSummary {
   hasCoords: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A place with a position, as a pin on the map. */
+export interface PlacePin extends PlaceSummary {
+  coords: { lat: number; lng: number };
+}
+
+export interface PlaceMapResponse {
+  items: PlacePin[];
+  /** Places that match the filters but have no position. */
+  withoutPosition: number;
 }
 
 export interface PlaceDto {

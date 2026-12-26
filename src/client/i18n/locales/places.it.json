@@ -31,7 +31,8 @@
       "name": "Nome (A-Z)",
       "rating": "Voto più alto",
       "visited": "Visita più recente",
-      "visits": "Più visitati"
+      "visits": "Più visitati",
+      "distance": "Più vicini a me"
     },
     "rating": {
       "label": "Voto",
@@ -170,6 +171,24 @@
     "swipe": {
       "visit": "Spunta",
       "trash": "Cestino"
+    },
+    "mapView": {
+      "open": "Mappa",
+      "close": "Elenco",
+      "label": "Mappa dei tuoi luoghi",
+      "nearMe": "Vicino a me",
+      "visited": "Visitati",
+      "toVisit": "Da visitare",
+      "without_one": "{{count}} senza posizione",
+      "without_other": "{{count}} senza posizione",
+      "group_one": "{{count}} luogo in questa zona",
+      "group_other": "{{count}} luoghi in questa zona",
+      "selected": "Luoghi scelti sulla mappa",
+      "closeCard": "Chiudi la scheda",
+      "emptyTitle": "Niente da mostrare sulla mappa",
+      "emptyText": "Questi luoghi non hanno una posizione. Per aggiungerla, apri un luogo e tocca Modifica.",
+      "error": "Non riesco a caricare la mappa.",
+      "noPosition": "Non riesco a leggere la tua posizione, quindi l'ordine è quello solito. Controlla il permesso nelle impostazioni del browser."
     }
   },
   "photos": {

@@ -31,7 +31,8 @@
       "name": "Name (A-Z)",
       "rating": "Highest rating",
       "visited": "Latest visit",
-      "visits": "Most visited"
+      "visits": "Most visited",
+      "distance": "Closest to me"
     },
     "rating": {
       "label": "Rating",
@@ -170,6 +171,24 @@
     "swipe": {
       "visit": "Tick off",
       "trash": "Trash"
+    },
+    "mapView": {
+      "open": "Map",
+      "close": "List",
+      "label": "Map of your places",
+      "nearMe": "Near me",
+      "visited": "Visited",
+      "toVisit": "To visit",
+      "without_one": "{{count}} without a position",
+      "without_other": "{{count}} without a position",
+      "group_one": "{{count}} place in this area",
+      "group_other": "{{count}} places in this area",
+      "selected": "Places chosen on the map",
+      "closeCard": "Close the card",
+      "emptyTitle": "Nothing to show on the map",
+      "emptyText": "These places have no position. To add one, open a place and tap Edit.",
+      "error": "The map could not be loaded.",
+      "noPosition": "Your position could not be read, so the usual order is used. Check the permission in your browser settings."
     }
   },
   "photos": {

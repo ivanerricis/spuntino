@@ -1,4 +1,4 @@
-import { Bookmarks, GearSix, MapPin, Plus, Trophy, UserCircle, type Icon } from '@phosphor-icons/react';
+import { Bookmarks, GearSix, MapPin, Plus, Trash, Trophy, UserCircle, type Icon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useMatch } from 'react-router';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -20,16 +20,28 @@ interface NavItem {
   iconOnly?: boolean;
   /** Other paths that belong to this section (place detail, trash…): the item stays highlighted there. */
   alsoActive?: string[];
+  /** The same, only in the bottom bar: in the sidebar that page has an item of its own. */
+  bottomAlsoActive?: string[];
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', labelKey: 'nav.places', icon: MapPin, end: true, alsoActive: ['/luoghi/', '/cestino'] },
+  {
+    to: '/',
+    labelKey: 'nav.places',
+    icon: MapPin,
+    end: true,
+    alsoActive: ['/luoghi/'],
+    bottomAlsoActive: ['/cestino'],
+  },
   { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
   { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true },
   { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
   { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true },
   { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideOnly: true, sideBottom: true, iconOnly: true },
 ];
+
+/** Only in the sidebar, just above the account row; on phones the trash is next to the title of the lists. */
+const TRASH_ITEM: NavItem = { to: '/cestino', labelKey: 'trash.title', icon: Trash };
 
 function IconItem({ item }: { item: NavItem }) {
   const { t } = useTranslation();
@@ -67,7 +79,8 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
   const { to, labelKey, icon: IconCmp, primary, end } = item;
   const { pathname } = useLocation();
   const iconsOnly = usePreferences().navLabels === 'hide' && variant === 'bottom';
-  const inSection = item.alsoActive?.some((p) => pathname.startsWith(p)) ?? false;
+  const section = [...(item.alsoActive ?? []), ...(variant === 'bottom' ? (item.bottomAlsoActive ?? []) : [])];
+  const inSection = section.some((p) => pathname.startsWith(p));
   return (
     <li>
       <NavLink
@@ -137,8 +150,11 @@ export function MainNav({ variant }: { variant: 'bottom' | 'side' }) {
           <Item key={item.to} item={item} variant="side" />
         ))}
       </ul>
+      <ul className="mt-auto pt-3 pb-3">
+        <Item item={TRASH_ITEM} variant="side" />
+      </ul>
       {/* Account row: Profile, and next to it the Settings gear. */}
-      <ul className="mt-auto flex items-center gap-1 border-t pt-3 [&>li:first-child]:flex-1">
+      <ul className="flex items-center gap-1 border-t pt-3 [&>li:first-child]:flex-1">
         {NAV_ITEMS.filter((i) => i.sideBottom).map((item) =>
           item.iconOnly ? <IconItem key={item.to} item={item} /> : <Item key={item.to} item={item} variant="side" />,
         )}

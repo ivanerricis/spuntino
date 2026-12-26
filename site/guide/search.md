@@ -13,10 +13,25 @@ Nella pagina **Luoghi** puoi trovare un posto, restringere l'elenco e scegliere 
 
 - **Cerca** per nome, città, note o testo delle recensioni delle visite.
 - **Filtri:** stato, categoria, città, voto minimo (anche a mezze stelle, sulla media del luogo).
-- **Ordina per:** più recenti, nome, voto più alto, visita più recente, **più visitati**.
+- **Ordina per:** più recenti, nome, voto più alto, visita più recente, **più visitati**, **più vicini a me** (chiede il permesso di leggere la posizione; i luoghi senza posizione vanno in fondo).
 - **Vista:** **Automatica**, oppure da 1 a 4 colonne (sul telefono al massimo 2, sul tablet 3).
 
 I filtri attivi compaiono sopra l'elenco: toccane uno per toglierlo, oppure usa **Azzera i filtri**.
+
+## Sulla mappa
+
+Il pulsante **Mappa**, in alto in **Luoghi** e **Da visitare**, mostra tutti i luoghi su una mappa. Valgono la ricerca e i filtri dell'elenco. **Elenco** torna indietro.
+
+- I segnaposti **pieni** sono i luoghi visitati, quelli **vuoti** i da visitare.
+- Tocca un segnaposto per vedere il luogo; tocca la scheda per aprirlo.
+- Un **numero** indica più luoghi vicini: toccalo per ingrandire. Se sono nello stesso edificio li elenca tutti.
+- **Vicino a me** porta la mappa dove sei.
+
+I luoghi senza posizione non compaiono: sotto la mappa c'è scritto quanti sono. Per aggiungerla, apri il luogo e tocca **Modifica**.
+
+::: info La tua posizione
+Con **Vicino a me** resta sul dispositivo. Con l'ordine **Più vicini a me** arriva al tuo server, arrotondata a circa 100 metri, e non viene salvata.
+:::
 
 ## I tuoi top 3
 

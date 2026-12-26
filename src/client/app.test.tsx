@@ -72,12 +72,12 @@ describe('App', () => {
     );
   });
 
-  it('bottom bar has 5 items, the sidebar also has Settings, and the current page is marked', async () => {
+  it('bottom bar has 5 items, the sidebar also has the trash and Settings, and the current page is marked', async () => {
     render(<App />);
     const navs = await screen.findAllByRole('navigation', { name: 'Navigazione principale' });
     const counts = navs.map((n) => n.querySelectorAll('a').length).sort();
-    expect(counts).toEqual([5, 6]);
-    // Only the main list counts: the sidebar keeps Settings and Profile in a second list at the bottom.
+    expect(counts).toEqual([5, 7]);
+    // Only the main list counts: the sidebar keeps the trash, Settings and Profile at the bottom.
     for (const nav of navs) expect(nav.querySelector('a[aria-current="page"]')).toHaveTextContent('Luoghi');
   });
 
