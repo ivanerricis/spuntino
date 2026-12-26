@@ -308,6 +308,11 @@ export const places = pgTable(
     city: varchar('city', { length: 100 }),
     /** Only http(s) links, validated server-side. */
     mapUrl: varchar('map_url', { length: 2048 }),
+    /** The user's own words for the place; the ones a user has are those on their places, there is no list of them. */
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     lat: doublePrecision('lat'),
     lng: doublePrecision('lng'),
     /**
@@ -328,6 +333,7 @@ export const places = pgTable(
     ),
     check('places_visited_on_only_if_visited', sql`${t.visitedOn} IS NULL OR ${t.status} = 'visited'`),
     check('places_notes_len', sql`char_length(${t.notes}) <= 5000`),
+    check('places_tags_max', sql`cardinality(${t.tags}) <= 10`),
     check('places_visit_count_status', sql`(${t.status} = 'visited') = (${t.visitCount} > 0)`),
     check('places_coords_pair', sql`(${t.lat} IS NULL) = (${t.lng} IS NULL)`),
     check(

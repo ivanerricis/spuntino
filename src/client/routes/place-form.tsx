@@ -24,6 +24,7 @@ import { LocationSection } from '@/components/places/location-section';
 import { PhotoManager, QueuedPhotoGrid } from '@/components/places/photo-manager';
 import { PlaceLookup } from '@/components/places/place-lookup';
 import { SimilarPlaces } from '@/components/places/similar-places';
+import { TagsField } from '@/components/places/tags';
 import { useQueuedPhotos } from '@/components/places/use-queued-photos';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -307,6 +308,8 @@ function PlaceForm({
         {draft.status === 'visited' && !editing ? (
           <FirstVisitFields uid={uid} draft={draft} set={set} err={err} fid={fid} />
         ) : null}
+
+        <TagsField value={draft.tags} onChange={(tags) => set('tags', tags)} />
 
         <FormField
           id={fid('notes')}

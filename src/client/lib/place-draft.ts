@@ -19,6 +19,7 @@ export interface Draft {
   city: string;
   mapUrl: string;
   coords: { lat: number; lng: number } | null;
+  tags: string[];
 }
 
 /** The form filled in with what another app shared. The city is not guessed: it is rarely the user's own. */
@@ -40,6 +41,7 @@ export function draftFrom(place: PlaceDto | undefined, homeCity: string | null):
     city: place?.city ?? homeCity ?? '',
     mapUrl: place?.mapUrl ?? '',
     coords: place?.coords ?? null,
+    tags: place?.tags ?? [],
   };
 }
 
@@ -53,6 +55,7 @@ export function placeFields(d: Draft) {
     city: d.city,
     mapUrl: d.mapUrl,
     coords: d.coords,
+    tags: d.tags,
   };
 }
 

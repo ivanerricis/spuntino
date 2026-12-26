@@ -19,6 +19,7 @@ import { TextBackLink } from '@/components/back-link';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { ShareButton } from '@/components/places/share-button';
 import { StarRating } from '@/components/places/star-rating';
+import { TagLinks } from '@/components/places/tags';
 import { PhotoCarousel } from '@/components/places/photo-carousel';
 import { VisitCard } from '@/components/places/visit-card';
 import { VisitDialog } from '@/components/places/visit-dialog';
@@ -202,6 +203,7 @@ export function PlaceDetailPage() {
             })}
           </p>
         ) : null}
+        <TagLinks tags={place.tags} />
       </header>
 
       {/* On phones the buttons fill the row; without room for all, "Modifica" and share (an icon) go below together. */}

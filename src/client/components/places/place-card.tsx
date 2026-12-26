@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { CategoryIcon } from './category-icon';
 import { StarRating } from './star-rating';
+import { TagLine } from './tags';
 
 /**
  * One place in a list, showing what the user chose in Aspetto (the name and the button to tick it off always), as a row (thumbnail on the left) or as a card (photo on top, for the grid views).
@@ -140,6 +141,7 @@ export function PlaceCard({
           )}
         </div>
       ) : null}
+      {shows('tags') ? <TagLine tags={place.tags} /> : null}
     </div>
   );
 

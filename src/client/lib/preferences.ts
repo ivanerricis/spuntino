@@ -46,7 +46,7 @@ export const LIST_VIEWS = ['auto', '1', '2', '3', '4'] as const;
 export type ListView = (typeof LIST_VIEWS)[number];
 
 /** What a place shows in the lists; its name and the button to tick it off are always there. */
-export const CARD_FIELDS = ['photo', 'category', 'city', 'rating', 'visits'] as const;
+export const CARD_FIELDS = ['photo', 'category', 'city', 'rating', 'visits', 'tags'] as const;
 export type CardField = (typeof CARD_FIELDS)[number];
 /** What can take the second and the fourth place of the bottom bar. */
 export const NAV_CHOICES = ['to_visit', 'map', 'achievements', 'trash'] as const;
@@ -126,7 +126,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   navWords: 'hide',
   navSecond: 'to_visit',
   navFourth: 'achievements',
-  cardFields: CARD_FIELDS,
+  // The tags make the cards taller: only for who wants them there.
+  cardFields: CARD_FIELDS.filter((f) => f !== 'tags'),
 };
 
 export const STORAGE_KEY = 'spuntino:prefs';

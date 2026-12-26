@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
 import { CategoryFilterSelect, CityFilterSelect } from '@/components/places/filter-selects';
 import { PlaceCard } from '@/components/places/place-card';
+import { TagToggles } from '@/components/places/tags';
 import { Tonight } from '@/components/places/tonight';
 import { TopPlaces } from '@/components/places/top-places';
 import { VisitDialog } from '@/components/places/visit-dialog';
@@ -31,7 +32,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useCategoryTree } from '@/lib/categories';
 import { rememberList } from '@/lib/last-list';
 import { useFormat } from '@/lib/format';
-import { listParams, placesApi, PLACES_KEY, useCities, useTopPlaces } from '@/lib/places';
+import { listParams, placesApi, PLACES_KEY, useCities, useTags, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
 import { errorText } from '@/lib/auth';
 import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
@@ -115,6 +116,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const { position, failed: noPosition } = usePosition(byDistance);
   const categoryId = params.get('categoria') ?? undefined;
   const city = params.get('citta') ?? undefined;
+  const tagsParam = params.get('etichette') ?? '';
+  const tags = tagsParam.split(',').filter(Boolean);
   const minRatingParam = Number(params.get('voto'));
   // Places still to visit have no rating: there the filter is neither applied nor shown. It stays in the URL.
   const ratingApplies = status !== 'to_visit';
@@ -151,7 +154,14 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   }, [search, urlQ, setParams]);
   const q = urlQ.trim();
 
-  const filters: PlaceMapQuery = { q: q || undefined, status, categoryId, city, minRating };
+  const filters: PlaceMapQuery = {
+    q: q || undefined,
+    status,
+    categoryId,
+    city,
+    tags: tagsParam || undefined,
+    minRating,
+  };
   const query: PlaceListQuery = {
     ...filters,
     ...(sort === 'distance' ? (byDistance && position ? { sort, ...position } : { sort: prefs.sort }) : { sort }),
@@ -187,8 +197,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const total = first?.total ?? 0;
   const counts = first?.counts;
   const ownTotal = counts ? (mode === 'to_visit' ? counts.toVisit : counts.toVisit + counts.visited) : 0;
-  const filtered = Boolean(q || categoryId || city || minRating || (mode === 'all' && status));
-  const activeFilters = [categoryId, city, minRating].filter(Boolean).length;
+  const filtered = Boolean(q || categoryId || city || tags.length || minRating || (mode === 'all' && status));
+  const activeFilters = [categoryId, city, ...tags, minRating].filter(Boolean).length;
 
   const minRatingLabel = minRating
     ? t('places.filters.minRatingValue', { count: minRating, value: format.rating(minRating) })
@@ -269,7 +279,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             activeCount={activeFilters}
             showRating={ratingApplies}
             showView={!onMap}
-            values={{ categoryId, city, minRating, sort, view: prefs.listView }}
+            values={{ categoryId, city, tags, minRating, sort, view: prefs.listView }}
             defaultSort={prefs.sort}
             onApply={(v) => {
               if (v.view !== prefs.listView) setPreferences({ listView: v.view });
@@ -279,6 +289,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                   const set = (k: string, val: string | undefined) => (val ? next.set(k, val) : next.delete(k));
                   set('categoria', v.categoryId);
                   set('citta', v.city);
+                  set('etichette', v.tags.join(','));
                   if (ratingApplies) set('voto', v.minRating ? String(v.minRating) : undefined);
                   // The device's default order needs no parameter; any other is kept in the URL.
                   set('ordine', v.sort === prefs.sort ? undefined : v.sort);
@@ -338,6 +349,14 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                 removeLabel={t('places.filters.remove', { name: city })}
               />
             ) : null}
+            {tags.map((tag) => (
+              <FilterChip
+                key={tag}
+                label={tag}
+                onRemove={() => setParam('etichette', tags.filter((x) => x !== tag).join(','))}
+                removeLabel={t('places.filters.remove', { name: tag })}
+              />
+            ))}
             {minRating ? (
               <FilterChip
                 label={minRatingLabel}
@@ -614,6 +633,7 @@ function FilterChip({ label, onRemove, removeLabel }: { label: string; onRemove:
 interface FilterValues {
   categoryId: string | undefined;
   city: string | undefined;
+  tags: string[];
   minRating: number | undefined;
   sort: ListSort;
   view: ListView;
@@ -644,6 +664,7 @@ function FiltersSheet({
   const uid = useId();
   const format = useFormat();
   useCities();
+  const { tags: own } = useTags();
   const [draft, setDraft] = useState(values);
   // Reset the draft each time the sheet opens (state adjusted during render, no effect).
   const [wasOpen, setWasOpen] = useState(open);
@@ -685,6 +706,20 @@ function FiltersSheet({
               onChange={(city) => setDraft((d) => ({ ...d, city }))}
             />
           </div>
+
+          {own.length ? (
+            <div className="space-y-2">
+              <p id={`${uid}-tags`} className="text-base font-medium">
+                {t('places.tags.label')}
+              </p>
+              <TagToggles
+                tags={own}
+                value={draft.tags}
+                onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
+                labelledBy={`${uid}-tags`}
+              />
+            </div>
+          ) : null}
 
           {showRating ? (
             <div className="space-y-2">
@@ -758,6 +793,7 @@ function FiltersSheet({
               setDraft((d) => ({
                 categoryId: undefined,
                 city: undefined,
+                tags: [],
                 minRating: undefined,
                 sort: defaultSort,
                 view: d.view,

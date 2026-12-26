@@ -451,6 +451,7 @@ function CardFieldsPrefs({ prefs }: { prefs: Preferences }) {
     lastVisitedOn: null,
     visitCount: 3,
     hasCoords: false,
+    tags: [t('appearance.cards.sampleTag')],
     cover: null,
     createdAt: '',
     updatedAt: '',

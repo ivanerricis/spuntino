@@ -84,6 +84,7 @@ export const PLACE: PlaceDto = {
   city: 'Napoli',
   mapUrl: null,
   coords: null,
+  tags: [],
   photos: [],
   visits: [],
   spending: [],
@@ -129,6 +130,7 @@ export const summary = (p: PlaceDto): PlaceSummary => ({
   lastVisitedOn: p.lastVisitedOn,
   cover: p.photos[0] ?? null,
   hasCoords: p.coords !== null,
+  tags: p.tags,
   createdAt: p.createdAt,
   updatedAt: p.updatedAt,
 });

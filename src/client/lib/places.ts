@@ -12,6 +12,7 @@ import type {
   PlacePickResponse,
   PlaceUpdateInput,
   SimilarPlacesResponse,
+  TagsResponse,
   TopPlacesResponse,
   TrashResponse,
 } from '@shared/places';
@@ -62,6 +63,7 @@ export const placesApi = {
   emptyTrash: () => apiSend<void>('DELETE', '/api/places/trash'),
   trash: () => apiFetch<TrashResponse>('/api/places/trash'),
   cities: () => apiFetch<CitiesResponse>('/api/places/cities'),
+  tags: () => apiFetch<TagsResponse>('/api/places/tags'),
   similar: (name: string, city: string | null, excludeId?: string | undefined) => {
     const params = new URLSearchParams({ name });
     if (city) params.set('city', city);
@@ -110,6 +112,12 @@ export function useTopPlaces() {
 export function useCities(): string[] {
   const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, staleTime: 5 * 60_000 });
   return cities.data?.cities ?? [];
+}
+
+/** The user's tags, those on their places; kept like the cities. */
+export function useTags(): { tags: string[]; loaded: boolean } {
+  const tags = useQuery({ queryKey: [...PLACES_KEY, 'tags'], queryFn: placesApi.tags, staleTime: 5 * 60_000 });
+  return { tags: tags.data?.tags ?? [], loaded: tags.isSuccess };
 }
 
 /** After any write: lists, top, counts, cities, trash and categories' counts may have changed. */

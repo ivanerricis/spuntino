@@ -32,7 +32,7 @@ export function aggregateVisits(visits: readonly { rating: number; visitedOn: st
 
 /**
  * Brings the derived fields of a place in line with its visits: visit_count, rating (average), visited_on,
- * status, search_text (name, city, notes and every visit review) and updated_at. Call it inside the same
+ * status, search_text (name, city, notes, tags and every visit review) and updated_at. Call it inside the same
  * transaction as every visit write and every place update. The caller locks the place row first.
  */
 export async function recomputePlace(tx: Writer, placeId: string, at: Date = new Date()): Promise<PlaceRow> {
@@ -51,6 +51,7 @@ export async function recomputePlace(tx: Writer, placeId: string, at: Date = new
         name: place.name,
         city: place.city,
         notes: place.notes,
+        tags: place.tags,
         reviews: visits.map((v) => v.review),
       }),
       updatedAt: at,

@@ -163,7 +163,9 @@
       "rating": "Rating",
       "visits": "Number of visits",
       "sampleCategory": "Pizzeria",
-      "sampleCity": "Naples"
+      "sampleCity": "Naples",
+      "tags": "Tags",
+      "sampleTag": "With friends"
     }
   },
   "pwa": {

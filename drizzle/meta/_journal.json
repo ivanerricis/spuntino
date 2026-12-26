@@ -120,6 +120,13 @@
       "when": 1798327098616,
       "tag": "0016_user_preferences_app",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798328225120,
+      "tag": "0017_place_tags",
+      "breakpoints": true
     }
   ]
 }
