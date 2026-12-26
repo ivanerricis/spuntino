@@ -25,11 +25,11 @@ function Brand() {
 
 /**
  * Page frame, mobile first:
- * - below 1024px: header, content, a bottom navigation floating over the page (above the safe-area inset);
+ * - below 1024px: content, with Settings at the top right, and a bottom navigation floating over the page (above the safe-area inset);
  * - from 1024px: sidebar with brand, navigation and the account area at the bottom, content on the right.
  * The language is chosen in Settings.
  * The status region reserves its height from 1024px; on phones it takes space only while it shows a
- * message (offline, backup failed), so the top bar stays short. It is always present for screen readers.
+ * message (offline, backup failed), so the page starts high up. It is always present for screen readers.
  */
 export function AppShell({ children, status }: { children: ReactNode; status?: ReactNode }) {
   const { t } = useTranslation();
@@ -51,29 +51,13 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
         <MainNav variant="side" />
       </aside>
 
-      <div className="flex min-h-dvh flex-col">
-        <header className="flex items-center justify-between gap-4 px-4 pt-[max(0.25rem,env(safe-area-inset-top))] sm:px-6 lg:hidden">
-          <Brand />
-          {/* Settings is not in the bottom bar: on phones it lives here (on desktop, next to Profile in the sidebar). */}
-          <NavLink
-            to="/impostazioni"
-            aria-label={t('nav.settings')}
-            className={({ isActive }) =>
-              cn(
-                'grid size-11 place-items-center rounded-full outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/60',
-                isActive ? 'bg-accent text-primary' : 'text-muted-foreground',
-              )
-            }
-          >
-            {({ isActive }) => <GearSix aria-hidden weight={isActive ? 'fill' : 'duotone'} className="size-6" />}
-          </NavLink>
-        </header>
+      <div className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] lg:pt-0">
         <div
           role="status"
           aria-live="polite"
           aria-label={t('status.region')}
           data-testid="status-region"
-          className={cn('mx-4 flex items-center text-sm sm:mx-6 lg:mx-10', message ? 'h-10' : 'h-2 lg:h-10')}
+          className={cn('mx-4 flex items-center text-sm sm:mx-6 lg:mx-10', message ? 'h-10' : 'h-4 lg:h-10')}
         >
           {message}
         </div>
@@ -84,7 +68,23 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
         >
           <div className="mx-auto w-full max-w-3xl">
             <EmailBanner />
-            {children}
+            <div className="relative flow-root">
+              {/* Settings is not in the bottom bar: on phones it sits next to the title of every page, which leaves it
+                  room (on desktop it is in the sidebar, next to Profile). */}
+              <NavLink
+                to="/impostazioni"
+                aria-label={t('nav.settings')}
+                className={({ isActive }) =>
+                  cn(
+                    'absolute -top-1 -right-2 z-10 grid size-11 place-items-center rounded-full outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/60 lg:hidden',
+                    isActive ? 'bg-accent text-primary' : 'text-foreground',
+                  )
+                }
+              >
+                {({ isActive }) => <GearSix aria-hidden weight={isActive ? 'fill' : 'duotone'} className="size-6" />}
+              </NavLink>
+              {children}
+            </div>
           </div>
         </main>
       </div>

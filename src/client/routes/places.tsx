@@ -1,16 +1,6 @@
-import {
-  FunnelSimple,
-  ListBullets,
-  MagnifyingGlass,
-  MapTrifold,
-  Plus,
-  Rows,
-  SquaresFour,
-  Trash,
-  X,
-} from '@phosphor-icons/react';
+import { Faders, ListBullets, MagnifyingGlass, MapTrifold, Plus, Trash, X } from '@phosphor-icons/react';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import {
@@ -31,14 +21,6 @@ import { Tonight } from '@/components/places/tonight';
 import { TopPlaces } from '@/components/places/top-places';
 import { VisitDialog } from '@/components/places/visit-dialog';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -47,6 +29,7 @@ import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useCategoryTree } from '@/lib/categories';
+import { rememberList } from '@/lib/last-list';
 import { useFormat } from '@/lib/format';
 import { listParams, placesApi, PLACES_KEY, useCities, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
@@ -210,6 +193,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const minRatingLabel = minRating
     ? t('places.filters.minRatingValue', { count: minRating, value: format.rating(minRating) })
     : '';
+  useEffect(() => rememberList(mode), [mode]);
   const title = mode === 'to_visit' ? t('pages.toVisit.title') : t('pages.places.title');
   // The favourites row only shows on the plain list: no search, no filter, no tab.
   const top = useTopPlaces();
@@ -219,18 +203,12 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
 
   return (
     <>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="font-heading text-3xl font-semibold text-balance">{title}</h1>
-          <p className="h-6 text-muted-foreground" aria-live="polite">
-            {first && !updating
-              ? filtered
-                ? t('places.list.results', { count: total })
-                : t('places.list.count', { count: ownTotal })
-              : ''}
-          </p>
-        </div>
-        <div className="flex gap-1 lg:gap-2">
+      <div className="mb-3 flex items-start justify-between gap-3 max-lg:-mt-1 max-lg:pr-9">
+        <h1 className="min-w-0 py-1.5 font-heading text-2xl font-semibold text-balance lg:py-1 lg:text-3xl">{title}</h1>
+        <div className="flex shrink-0 lg:gap-2">
+          {!onMap && !filtered && counts && ownTotal > 0 ? (
+            <Tonight initial={counts.toVisit > 0 ? 'to_visit' : 'favorites'} />
+          ) : null}
           <Button
             type="button"
             variant="ghost"
@@ -251,12 +229,14 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             <ToggleIcon aria-hidden weight="duotone" className="size-6 lg:size-5" />
             <span className="sr-only lg:not-sr-only">{t(onMap ? 'places.mapView.close' : 'places.mapView.open')}</span>
           </Button>
-          {/* On computers it is in the sidebar. */}
-          <Button asChild variant="ghost" size="icon" className="size-11 lg:hidden">
-            <Link to="/cestino" aria-label={t('trash.title')}>
-              <Trash aria-hidden weight="duotone" className="size-6" />
-            </Link>
-          </Button>
+          {/* Next to the states in "I tuoi luoghi", which this page does not have. On computers it is in the sidebar. */}
+          {mode === 'to_visit' ? (
+            <Button asChild variant="ghost" size="icon" className="size-11 lg:hidden">
+              <Link to="/cestino" aria-label={t('trash.title')}>
+                <Trash aria-hidden weight="duotone" className="size-6" />
+              </Link>
+            </Button>
+          ) : null}
           <Button asChild className="hidden h-11 lg:inline-flex">
             <Link to="/aggiungi">
               <Plus aria-hidden weight="bold" className="size-5" />
@@ -267,33 +247,32 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
       </div>
 
       <search className="mb-4 space-y-3">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Label htmlFor={`${uid}-q`} className="sr-only">
-              {t('places.list.search')}
-            </Label>
-            <MagnifyingGlass
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              id={`${uid}-q`}
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              placeholder={t('places.list.searchPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-11 pl-10 text-base"
-            />
-          </div>
-          {onMap ? null : <ViewMenu value={prefs.listView} onChange={(listView) => setPreferences({ listView })} />}
+        <div className="relative">
+          <Label htmlFor={`${uid}-q`} className="sr-only">
+            {t('places.list.search')}
+          </Label>
+          <MagnifyingGlass
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            id={`${uid}-q`}
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder={t('places.list.searchPlaceholder')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-11 rounded-full bg-card pr-14 pl-11 text-base"
+          />
           <Filters
             activeCount={activeFilters}
             showRating={ratingApplies}
-            values={{ categoryId, city, minRating, sort }}
+            showView={!onMap}
+            values={{ categoryId, city, minRating, sort, view: prefs.listView }}
             defaultSort={prefs.sort}
-            onApply={(v) =>
+            onApply={(v) => {
+              if (v.view !== prefs.listView) setPreferences({ listView: v.view });
               setParams(
                 (prev) => {
                   const next = new URLSearchParams(prev);
@@ -306,32 +285,41 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                   return next;
                 },
                 { replace: true },
-              )
-            }
+              );
+            }}
           />
         </div>
 
         {mode === 'all' ? (
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            value={status ?? ALL}
-            onValueChange={(v) => v && setParam('stato', v === ALL ? undefined : v)}
-            aria-label={t('places.filters.status')}
-            className="w-full sm:w-fit"
-          >
-            <ToggleGroupItem value={ALL} className="h-10">
-              {t('places.filters.all')}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="to_visit" className="h-10">
-              {t('places.status.to_visit')}
-              {counts ? <span className="text-muted-foreground">{counts.toVisit}</span> : null}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="visited" className="h-10">
-              {t('places.status.visited')}
-              {counts ? <span className="text-muted-foreground">{counts.visited}</span> : null}
-            </ToggleGroupItem>
-          </ToggleGroup>
+          <div className="flex items-center gap-1.5">
+            {/* With big text or big numbers the states scroll sideways; the trash stays in sight. */}
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              spacing={1.5}
+              value={status ?? ALL}
+              onValueChange={(v) => v && setParam('stato', v === ALL ? undefined : v)}
+              aria-label={t('places.filters.status')}
+              className="-m-1 flex w-auto min-w-0 [scrollbar-width:none] overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden"
+            >
+              <StatusChip value={ALL} count={counts && counts.toVisit + counts.visited}>
+                {t('places.filters.all')}
+              </StatusChip>
+              <StatusChip value="to_visit" count={counts?.toVisit}>
+                {t('places.status.to_visit')}
+              </StatusChip>
+              <StatusChip value="visited" count={counts?.visited}>
+                {t('places.mapView.visited')}
+              </StatusChip>
+            </ToggleGroup>
+            <Link
+              to="/cestino"
+              aria-label={t('trash.title')}
+              className="relative grid h-9 w-11 shrink-0 place-items-center rounded-full border bg-accent text-primary outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:ring-3 focus-visible:ring-ring/60 lg:hidden"
+            >
+              <Trash aria-hidden weight="duotone" className="size-5" />
+            </Link>
+          </div>
         ) : null}
 
         {activeFilters ? (
@@ -363,12 +351,16 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         ) : null}
       </search>
 
-      {!onMap && !filtered && counts && ownTotal > 0 ? (
-        <Tonight initial={counts.toVisit > 0 ? 'to_visit' : 'favorites'} />
-      ) : null}
+      {/* The states above already say how many places there are: in sight only for the results of a search. */}
+      <p className={filtered ? 'mb-3 h-5 text-sm text-muted-foreground' : 'sr-only'} aria-live="polite">
+        {first && !updating
+          ? filtered
+            ? t('places.list.results', { count: total })
+            : t('places.list.count', { count: ownTotal })
+          : ''}
+      </p>
 
       {showTop && top.data ? <TopPlaces items={top.data.items} categoryOf={(id) => tree.byId.get(id)} /> : null}
-
       {byDistance && noPosition ? (
         <p role="alert" className="mb-4 rounded-2xl border border-dashed p-4 text-sm">
           {t('places.mapView.noPosition')}
@@ -437,8 +429,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
           // What is left of the screen: the tabs are only in "Luoghi".
           className={
             mode === 'all'
-              ? 'h-[calc(100dvh-24.25rem)] lg:h-[calc(100dvh-18.5rem)]'
-              : 'h-[calc(100dvh-20.75rem)] lg:h-[calc(100dvh-15rem)]'
+              ? 'h-[calc(100dvh-19.75rem)] lg:h-[calc(100dvh-17.25rem)]'
+              : 'h-[calc(100dvh-16.5rem)] lg:h-[calc(100dvh-14rem)]'
           }
         />
       ) : (
@@ -566,30 +558,30 @@ function Filters({
   values: FilterValues;
   onApply: (values: FilterValues) => void;
   showRating: boolean;
+  showView: boolean;
   defaultSort: PlaceSort;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
+      {/* Inside the search field, at its end. */}
+      <button
         type="button"
-        variant="outline"
-        className="relative h-11 shrink-0"
         onClick={() => setOpen(true)}
         aria-label={activeCount ? t('places.filters.openActive', { count: activeCount }) : t('places.filters.open')}
+        className="absolute top-1 right-1 grid size-9 place-items-center rounded-full bg-accent outline-none after:absolute after:-inset-1 focus-visible:ring-3 focus-visible:ring-ring/60"
       >
-        <FunnelSimple aria-hidden weight="duotone" className="size-5" />
-        <span className="hidden sm:inline">{t('places.filters.title')}</span>
+        <Faders aria-hidden weight="bold" className="size-5" />
         {activeCount ? (
           <span
             aria-hidden
-            className="grid size-5 place-items-center rounded-full bg-primary-fill text-xs text-primary-foreground"
+            className="absolute -top-1 -right-1 grid size-4.5 place-items-center rounded-full bg-primary-fill text-[0.6875rem] font-bold text-primary-foreground"
           >
             {activeCount}
           </span>
         ) : null}
-      </Button>
+      </button>
       <FiltersSheet
         {...sheet}
         open={open}
@@ -624,6 +616,7 @@ interface FilterValues {
   city: string | undefined;
   minRating: number | undefined;
   sort: ListSort;
+  view: ListView;
 }
 
 const NONE = '__none';
@@ -636,6 +629,7 @@ function FiltersSheet({
   values,
   onApply,
   showRating,
+  showView,
   defaultSort,
 }: {
   open: boolean;
@@ -643,6 +637,7 @@ function FiltersSheet({
   values: FilterValues;
   onApply: (values: FilterValues) => void;
   showRating: boolean;
+  showView: boolean;
   defaultSort: PlaceSort;
 }) {
   const { t } = useTranslation();
@@ -732,6 +727,27 @@ function FiltersSheet({
               </SelectContent>
             </Select>
           </div>
+
+          {showView ? (
+            <div className="space-y-2">
+              <Label htmlFor={`${uid}-view`} className="text-base">
+                {t('places.view.title')}
+              </Label>
+              {/* Kept on the device: the same choice as in Aspetto. */}
+              <Select value={draft.view} onValueChange={(v) => setDraft((d) => ({ ...d, view: v as ListView }))}>
+                <SelectTrigger id={`${uid}-view`} className="h-11 w-full text-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LIST_VIEWS.map((v) => (
+                    <SelectItem key={v} value={v}>
+                      {v === 'auto' ? t('places.view.auto') : t('places.view.columns', { count: Number(v) })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
         </div>
         <SheetFooter className="flex-row gap-2">
           <Button
@@ -739,7 +755,13 @@ function FiltersSheet({
             variant="ghost"
             className="h-11 flex-1"
             onClick={() =>
-              setDraft({ categoryId: undefined, city: undefined, minRating: undefined, sort: defaultSort })
+              setDraft((d) => ({
+                categoryId: undefined,
+                city: undefined,
+                minRating: undefined,
+                sort: defaultSort,
+                view: d.view,
+              }))
             }
           >
             {t('places.filters.reset')}
@@ -753,35 +775,14 @@ function FiltersSheet({
   );
 }
 
-/** Layout of the list (device preference): automatic rows, or 1 to 4 columns. Same choice as in Aspetto. */
-function ViewMenu({ value, onChange }: { value: ListView; onChange: (v: ListView) => void }) {
-  const { t } = useTranslation();
-  const label = (v: ListView) =>
-    v === 'auto' ? t('places.view.auto') : t('places.view.columns', { count: Number(v) });
-  const IconCmp = isCards(value) ? SquaresFour : Rows;
+function StatusChip({ value, count, children }: { value: string; count: number | undefined; children: ReactNode }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 shrink-0"
-          aria-label={t('places.view.open', { current: label(value) })}
-        >
-          <IconCmp aria-hidden weight="duotone" className="size-5" />
-          <span className="hidden sm:inline">{t('places.view.title')}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel>{t('places.view.title')}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as ListView)}>
-          {LIST_VIEWS.map((v) => (
-            <DropdownMenuRadioItem key={v} value={v} className="min-h-11">
-              {label(v)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ToggleGroupItem
+      value={value}
+      className="relative h-9 w-auto shrink-0 rounded-full bg-card shadow-none after:absolute after:inset-x-0 after:-inset-y-1 data-[state=on]:border-transparent data-[state=on]:bg-foreground data-[state=on]:text-background"
+    >
+      {children}
+      {count === undefined ? null : <span className="opacity-75">{count}</span>}
+    </ToggleGroupItem>
   );
 }

@@ -54,7 +54,7 @@
     },
     "list": {
       "search": "Search your places",
-      "searchPlaceholder": "Name, city, notes or reviews",
+      "searchPlaceholder": "Search",
       "count_one": "{{count}} place",
       "count_other": "{{count}} places",
       "results_one": "{{count}} result",
@@ -163,7 +163,6 @@
     },
     "view": {
       "title": "View",
-      "open": "View: {{current}}. Change",
       "auto": "Automatic",
       "columns_one": "{{count}} column",
       "columns_other": "{{count}} columns",

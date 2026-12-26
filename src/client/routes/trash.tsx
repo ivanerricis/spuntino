@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { RowsSkeleton } from '@/components/loading-skeletons';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
+import { useLastList } from '@/lib/last-list';
 import { invalidatePlaces, PLACES_KEY, placesApi } from '@/lib/places';
 
 type Confirm = { kind: 'one'; id: string; name: string } | { kind: 'all' } | null;
@@ -37,6 +38,7 @@ export function TrashPage() {
   const trash = useQuery({ queryKey: [...PLACES_KEY, 'trash'], queryFn: placesApi.trash });
   const { tree, nameOf } = useCategoryTree();
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const back = useLastList();
   const dateFmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
 
   const action = useMutation({
@@ -62,8 +64,8 @@ export function TrashPage() {
 
   return (
     <>
-      <TextBackLink to="/" className="mb-2">
-        {t('pages.places.title')}
+      <TextBackLink to={back.to} className="mb-2">
+        {t(back.titleKey)}
       </TextBackLink>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader title={t('trash.title')}>{t('trash.description', { count: TRASH_DAYS })}</PageHeader>

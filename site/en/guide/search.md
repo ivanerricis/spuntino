@@ -12,9 +12,10 @@ On the **Places** page you can find a place, narrow down the list and choose how
 ## Searching, filtering, sorting
 
 - **Search** by name, city, notes or the text of visit reviews.
-- **Filters:** status, category, city, minimum rating (half stars too, based on the place's average).
+- **Status:** all, to visit or visited, with the small buttons under the search.
+- **Filters**, from the button at the end of the search: category, city, minimum rating (half stars too, based on the place's average).
 - **Sort by:** most recent, name, highest rating, latest visit, **most visited**, **closest to me** (asks for permission to read your position; places without one go last).
-- **View:** **Automatic**, or 1 to 4 columns (2 at most on a phone, 3 on a tablet).
+- **View**, in the same window: **Automatic**, or 1 to 4 columns (2 at most on a phone, 3 on a tablet).
 
 Active filters appear above the list: tap one to remove it, or use **Clear filters**.
 
@@ -35,7 +36,7 @@ With **Near me** it stays on the device. With the **Closest to me** order it rea
 
 ## Where shall I eat tonight?
 
-The row **Where shall I eat tonight?**, under the filters in **Places** and **To visit**, picks a place at random. It appears when no filter is active.
+The die (**Where shall I eat tonight?**), at the top of **Places** and **To visit**, picks a place at random. It appears when no filter is active.
 
 - **To try** picks from the places still to visit; **My favourites** from those with an average of at least 4 stars.
 - You can choose a category and a city.

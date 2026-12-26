@@ -194,20 +194,24 @@ describe('Places list', () => {
     );
   });
 
-  it('the view menu lays the places out as photo cards in columns, remembered on this device', async () => {
+  it('the view, chosen with the filters, lays the places out as photo cards in columns, remembered on this device', async () => {
     mockApi({ 'GET /api/places': () => list([PLACE, VISITED]) });
     openAt('/');
     await screen.findByText('Da Michele');
     const places = screen.getByRole('list', { name: 'I tuoi luoghi' });
     expect(places).toHaveClass('md:grid-cols-2');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Vista: Automatica. Cambia' }));
-    await userEvent.click(await screen.findByRole('menuitemradio', { name: '3 colonne' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Filtri' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Filtra e ordina' }));
+    await userEvent.click(sheet.getByRole('combobox', { name: 'Vista' }));
+    await userEvent.click(await screen.findByRole('option', { name: '3 colonne' }));
+    // Nothing moves behind the sheet until it is confirmed.
+    expect(getPreferences().listView).toBe('auto');
+    await userEvent.click(sheet.getByRole('button', { name: 'Mostra i risultati' }));
     // At most 2 columns on phones, 3 from tablets up: the choice is a maximum.
     await waitFor(() => expect(places).toHaveClass('grid-cols-2', 'sm:grid-cols-3'));
     expect(within(places).getAllByRole('listitem')[0]!.querySelector('.aspect-4\\/3')).not.toBeNull();
     expect(getPreferences().listView).toBe('3');
-    expect(screen.getByRole('button', { name: 'Vista: 3 colonne. Cambia' })).toBeInTheDocument();
   });
 
   it('the order chosen in Aspetto is the default, without a parameter in the URL', async () => {
@@ -241,7 +245,7 @@ describe('Places list: filters and paging', () => {
     const fetchMock = mockApi({ 'GET /api/places': () => list([PLACE, VISITED]) });
     openAt('/');
     await screen.findByText('Da Michele');
-    await userEvent.click(screen.getByRole('radio', { name: /^Visitato/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Visitati/ }));
     expect(new URLSearchParams(window.location.search).get('stato')).toBe('visited');
 
     await userEvent.click(screen.getByRole('button', { name: 'Filtri' }));
@@ -411,6 +415,41 @@ describe('Place detail', () => {
 
 describe('Trash', () => {
   const trashed = { ...summary(VISITED), deletedAt: '2026-12-01T10:00:00.000Z', purgeAt: '2026-12-31T10:00:00.000Z' };
+
+  it('the trash and the places go back to the list they were opened from', async () => {
+    mockApi({
+      'GET /api/places': () => list([PLACE]),
+      'GET /api/places/trash': () => json({ items: [] }),
+      [`GET /api/places/${PLACE.id}`]: () => json(PLACE),
+    });
+    openAt('/da-visitare');
+    await userEvent.click(within(await screen.findByRole('main')).getByRole('link', { name: 'Cestino' }));
+    const back = () => within(screen.getByRole('main')).getByRole('link', { name: 'Da visitare' });
+    await waitFor(() => expect(back()).toHaveAttribute('href', '/da-visitare'));
+    await userEvent.click(back());
+    await userEvent.click(await screen.findByRole('link', { name: PLACE.name }));
+    await waitFor(() => expect(back()).toHaveAttribute('href', '/da-visitare'));
+
+    const [home] = screen.getAllByRole('link', { name: 'Luoghi' });
+    await userEvent.click(home!);
+    await screen.findByRole('heading', { level: 1, name: 'I tuoi luoghi' });
+    await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Cestino' }));
+    await waitFor(() =>
+      expect(within(screen.getByRole('main')).getByRole('link', { name: 'I tuoi luoghi' })).toHaveAttribute(
+        'href',
+        '/',
+      ),
+    );
+  });
+
+  it('a place in the trash goes back to the trash', async () => {
+    mockApi({
+      [`GET /api/places/${PLACE.id}`]: () => json({ ...PLACE, deletedAt: '2026-12-01T10:00:00.000Z' }),
+    });
+    openAt(`/luoghi/${PLACE.id}`);
+    await screen.findByRole('heading', { level: 1, name: PLACE.name });
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Cestino' })).toHaveAttribute('href', '/cestino');
+  });
 
   it('restores a place and empties the trash after confirming', async () => {
     const fetchMock = mockApi({
