@@ -47,7 +47,7 @@
   },
   "appearance": {
     "title": "Aspetto",
-    "intro": "Le modifiche si applicano subito e restano su questo dispositivo.",
+    "intro": "Le modifiche si applicano subito.",
     "back": "Impostazioni",
     "theme": {
       "label": "Tema",
@@ -96,8 +96,17 @@
     },
     "nav": {
       "label": "Barra in basso",
+      "hint": "Su telefono e tablet. Luoghi, il + e il profilo restano al loro posto: scegli gli altri due.",
+      "navSecond": "Secondo posto",
+      "navFourth": "Quarto posto",
+      "choices": {
+        "to_visit": "Da visitare",
+        "map": "Mappa",
+        "achievements": "Traguardi",
+        "trash": "Cestino"
+      },
       "labels": "Scritte sotto le icone",
-      "labelsHint": "Su telefono e tablet; senza, restano solo le icone"
+      "labelsHint": "Senza, restano solo le icone"
     },
     "access": {
       "label": "Accessibilità",
@@ -120,7 +129,6 @@
     "resetDone": "Aspetto ripristinato.",
     "places": {
       "label": "Luoghi e mappe",
-      "hint": "Come l'aspetto, valgono solo su questo dispositivo.",
       "start": "Pagina iniziale",
       "startHint": "Dove si apre l'app.",
       "startPlaces": "I tuoi luoghi",
@@ -128,7 +136,7 @@
       "sort": "Ordine dell'elenco",
       "view": "Vista dell'elenco",
       "maps": "App di mappe",
-      "mapsHint": "Per il tasto che apre il luogo nelle mappe. Quando condividi un luogo il link resta di Google Maps, che si apre su ogni telefono."
+      "mapsHint": "Vale solo su questo dispositivo. Quando condividi un luogo il link resta di Google Maps, che si apre su ogni telefono."
     },
     "presets": {
       "label": "Temi pronti",
@@ -141,6 +149,21 @@
       "orto": "Orto",
       "enoteca": "Enoteca",
       "notte": "Notte"
+    },
+    "sync": {
+      "label": "Uguale su tutti i dispositivi",
+      "hint": "Queste scelte seguono il tuo account. Spento, restano solo su questo dispositivo. L'app di mappe si sceglie sempre su ognuno."
+    },
+    "cards": {
+      "label": "Schede dell'elenco",
+      "hint": "Scegli cosa mostrare di ogni luogo. Nome e pulsante per spuntarlo restano sempre.",
+      "photo": "Foto o icona",
+      "category": "Categoria",
+      "city": "Città",
+      "rating": "Voto",
+      "visits": "Numero di visite",
+      "sampleCategory": "Pizzeria",
+      "sampleCity": "Napoli"
     }
   },
   "pwa": {

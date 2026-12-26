@@ -43,6 +43,14 @@ describe('parsePreferences', () => {
     const bad = parsePreferences(JSON.stringify({ startPage: 'admin', sort: 'price', maps: 'bing', listView: '9' }));
     expect(bad).toMatchObject({ startPage: 'places', sort: 'recent', maps: 'google', listView: 'auto' });
   });
+  it('keeps a good bottom bar and good card fields, and goes back to the defaults otherwise', () => {
+    const ok = parsePreferences(JSON.stringify({ navSecond: 'map', navFourth: 'trash', cardFields: ['city'] }));
+    expect(ok).toMatchObject({ navSecond: 'map', navFourth: 'trash', cardFields: ['city'] });
+    expect(parsePreferences(JSON.stringify({ cardFields: [] })).cardFields).toEqual([]);
+    const bad = parsePreferences(JSON.stringify({ navSecond: 'trash', navFourth: 'trash', cardFields: ['price'] }));
+    expect(bad).toMatchObject({ navSecond: 'to_visit', navFourth: 'achievements' });
+    expect(bad.cardFields).toEqual(DEFAULT_PREFERENCES.cardFields);
+  });
   it('drops a custom accent without its computed shades', () => {
     expect(parsePreferences(JSON.stringify({ accent: 'custom', accentCustom: '#123456' })).accent).toBe('arancio');
   });

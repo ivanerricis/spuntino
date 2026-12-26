@@ -2,12 +2,13 @@ import { Readable } from 'node:stream';
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { deleteAccountRequest } from '@shared/admin';
+import { storedPreferences } from '@shared/preferences';
 import { avatarRequest, exportQuery, profileRequest, type ProfileDto } from '@shared/profile';
 import { scheduleAccountDeletion } from '../admin/accounts';
 import { audit } from '../audit/audit';
 import { authorize, requireAuth, requireCan } from '../authz/middleware';
 import { clearSessionCookie, requestInfo, type AuthDeps } from '../auth/context';
-import { categories, places, users } from '../db/schema';
+import { categories, places, userPreferences, users } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
@@ -90,6 +91,16 @@ export function createProfileRoutes({ db, config, now, logger }: AuthDeps) {
       await log(c, userId, keys);
     }
     return c.json(await profileOf(userId));
+  });
+
+  // Read back with GET /api/auth/me, which the app asks anyway.
+  r.put('/preferences', async (c) => {
+    const app = await parseBody(c, storedPreferences);
+    await db
+      .insert(userPreferences)
+      .values({ userId: uid(c), app })
+      .onConflictDoUpdate({ target: userPreferences.userId, set: { app, updatedAt: now() } });
+    return c.body(null, 204);
   });
 
   r.put('/avatar', async (c) => {

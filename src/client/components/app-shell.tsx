@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
 import { useAchievementCheck } from '@/lib/achievements';
+import { usePreferencesSync } from '@/lib/preferences-sync';
 import { useOnline } from '@/lib/pwa';
 import { useRatingImageSync } from '@/lib/use-rating-image-sync';
 import { cn } from '@/lib/utils';
@@ -34,6 +35,7 @@ function Brand() {
 export function AppShell({ children, status }: { children: ReactNode; status?: ReactNode }) {
   const { t } = useTranslation();
   const online = useOnline();
+  usePreferencesSync();
   useRatingImageSync();
   useAchievementCheck();
   const message = status ?? (online ? null : <OfflineNotice />);

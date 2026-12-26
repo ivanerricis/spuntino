@@ -7,6 +7,7 @@ import type {
   ProfileDto,
   ProfileRequest,
 } from '@shared/profile';
+import type { StoredPreferences } from '@shared/preferences';
 import type { Nearby } from './nearby';
 import { apiFetch, apiSend, apiUpload } from './api';
 
@@ -15,6 +16,7 @@ export const PROFILE_KEY = ['profile'] as const;
 export const profileApi = {
   get: () => apiFetch<ProfileDto>('/api/profile'),
   update: (body: ProfileRequest) => apiSend<ProfileDto>('PUT', '/api/profile', body),
+  savePreferences: (body: StoredPreferences) => apiSend<void>('PUT', '/api/profile/preferences', body),
   setAvatar: (body: AvatarRequest) => apiSend<ProfileDto>('PUT', '/api/profile/avatar', body),
   uploadPhoto: (file: Blob) => apiUpload<ProfileDto>('/api/profile/avatar/photo', file),
   removePhoto: () => apiSend<ProfileDto>('DELETE', '/api/profile/avatar/photo'),

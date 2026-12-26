@@ -1,13 +1,15 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n, { initI18n } from '../i18n';
+import { resetPreferences, setPreferences } from '../lib/preferences';
 import { PROFILE, apiError, bodyOf, calls, json, mockApi, openAt } from '../test/harness';
 
 beforeAll(() => {
   initI18n('it');
 });
 afterEach(async () => {
+  resetPreferences();
   vi.unstubAllGlobals();
   window.history.pushState({}, '', '/');
   await i18n.changeLanguage('it');
@@ -27,6 +29,19 @@ describe('Profile', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salva' }));
     expect(await screen.findByText('Profilo salvato')).toBeInTheDocument();
     expect(bodyOf(calls(fetchMock, 'PUT', '/api/profile')[0]![1])).toMatchObject({ displayName: 'Mario R.' });
+  });
+
+  it('leads to the achievements when they are not in the bottom bar', async () => {
+    mockApi({});
+    setPreferences({ navFourth: 'map' });
+    openAt('/profilo');
+    await screen.findByText('luoghi salvati');
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Traguardi' })).toHaveAttribute(
+      'href',
+      '/traguardi',
+    );
+    act(() => resetPreferences());
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Traguardi' })).not.toBeInTheDocument();
   });
 
   it('a name that is too long is flagged before sending', async () => {

@@ -2,6 +2,7 @@
  * Authentication contracts shared by client and server (schemas + response types).
  * Only `zod` here: no server or browser code. Error messages are i18n keys (auth.errors.*).
  */
+import type { StoredPreferences } from './preferences';
 import { z } from 'zod';
 import type { AvatarDto } from './profile';
 
@@ -140,6 +141,8 @@ export interface Me {
   elevatedUntil: string | null;
   /** Saved interface language; null = never chosen (first access asks for it). */
   locale: AccountLocale | null;
+  /** Appearance and lists, shared by the devices of the account; null = never saved. */
+  preferences?: StoredPreferences | null;
   step: AuthStep;
   /** Optional profile name, shown instead of the username when set. */
   displayName: string | null;

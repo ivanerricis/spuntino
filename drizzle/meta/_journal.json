@@ -113,6 +113,13 @@
       "when": 1798115116262,
       "tag": "0015_user_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798327098616,
+      "tag": "0016_user_preferences_app",
+      "breakpoints": true
     }
   ]
 }

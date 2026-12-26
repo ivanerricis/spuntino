@@ -19,6 +19,9 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
+import type { PlaceSummary } from '@shared/places';
+import { PlaceCard } from '@/components/places/place-card';
+import { useSyncChoice } from '@/lib/preferences-sync';
 import { OptionRow } from '@/components/option-row';
 import { PageHeader } from '@/components/page-header';
 import { StarRating } from '@/components/places/star-rating';
@@ -32,6 +35,8 @@ import { PALETTE } from '@/lib/palette';
 import {
   ACCENTS,
   activePreset,
+  CARD_FIELDS,
+  NAV_CHOICES,
   LIST_VIEWS,
   MAPS_APPS,
   resetPreferences,
@@ -39,6 +44,8 @@ import {
   THEME_PRESETS,
   usePreferences,
   useResolvedTheme,
+  type CardField,
+  type NavChoice,
   type Preferences,
   type TextSize,
   type ThemePref,
@@ -415,6 +422,97 @@ function PlacesPrefs({ prefs }: { prefs: Preferences }) {
   );
 }
 
+/** The same choices on every device of the account, or only here. */
+function SyncSection() {
+  const { t } = useTranslation();
+  const sync = useSyncChoice();
+  return (
+    <Card className="px-5 py-5">
+      <OptionRow
+        label={t('appearance.sync.label')}
+        hint={t('appearance.sync.hint')}
+        checked={sync.on}
+        onChange={sync.setOn}
+      />
+    </Card>
+  );
+}
+
+/** What the places show in the lists, with one of them to see it. */
+function CardFieldsPrefs({ prefs }: { prefs: Preferences }) {
+  const { t } = useTranslation();
+  const sample: PlaceSummary = {
+    id: 'sample',
+    name: t('appearance.preview.place'),
+    categoryId: '',
+    status: 'visited',
+    city: t('appearance.cards.sampleCity'),
+    rating: 4.5,
+    lastVisitedOn: null,
+    visitCount: 3,
+    hasCoords: false,
+    cover: null,
+    createdAt: '',
+    updatedAt: '',
+  };
+  const toggle = (field: CardField, on: boolean) =>
+    setPreferences({ cardFields: CARD_FIELDS.filter((f) => (f === field ? on : prefs.cardFields.includes(f))) });
+  return (
+    <>
+      {/* Only to look at: not a place to open. */}
+      <ul inert aria-hidden>
+        <PlaceCard
+          place={sample}
+          category={undefined}
+          categoryName={t('appearance.cards.sampleCategory')}
+          onVisit={() => undefined}
+        />
+      </ul>
+      <div className="divide-y">
+        {CARD_FIELDS.map((field) => (
+          <OptionRow
+            key={field}
+            label={t(`appearance.cards.${field}`)}
+            checked={prefs.cardFields.includes(field)}
+            onChange={(on) => toggle(field, on)}
+            className="py-1"
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** The two places of the bottom bar that are up to the user; choosing what the other one has swaps them. */
+function NavPrefs({ prefs }: { prefs: Preferences }) {
+  const { t } = useTranslation();
+  const options = NAV_CHOICES.map((v) => ({ value: v, label: t(`appearance.nav.choices.${v}`) }));
+  const choose = (slot: 'navSecond' | 'navFourth', value: NavChoice) => {
+    const other = slot === 'navSecond' ? 'navFourth' : 'navSecond';
+    setPreferences(prefs[other] === value ? { [slot]: value, [other]: prefs[slot] } : { [slot]: value });
+  };
+  return (
+    <div className="space-y-4">
+      {(['navSecond', 'navFourth'] as const).map((slot) => (
+        <PrefSelect
+          key={slot}
+          label={t(`appearance.nav.${slot}`)}
+          hint={null}
+          value={prefs[slot]}
+          options={options}
+          onChange={(v) => choose(slot, v)}
+        />
+      ))}
+      <OptionRow
+        label={t('appearance.nav.labels')}
+        hint={t('appearance.nav.labelsHint')}
+        checked={prefs.navWords === 'show'}
+        onChange={(on) => setPreferences({ navWords: on ? 'show' : 'hide' })}
+      />
+    </div>
+  );
+}
+
 export function AppearancePage() {
   const { t } = useTranslation();
   const prefs = usePreferences();
@@ -453,6 +551,8 @@ export function AppearancePage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <div className="space-y-4">
+          <SyncSection />
+
           <Section title={t('appearance.presets.label')} hint={t('appearance.presets.hint')}>
             <PresetPicker prefs={prefs} />
           </Section>
@@ -496,16 +596,15 @@ export function AppearancePage() {
             />
           </Section>
 
-          <Section title={t('appearance.nav.label')}>
-            <OptionRow
-              label={t('appearance.nav.labels')}
-              hint={t('appearance.nav.labelsHint')}
-              checked={prefs.navWords === 'show'}
-              onChange={(on) => setPreferences({ navWords: on ? 'show' : 'hide' })}
-            />
+          <Section title={t('appearance.cards.label')} hint={t('appearance.cards.hint')}>
+            <CardFieldsPrefs prefs={prefs} />
           </Section>
 
-          <Section title={t('appearance.places.label')} hint={t('appearance.places.hint')}>
+          <Section title={t('appearance.nav.label')} hint={t('appearance.nav.hint')}>
+            <NavPrefs prefs={prefs} />
+          </Section>
+
+          <Section title={t('appearance.places.label')}>
             <PlacesPrefs prefs={prefs} />
           </Section>
 
