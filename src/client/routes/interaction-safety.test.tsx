@@ -132,7 +132,7 @@ describe('Places list filters', () => {
     });
     openAt('/');
     await screen.findByText('Da Michele');
-    await userEvent.click(screen.getByRole('radio', { name: /^Visitato/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Visitati/ }));
     expect(screen.getByText('Da Michele')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'I tuoi luoghi' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('Aggiornamento dell’elenco…')).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('Places list filters', () => {
     });
     openAt('/?stato=visited');
     expect(await screen.findByText('Nessun luogo trovato')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: 'Tutti' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Tutti/ }));
     expect(screen.queryByText('Nessun luogo trovato')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Aggiungi il primo luogo' })).not.toBeInTheDocument();
     await next.send(list(PLACE));

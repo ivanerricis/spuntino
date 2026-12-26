@@ -39,6 +39,7 @@ import type { VisitDto } from '@shared/visits';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
+import { useLastList } from '@/lib/last-list';
 import { useFormat } from '@/lib/format';
 import { invalidatePlaces, mapsUrl, placesApi, useClearVisits, useDeleteVisit, usePlace } from '@/lib/places';
 import { usePreferences } from '@/lib/preferences';
@@ -49,6 +50,7 @@ const PlaceMap = lazy(() => import('@/components/places/place-map'));
 
 export function PlaceDetailPage() {
   const { t } = useTranslation();
+  const back = useLastList();
   const format = useFormat();
   const { id } = useParams();
   const navigate = useNavigate();
@@ -68,7 +70,7 @@ export function PlaceDetailPage() {
     mutationFn: (placeId: string) => placesApi.remove(placeId),
     onSuccess: async (_, placeId) => {
       await invalidatePlaces(qc);
-      void navigate('/', { replace: true });
+      void navigate(back.to, { replace: true });
       toast.success(t('trash.moved', { name: query.data?.name ?? '' }), {
         action: {
           label: t('trash.undo'),
@@ -134,8 +136,8 @@ export function PlaceDetailPage() {
 
   return (
     <article className="max-w-3xl space-y-5">
-      <TextBackLink to={trashed ? '/cestino' : '/'}>
-        {trashed ? t('trash.title') : t('places.detail.backToList')}
+      <TextBackLink to={trashed ? '/cestino' : back.to}>
+        {trashed ? t('trash.title') : back.to === '/' ? t('places.detail.backToList') : t(back.titleKey)}
       </TextBackLink>
 
       {trashed ? (

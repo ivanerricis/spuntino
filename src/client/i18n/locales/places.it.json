@@ -54,7 +54,7 @@
     },
     "list": {
       "search": "Cerca nei tuoi luoghi",
-      "searchPlaceholder": "Nome, città, note o recensioni",
+      "searchPlaceholder": "Cerca",
       "count_one": "{{count}} luogo",
       "count_other": "{{count}} luoghi",
       "results_one": "{{count}} risultato",
@@ -163,7 +163,6 @@
     },
     "view": {
       "title": "Vista",
-      "open": "Vista: {{current}}. Cambia",
       "auto": "Automatica",
       "columns_one": "{{count}} colonna",
       "columns_other": "{{count}} colonne",

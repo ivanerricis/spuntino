@@ -12,9 +12,10 @@ Nella pagina **Luoghi** puoi trovare un posto, restringere l'elenco e scegliere 
 ## Cercare, filtrare, ordinare
 
 - **Cerca** per nome, città, note o testo delle recensioni delle visite.
-- **Filtri:** stato, categoria, città, voto minimo (anche a mezze stelle, sulla media del luogo).
+- **Stato:** tutti, da visitare o visitati, con i pulsantini sotto la ricerca.
+- **Filtri**, dal pulsante in fondo alla ricerca: categoria, città, voto minimo (anche a mezze stelle, sulla media del luogo).
 - **Ordina per:** più recenti, nome, voto più alto, visita più recente, **più visitati**, **più vicini a me** (chiede il permesso di leggere la posizione; i luoghi senza posizione vanno in fondo).
-- **Vista:** **Automatica**, oppure da 1 a 4 colonne (sul telefono al massimo 2, sul tablet 3).
+- **Vista**, nella stessa finestra: **Automatica**, oppure da 1 a 4 colonne (sul telefono al massimo 2, sul tablet 3).
 
 I filtri attivi compaiono sopra l'elenco: toccane uno per toglierlo, oppure usa **Azzera i filtri**.
 
@@ -35,7 +36,7 @@ Con **Vicino a me** resta sul dispositivo. Con l'ordine **Più vicini a me** arr
 
 ## Dove mangio stasera?
 
-La riga **Dove mangio stasera?**, sotto i filtri in **Luoghi** e **Da visitare**, pesca un luogo a caso. Compare quando non c'è nessun filtro attivo.
+Il dado (**Dove mangio stasera?**), in alto in **Luoghi** e **Da visitare**, pesca un luogo a caso. Compare quando non c'è nessun filtro attivo.
 
 - **Da provare** pesca tra i luoghi da visitare; **I miei preferiti** tra quelli con una media di almeno 4 stelle.
 - Puoi scegliere una categoria e una città.

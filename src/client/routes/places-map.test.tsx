@@ -66,11 +66,14 @@ describe('Map of the places', () => {
     expect(url).not.toContain('sort');
     expect(screen.getByText('1 senza posizione')).toBeInTheDocument();
     // Columns make no sense on a map.
-    expect(screen.queryByRole('button', { name: /^Vista/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Filtri/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Filtra e ordina' }));
+    expect(sheet.getByRole('combobox', { name: 'Ordina per' })).toBeInTheDocument();
+    expect(sheet.queryByRole('combobox', { name: 'Vista' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
 
     await userEvent.click(screen.getByRole('button', { name: 'Elenco' }));
     expect(screen.queryByRole('region', { name: 'Mappa dei tuoi luoghi' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /^Vista/ })).toBeInTheDocument();
   });
 
   it('a pin shows its place; closing the card gives the focus back to the pin', async () => {

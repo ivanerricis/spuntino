@@ -1,4 +1,4 @@
-import { CaretRight, DiceFive, NavigationArrow } from '@phosphor-icons/react';
+import { DiceFive, NavigationArrow } from '@phosphor-icons/react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,23 +18,23 @@ import { CategoryIcon } from './category-icon';
 import { CategoryFilterSelect, CityFilterSelect } from './filter-selects';
 import { StarRating } from './star-rating';
 
-/** "Dove mangio stasera?": a row over the list, and a sheet that picks one of the user's places at random. */
+/** "Dove mangio stasera?": a button next to the title, and a sheet that picks one of the user's places at random. */
 export function Tonight({ initial }: { initial: PickSource }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   useCities();
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <button
+      <Button
         type="button"
+        variant="ghost"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="mb-4 flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-accent/50 px-4 text-left font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 sm:max-w-md"
+        className="h-11 min-w-11 px-2.5 lg:border lg:bg-card lg:px-4 lg:shadow-xs"
       >
-        <DiceFive aria-hidden weight="duotone" className="size-7 text-primary" />
-        <span className="flex-1">{t('places.tonight.title')}</span>
-        <CaretRight aria-hidden weight="bold" className="size-4 text-muted-foreground" />
-      </button>
+        <DiceFive aria-hidden weight="duotone" className="size-6 lg:size-5" />
+        <span className="sr-only lg:not-sr-only">{t('places.tonight.title')}</span>
+      </Button>
       <SheetContent
         side="bottom"
         className="max-h-[90dvh] overflow-y-auto rounded-t-3xl will-change-transform data-[state=open]:animate-[sheet-up_300ms_cubic-bezier(0.32,0.72,0,1)] sm:mx-auto sm:max-w-lg"

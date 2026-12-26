@@ -10,13 +10,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Aggiunto
 - **Mappa dei tuoi luoghi:** in Luoghi e Da visitare, il pulsante "Mappa" mostra tutti i luoghi insieme, con la stessa ricerca e gli stessi filtri dell'elenco. I segnaposti pieni sono i visitati, quelli vuoti i da visitare; toccandone uno compare la scheda del luogo.
 - **Vicino a me:** sulla mappa ti porta dove sei; nell'elenco c'è l'ordine "Più vicini a me". La posizione non viene salvata.
-- **Dove mangio stasera?** In Luoghi e Da visitare, una riga sotto i filtri pesca un luogo a caso tra quelli da provare o tra i tuoi preferiti (almeno 4 stelle), anche per categoria e città.
+- **Dove mangio stasera?** In Luoghi e Da visitare, il dado accanto al titolo pesca un luogo a caso tra quelli da provare o tra i tuoi preferiti (almeno 4 stelle), anche per categoria e città.
 
 ### Modificato
+- **I tuoi luoghi, più leggera:** i filtri sono dentro la ricerca, insieme alla scelta della vista; stati e cestino stanno su una riga di pulsantini e i top 3 sono più piccoli. L'elenco comincia molto più in alto.
+- **Senza la riga del logo sul telefono:** le impostazioni sono accanto al titolo di ogni pagina.
 - **Barra in basso (telefono e tablet):** è una pillola staccata dai bordi e un po' trasparente, con le sole icone e il tuo avatar al posto dell'omino. Chi vuole le scritte sotto le icone le attiva in Aspetto, anche se prima le aveva.
 - **Cestino su computer:** è nella barra laterale, sopra il profilo, invece che accanto al titolo.
 
 ### Corretto
+- **Ritorno all'elenco giusto:** il cestino e la scheda di un luogo, aperti da Da visitare, tornano lì e non a I tuoi luoghi.
 - **Data della visita su telefono:** quando è vuota ora mostra un calendario e "Scegli una data", invece di un riquadro con la sola freccia.
 - **Nuovo luogo:** tolta la scritta superflua sotto le foto della prima visita.
 
