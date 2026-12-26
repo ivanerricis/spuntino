@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+
+### Aggiunto
+- **Mappa dei tuoi luoghi:** in Luoghi e Da visitare, il pulsante "Mappa" mostra tutti i luoghi insieme, con la stessa ricerca e gli stessi filtri dell'elenco. I segnaposti pieni sono i visitati, quelli vuoti i da visitare; toccandone uno compare la scheda del luogo.
+- **Vicino a me:** sulla mappa ti porta dove sei; nell'elenco c'è l'ordine "Più vicini a me". La posizione non viene salvata.
+
+### Modificato
+- **Cestino su computer:** è nella barra laterale, sopra il profilo, invece che accanto al titolo.
+
 ### Corretto
 - **Data della visita su telefono:** quando è vuota ora mostra un calendario e "Scegli una data", invece di un riquadro con la sola freccia.
 - **Nuovo luogo:** tolta la scritta superflua sotto le foto della prima visita.

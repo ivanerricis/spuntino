@@ -17,4 +17,4 @@ Qui trovi come organizzare i luoghi in categorie e cosa succede quando ne elimin
 
 Un luogo eliminato finisce nel **cestino** per **30 giorni**: da lì puoi ripristinarlo o eliminarlo per sempre. Dopo 30 giorni sparisce da solo, con visite, foto e scontrini. Subito dopo l'eliminazione compare anche il pulsante **Annulla**.
 
-Il cestino è in **Impostazioni → Cestino**.
+Il cestino si apre dall'icona accanto al titolo di **Luoghi** (su computer, dalla barra laterale) o da **Impostazioni → Cestino**.

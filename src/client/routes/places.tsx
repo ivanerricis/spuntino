@@ -1,9 +1,27 @@
-import { FunnelSimple, MagnifyingGlass, Plus, Rows, SquaresFour, Trash, X } from '@phosphor-icons/react';
+import {
+  FunnelSimple,
+  ListBullets,
+  MagnifyingGlass,
+  MapTrifold,
+  Plus,
+  Rows,
+  SquaresFour,
+  Trash,
+  X,
+} from '@phosphor-icons/react';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
-import { PLACE_SORTS, type PlaceListQuery, type PlaceSort, type PlaceStatus, type PlaceSummary } from '@shared/places';
+import {
+  LIST_SORTS,
+  type ListSort,
+  type PlaceListQuery,
+  type PlaceMapQuery,
+  type PlaceSort,
+  type PlaceStatus,
+  type PlaceSummary,
+} from '@shared/places';
 import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
@@ -41,7 +59,11 @@ import { listParams, placesApi, PLACES_KEY, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
 import { errorText } from '@/lib/auth';
 import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
+import { useMapConfig } from '@/lib/profile';
+import { usePosition } from '@/lib/use-position';
 import { cn } from '@/lib/utils';
+
+const PlacesMap = lazy(() => import('@/components/places/places-map'));
 
 /** After the "spunta" dialog: its button, or the place's card if the button is gone, or else the page. */
 function focusAfterVisit(placeId: string) {
@@ -108,9 +130,13 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         ? statusParam
         : undefined;
   const sortParam = params.get('ordine');
-  const sort: PlaceSort = (PLACE_SORTS as readonly string[]).includes(sortParam ?? '')
-    ? (sortParam as PlaceSort)
+  const sort: ListSort = (LIST_SORTS as readonly string[]).includes(sortParam ?? '')
+    ? (sortParam as ListSort)
     : prefs.sort;
+  // The map is one more way to see the same places, with the same search and filters.
+  const onMap = params.get('vista') === 'mappa';
+  const byDistance = sort === 'distance' && !onMap;
+  const { position, failed: noPosition } = usePosition(byDistance);
   const categoryId = params.get('categoria') ?? undefined;
   const city = params.get('citta') ?? undefined;
   const minRatingParam = Number(params.get('voto'));
@@ -149,18 +175,17 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   }, [search, urlQ, setParams]);
   const q = urlQ.trim();
 
+  const filters: PlaceMapQuery = { q: q || undefined, status, categoryId, city, minRating };
   const query: PlaceListQuery = {
-    q: q || undefined,
-    status,
-    categoryId,
-    city,
-    minRating,
-    sort,
+    ...filters,
+    ...(sort === 'distance' ? (byDistance && position ? { sort, ...position } : { sort: prefs.sort }) : { sort }),
   };
   const list = useInfiniteQuery({
     queryKey: [...PLACES_KEY, 'list', listParams(query)],
     queryFn: ({ pageParam }) => placesApi.list({ ...query, offset: pageParam, limit: PAGE }),
     initialPageParam: 0,
+    // By distance, the first answer waits for the position instead of showing another order for a moment.
+    enabled: !byDistance || Boolean(position) || noPosition,
     // Changing a filter keeps the list on screen until the new one arrives (marked busy), instead of a skeleton.
     placeholderData: keepPreviousData,
     getNextPageParam: (last, pages) => {
@@ -195,7 +220,9 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const title = mode === 'to_visit' ? t('pages.toVisit.title') : t('pages.places.title');
   // The favourites row only shows on the plain list: no search, no filter, no tab.
   const top = useTopPlaces();
-  const showTop = mode === 'all' && !filtered && !list.isPending && Boolean(top.data?.items.length);
+  const showTop = !onMap && mode === 'all' && !filtered && !list.isPending && Boolean(top.data?.items.length);
+
+  const ToggleIcon = onMap ? ListBullets : MapTrifold;
 
   return (
     <>
@@ -210,8 +237,29 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
               : ''}
           </p>
         </div>
-        <div className="flex gap-1">
-          <Button asChild variant="ghost" size="icon" className="size-11">
+        <div className="flex gap-1 lg:gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 min-w-11 px-2.5 lg:border lg:bg-card lg:px-4 lg:shadow-xs"
+            onClick={() =>
+              setParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (onMap) next.delete('vista');
+                  else next.set('vista', 'mappa');
+                  return next;
+                },
+                // Back closes the map.
+                { replace: onMap },
+              )
+            }
+          >
+            <ToggleIcon aria-hidden weight="duotone" className="size-6 lg:size-5" />
+            <span className="sr-only lg:not-sr-only">{t(onMap ? 'places.mapView.close' : 'places.mapView.open')}</span>
+          </Button>
+          {/* On computers it is in the sidebar. */}
+          <Button asChild variant="ghost" size="icon" className="size-11 lg:hidden">
             <Link to="/cestino" aria-label={t('trash.title')}>
               <Trash aria-hidden weight="duotone" className="size-6" />
             </Link>
@@ -246,7 +294,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
               className="h-11 pl-10 text-base"
             />
           </div>
-          <ViewMenu value={prefs.listView} onChange={(listView) => setPreferences({ listView })} />
+          {onMap ? null : <ViewMenu value={prefs.listView} onChange={(listView) => setPreferences({ listView })} />}
           <Filters
             activeCount={activeFilters}
             showRating={ratingApplies}
@@ -324,6 +372,12 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
 
       {showTop && top.data ? <TopPlaces items={top.data.items} categoryOf={(id) => tree.byId.get(id)} /> : null}
 
+      {byDistance && noPosition ? (
+        <p role="alert" className="mb-4 rounded-2xl border border-dashed p-4 text-sm">
+          {t('places.mapView.noPosition')}
+        </p>
+      ) : null}
+
       <p role="status" className="sr-only">
         {updating ? t('places.list.updating') : ''}
       </p>
@@ -379,6 +433,17 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             </div>
           </div>
         )
+      ) : onMap ? (
+        <MapView
+          filters={filters}
+          onVisit={setVisiting}
+          // What is left of the screen: the tabs are only in "Luoghi".
+          className={
+            mode === 'all'
+              ? 'h-[calc(100dvh-23rem)] lg:h-[calc(100dvh-18.5rem)]'
+              : 'h-[calc(100dvh-19.5rem)] lg:h-[calc(100dvh-15rem)]'
+          }
+        />
       ) : (
         <>
           <ul
@@ -431,6 +496,63 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         />
       ) : null}
     </>
+  );
+}
+
+/** The places of the list on a map: all of them, not one page at a time. */
+function MapView({
+  filters,
+  onVisit,
+  className,
+}: {
+  filters: PlaceMapQuery;
+  onVisit: (place: PlaceSummary) => void;
+  className: string;
+}) {
+  const { t } = useTranslation();
+  const { tree, nameOf } = useCategoryTree();
+  const config = useMapConfig();
+  const viewKey = listParams(filters);
+  const pins = useQuery({
+    queryKey: [...PLACES_KEY, 'map', viewKey],
+    queryFn: () => placesApi.map(filters),
+    placeholderData: keepPreviousData,
+  });
+  const loading = (
+    <LoadingBlock>
+      <Skeleton className={cn('min-h-80 w-full rounded-2xl', className)} />
+    </LoadingBlock>
+  );
+  if (pins.isLoadingError || config.isLoadingError) {
+    return (
+      <LoadError onRetry={() => void Promise.all([pins.refetch(), config.refetch()])}>
+        {t('places.mapView.error')}
+      </LoadError>
+    );
+  }
+  if (!pins.data || !config.data) return loading;
+  if (pins.data.items.length === 0) {
+    return pins.isPlaceholderData ? (
+      loading
+    ) : (
+      <EmptyState art={NoResultsArt} title={t('places.mapView.emptyTitle')}>
+        {t('places.mapView.emptyText')}
+      </EmptyState>
+    );
+  }
+  return (
+    <Suspense fallback={loading}>
+      <PlacesMap
+        config={config.data}
+        pins={pins.data.items}
+        viewKey={viewKey}
+        withoutPosition={pins.data.withoutPosition}
+        categoryOf={(id) => tree.byId.get(id)}
+        nameOf={nameOf}
+        onVisit={onVisit}
+        className={className}
+      />
+    </Suspense>
   );
 }
 
@@ -504,7 +626,7 @@ interface FilterValues {
   categoryId: string | undefined;
   city: string | undefined;
   minRating: number | undefined;
-  sort: PlaceSort;
+  sort: ListSort;
 }
 
 const NONE = '__none';
@@ -635,12 +757,12 @@ function FiltersSheet({
             <Label htmlFor={`${uid}-sort`} className="text-base">
               {t('places.filters.sort')}
             </Label>
-            <Select value={draft.sort} onValueChange={(v) => setDraft((d) => ({ ...d, sort: v as PlaceSort }))}>
+            <Select value={draft.sort} onValueChange={(v) => setDraft((d) => ({ ...d, sort: v as ListSort }))}>
               <SelectTrigger id={`${uid}-sort`} className="h-11 w-full text-base">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PLACE_SORTS.map((s) => (
+                {LIST_SORTS.map((s) => (
                   <SelectItem key={s} value={s}>
                     {t(`places.sort.${s}`)}
                   </SelectItem>

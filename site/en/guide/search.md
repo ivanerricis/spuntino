@@ -13,10 +13,25 @@ On the **Places** page you can find a place, narrow down the list and choose how
 
 - **Search** by name, city, notes or the text of visit reviews.
 - **Filters:** status, category, city, minimum rating (half stars too, based on the place's average).
-- **Sort by:** most recent, name, highest rating, latest visit, **most visited**.
+- **Sort by:** most recent, name, highest rating, latest visit, **most visited**, **closest to me** (asks for permission to read your position; places without one go last).
 - **View:** **Automatic**, or 1 to 4 columns (2 at most on a phone, 3 on a tablet).
 
 Active filters appear above the list: tap one to remove it, or use **Clear filters**.
+
+## On the map
+
+The **Map** button, at the top of **Places** and **To visit**, shows all the places on a map. The search and filters of the list apply. **List** goes back.
+
+- **Filled** pins are places you have visited, **hollow** ones are still to visit.
+- Tap a pin to see the place; tap the card to open it.
+- A **number** stands for several places close together: tap it to zoom in. If they are in the same building, all of them are listed.
+- **Near me** moves the map to where you are.
+
+Places without a position are not shown: how many they are is written under the map. To add one, open the place and tap **Edit**.
+
+::: info Your position
+With **Near me** it stays on the device. With the **Closest to me** order it reaches your own server, rounded to about 100 metres, and is not saved.
+:::
 
 ## Your top 3
 
