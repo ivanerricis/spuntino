@@ -4,8 +4,8 @@ import { FormField } from '@/components/form-field';
 import { SpentFields } from '@/components/places/spent-fields';
 import { StarRatingInput } from '@/components/places/star-rating';
 import { todayIso } from '@/components/places/visit-date';
+import { VisitDateInput } from '@/components/places/visit-date-input';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import type { Draft, SetDraft } from '@/lib/place-draft';
 
@@ -43,13 +43,10 @@ export function FirstVisitFields({
         <FormField id={fid('visitedOn')} label={t('places.fields.visitedOn')} error={err('visitedOn')}>
           {({ id, describedBy, invalid }) => (
             <div className="flex gap-2">
-              <Input
+              <VisitDateInput
                 id={id}
-                type="date"
-                className="h-11 w-auto text-base"
-                max={todayIso()}
                 value={draft.visitedOn}
-                onChange={(e) => set('visitedOn', e.target.value)}
+                onChange={(day) => set('visitedOn', day)}
                 aria-invalid={invalid}
                 aria-describedby={describedBy}
               />

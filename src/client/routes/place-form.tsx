@@ -342,9 +342,6 @@ function PlaceForm({
         ) : (
           <div className="py-3">
             <QueuedPhotoGrid queue={queue} max={draft.status === 'visited' ? VISIT_PHOTOS_MAX : PLACE_PHOTOS_MAX} />
-            {draft.status === 'visited' ? (
-              <p className="pt-2 text-sm text-muted-foreground">{t('photos.toFirstVisit')}</p>
-            ) : null}
           </div>
         )}
         <p role="alert" className="min-h-10 text-sm text-destructive">

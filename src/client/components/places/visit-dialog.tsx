@@ -23,7 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
@@ -44,6 +43,7 @@ import { SpentFields } from './spent-fields';
 import { StarRatingInput } from './star-rating';
 import { useQueuedPhotos } from './use-queued-photos';
 import { todayIso } from './visit-date';
+import { VisitDateInput } from './visit-date-input';
 
 const hasDetails = (v: VisitDto | undefined) =>
   Boolean(v && (v.review || v.spent !== null || v.photos.length || v.receipt));
@@ -228,14 +228,11 @@ export function VisitDialog({
             </FormField>
             <FormField id={fid('day')} label={t('places.fields.visitedOn')} error={err('visitedOn')}>
               {({ id, describedBy, invalid }) => (
-                <Input
+                <VisitDateInput
                   id={id}
-                  type="date"
-                  className="h-11 w-auto text-base"
-                  max={todayIso()}
                   value={day}
-                  onChange={(e) => {
-                    setDay(e.target.value);
+                  onChange={(value) => {
+                    setDay(value);
                     clearError('visitedOn');
                   }}
                   aria-invalid={invalid}

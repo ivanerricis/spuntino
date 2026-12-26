@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +67,21 @@ describe('VisitDialog', () => {
     expect(body).toMatchObject({ rating: 3.5, review: 'Buonissima', spent: 12.5, currency: 'EUR' });
     expect((body as { visitedOn: string }).visitedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   }, 30_000);
+
+  it('sends the day that was picked', async () => {
+    const fetchMock = mockApi({ 'POST /api/places/p1/visits': () => answer(VISIT) });
+    const { dialog, onDone } = mount();
+    within(dialog).getByRole('slider').focus();
+    await userEvent.keyboard('{End}');
+    const day = within(dialog).getByLabelText('Data della visita');
+    fireEvent.change(day, { target: { value: '' } });
+    expect(within(dialog).getByText('Scegli una data')).toBeInTheDocument();
+    fireEvent.change(day, { target: { value: '2026-12-03' } });
+    expect(within(dialog).queryByText('Scegli una data')).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Spunta!' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(bodyOf(calls(fetchMock, 'POST', '/api/places/p1/visits')[0]![1])).toMatchObject({ visitedOn: '2026-12-03' });
+  });
 
   it('refuses an amount that is not a number and opens the details to show why', async () => {
     const fetchMock = mockApi({});

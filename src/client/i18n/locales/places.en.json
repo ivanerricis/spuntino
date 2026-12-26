@@ -96,6 +96,7 @@
       "saving": "Saving…",
       "categoryPlaceholder": "Choose a category",
       "today": "Today",
+      "pickDate": "Choose a date",
       "reviewHint": "What you liked, what to order, what to skip.",
       "notesHint": "Who recommended it, what you want to try.",
       "charCount": "{{count}} of {{max}} characters",
@@ -217,8 +218,7 @@
     "previous": "Previous photo",
     "next": "Next photo",
     "goTo": "Show photo {{n}}",
-    "carousel": "carousel",
-    "toFirstVisit": "The photos you choose now go to the first visit."
+    "carousel": "carousel"
   },
   "map": {
     "find": "Find coordinates",

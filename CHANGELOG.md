@@ -14,6 +14,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Modificato
 - **Cestino su computer:** è nella barra laterale, sopra il profilo, invece che accanto al titolo.
 
+### Corretto
+- **Data della visita su telefono:** quando è vuota ora mostra un calendario e "Scegli una data", invece di un riquadro con la sola freccia.
+- **Nuovo luogo:** tolta la scritta superflua sotto le foto della prima visita.
+
 ## [1.7.0] - 2026-12-25
 Puoi mandare un locale a Spuntino da un'altra app, i backup avvisano quando qualcosa non va e arrivano tre temi nuovi.
 

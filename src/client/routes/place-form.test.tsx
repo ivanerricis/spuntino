@@ -99,8 +99,11 @@ describe('Place form: visit', () => {
     openAt('/aggiungi');
     await userEvent.click(await screen.findByRole('radio', { name: 'Visitato' }));
     const date = screen.getByLabelText('Data della visita');
+    // Phones show nothing in an empty date field: the words are shown there, until a day is chosen.
+    expect(screen.getByText('Scegli una data')).toBeInTheDocument();
     fireEvent.change(date, { target: { value: '2026-01-02' } });
     expect(date).toHaveValue('2026-01-02');
+    expect(screen.queryByText('Scegli una data')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('combobox', { name: 'Valuta' }));
     await userEvent.click(await screen.findByRole('option', { name: /USD/ }));
     expect(screen.getByRole('combobox', { name: 'Valuta' })).toHaveTextContent('USD');
