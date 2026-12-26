@@ -173,6 +173,20 @@
       "visit": "Tick off",
       "trash": "Trash"
     },
+    "tonight": {
+      "title": "Where shall I eat tonight?",
+      "description": "I pick one of your places at random.",
+      "from": "Where to pick from",
+      "to_visit": "To try",
+      "favorites": "My favourites",
+      "open": "Open the place",
+      "go": "Take me there",
+      "another": "Another one",
+      "only": "It is the only one that matches.",
+      "none_to_visit": "No places to try with these filters.",
+      "none_favorites": "No places with at least 4 stars with these filters.",
+      "error": "I cannot pick a place."
+    },
     "mapView": {
       "open": "Map",
       "close": "List",

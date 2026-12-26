@@ -2,16 +2,19 @@ import { and, asc, count, desc, eq, gte, isNotNull, isNull, sql, type SQL } from
 import { Hono } from 'hono';
 import type { z } from 'zod';
 import {
+  FAVORITE_RATING,
   PLACE_NAME_MAX,
   placeCreateInput,
   placeListQuery,
   placeMapQuery,
+  placePickQuery,
   placeUpdateInput,
   similarPlacesQuery,
   type CitiesResponse,
   type PlaceDto,
   type PlaceListResponse,
   type PlaceMapResponse,
+  type PlacePickResponse,
   type SimilarPlacesResponse,
   type TopPlacesResponse,
   type TrashResponse,
@@ -189,6 +192,35 @@ export function createPlaceRoutes(deps: AuthDeps) {
         coords: { lat: p.lat!, lng: p.lng! },
       })),
       withoutPosition: n,
+    });
+  });
+
+  /** "Dove mangio stasera?": one place at random, still to visit or among the best rated; registered before /:id. */
+  r.get('/pick', async (c) => {
+    const { from, exclude, ...filters } = parseQuery(c, placePickQuery);
+    const where = filtersOf(me(c), {
+      ...filters,
+      ...(from === 'to_visit' ? { status: 'to_visit' } : { minRating: FAVORITE_RATING }),
+    });
+    const [[row], [{ total } = { total: 0 }]] = await Promise.all([
+      db
+        .select()
+        .from(places)
+        .where(where)
+        // The one on screen last: it comes back only when there is no other.
+        .orderBy(...(exclude ? [sql`${places.id} = ${exclude}`] : []), sql`random()`)
+        .limit(1),
+      db.select({ total: count() }).from(places).where(where),
+    ]);
+    if (!row) return c.json<PlacePickResponse>({ place: null, total: 0 });
+    const covers = await coversOf(db, [row.id]);
+    return c.json<PlacePickResponse>({
+      place: {
+        ...summaryOf(row, covers.get(row.id) ?? null),
+        address: row.address,
+        coords: row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : null,
+      },
+      total,
     });
   });
 

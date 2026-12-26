@@ -33,6 +33,14 @@ Places without a position are not shown: how many they are is written under the 
 With **Near me** it stays on the device. With the **Closest to me** order it reaches your own server, rounded to about 100 metres, and is not saved.
 :::
 
+## Where shall I eat tonight?
+
+The row **Where shall I eat tonight?**, under the filters in **Places** and **To visit**, picks a place at random. It appears when no filter is active.
+
+- **To try** picks from the places still to visit; **My favourites** from those with an average of at least 4 stars.
+- You can choose a category and a city.
+- **Another one** picks a different place; **Take me there** opens it in your maps app.
+
 ## Your top 3
 
 At the top of **Your places**, when no filter is active, you see the 3 places you have visited most (at least 2 visits). In a tie, the higher average rating wins, then the most recent visit.
