@@ -229,6 +229,70 @@
       "photos_25": {
         "title": "Photo first",
         "how": "Add 25 photos."
+      },
+      "gelaterie_5": {
+        "title": "One scoop, please",
+        "how": "Visit 5 ice cream parlours."
+      },
+      "pasticcerie_5": {
+        "title": "La dolce vita",
+        "how": "Visit 5 pastry shops."
+      },
+      "street_food_5": {
+        "title": "Greasy fingers",
+        "how": "Visit 5 sandwich shops or street food places."
+      },
+      "ethnic_5": {
+        "title": "Round the world",
+        "how": "Visit 5 places with international cuisine."
+      },
+      "harsh_rating": {
+        "title": "Tough palate",
+        "how": "Rate a visit 1 star or less."
+      },
+      "bargain": {
+        "title": "What a deal",
+        "how": "Give the top rating after spending less than 10 euros."
+      },
+      "patience_6_months": {
+        "title": "Better late than never",
+        "how": "Visit a place you had saved at least 6 months earlier."
+      },
+      "wishlist_20": {
+        "title": "Long list",
+        "how": "Keep 20 places in To visit."
+      },
+      "months_3": {
+        "title": "Good habit",
+        "how": "Make at least one visit a month for 3 months in a row."
+      },
+      "months_12": {
+        "title": "A year at the table",
+        "how": "Make at least one visit a month for 12 months in a row."
+      },
+      "new_places_month_5": {
+        "title": "Tasty month",
+        "how": "Visit 5 new places in the same month."
+      },
+      "spent_10": {
+        "title": "Keeping tabs",
+        "how": "Write down what you spent on 10 visits."
+      },
+      "visited_250": {
+        "title": "Living myth",
+        "how": "Visit 250 places."
+      },
+      "categories_10": {
+        "title": "Omnivore",
+        "how": "Visit places in 10 different categories."
+      },
+      "cities_15": {
+        "title": "Always on the road",
+        "how": "Visit places in 15 different cities."
+      },
+      "reviews_50": {
+        "title": "Food critic",
+        "how": "Write a review for 50 visits."
       }
     }
   }
