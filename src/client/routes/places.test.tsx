@@ -442,6 +442,15 @@ describe('Trash', () => {
     );
   });
 
+  it('a place in the trash goes back to the trash', async () => {
+    mockApi({
+      [`GET /api/places/${PLACE.id}`]: () => json({ ...PLACE, deletedAt: '2026-12-01T10:00:00.000Z' }),
+    });
+    openAt(`/luoghi/${PLACE.id}`);
+    await screen.findByRole('heading', { level: 1, name: PLACE.name });
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Cestino' })).toHaveAttribute('href', '/cestino');
+  });
+
   it('restores a place and empties the trash after confirming', async () => {
     const fetchMock = mockApi({
       'GET /api/places/trash': () => json({ items: [trashed] }),
