@@ -173,6 +173,20 @@
       "visit": "Spunta",
       "trash": "Cestino"
     },
+    "tonight": {
+      "title": "Dove mangio stasera?",
+      "description": "Ne pesco uno a caso tra i tuoi luoghi.",
+      "from": "Da dove pescare",
+      "to_visit": "Da provare",
+      "favorites": "I miei preferiti",
+      "open": "Apri la scheda",
+      "go": "Portami lì",
+      "another": "Un altro",
+      "only": "È l'unico che corrisponde.",
+      "none_to_visit": "Nessun luogo da provare con questi filtri.",
+      "none_favorites": "Nessun luogo con almeno 4 stelle con questi filtri.",
+      "error": "Non riesco a scegliere un luogo."
+    },
     "mapView": {
       "open": "Mappa",
       "close": "Elenco",

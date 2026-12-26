@@ -33,6 +33,14 @@ I luoghi senza posizione non compaiono: sotto la mappa c'è scritto quanti sono.
 Con **Vicino a me** resta sul dispositivo. Con l'ordine **Più vicini a me** arriva al tuo server, arrotondata a circa 100 metri, e non viene salvata.
 :::
 
+## Dove mangio stasera?
+
+La riga **Dove mangio stasera?**, sotto i filtri in **Luoghi** e **Da visitare**, pesca un luogo a caso. Compare quando non c'è nessun filtro attivo.
+
+- **Da provare** pesca tra i luoghi da visitare; **I miei preferiti** tra quelli con una media di almeno 4 stelle.
+- Puoi scegliere una categoria e una città.
+- **Un altro** ne pesca uno diverso; **Portami lì** lo apre nella tua app di mappe.
+
 ## I tuoi top 3
 
 In cima a **I tuoi luoghi**, quando non c'è nessun filtro attivo, compaiono i 3 luoghi che hai visitato di più (almeno 2 visite). A parità, vince la media dei voti più alta, poi la visita più recente.

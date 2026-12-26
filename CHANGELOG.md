@@ -10,6 +10,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 ### Aggiunto
 - **Mappa dei tuoi luoghi:** in Luoghi e Da visitare, il pulsante "Mappa" mostra tutti i luoghi insieme, con la stessa ricerca e gli stessi filtri dell'elenco. I segnaposti pieni sono i visitati, quelli vuoti i da visitare; toccandone uno compare la scheda del luogo.
 - **Vicino a me:** sulla mappa ti porta dove sei; nell'elenco c'è l'ordine "Più vicini a me". La posizione non viene salvata.
+- **Dove mangio stasera?** In Luoghi e Da visitare, una riga sotto i filtri pesca un luogo a caso tra quelli da provare o tra i tuoi preferiti (almeno 4 stelle), anche per categoria e città.
 
 ### Modificato
 - **Cestino su computer:** è nella barra laterale, sopra il profilo, invece che accanto al titolo.

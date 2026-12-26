@@ -25,8 +25,9 @@ import {
 import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
-import { CategoryIcon } from '@/components/places/category-icon';
+import { CategoryFilterSelect, CityFilterSelect } from '@/components/places/filter-selects';
 import { PlaceCard } from '@/components/places/place-card';
+import { Tonight } from '@/components/places/tonight';
 import { TopPlaces } from '@/components/places/top-places';
 import { VisitDialog } from '@/components/places/visit-dialog';
 import { Button } from '@/components/ui/button';
@@ -40,22 +41,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useCategoryTree } from '@/lib/categories';
 import { useFormat } from '@/lib/format';
-import { listParams, placesApi, PLACES_KEY, useTopPlaces } from '@/lib/places';
+import { listParams, placesApi, PLACES_KEY, useCities, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
 import { errorText } from '@/lib/auth';
 import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
@@ -370,6 +363,10 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
         ) : null}
       </search>
 
+      {!onMap && !filtered && counts && ownTotal > 0 ? (
+        <Tonight initial={counts.toVisit > 0 ? 'to_visit' : 'favorites'} />
+      ) : null}
+
       {showTop && top.data ? <TopPlaces items={top.data.items} categoryOf={(id) => tree.byId.get(id)} /> : null}
 
       {byDistance && noPosition ? (
@@ -650,11 +647,8 @@ function FiltersSheet({
 }) {
   const { t } = useTranslation();
   const uid = useId();
-  const { tree, nameOf } = useCategoryTree();
   const format = useFormat();
-  // Loaded with the page, not when the sheet opens: an answer arriving mid-slide re-rendered the sheet.
-  // Changes to places invalidate it (PLACES_KEY), so a long staleTime is safe.
-  const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, staleTime: 5 * 60_000 });
+  useCities();
   const [draft, setDraft] = useState(values);
   // Reset the draft each time the sheet opens (state adjusted during render, no effect).
   const [wasOpen, setWasOpen] = useState(open);
@@ -679,54 +673,22 @@ function FiltersSheet({
             <Label htmlFor={`${uid}-cat`} className="text-base">
               {t('places.fields.category')}
             </Label>
-            <Select
-              value={draft.categoryId ?? NONE}
-              onValueChange={(v) => setDraft((d) => ({ ...d, categoryId: v === NONE ? undefined : v }))}
-            >
-              <SelectTrigger id={`${uid}-cat`} className="h-11 w-full text-base">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>{t('places.filters.anyCategory')}</SelectItem>
-                {tree.macros.map((macro) => (
-                  <SelectGroup key={macro.id}>
-                    <SelectLabel>{nameOf(macro)}</SelectLabel>
-                    <SelectItem value={macro.id}>
-                      <CategoryIcon name={macro.icon} className="size-4" />
-                      {t('places.filters.allOf', { name: nameOf(macro) })}
-                    </SelectItem>
-                    {tree.childrenOf(macro.id).map((sub) => (
-                      <SelectItem key={sub.id} value={sub.id}>
-                        <CategoryIcon name={sub.icon} className="size-4" />
-                        {nameOf(sub)}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
+            <CategoryFilterSelect
+              id={`${uid}-cat`}
+              value={draft.categoryId}
+              onChange={(categoryId) => setDraft((d) => ({ ...d, categoryId }))}
+            />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor={`${uid}-city`} className="text-base">
               {t('places.fields.city')}
             </Label>
-            <Select
-              value={draft.city ?? NONE}
-              onValueChange={(v) => setDraft((d) => ({ ...d, city: v === NONE ? undefined : v }))}
-            >
-              <SelectTrigger id={`${uid}-city`} className="h-11 w-full text-base">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>{t('places.filters.anyCity')}</SelectItem>
-                {(cities.data?.cities ?? []).map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <CityFilterSelect
+              id={`${uid}-city`}
+              value={draft.city}
+              onChange={(city) => setDraft((d) => ({ ...d, city }))}
+            />
           </div>
 
           {showRating ? (

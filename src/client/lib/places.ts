@@ -8,6 +8,8 @@ import type {
   PlaceListResponse,
   PlaceMapQuery,
   PlaceMapResponse,
+  PlacePickQuery,
+  PlacePickResponse,
   PlaceUpdateInput,
   SimilarPlacesResponse,
   TopPlacesResponse,
@@ -34,7 +36,7 @@ export const versioned = (url: string, version: string) =>
   `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`;
 
 /** Query string without empty values, in a stable order (also used as part of the query key). */
-export function listParams(query: PlaceListQuery): string {
+export function listParams(query: PlaceListQuery | PlacePickQuery): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined || value === null || value === '') continue;
@@ -49,6 +51,7 @@ const enc = encodeURIComponent;
 export const placesApi = {
   list: (query: PlaceListQuery) => apiFetch<PlaceListResponse>(`/api/places?${listParams(query)}`),
   map: (query: PlaceMapQuery) => apiFetch<PlaceMapResponse>(`/api/places/map?${listParams(query)}`),
+  pick: (query: PlacePickQuery) => apiFetch<PlacePickResponse>(`/api/places/pick?${listParams(query)}`),
   get: (id: string) => apiFetch<PlaceDto>(`/api/places/${enc(id)}`),
   create: (input: PlaceCreateInput) => apiSend<PlaceDto>('POST', '/api/places', input),
   update: (id: string, input: PlaceUpdateInput) => apiSend<PlaceDto>('PUT', `/api/places/${enc(id)}`, input),
@@ -98,6 +101,15 @@ export function usePlace(id: string | undefined) {
 /** "I tuoi top 3": places visited at least twice. */
 export function useTopPlaces() {
   return useQuery({ queryKey: [...PLACES_KEY, 'top'], queryFn: placesApi.top, staleTime: 60_000 });
+}
+
+/**
+ * Called by the sheets too, so the cities load with the page: an answer arriving while a sheet slides in
+ * re-rendered it. Changes to places invalidate it (PLACES_KEY), so a long staleTime is safe.
+ */
+export function useCities(): string[] {
+  const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, staleTime: 5 * 60_000 });
+  return cities.data?.cities ?? [];
 }
 
 /** After any write: lists, top, counts, cities, trash and categories' counts may have changed. */

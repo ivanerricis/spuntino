@@ -135,6 +135,20 @@ export const placeListQuery = z
 /** GET /api/places/map: the same filters as the list, without order and pages. */
 export const placeMapQuery = z.strictObject(listFilters);
 
+/** From how many stars a place counts as a favourite in "Dove mangio stasera?". */
+export const FAVORITE_RATING = 4;
+export const PICK_SOURCES = ['to_visit', 'favorites'] as const;
+export type PickSource = (typeof PICK_SOURCES)[number];
+
+/** GET /api/places/pick: "Dove mangio stasera?", one place at random. */
+export const placePickQuery = z.strictObject({
+  from: z.enum(PICK_SOURCES),
+  categoryId: listFilters.categoryId,
+  city: listFilters.city,
+  /** The place on screen: it comes out again only when it is the only one. */
+  exclude: z.uuid().optional(),
+});
+
 /** GET /api/places/similar: duplicate warning while typing a new place (never blocks). */
 export const similarPlacesQuery = z.strictObject({
   name: z.string().trim().min(2).max(PLACE_NAME_MAX),
@@ -150,6 +164,7 @@ export type PlaceCreateInput = z.input<typeof placeCreateInput>;
 export type PlaceUpdateInput = z.input<typeof placeUpdateInput>;
 export type PlaceListQuery = z.input<typeof placeListQuery>;
 export type PlaceMapQuery = z.input<typeof placeMapQuery>;
+export type PlacePickQuery = z.input<typeof placePickQuery>;
 
 // ─── Responses ──────────────────────────────────────────────────────────────
 export interface PhotoDto {
@@ -189,6 +204,13 @@ export interface PlaceMapResponse {
   items: PlacePin[];
   /** Places that match the filters but have no position. */
   withoutPosition: number;
+}
+
+export interface PlacePickResponse {
+  /** With what the link to the maps app needs. Null when no place matches. */
+  place: (PlaceSummary & Pick<PlaceDto, 'address' | 'coords'>) | null;
+  /** How many places it was picked from. */
+  total: number;
 }
 
 export interface PlaceDto {

@@ -6,6 +6,7 @@ import type {
   PlaceDto,
   PlaceListResponse,
   PlaceMapResponse,
+  PlacePickResponse,
   SimilarPlacesResponse,
   TrashResponse,
 } from '@shared/places';
@@ -50,6 +51,7 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
         ['GET', '/api/places/trash'],
         ['GET', '/api/places/cities'],
         ['GET', '/api/places/map'],
+        ['GET', '/api/places/pick?from=to_visit'],
         ['GET', '/api/places/similar?name=ab'],
       ] as const) {
         expect((await a.send(m, u, m === 'POST' ? {} : undefined)).status, `${m} ${u}`).toBe(401);
@@ -402,6 +404,44 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       expect(names(fromMilan.body)).toEqual(['Lontano', 'Medio', 'Vicino', 'Senza posizione']);
       expect((await agent.get('/api/places?sort=distance')).status).toBe(400);
       expect((await agent.get('/api/places?sort=distance&lat=95&lng=1')).status).toBe(400);
+    });
+
+    it('picks one place at random, from the right ones, and another one when asked', async () => {
+      const { agent } = await loginUser(fx.t);
+      const { agent: other } = await loginUser(fx.t);
+      const visited = (rating: number) => ({ status: 'visited', firstVisit: { rating, visitedOn: null } });
+      const a = await createPlace(agent, pizzeria, { name: 'A', city: 'Roma', coords: { lat: 41.9, lng: 12.5 } });
+      const b = await createPlace(agent, gelateria, { name: 'B', city: 'Milano', address: 'Via Po 1' });
+      const loved = await createPlace(agent, pizzeria, { name: 'Amato', ...visited(4) });
+      await createPlace(agent, pizzeria, { name: 'Così così', ...visited(3.5) });
+      const trashed = await createPlace(agent, pizzeria, { name: 'Cestinato' });
+      await agent.del(`/api/places/${trashed.id}`);
+      await createPlace(other, pizzeria, { name: 'Di un altro' });
+      const pick = async (query: string) => {
+        const res = await agent.get<PlacePickResponse>(`/api/places/pick?${query}`);
+        expect(res.status).toBe(200);
+        return res.body;
+      };
+
+      // Asking for "another one" goes back and forth between the two, whatever the dice say.
+      for (let i = 0; i < 5; i++) {
+        expect(await pick(`from=to_visit&exclude=${a.id}`)).toMatchObject({ total: 2, place: { id: b.id } });
+        expect((await pick(`from=to_visit&exclude=${b.id}`)).place?.id).toBe(a.id);
+      }
+      expect((await pick('from=to_visit&city=roma')).place).toMatchObject({
+        id: a.id,
+        coords: { lat: 41.9, lng: 12.5 },
+        address: null,
+      });
+      expect((await pick(`from=to_visit&categoryId=${gelateria}`)).place).toMatchObject({
+        id: b.id,
+        coords: null,
+        address: 'Via Po 1',
+      });
+      // The only one comes back even when it is the one on screen.
+      expect(await pick(`from=favorites&exclude=${loved.id}`)).toMatchObject({ total: 1, place: { id: loved.id } });
+      expect(await pick('from=favorites&city=Milano')).toEqual({ place: null, total: 0 });
+      expect((await agent.get('/api/places/pick')).status).toBe(400);
     });
 
     it('measures the short way round the 180th meridian', async () => {
