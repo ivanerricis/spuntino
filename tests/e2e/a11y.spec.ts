@@ -204,7 +204,7 @@ test('keyboard focus is never hidden behind the bottom bar', async ({ page, isMo
       const covered = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         if (!el || el === document.body) return null;
-        const bar = document.querySelector('nav[aria-label] ')?.closest('.fixed');
+        const bar = document.querySelector('[data-bottom-nav] > *');
         if (!bar || bar.contains(el)) return null;
         const r = el.getBoundingClientRect();
         const b = bar.getBoundingClientRect();

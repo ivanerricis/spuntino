@@ -500,8 +500,8 @@ export function AppearancePage() {
             <OptionRow
               label={t('appearance.nav.labels')}
               hint={t('appearance.nav.labelsHint')}
-              checked={prefs.navLabels === 'show'}
-              onChange={(on) => setPreferences({ navLabels: on ? 'show' : 'hide' })}
+              checked={prefs.navWords === 'show'}
+              onChange={(on) => setPreferences({ navWords: on ? 'show' : 'hide' })}
             />
           </Section>
 
