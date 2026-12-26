@@ -15,6 +15,22 @@ export const ACHIEVEMENT_TARGETS = {
   top_rating: 1,
   reviews_10: 10,
   photos_25: 25,
+  gelaterie_5: 5,
+  pasticcerie_5: 5,
+  street_food_5: 5,
+  ethnic_5: 5,
+  harsh_rating: 1,
+  bargain: 1,
+  patience_6_months: 1,
+  wishlist_20: 20,
+  months_3: 3,
+  months_12: 12,
+  new_places_month_5: 5,
+  spent_10: 10,
+  visited_250: 250,
+  categories_10: 10,
+  cities_15: 15,
+  reviews_50: 50,
 } as const;
 export type AchievementCode = keyof typeof ACHIEVEMENT_TARGETS;
 export const ACHIEVEMENT_CODES = Object.keys(ACHIEVEMENT_TARGETS) as AchievementCode[];

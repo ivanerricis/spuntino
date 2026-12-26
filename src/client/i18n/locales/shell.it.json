@@ -229,6 +229,70 @@
       "photos_25": {
         "title": "Prima la foto",
         "how": "Aggiungi 25 foto."
+      },
+      "gelaterie_5": {
+        "title": "Una coppetta, grazie",
+        "how": "Visita 5 gelaterie."
+      },
+      "pasticcerie_5": {
+        "title": "Dolce vita",
+        "how": "Visita 5 pasticcerie."
+      },
+      "street_food_5": {
+        "title": "Mani unte",
+        "how": "Visita 5 tra paninoteche e locali di street food."
+      },
+      "ethnic_5": {
+        "title": "Giro del mondo",
+        "how": "Visita 5 locali di cucina etnica."
+      },
+      "harsh_rating": {
+        "title": "Palato severo",
+        "how": "Dai a una visita 1 stella o meno."
+      },
+      "bargain": {
+        "title": "Affare fatto",
+        "how": "Dai il voto massimo spendendo meno di 10 euro."
+      },
+      "patience_6_months": {
+        "title": "Meglio tardi che mai",
+        "how": "Visita un luogo che avevi salvato almeno 6 mesi prima."
+      },
+      "wishlist_20": {
+        "title": "Lista lunga",
+        "how": "Tieni 20 luoghi in Da visitare."
+      },
+      "months_3": {
+        "title": "Buona abitudine",
+        "how": "Fai almeno una visita al mese per 3 mesi di fila."
+      },
+      "months_12": {
+        "title": "Un anno a tavola",
+        "how": "Fai almeno una visita al mese per 12 mesi di fila."
+      },
+      "new_places_month_5": {
+        "title": "Mese goloso",
+        "how": "Visita 5 luoghi nuovi nello stesso mese."
+      },
+      "spent_10": {
+        "title": "Conti in tavola",
+        "how": "Segna la spesa di 10 visite."
+      },
+      "visited_250": {
+        "title": "Mito vivente",
+        "how": "Visita 250 luoghi."
+      },
+      "categories_10": {
+        "title": "Onnivoro",
+        "how": "Visita luoghi di 10 categorie diverse."
+      },
+      "cities_15": {
+        "title": "Sempre in giro",
+        "how": "Visita luoghi in 15 città diverse."
+      },
+      "reviews_50": {
+        "title": "Critico gastronomico",
+        "how": "Scrivi la recensione di 50 visite."
       }
     }
   }
