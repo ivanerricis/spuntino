@@ -432,12 +432,15 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
             >
               {mode === 'to_visit' ? t('pages.toVisit.emptyText') : t('pages.places.emptyText')}
             </EmptyState>
-            <div className="text-center">
+            <div className="flex flex-wrap justify-center gap-2">
               <Button asChild className="h-11">
                 <Link to="/aggiungi">
                   <Plus aria-hidden weight="bold" className="size-5" />
                   {t('places.list.addFirst')}
                 </Link>
+              </Button>
+              <Button asChild variant="outline" className="h-11">
+                <Link to="/importa">{t('places.import.title')}</Link>
               </Button>
             </div>
           </div>

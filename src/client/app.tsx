@@ -24,6 +24,9 @@ import { SettingsPage } from '@/routes/settings';
 import { ApiRequestError } from '@/lib/api';
 import { handleAuthError } from '@/lib/auth';
 
+/** Used once or twice: a file of its own. */
+const ImportPage = lazy(() => import('@/routes/import').then((m) => ({ default: m.ImportPage })));
+
 /** The admin pages, one file of their own: only admins open them. */
 const admin = () => import('@/routes/admin');
 const AdminAuditPage = lazy(() => admin().then((m) => ({ default: m.AdminAuditPage })));
@@ -45,6 +48,7 @@ function Pages() {
             <Route index element={<HomePage />} />
             <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
             <Route path="aggiungi" element={<AddPlacePage />} />
+            <Route path="importa" element={<ImportPage />} />
             <Route path="luoghi/:id" element={<PlaceDetailPage />} />
             <Route path="luoghi/:id/modifica" element={<EditPlacePage />} />
             <Route path="cestino" element={<TrashPage />} />

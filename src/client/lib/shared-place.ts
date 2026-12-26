@@ -15,10 +15,11 @@ const POSITIONS = [
   new RegExp(`!3d${NUMBER}!4d${NUMBER}`),
   new RegExp(String.raw`[?&](?:q|query|ll|daddr|destination)=(?:loc:)?${NUMBER}(?:,|%2C)\+?${NUMBER}`, 'i'),
   new RegExp(String.raw`[?&]mlat=${NUMBER}&mlon=${NUMBER}`),
+  new RegExp(String.raw`/search/${NUMBER},\+?${NUMBER}`),
   new RegExp(`/@${NUMBER},${NUMBER}`),
 ];
 
-function positionIn(link: string): SharedPlace['coords'] {
+export function positionIn(link: string): SharedPlace['coords'] {
   for (const pattern of POSITIONS) {
     const found = pattern.exec(link);
     if (!found) continue;

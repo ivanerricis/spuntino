@@ -1,10 +1,12 @@
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { z } from 'zod';
 import {
   FAVORITE_RATING,
   PLACE_NAME_MAX,
   placeCreateInput,
+  placeImportCheckInput,
+  placeImportInput,
   placeListQuery,
   placeMapQuery,
   placePickQuery,
@@ -13,6 +15,8 @@ import {
   similarPlacesQuery,
   type CitiesResponse,
   type PlaceDto,
+  type PlaceImportCheckResponse,
+  type PlaceImportResponse,
   type PlaceListResponse,
   type PlaceMapResponse,
   type PlacePickResponse,
@@ -29,8 +33,9 @@ import { categories, placeVisits, places } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
+import { haversineMeters } from '../maps/routes';
 import { removePlaceFiles } from '../media/storage';
-import { normalizeForSearch } from '../text';
+import { normalizeForSearch, placeSearchText } from '../text';
 import { coversOf, idParam, purgeAtOf, summaryOf, type PlaceRow } from './dto';
 import { placeDetail, recomputePlace } from './visits';
 
@@ -38,6 +43,12 @@ type Scope = 'active' | 'trashed';
 
 const INVALID_CATEGORY = () =>
   new ApiException(400, 'validation', { fields: { categoryId: 'places.errors.category_invalid' } });
+
+/** NFKD can make a name longer than the column ("…" becomes "..."). */
+const normalizedName = (name: string) => [...normalizeForSearch(name)].slice(0, PLACE_NAME_MAX).join('');
+
+/** Two places with the same name this close are the same one, for the import. */
+const SAME_PLACE_METERS = 300;
 
 /** Escapes LIKE wildcards so user input is always matched literally. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
@@ -86,8 +97,7 @@ export function createPlaceRoutes(deps: AuthDeps) {
   /** The place's own fields; rating, status, visit count and search text are derived by recomputePlace. */
   const fieldsOf = (body: ReturnType<typeof placeUpdateInput.parse>) => ({
     name: body.name,
-    // NFKD can make a name longer than the column ("…" becomes "...").
-    nameNormalized: [...normalizeForSearch(body.name)].slice(0, PLACE_NAME_MAX).join(''),
+    nameNormalized: normalizedName(body.name),
     categoryId: body.categoryId,
     notes: body.notes,
     address: body.address,
@@ -361,6 +371,57 @@ export function createPlaceRoutes(deps: AuthDeps) {
       return recomputePlace(tx, created!.id, t);
     });
     return c.json<PlaceDto>(await detail(row), 201);
+  });
+
+  /** Same name, and not known to be somewhere else: a chain has more than one place with its name. */
+  r.post('/import/check', async (c) => {
+    const { items } = await parseBody(c, placeImportCheckInput);
+    const wanted = items.map((item) => ({ ...item, key: normalizedName(item.name) }));
+    const rows = await db
+      .select({ key: places.nameNormalized, lat: places.lat, lng: places.lng })
+      .from(places)
+      .where(
+        and(
+          eq(places.userId, me(c)),
+          isNull(places.deletedAt),
+          inArray(places.nameNormalized, [...new Set(wanted.map((w) => w.key))]),
+        ),
+      );
+    return c.json<PlaceImportCheckResponse>({
+      existing: wanted.map(({ key, coords }) =>
+        rows.some(
+          (row) =>
+            row.key === key &&
+            (!coords ||
+              row.lat === null ||
+              row.lng === null ||
+              haversineMeters(coords, { lat: row.lat, lng: row.lng }) <= SAME_PLACE_METERS),
+        ),
+      ),
+    });
+  });
+
+  r.post('/import', requireCan('place.create', now), async (c) => {
+    const userId = me(c);
+    const { items } = await parseBody(c, placeImportInput);
+    for (const categoryId of new Set(items.map((item) => item.categoryId))) await assertCategory(userId, categoryId);
+    const t = now();
+    const created = await db
+      .insert(places)
+      .values(
+        items.map((item) => ({
+          ...fieldsOf(item),
+          searchText: placeSearchText({ name: item.name, city: item.city, notes: item.notes, reviews: [] }),
+          userId,
+          createdAt: t,
+          updatedAt: t,
+        })),
+      )
+      .returning({ id: places.id, name: places.name, lat: places.lat });
+    return c.json<PlaceImportResponse>(
+      { items: created.map(({ id, name, lat }) => ({ id, name, hasCoords: lat !== null })) },
+      201,
+    );
   });
 
   r.get('/:id', async (c) => {

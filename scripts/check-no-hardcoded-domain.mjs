@@ -22,6 +22,8 @@ const ALLOW = [
   /^https:\/\/maps\.apple\.com\/(\?(ll|q)=|$)/,
   /^https:\/\/www\.openstreetmap\.org\/(\?mlat=|search\?query=)/,
   /^https:\/\/waze\.com\/ul\?(ll|q)=/,
+  // Where Google gives a user their own saved places, to import them (a link, nothing is sent).
+  /^https:\/\/takeout\.google\.com\/$/,
   // The project's documentation site (src/client/lib/docs.ts), the same for every installation.
   /^https:\/\/ivanerricis\.github\.io\/spuntino\//,
   // Have I Been Pwned k-anonymity range API (only 5 hex chars of the SHA-1 are sent).

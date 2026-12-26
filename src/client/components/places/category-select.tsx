@@ -57,9 +57,8 @@ export function CategorySelect({
   required?: true | undefined;
 }) {
   const { t } = useTranslation();
-  const { tree, nameOf, isPending } = useCategoryTree();
+  const { isPending } = useCategoryTree();
   const [createOpen, setCreateOpen] = useState(false);
-  const usable = (c: CategoryDto) => !c.archived || c.id === value;
 
   return (
     <div className="flex gap-2">
@@ -74,26 +73,7 @@ export function CategorySelect({
           <SelectValue placeholder={t('places.form.categoryPlaceholder')} />
         </SelectTrigger>
         <SelectContent>
-          {tree.macros
-            .filter((m) => !m.archived)
-            .map((macro) => {
-              const subs = tree.childrenOf(macro.id).filter(usable);
-              if (subs.length === 0) return null;
-              return (
-                <SelectGroup key={macro.id}>
-                  <SelectLabel>{nameOf(macro)}</SelectLabel>
-                  {subs.map((sub) => (
-                    <SelectItem key={sub.id} value={sub.id}>
-                      <CategoryIcon name={sub.icon} className="size-4" />
-                      {nameOf(sub)}
-                      {sub.kind === 'personal' ? (
-                        <span className="text-xs text-muted-foreground">· {t('categories.personalShort')}</span>
-                      ) : null}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              );
-            })}
+          <CategoryOptions value={value} />
         </SelectContent>
       </Select>
       <Button
@@ -115,6 +95,32 @@ export function CategorySelect({
       ) : null}
     </div>
   );
+}
+
+/** The subcategories by macro-category, for a Select. Archived ones are hidden, except `value`. */
+export function CategoryOptions({ value }: { value: string }) {
+  const { t } = useTranslation();
+  const { tree, nameOf } = useCategoryTree();
+  return tree.macros
+    .filter((m) => !m.archived)
+    .map((macro) => {
+      const subs = tree.childrenOf(macro.id).filter((c) => !c.archived || c.id === value);
+      if (subs.length === 0) return null;
+      return (
+        <SelectGroup key={macro.id}>
+          <SelectLabel>{nameOf(macro)}</SelectLabel>
+          {subs.map((sub) => (
+            <SelectItem key={sub.id} value={sub.id}>
+              <CategoryIcon name={sub.icon} className="size-4" />
+              {nameOf(sub)}
+              {sub.kind === 'personal' ? (
+                <span className="text-xs text-muted-foreground">· {t('categories.personalShort')}</span>
+              ) : null}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      );
+    });
 }
 
 /** Create (or edit, with `category`) a personal subcategory: macro, name, icon. */

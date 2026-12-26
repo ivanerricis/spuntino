@@ -102,6 +102,23 @@ export const placeCreateInput = z.discriminatedUnion('status', [
   z.strictObject({ ...baseFields, status: z.literal('visited'), firstVisit: visitInput }),
 ]);
 
+/** How many places of one list can be imported. */
+export const IMPORT_MAX_ITEMS = 2000;
+
+/**
+ * POST /api/places/import: places saved elsewhere, all still to visit. All of them or none; a long list comes in
+ * several requests, each within the size limit of a request body.
+ */
+export const placeImportInput = z.strictObject({ items: z.array(z.strictObject(baseFields)).min(1).max(100) });
+
+/** POST /api/places/import/check: which of these the user already has. */
+export const placeImportCheckInput = z.strictObject({
+  items: z
+    .array(z.strictObject({ name: placeNameSchema, coords: coordsSchema }))
+    .min(1)
+    .max(200),
+});
+
 /** PUT /api/places/:id: the place's own fields (full replacement); visits are changed through their routes. */
 export const placeUpdateInput = z.strictObject(baseFields);
 
@@ -184,6 +201,8 @@ export const photoOrderRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).
 
 export type PlaceCreateInput = z.input<typeof placeCreateInput>;
 export type PlaceUpdateInput = z.input<typeof placeUpdateInput>;
+export type PlaceImportInput = z.input<typeof placeImportInput>;
+export type PlaceImportCheckInput = z.input<typeof placeImportCheckInput>;
 export type PlaceListQuery = z.input<typeof placeListQuery>;
 export type PlaceMapQuery = z.input<typeof placeMapQuery>;
 export type PlacePickQuery = z.input<typeof placePickQuery>;
@@ -227,6 +246,16 @@ export interface PlaceMapResponse {
   items: PlacePin[];
   /** Places that match the filters but have no position. */
   withoutPosition: number;
+}
+
+/** The places created, in the order they were sent. */
+export interface PlaceImportResponse {
+  items: { id: string; name: string; hasCoords: boolean }[];
+}
+
+/** For every place sent, whether the user already has it. */
+export interface PlaceImportCheckResponse {
+  existing: boolean[];
 }
 
 export interface PlacePickResponse {
