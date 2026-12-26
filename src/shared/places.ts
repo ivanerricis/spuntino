@@ -109,7 +109,8 @@ export const IMPORT_MAX_ITEMS = 2000;
  * POST /api/places/import: places saved elsewhere, all still to visit. All of them or none; a long list comes in
  * several requests, each within the size limit of a request body.
  */
-export const placeImportInput = z.strictObject({ items: z.array(z.strictObject(baseFields)).min(1).max(100) });
+const { tags: _tags, ...importFields } = baseFields;
+export const placeImportInput = z.strictObject({ items: z.array(z.strictObject(importFields)).min(1).max(100) });
 
 /** POST /api/places/import/check: which of these the user already has. */
 export const placeImportCheckInput = z.strictObject({

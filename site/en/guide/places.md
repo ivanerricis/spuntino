@@ -27,6 +27,18 @@ Use the **Add** button.
 
 If you already have a place with a similar name, we tell you, but you can save it anyway. If you leave the form without saving, we ask you to confirm.
 
+## Importing from Google Maps
+
+If you already have places saved on Google Maps, you can bring them into Spuntino all together. Go to **Profile** and tap **Import from Google Maps**.
+
+1. Open Google Takeout, Google's service for downloading your data. Choose only **Saved** and **Maps (your places)** and create the export.
+2. Download the ZIP and load it into Spuntino. The single CSV or JSON files are fine too.
+3. Choose the list, the places and the category. The ones you already have are not selected.
+
+The places go to **To visit**, with the note and the link to Google Maps. For many of them Google does not write the position in the file: at the end Spuntino lists them, so you can open them and look for it.
+
+The file is read on your device: only the places reach the server, not the rest of the export.
+
 ## More actions on the place page
 
 <Shot name="place" alt="A place page with its actions" />

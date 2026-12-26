@@ -63,7 +63,9 @@ const NAME_WORDS: [RegExp, string][] = [
   [/\b(paninotec\w*|panin\w*)\b/i, 'categories.paninoteca'],
   [/\bpub\b/i, 'categories.pub'],
   [/\b(sushi|ramen|kebab|thai|poke)\b/i, 'categories.cucina_etnica'],
-  [/\b(trattori\w*|osteri\w*|ristorant\w*|restaurant)\b/i, 'categories.ristorante'],
+  [/\bagrituris\w*/i, 'categories.agriturismo'],
+  [/\b(trattori\w*|osteri\w*)\b/i, 'categories.trattoria_osteria'],
+  [/\b(ristorant\w*|restaurant)\b/i, 'categories.ristorante'],
   [/\b(caff[eè]\w*|bar|coffee)(?!\w)/i, 'categories.bar_caffetteria'],
 ];
 

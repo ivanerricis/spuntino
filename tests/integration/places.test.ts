@@ -5,6 +5,8 @@ import type {
   CitiesResponse,
   PlaceDto,
   PlaceListResponse,
+  PlaceImportCheckResponse,
+  PlaceImportResponse,
   PlaceMapResponse,
   PlacePickResponse,
   SimilarPlacesResponse,
@@ -107,6 +109,8 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       for (const [m, u] of [
         ['GET', '/api/places'],
         ['POST', '/api/places'],
+        ['POST', '/api/places/import'],
+        ['POST', '/api/places/import/check'],
         ['GET', '/api/places/trash'],
         ['GET', '/api/places/cities'],
         ['GET', '/api/places/tags'],
@@ -514,6 +518,65 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       }
       const res = await agent.get<PlaceListResponse>('/api/places?sort=distance&lat=0&lng=179.9');
       expect(names(res.body)).toEqual(['Oltre la linea', 'Da questa parte']);
+    });
+  });
+
+  describe('import', () => {
+    const item = (name: string, more: object = {}) => ({ name, categoryId: pizzeria, ...more });
+
+    it('creates the places still to visit, searchable, all of them or none', async () => {
+      const { agent } = await loginUser(fx.t);
+      const { agent: other } = await loginUser(fx.t);
+      const res = await agent.post<PlaceImportResponse>('/api/places/import', {
+        items: [
+          item('Caffè Uno', { notes: 'Consigliato da Marta', mapUrl: 'https://maps.example/1' }),
+          item('Due', { categoryId: gelateria, coords: { lat: 44.49, lng: 11.34 }, city: 'Bologna' }),
+        ],
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.items.map((p) => [p.name, p.hasCoords])).toEqual([
+        ['Caffè Uno', false],
+        ['Due', true],
+      ]);
+      const found = (await agent.get<PlaceListResponse>('/api/places?q=marta')).body;
+      expect(found.items).toMatchObject([{ name: 'Caffè Uno', status: 'to_visit', rating: null }]);
+      expect((await agent.get<PlaceDto>(`/api/places/${res.body.items[0]!.id}`)).body).toMatchObject({
+        notes: 'Consigliato da Marta',
+        mapUrl: 'https://maps.example/1',
+      });
+      expect((await other.get<PlaceListResponse>('/api/places')).body.total).toBe(0);
+
+      const bad = await agent.post('/api/places/import', {
+        items: [item('Tre'), item('Quattro', { categoryId: '0193a000-0000-7000-8000-00000000ffff' })],
+      });
+      expect(bad.status).toBe(400);
+      expect((await agent.post('/api/places/import', { items: [] })).status).toBe(400);
+      // Not kept by the import: refused rather than lost.
+      expect((await agent.post('/api/places/import', { items: [item('Cinque', { tags: ['x'] })] })).status).toBe(400);
+      const many = Array.from({ length: 101 }, (_, i) => item(`N${i}`));
+      expect((await agent.post('/api/places/import', { items: many })).status).toBe(400);
+      expect((await agent.get<PlaceListResponse>('/api/places')).body.total).toBe(2);
+    });
+
+    it('knows which places are there already: same name, unless it is another branch', async () => {
+      const { agent } = await loginUser(fx.t);
+      const { agent: other } = await loginUser(fx.t);
+      await createPlace(agent, pizzeria, { name: 'Caffè Uno', coords: { lat: 44.49, lng: 11.34 } });
+      await createPlace(agent, pizzeria, { name: 'Senza posizione' });
+      const trashed = await createPlace(agent, pizzeria, { name: 'Cestinato' });
+      await agent.del(`/api/places/${trashed.id}`);
+      await createPlace(other, pizzeria, { name: 'Di un altro' });
+      const res = await agent.post<PlaceImportCheckResponse>('/api/places/import/check', {
+        items: [
+          { name: 'CAFFE UNO' },
+          { name: 'Caffè Uno', coords: { lat: 44.4901, lng: 11.3401 } },
+          { name: 'Caffè Uno', coords: { lat: 45.46, lng: 9.19 } },
+          { name: 'Senza posizione', coords: { lat: 45.46, lng: 9.19 } },
+          { name: 'Cestinato' },
+          { name: 'Di un altro' },
+        ],
+      });
+      expect(res.body.existing).toEqual([true, true, false, true, false, false]);
     });
   });
 
