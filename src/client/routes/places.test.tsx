@@ -241,6 +241,22 @@ describe('Places list', () => {
 });
 
 describe('Places list: filters and paging', () => {
+  it('a result tapped right after typing stays open', async () => {
+    mockApi({ 'GET /api/places': () => list([PLACE]), 'GET /api/places/p1': () => json(PLACE) });
+    openAt('/');
+    const link = await screen.findByRole('link', { name: 'Da Michele' });
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'miche' } });
+    // The page of the place is on its way (the address has changed, the list is still up) when the search would start.
+    await act(async () => {
+      link.click();
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByRole('heading', { name: 'Da Michele', level: 1 })).toBeInTheDocument();
+    expect(window.location.pathname + window.location.search).toBe('/luoghi/p1');
+  });
+
   it('filters by category, city and rating, sorts, shows chips that remove a filter, and resets', async () => {
     const fetchMock = mockApi({ 'GET /api/places': () => list([PLACE, VISITED]) });
     openAt('/');
