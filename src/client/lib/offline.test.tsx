@@ -1,12 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@shared/auth';
 import { VERSION_HEADER } from '@shared/constants';
 import type { PlaceDto } from '@shared/places';
 import { toast } from 'sonner';
 import { NeedsServer, OfflineNotice, OfflineToasts, OnlinePage } from '@/components/offline';
+import { AppShell } from '@/components/app-shell';
+import { Avatar } from '@/components/avatar';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { PlaceDetailPage } from '@/routes/place-detail';
 import { SettingsPage } from '@/routes/settings';
 import { initI18n } from '@/i18n';
 import { ME_KEY, fetchMe, signedOut } from './auth';
@@ -22,6 +26,7 @@ import {
   useOfflineProbe,
   useReadOnly,
 } from './offline';
+import { categoriesApi } from './categories';
 import { placesApi } from './places';
 import { setPreferences } from './preferences';
 
@@ -30,7 +35,9 @@ class FakeCache {
   entries = new Map<string, Response>();
   key = (r: string | Request) => new URL(typeof r === 'string' ? r : r.url, location.origin).href;
   match = async (r: string | Request) => this.entries.get(this.key(r))?.clone();
-  put = async (r: string | Request, res: Response) => void this.entries.set(this.key(r), res);
+  async put(r: string | Request, res: Response) {
+    this.entries.set(this.key(r), res);
+  }
   delete = async (r: string | Request) => this.entries.delete(this.key(r));
   keys = async () => [...this.entries.keys()].map((url) => new Request(url));
 }
@@ -185,9 +192,17 @@ describe('copy on the device', () => {
     expect(await placesApi.cities()).toEqual({ cities: ['Bari'] });
     expect(await placesApi.tags()).toEqual({ tags: ['Mare'] });
     expect(await placesApi.top()).toEqual({ items: [] });
+    expect((await categoriesApi.list()).categories.map((c) => c.id)).toEqual(['c1']);
     await expect(placesApi.get('other')).rejects.toThrow(NotInCopyError);
     // After the first failure it no longer waits for the server.
     expect(asked).toEqual([]);
+  });
+
+  it('keeps the image chosen for the rating, which is in every list', async () => {
+    switchOn();
+    setPreferences({ rating: 'custom', ratingImage: '0123456789abcdef0123456789abcdef' });
+    await syncCopy(ME, never());
+    expect(kept().filter((url) => url.startsWith('/api/profile/rating-image'))).toHaveLength(1);
   });
 
   it('an error of the server is an answer: the copy stays out of it', async () => {
@@ -275,6 +290,15 @@ describe('forgetting the copy', () => {
     stores.clear();
     expect(await running).toBeNull();
     expect(kept()).toEqual([]);
+  });
+
+  it('nor when "Esci" in another tab comes while the copy is being written', async () => {
+    const put = vi.spyOn(FakeCache.prototype, 'put').mockImplementationOnce(async () => {
+      localStorage.setItem('spuntino:offline', JSON.stringify({ user: 'u1', syncedAt: null, wipedAt: 5 }));
+    });
+    expect(await syncCopy(ME, never())).toBeNull();
+    put.mockRestore();
+    gone();
   });
 
   it('nor with the places of another session', async () => {
@@ -475,5 +499,67 @@ describe('screens', () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(success).toHaveBeenCalledWith('Di nuovo online', expect.anything());
     vi.restoreAllMocks();
+  });
+
+  it('"Esci" in another tab ends the reading here too', async () => {
+    await goOffline();
+    show(<Probe />);
+    expect(screen.getByText('sola lettura')).toBeInTheDocument();
+    localStorage.setItem('spuntino:offline', JSON.stringify({ user: 'u1', syncedAt: null, wipedAt: 5 }));
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'altro' })));
+    expect(screen.getByText('sola lettura')).toBeInTheDocument();
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'spuntino:offline' })));
+    expect(screen.getByText('normale')).toBeInTheDocument();
+  });
+
+  it('with the server down the messages say so, also on a button that needs it', async () => {
+    await goOffline();
+    vi.useFakeTimers();
+    const warning = vi.spyOn(toast, 'warning');
+    show(
+      <TooltipProvider>
+        <AppShell>
+          <p>pagina</p>
+        </AppShell>
+      </TooltipProvider>,
+    );
+    expect(screen.getByTestId('status-region')).toHaveTextContent('Il server non risponde: puoi solo leggere');
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(warning).toHaveBeenCalledWith(
+      'Il server non risponde',
+      expect.objectContaining({ description: expect.stringContaining('Puoi leggere i tuoi luoghi') as string }),
+    );
+    for (const add of screen.getAllByRole('link', { name: 'Aggiungi' })) {
+      expect(add).toHaveAttribute('aria-disabled', 'true');
+    }
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['p1', /Bussare/],
+    ['other', /non è tra quelli salvati sul dispositivo/],
+  ])('the page of place %s without a connection', async (id, text) => {
+    server.set('p1', {
+      version: '1',
+      place: { ...place('p1', 'Molo'), notes: 'Bussare', mapUrl: 'https://maps.test' },
+    });
+    await goOffline();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[`/luoghi/${id}`]}>
+          <Routes>
+            <Route path="luoghi/:id" element={<PlaceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('a profile photo that does not load leaves the initials', () => {
+    const { container } = show(<Avatar avatar={ME.avatar} name="gio" />);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container).toHaveTextContent('G');
   });
 });
