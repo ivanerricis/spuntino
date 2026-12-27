@@ -103,11 +103,11 @@ function ChooseFile({ onRead }: { onRead: (lists: ImportedList[]) => void }) {
             >
               {n}
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="font-medium">{t(`places.import.step${n}`)}</p>
               <p className="text-sm text-muted-foreground">{t(`places.import.step${n}Hint`)}</p>
               {n === 1 ? (
-                <Button asChild variant="outline" className="mt-2 h-11">
+                <Button asChild variant="outline" className="mt-2 h-auto min-h-11 max-w-full py-2 whitespace-normal">
                   <a href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">
                     <ArrowSquareOut aria-hidden weight="bold" className="size-5" />
                     {t('places.import.openTakeout')}
@@ -183,7 +183,7 @@ function PickPlaces({
             className="w-full flex-wrap"
           >
             {lists.map((list, i) => (
-              <ToggleGroupItem key={i} value={String(i)} className="h-11 max-w-full rounded-full px-4">
+              <ToggleGroupItem key={i} value={String(i)} className="h-11 max-w-full flex-none rounded-full px-4">
                 <span className="truncate">{list.name ?? t('places.import.starred')}</span>
                 <span className="text-muted-foreground tabular-nums">{list.places.length}</span>
               </ToggleGroupItem>
