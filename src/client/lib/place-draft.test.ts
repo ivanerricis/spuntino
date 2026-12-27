@@ -28,12 +28,20 @@ describe('draftFrom', () => {
       city: 'Napoli',
       mapUrl: '',
       coords: null,
+      tags: [],
     });
     expect(draftFrom(undefined, null).city).toBe('');
   });
 
   it('an existing place gives its own fields, not the home city', () => {
-    const place = { ...PLACE, city: 'Roma', address: 'Via Uno 1', notes: 'nota', coords: { lat: 1, lng: 2 } };
+    const place = {
+      ...PLACE,
+      city: 'Roma',
+      address: 'Via Uno 1',
+      notes: 'nota',
+      coords: { lat: 1, lng: 2 },
+      tags: ['Romantico'],
+    };
     expect(draftFrom(place, 'Napoli')).toMatchObject({
       name: place.name,
       categoryId: place.categoryId,
@@ -42,6 +50,7 @@ describe('draftFrom', () => {
       address: 'Via Uno 1',
       city: 'Roma',
       coords: { lat: 1, lng: 2 },
+      tags: ['Romantico'],
     });
   });
 });

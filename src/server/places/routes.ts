@@ -9,6 +9,7 @@ import {
   placeMapQuery,
   placePickQuery,
   placeUpdateInput,
+  sameTag,
   similarPlacesQuery,
   type CitiesResponse,
   type PlaceDto,
@@ -16,6 +17,7 @@ import {
   type PlaceMapResponse,
   type PlacePickResponse,
   type SimilarPlacesResponse,
+  type TagsResponse,
   type TopPlacesResponse,
   type TrashResponse,
 } from '@shared/places';
@@ -95,6 +97,29 @@ export function createPlaceRoutes(deps: AuthDeps) {
     lng: body.coords?.lng ?? null,
   });
 
+  /** Tags written with other capitals than on the user's other places take the spelling already there. */
+  async function knownTags(userId: string, tags: string[] | undefined): Promise<{ tags?: string[] }> {
+    if (!tags?.length) return tags ? { tags } : {};
+    const own = await tagsOf(userId);
+    return { tags: tags.map((tag) => own.find((x) => sameTag(x, tag)) ?? tag) };
+  }
+
+  /** One spelling for each tag of the user's places (the trash is left out). */
+  async function tagsOf(userId: string): Promise<string[]> {
+    const tag = sql<string>`unnest(${places.tags})`.as('tag');
+    const used = db
+      .select({ tag })
+      .from(places)
+      .where(and(eq(places.userId, userId), isNull(places.deletedAt)))
+      .as('used');
+    const rows = await db
+      .select({ tag: sql<string>`min(${used.tag})` })
+      .from(used)
+      .groupBy(sql`lower(${used.tag})`)
+      .orderBy(sql`lower(${used.tag})`);
+    return rows.map((x) => x.tag);
+  }
+
   const detail = (row: PlaceRow): Promise<PlaceDto> => placeDetail(db, row);
 
   /** Most visited first; used by the "visits" sort and the top places. */
@@ -111,6 +136,12 @@ export function createPlaceRoutes(deps: AuthDeps) {
     if (q.status) conds.push(eq(places.status, q.status));
     if (q.minRating) conds.push(sql`${places.rating} >= ${toHalves(q.minRating)}`);
     if (q.city) conds.push(sql`lower(${places.city}) = ${q.city.toLowerCase()}`);
+    if (q.tags?.length) {
+      // Whatever the capitals: a place taken out of the trash may have others.
+      for (const tag of q.tags) {
+        conds.push(sql`EXISTS (SELECT 1 FROM unnest(${places.tags}) AS own WHERE lower(own) = ${tag.toLowerCase()})`);
+      }
+    }
     if (q.q) {
       const needle = normalizeForSearch(q.q);
       if (needle) conds.push(sql`${places.searchText} ILIKE ${`%${escapeLike(needle)}%`} ESCAPE '\\'`);
@@ -234,6 +265,8 @@ export function createPlaceRoutes(deps: AuthDeps) {
     return c.json<CitiesResponse>({ cities: rows.map((x) => x.city) });
   });
 
+  r.get('/tags', async (c) => c.json<TagsResponse>({ tags: await tagsOf(me(c)) }));
+
   /** Up to 3 places visited at least twice; registered before /:id. */
   r.get('/top', async (c) => {
     const rows = await db
@@ -305,11 +338,12 @@ export function createPlaceRoutes(deps: AuthDeps) {
     const userId = me(c);
     const body = await parseBody(c, placeCreateInput);
     await assertCategory(userId, body.categoryId);
+    const tags = await knownTags(userId, body.tags);
     const t = now();
     const row = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(places)
-        .values({ ...fieldsOf(body), userId, createdAt: t, updatedAt: t })
+        .values({ ...fieldsOf(body), ...tags, userId, createdAt: t, updatedAt: t })
         .returning();
       if (body.status === 'visited') {
         const v = body.firstVisit;
@@ -340,11 +374,12 @@ export function createPlaceRoutes(deps: AuthDeps) {
     // Own fields only: visits are changed through their routes.
     const body = await parseBody(c, placeUpdateInput);
     await assertCategory(userId, body.categoryId, current.categoryId);
+    const tags = await knownTags(userId, body.tags);
     const row = await db.transaction(async (tx) => {
       await tx.select({ id: places.id }).from(places).where(eq(places.id, current.id)).for('update');
       await tx
         .update(places)
-        .set(fieldsOf(body))
+        .set({ ...fieldsOf(body), ...tags })
         .where(and(eq(places.id, current.id), eq(places.userId, userId)));
       return recomputePlace(tx, current.id, now());
     });

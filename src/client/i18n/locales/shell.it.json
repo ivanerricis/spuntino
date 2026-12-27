@@ -163,7 +163,9 @@
       "rating": "Voto",
       "visits": "Numero di visite",
       "sampleCategory": "Pizzeria",
-      "sampleCity": "Napoli"
+      "sampleCity": "Napoli",
+      "tags": "Etichette",
+      "sampleTag": "Con amici"
     }
   },
   "pwa": {

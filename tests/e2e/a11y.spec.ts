@@ -31,9 +31,12 @@ type Prefs = {
   contrast?: 'high';
   accent?: string;
   text?: 'xl';
+  cardFields?: string[];
 };
 
 let placeId = '';
+/** As long as a tag can be, in one word. */
+const LONG_TAG = 'Precipitevolissimevolmentebuon';
 
 test.beforeAll(async ({ browser }) => {
   // One place of the admin's own, visited (one visit with a review and an amount), with notes: detail and edit pages need it.
@@ -52,6 +55,7 @@ test.beforeAll(async ({ browser }) => {
       firstVisit: { rating: 4.5, review: 'Pistacchio ottimo, coda lunga la sera.', spent: 12.5, currency: 'EUR' },
       notes: 'Provare anche la nocciola.',
       city: 'Bologna',
+      tags: ['Con amici', LONG_TAG],
       coords: { lat: 44.494, lng: 11.343 },
     },
   });
@@ -67,6 +71,7 @@ function pages(): string[] {
   return [
     '/',
     '/?vista=mappa',
+    `/?etichette=${LONG_TAG}`,
     '/da-visitare',
     '/aggiungi',
     `/luoghi/${placeId}`,
@@ -186,7 +191,7 @@ for (const width of [320, 768, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     const wide: string[] = [];
     for (const path of pages()) {
-      await open(page, path, { text: 'xl' });
+      await open(page, path, { text: 'xl', cardFields: ['photo', 'category', 'city', 'rating', 'visits', 'tags'] });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 0) wide.push(`${path}: ${overflow}px`);
     }

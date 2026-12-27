@@ -14,6 +14,8 @@ export const PLACE_ADDRESS_MAX = 200;
 export const PLACE_CITY_MAX = 100;
 export const PLACE_MAP_URL_MAX = 2048;
 export const PLACE_PHOTOS_MAX = 10;
+export const TAG_MAX = 30;
+export const TAGS_MAX = 10;
 /** Bytes accepted for one uploaded image (photo or avatar) before resizing. */
 export const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 /** Accepted upload types, sniffed from the bytes on the server. HEIC is not supported (iOS converts on upload). */
@@ -34,6 +36,16 @@ function optionalText(max: number, tooLong: string) {
     .optional()
     .transform((v) => v ?? null);
 }
+
+/** A tag as it is kept: one line, no commas (they separate the tags in the address of a filtered list). */
+export const cleanTag = (v: string) => clean(v.replaceAll(',', ' '));
+/** "Con amici" and "con amici" are the same tag. */
+export const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const tagSchema = z
+  .string()
+  .transform(cleanTag)
+  .pipe(z.string().min(1, 'places.errors.tag_invalid').max(TAG_MAX, 'places.errors.tag_invalid'));
+const uniqueTags = (tags: string[]) => tags.filter((x, i) => tags.findIndex((y) => sameTag(x, y)) === i);
 
 export const placeNameSchema = z
   .string()
@@ -77,6 +89,8 @@ const baseFields = {
   mapUrl: mapUrlSchema,
   /** Both or neither (DB CHECK places_coords_pair). */
   coords: coordsSchema,
+  /** Left out, the place keeps the ones it has: an app still open from before the tags must not delete them. */
+  tags: z.array(tagSchema).max(TAGS_MAX, 'places.errors.tags_too_many').transform(uniqueTags).optional(),
 };
 
 /**
@@ -105,6 +119,7 @@ export type ListSort = (typeof LIST_SORTS)[number];
  * GET /api/places query string. All filters combine with AND.
  * `q` matches name, city, notes and the reviews of every visit ("contains", accents and case ignored).
  * `categoryId` may be a macro-category: then every subcategory under it matches.
+ * `tags`: only the places that have every one of them.
  * `minRating` compares with the place's average (0.5-5 in steps of 0.5).
  */
 const listFilters = {
@@ -117,6 +132,13 @@ const listFilters = {
     .min(0.5)
     .max(5)
     .refine((v) => Number.isInteger(v * 2))
+    .optional(),
+  /** Separated by commas; a place must have them all. */
+  tags: z
+    .string()
+    .max(TAGS_MAX * (TAG_MAX + 1))
+    .transform((v) => uniqueTags(v.split(',').map(cleanTag).filter(Boolean)))
+    .pipe(z.array(z.string().max(TAG_MAX)).max(TAGS_MAX))
     .optional(),
 };
 
@@ -191,6 +213,7 @@ export interface PlaceSummary {
   /** First photo (most recent visit first, then the place's own), if any. */
   cover: PhotoDto | null;
   hasCoords: boolean;
+  tags: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -225,6 +248,7 @@ export interface PlaceDto {
   address: string | null;
   city: string | null;
   mapUrl: string | null;
+  tags: string[];
   coords: { lat: number; lng: number } | null;
   /** Photos of the place itself (added while still to visit), managed with /api/places/:id/photos. */
   photos: PhotoDto[];
@@ -259,6 +283,11 @@ export interface TopPlacesResponse {
 /** GET /api/places/cities: distinct cities of the caller's places, for the filter. */
 export interface CitiesResponse {
   cities: string[];
+}
+
+/** GET /api/places/tags: the ones on the user's places, in alphabetical order. */
+export interface TagsResponse {
+  tags: string[];
 }
 
 /** GET /api/places/trash: newest first; each item is purged at deletedAt + 30 days. */

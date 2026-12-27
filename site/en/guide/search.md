@@ -11,9 +11,9 @@ On the **Places** page you can find a place, narrow down the list and choose how
 
 ## Searching, filtering, sorting
 
-- **Search** by name, city, notes or the text of visit reviews.
+- **Search** by name, city, notes, tags or the text of visit reviews.
 - **Status:** all, to visit or visited, with the small buttons under the search.
-- **Filters**, from the button at the end of the search: category, city, minimum rating (half stars too, based on the place's average).
+- **Filters**, from the button at the end of the search: category, city, tags (more than one: only the places that have them all are left), minimum rating (half stars too, based on the place's average).
 - **Sort by:** most recent, name, highest rating, latest visit, **most visited**, **closest to me** (asks for permission to read your position; places without one go last).
 - **View**, in the same window: **Automatic**, or 1 to 4 columns (2 at most on a phone, 3 on a tablet).
 

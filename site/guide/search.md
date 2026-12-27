@@ -11,9 +11,9 @@ Nella pagina **Luoghi** puoi trovare un posto, restringere l'elenco e scegliere 
 
 ## Cercare, filtrare, ordinare
 
-- **Cerca** per nome, città, note o testo delle recensioni delle visite.
+- **Cerca** per nome, città, note, etichette o testo delle recensioni delle visite.
 - **Stato:** tutti, da visitare o visitati, con i pulsantini sotto la ricerca.
-- **Filtri**, dal pulsante in fondo alla ricerca: categoria, città, voto minimo (anche a mezze stelle, sulla media del luogo).
+- **Filtri**, dal pulsante in fondo alla ricerca: categoria, città, etichette (più di una: restano i luoghi che le hanno tutte), voto minimo (anche a mezze stelle, sulla media del luogo).
 - **Ordina per:** più recenti, nome, voto più alto, visita più recente, **più visitati**, **più vicini a me** (chiede il permesso di leggere la posizione; i luoghi senza posizione vanno in fondo).
 - **Vista**, nella stessa finestra: **Automatica**, oppure da 1 a 4 colonne (sul telefono al massimo 2, sul tablet 3).
 

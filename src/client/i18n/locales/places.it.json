@@ -154,7 +154,9 @@
       "photo_order_invalid": "L'ordine delle foto non è valido: ricarica la pagina.",
       "currency_invalid": "Scegli una valuta valida.",
       "spent_invalid": "Scrivi un importo valido, ad esempio 12,50.",
-      "notes_too_long": "Le note sono troppo lunghe."
+      "notes_too_long": "Le note sono troppo lunghe.",
+      "tag_invalid": "L'etichetta non è valida.",
+      "tags_too_many": "Troppe etichette."
     },
     "share": {
       "action": "Condividi",
@@ -203,6 +205,15 @@
       "emptyText": "Questi luoghi non hanno una posizione. Per aggiungerla, apri un luogo e tocca Modifica.",
       "error": "Non riesco a caricare la mappa.",
       "noPosition": "Non riesco a leggere la tua posizione, quindi l'ordine è quello solito. Controlla il permesso nelle impostazioni del browser."
+    },
+    "tags": {
+      "label": "Etichette",
+      "hint": "Le tue parole per ritrovare un luogo. Toccale per aggiungerle.",
+      "full": "Hai messo tutte le {{count}} etichette possibili: togline una per cambiarla.",
+      "new": "Nuova",
+      "newLabel": "Nuova etichetta",
+      "add": "Aggiungi",
+      "ideas": "Con amici|Con i bimbi|Economico|All'aperto|Romantico"
     }
   },
   "photos": {

@@ -154,7 +154,9 @@
       "photo_order_invalid": "The photo order isn't valid: reload the page.",
       "currency_invalid": "Choose a valid currency.",
       "spent_invalid": "Enter a valid amount, for example 12.50.",
-      "notes_too_long": "The notes are too long."
+      "notes_too_long": "The notes are too long.",
+      "tag_invalid": "The tag is not valid.",
+      "tags_too_many": "Too many tags."
     },
     "share": {
       "action": "Share",
@@ -203,6 +205,15 @@
       "emptyText": "These places have no position. To add one, open a place and tap Edit.",
       "error": "The map could not be loaded.",
       "noPosition": "Your position could not be read, so the usual order is used. Check the permission in your browser settings."
+    },
+    "tags": {
+      "label": "Tags",
+      "hint": "Your own words to find a place again. Tap them to add them.",
+      "full": "You used all {{count}} tags: take one off to change it.",
+      "new": "New",
+      "newLabel": "New tag",
+      "add": "Add",
+      "ideas": "With friends|With kids|Cheap|Outdoors|Romantic"
     }
   },
   "photos": {

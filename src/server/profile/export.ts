@@ -135,6 +135,7 @@ export async function collectExport(db: Database, u: typeof users.$inferSelect, 
         rating: p.rating === null ? null : fromHalves(p.rating),
         visitCount: p.visitCount,
         notes: p.notes,
+        tags: p.tags,
         lastVisitedOn: p.visitedOn,
         visits: visits
           .filter((v) => v.placeId === p.id)

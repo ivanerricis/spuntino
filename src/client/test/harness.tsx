@@ -84,6 +84,7 @@ export const PLACE: PlaceDto = {
   city: 'Napoli',
   mapUrl: null,
   coords: null,
+  tags: [],
   photos: [],
   visits: [],
   spending: [],
@@ -129,6 +130,7 @@ export const summary = (p: PlaceDto): PlaceSummary => ({
   lastVisitedOn: p.lastVisitedOn,
   cover: p.photos[0] ?? null,
   hasCoords: p.coords !== null,
+  tags: p.tags,
   createdAt: p.createdAt,
   updatedAt: p.updatedAt,
 });
@@ -165,6 +167,7 @@ export function mockApi(routes: Record<string, Handler>, me: Me = ME) {
       }),
     'POST /api/achievements/check': () => json({ unlocked: [] }),
     'GET /api/places/cities': () => json({ cities: ['Napoli'] }),
+    'GET /api/places/tags': () => json({ tags: [] }),
     'GET /api/places/top': () => json({ items: [] }),
     'GET /api/places/similar': () => json({ items: [] }),
     ...routes,

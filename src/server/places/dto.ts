@@ -108,6 +108,7 @@ export function summaryOf(row: PlaceRow, cover: PhotoDto | null): PlaceSummary {
     lastVisitedOn: row.visitedOn,
     cover,
     hasCoords: row.lat !== null,
+    tags: row.tags,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -203,6 +204,7 @@ export function placeDtoOf(
     address: row.address,
     city: row.city,
     mapUrl: row.mapUrl,
+    tags: row.tags,
     coords: row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : null,
     photos: photos.map(photoDto),
     visits: visits.dtos,
