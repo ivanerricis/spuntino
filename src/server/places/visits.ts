@@ -1,10 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { PlaceDto } from '@shared/places';
 import { averageHalves } from '@shared/visits';
 import type { Database } from '../db/client';
-import { placeVisits, places } from '../db/schema';
-import { placeSearchText } from '../text';
-import { photosOf, placeDtoOf, visitsOf, type PlaceRow } from './dto';
+import { placePhotos, placeVisits, places } from '../db/schema';
+import { placeSearchText } from '@shared/text';
+import { byOrder, photosOf, placeDtoOf, visitDtoOf, visitsNewestFirst, visitsOf, type PlaceRow } from './dto';
 
 /** A transaction or the database: both can read and update. */
 export type Writer = Pick<Database, 'select' | 'update'>;
@@ -65,4 +65,31 @@ export async function recomputePlace(tx: Writer, placeId: string, at: Date = new
 export async function placeDetail(db: Pick<Database, 'select'>, row: PlaceRow): Promise<PlaceDto> {
   const [photos, visits] = await Promise.all([photosOf(db, row.id), visitsOf(db, row.id)]);
   return placeDtoOf(row, photos, visits);
+}
+
+/** The same detail for many places with two queries, without the receipts: the copy kept on a device. */
+export async function placeDetailsForCopy(db: Pick<Database, 'select'>, rows: PlaceRow[]): Promise<PlaceDto[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((p) => p.id);
+  const [visits, photos] = await Promise.all([
+    db
+      .select()
+      .from(placeVisits)
+      .where(inArray(placeVisits.placeId, ids))
+      .orderBy(...visitsNewestFirst),
+    db
+      .select()
+      .from(placePhotos)
+      .where(inArray(placePhotos.placeId, ids))
+      .orderBy(...byOrder),
+  ]);
+  const visitsBy = Map.groupBy(visits, (v) => v.placeId);
+  const photosBy = Map.groupBy(photos, (p) => p.visitId ?? p.placeId);
+  return rows.map((row) => {
+    const own = visitsBy.get(row.id) ?? [];
+    return placeDtoOf(row, photosBy.get(row.id) ?? [], {
+      rows: own,
+      dtos: own.map((v) => ({ ...visitDtoOf(v, photosBy.get(v.id) ?? []), receipt: null })),
+    });
+  });
 }

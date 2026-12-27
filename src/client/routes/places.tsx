@@ -13,6 +13,7 @@ import {
   type PlaceStatus,
   type PlaceSummary,
 } from '@shared/places';
+import { NeedsServer } from '@/components/offline';
 import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
@@ -33,6 +34,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useCategoryTree } from '@/lib/categories';
 import { rememberList } from '@/lib/last-list';
 import { useFormat } from '@/lib/format';
+import { FROM_COPY, useReadOnly } from '@/lib/offline';
 import { listParams, placesApi, PLACES_KEY, useCities, useTags, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
 import { errorText } from '@/lib/auth';
@@ -112,7 +114,9 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
     ? (sortParam as ListSort)
     : prefs.sort;
   // The map is one more way to see the same places, with the same search and filters.
-  const onMap = params.get('vista') === 'mappa';
+  // Without a connection the list takes the place of the map.
+  const readOnly = useReadOnly();
+  const onMap = params.get('vista') === 'mappa' && !readOnly;
   const byDistance = sort === 'distance' && !onMap;
   const { position, failed: noPosition } = usePosition(byDistance);
   const categoryId = params.get('categoria') ?? undefined;
@@ -170,6 +174,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
   const list = useInfiniteQuery({
     queryKey: [...PLACES_KEY, 'list', listParams(query)],
     queryFn: ({ pageParam }) => placesApi.list({ ...query, offset: pageParam, limit: PAGE }),
+    ...FROM_COPY,
     initialPageParam: 0,
     // By distance, the first answer waits for the position instead of showing another order for a moment.
     enabled: !byDistance || Boolean(position) || noPosition,
@@ -220,40 +225,48 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
           {!onMap && !filtered && counts && ownTotal > 0 ? (
             <Tonight initial={counts.toVisit > 0 ? 'to_visit' : 'favorites'} />
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 min-w-11 px-2.5 lg:border lg:bg-card lg:px-4 lg:shadow-xs"
-            onClick={() =>
-              setParams(
-                (prev) => {
-                  const next = new URLSearchParams(prev);
-                  if (onMap) next.delete('vista');
-                  else next.set('vista', 'mappa');
-                  return next;
-                },
-                // Back closes the map.
-                { replace: onMap },
-              )
-            }
-          >
-            <ToggleIcon aria-hidden weight="duotone" className="size-6 lg:size-5" />
-            <span className="sr-only lg:not-sr-only">{t(onMap ? 'places.mapView.close' : 'places.mapView.open')}</span>
-          </Button>
+          <NeedsServer>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 min-w-11 px-2.5 lg:border lg:bg-card lg:px-4 lg:shadow-xs"
+              onClick={() =>
+                setParams(
+                  (prev) => {
+                    const next = new URLSearchParams(prev);
+                    if (onMap) next.delete('vista');
+                    else next.set('vista', 'mappa');
+                    return next;
+                  },
+                  // Back closes the map.
+                  { replace: onMap },
+                )
+              }
+            >
+              <ToggleIcon aria-hidden weight="duotone" className="size-6 lg:size-5" />
+              <span className="sr-only lg:not-sr-only">
+                {t(onMap ? 'places.mapView.close' : 'places.mapView.open')}
+              </span>
+            </Button>
+          </NeedsServer>
           {/* Next to the states in "I tuoi luoghi", which this page does not have. On computers it is in the sidebar. */}
           {mode === 'to_visit' ? (
-            <Button asChild variant="ghost" size="icon" className="size-11 lg:hidden">
-              <Link to="/cestino" aria-label={t('trash.title')}>
-                <Trash aria-hidden weight="duotone" className="size-6" />
+            <NeedsServer>
+              <Button asChild variant="ghost" size="icon" className="size-11 lg:hidden">
+                <Link to="/cestino" aria-label={t('trash.title')}>
+                  <Trash aria-hidden weight="duotone" className="size-6" />
+                </Link>
+              </Button>
+            </NeedsServer>
+          ) : null}
+          <NeedsServer>
+            <Button asChild className="hidden h-11 lg:inline-flex">
+              <Link to="/aggiungi">
+                <Plus aria-hidden weight="bold" className="size-5" />
+                {t('nav.add')}
               </Link>
             </Button>
-          ) : null}
-          <Button asChild className="hidden h-11 lg:inline-flex">
-            <Link to="/aggiungi">
-              <Plus aria-hidden weight="bold" className="size-5" />
-              {t('nav.add')}
-            </Link>
-          </Button>
+          </NeedsServer>
         </div>
       </div>
 
@@ -324,13 +337,15 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                 {t('places.mapView.visited')}
               </StatusChip>
             </ToggleGroup>
-            <Link
-              to="/cestino"
-              aria-label={t('trash.title')}
-              className="relative grid h-9 w-11 shrink-0 place-items-center rounded-full border bg-accent text-primary outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:ring-3 focus-visible:ring-ring/60 lg:hidden"
-            >
-              <Trash aria-hidden weight="duotone" className="size-5" />
-            </Link>
+            <NeedsServer>
+              <Link
+                to="/cestino"
+                aria-label={t('trash.title')}
+                className="relative grid h-9 w-11 shrink-0 place-items-center rounded-full border bg-accent text-primary outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:ring-3 focus-visible:ring-ring/60 lg:hidden"
+              >
+                <Trash aria-hidden weight="duotone" className="size-5" />
+              </Link>
+            </NeedsServer>
           </div>
         ) : null}
 
@@ -433,15 +448,19 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
               {mode === 'to_visit' ? t('pages.toVisit.emptyText') : t('pages.places.emptyText')}
             </EmptyState>
             <div className="flex flex-wrap justify-center gap-2">
-              <Button asChild className="h-11">
-                <Link to="/aggiungi">
-                  <Plus aria-hidden weight="bold" className="size-5" />
-                  {t('places.list.addFirst')}
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="h-11">
-                <Link to="/importa">{t('places.import.title')}</Link>
-              </Button>
+              <NeedsServer>
+                <Button asChild className="h-11">
+                  <Link to="/aggiungi">
+                    <Plus aria-hidden weight="bold" className="size-5" />
+                    {t('places.list.addFirst')}
+                  </Link>
+                </Button>
+              </NeedsServer>
+              <NeedsServer>
+                <Button asChild variant="outline" className="h-11">
+                  <Link to="/importa">{t('places.import.title')}</Link>
+                </Button>
+              </NeedsServer>
             </div>
           </div>
         )

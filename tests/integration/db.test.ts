@@ -5,7 +5,7 @@ import { createDatabase, withoutTimeLimit } from '../../src/server/db/client';
 import { dbErrorCode } from '../../src/server/http/errors';
 import { runMigrations } from '../../src/server/db/migrate';
 import { categories, places, sessions, userPreferences, users } from '../../src/server/db/schema';
-import { placeSearchText } from '../../src/server/text';
+import { placeSearchText } from '../../src/shared/text';
 
 const url = process.env.TEST_DATABASE_URL;
 if (process.env.CI && !url) throw new Error('TEST_DATABASE_URL is required in CI');

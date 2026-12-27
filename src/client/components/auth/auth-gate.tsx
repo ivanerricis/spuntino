@@ -8,6 +8,7 @@ import { SpuntinoLoader } from '@/components/spuntino-loader';
 import { Button } from '@/components/ui/button';
 import { RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH } from '@shared/auth';
 import { useMe } from '@/lib/auth';
+import { useOfflineProbe } from '@/lib/offline';
 import { useOnline } from '@/lib/pwa';
 import { useServerUpdateScreen } from '@/lib/server-update';
 import { AddEmailStep } from '@/routes/auth/add-email';
@@ -26,6 +27,7 @@ import { WelcomeStep } from '@/routes/auth/welcome';
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const serverUpdating = useServerUpdateScreen();
+  useOfflineProbe();
   return (
     <>
       <Gate>{children}</Gate>
@@ -96,7 +98,7 @@ function Gate({ children }: { children: ReactNode }) {
   // Only when there is nothing to show: a failed background refetch keeps the page (and what is being typed).
   // The rule for every page: block on isLoadingError, never on isError. me.data === null means signed out.
   if (me.isLoadingError) {
-    // Offline the app shell still opens (service worker), but nothing can be shown without the server.
+    // Offline the app shell still opens (service worker), but nothing can be shown without the server or a copy.
     return (
       <div className="grid min-h-dvh place-items-center px-4">
         <div className="flex max-w-sm flex-col items-center gap-4 text-center">

@@ -6,10 +6,10 @@ import { ME_KEY, useMe } from './auth';
 import {
   adoptPreferences,
   DEFAULT_PREFERENCES,
+  accountPreferences as shared,
   getPreferences,
   onPreferencesChosen,
   usePreferences,
-  type Preferences,
 } from './preferences';
 import { profileApi } from './profile';
 
@@ -78,11 +78,6 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** What goes to the account: everything but the maps app, which depends on the device (Apple Maps on the iPhone). */
-function shared(prefs: Preferences): StoredPreferences {
-  const { maps: _device, ...rest } = prefs;
-  return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as StoredPreferences;
-}
 const same = (a: StoredPreferences, b: StoredPreferences) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 

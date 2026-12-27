@@ -2,6 +2,7 @@ import { CalendarCheck, PencilSimple, Receipt, Trash, X } from '@phosphor-icons/
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VisitDto } from '@shared/visits';
+import { NeedsServer } from '@/components/offline';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useFormat } from '@/lib/format';
@@ -103,19 +104,23 @@ export function VisitCard({
 
       {readOnly ? null : (
         <div className="flex flex-wrap gap-2 border-t pt-3">
-          <Button type="button" variant="outline" className="h-11" onClick={onEdit}>
-            <PencilSimple aria-hidden weight="bold" className="size-5" />
-            {t('visits.edit')} <span className="sr-only">{day}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 text-destructive hover:text-destructive"
-            onClick={onDelete}
-          >
-            <Trash aria-hidden weight="bold" className="size-5" />
-            {t('visits.delete')} <span className="sr-only">{day}</span>
-          </Button>
+          <NeedsServer>
+            <Button type="button" variant="outline" className="h-11" onClick={onEdit}>
+              <PencilSimple aria-hidden weight="bold" className="size-5" />
+              {t('visits.edit')} <span className="sr-only">{day}</span>
+            </Button>
+          </NeedsServer>
+          <NeedsServer>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 text-destructive hover:text-destructive"
+              onClick={onDelete}
+            >
+              <Trash aria-hidden weight="bold" className="size-5" />
+              {t('visits.delete')} <span className="sr-only">{day}</span>
+            </Button>
+          </NeedsServer>
         </div>
       )}
 

@@ -26,7 +26,7 @@ export const photoDto = (p: Pick<PhotoRow, 'id' | 'width' | 'height'>): PhotoDto
   thumbUrl: `/api/photos/${p.id}?size=thumb`,
 });
 
-const byOrder = [asc(placePhotos.sortOrder), asc(placePhotos.createdAt), asc(placePhotos.id)] as const;
+export const byOrder = [asc(placePhotos.sortOrder), asc(placePhotos.createdAt), asc(placePhotos.id)] as const;
 /** Newest visit first: latest day (undated last), then latest created. */
 export const visitsNewestFirst = [
   sql`${placeVisits.visitedOn} desc nulls last`,

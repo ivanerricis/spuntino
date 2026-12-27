@@ -1,13 +1,17 @@
 import type { AvatarDto } from '@shared/profile';
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { AVATAR_ART, initials } from './avatar-art';
 
 /** Profile picture: photo, food illustration or initials on the main colour. Decorative (name shown next to it). */
 export function Avatar({ avatar, name, className }: { avatar: AvatarDto; name: string; className?: string }) {
-  if (avatar.kind === 'photo' && avatar.photoUrl) {
+  // Without a connection the photo may not load: the initials, not a broken image.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (avatar.kind === 'photo' && avatar.photoUrl && avatar.photoUrl !== failed) {
     return (
       <img
         src={avatar.photoUrl}
+        onError={() => setFailed(avatar.photoUrl)}
         alt=""
         className={cn('size-10 shrink-0 rounded-full bg-muted object-cover', className)}
       />

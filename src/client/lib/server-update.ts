@@ -70,6 +70,8 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+export const serverIsUpdating = () => state.announced || state.updating;
+
 export function useServerUpdate(): ServerUpdateState {
   return useSyncExternalStore(subscribe, () => state);
 }

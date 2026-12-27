@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { PlaceDto } from '@shared/places';
+import { NeedsServer } from '@/components/offline';
 import { Button } from '@/components/ui/button';
 import { shareText } from './share-text';
 
@@ -39,14 +40,16 @@ export function ShareButton({ place, category }: { place: PlaceDto; category: st
 
   return (
     <>
-      <Button variant="outline" className="h-11 max-sm:w-11 max-sm:px-0" onClick={() => void share()}>
-        {copied ? (
-          <Check aria-hidden weight="bold" className="size-5 text-primary" />
-        ) : (
-          <ShareNetwork aria-hidden weight="bold" className="size-5" />
-        )}
-        <span className="max-sm:sr-only">{t('places.share.action')}</span>
-      </Button>
+      <NeedsServer internet>
+        <Button variant="outline" className="h-11 max-sm:w-11 max-sm:px-0" onClick={() => void share()}>
+          {copied ? (
+            <Check aria-hidden weight="bold" className="size-5 text-primary" />
+          ) : (
+            <ShareNetwork aria-hidden weight="bold" className="size-5" />
+          )}
+          <span className="max-sm:sr-only">{t('places.share.action')}</span>
+        </Button>
+      </NeedsServer>
       <span aria-live="polite" className="sr-only">
         {copied ? t('places.share.copied') : ''}
       </span>

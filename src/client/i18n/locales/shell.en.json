@@ -172,7 +172,7 @@
     "updateTitle": "New version available",
     "updateText": "It is applied by itself as soon as you have nothing to save.",
     "update": "Update",
-    "offline": "You're offline: changes are saved once you're back online.",
+    "offline": "Changes are saved once you're back online.",
     "offlineTitle": "You're offline",
     "offlineText": "Spuntino needs a connection to show your places. Try again once you are back online.",
     "installTitle": "Install the app",
@@ -318,5 +318,27 @@
         "how": "Write a review for 50 visits."
       }
     }
+  },
+  "offline": {
+    "option": "Read offline",
+    "optionHint": "Places, visits and small photos stay on this device, so you can read them without a connection too. Only turn it on on a device of your own.",
+    "unsupported": "Not available here: it needs Spuntino's secure address (https) and an up-to-date browser.",
+    "preparing": "Saving your places…",
+    "ready": "Ready: updated {{when}}",
+    "failed": "I couldn't save them: I'll try again shortly.",
+    "readOnly": "You're offline: you can only read",
+    "serverDown": "The server isn't answering: you can only read",
+    "serverDownTitle": "The server isn't answering",
+    "copiedAt": "Data updated {{when}}",
+    "today": "today at {{time}}",
+    "yesterday": "yesterday at {{time}}",
+    "onDay": "on {{day}} at {{time}}",
+    "gone": "What you save is sent once the connection is back.",
+    "goneReadOnly": "You can read your places. Adding or editing needs a connection.",
+    "back": "Back online",
+    "needsServer": "This needs a connection: try again when it's back.",
+    "pageTitle": "This needs a connection",
+    "pageText": "Offline you can read your places and their details. This page opens by itself once the connection is back.",
+    "notHere": "This place isn't among the ones saved on the device. You'll find it again once the connection is back."
   }
 }

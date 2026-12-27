@@ -21,4 +21,15 @@ When there is a new version, **New version available** appears. Tap **Update** t
 
 ## Without a connection
 
-Spuntino needs a network to show your places. If the connection drops while you are using it, we tell you.
+When the connection drops, a message tells you, and a line at the top stays until it is back.
+
+To read your places without a network too, turn on **Settings → Read offline**. It starts off and only applies to the device you turn it on: do it only on a device of your own.
+
+- **What you find offline:** the list with search and filters, and the details with notes, visits and small photos. At the top you see how old the data is.
+- **What you don't find:** receipts, full-size photos, the map and the other pages.
+- **You can only read:** the buttons to add and edit stay off until the connection is back.
+- **When it updates:** by itself, while you use the app with a connection. Only what changed is downloaded.
+
+The data is deleted from the device when you sign out, when you turn the option off, and after 30 days without reaching the server. If the app is closed, that happens the next time you open it. If you lose the phone, until then only the screen lock protects it.
+
+After signing out the option stays on for you: when you sign in again with the same account, your places are saved again. On iPhone and iPad, install the app on the Home Screen: in the browser, Safari may delete the data of sites you have not opened for a few days. It needs Spuntino's secure address (https).

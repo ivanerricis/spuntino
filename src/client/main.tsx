@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { initI18n } from './i18n';
+import { cleanUpCopy } from './lib/offline';
 import { watchPreferences } from './lib/preferences';
 import { registerServiceWorker, watchInstall } from './lib/pwa';
 import { watchTyping } from './lib/unsaved';
@@ -11,6 +12,7 @@ initI18n();
 watchPreferences();
 watchInstall();
 watchTyping();
+cleanUpCopy();
 // Only the production build has a service worker (vite-plugin-pwa); in development Vite serves the files.
 if (import.meta.env.PROD) void registerServiceWorker().catch(() => undefined);
 

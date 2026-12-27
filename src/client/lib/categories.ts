@@ -10,12 +10,17 @@ import type {
   UpdatePersonalCategoryRequest,
 } from '@shared/categories';
 import { apiFetch, apiSend } from './api';
+import { FROM_COPY, withCopy } from './offline';
 
 export const CATEGORIES_KEY = ['categories'] as const;
 export const ADMIN_CATEGORIES_KEY = ['categories', 'admin'] as const;
 
 export const categoriesApi = {
-  list: () => apiFetch<CategoriesResponse>('/api/categories'),
+  list: () =>
+    withCopy(
+      (init) => apiFetch<CategoriesResponse>('/api/categories', init),
+      (copy) => copy.categories,
+    ),
   createPersonal: (body: CreatePersonalCategoryRequest) =>
     apiSend<CategoryDto>('POST', '/api/categories/personal', body),
   updatePersonal: (id: string, body: UpdatePersonalCategoryRequest) =>
@@ -33,7 +38,7 @@ export const categoriesApi = {
 };
 
 export function useCategories() {
-  return useQuery({ queryKey: CATEGORIES_KEY, queryFn: categoriesApi.list, staleTime: 60_000 });
+  return useQuery({ queryKey: CATEGORIES_KEY, queryFn: categoriesApi.list, staleTime: 60_000, ...FROM_COPY });
 }
 
 /** Display name: translated key for built-ins, English name when present in English, else the given name. */

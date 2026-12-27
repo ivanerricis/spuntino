@@ -3,7 +3,8 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InstallCard } from '@/components/install-card';
-import { OfflineNotice, UpdatePrompt } from '@/components/pwa-update';
+import { OfflineNotice } from '@/components/offline';
+import { UpdatePrompt } from '@/components/pwa-update';
 import { Toaster } from '@/components/ui/sonner';
 import { initI18n } from '@/i18n';
 import {

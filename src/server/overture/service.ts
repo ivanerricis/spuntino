@@ -23,7 +23,7 @@ import {
 } from '@shared/overture';
 import { withoutTimeLimit, type Database } from '../db/client';
 import { appSettings, overturePlaces, overtureRegions } from '../db/schema';
-import { normalizeForSearch } from '../text';
+import { normalizeForSearch } from '@shared/text';
 import { databaseErrorSummary } from '../logger';
 
 const gunzipAsync = promisify(gunzip);

@@ -17,7 +17,7 @@ import { createDatabase } from '../src/server/db/client';
 import { categories, places, placeVisits, users } from '../src/server/db/schema';
 import { uuidv7 } from '../src/server/db/ids';
 import { assertLocalDatabase } from './local-db';
-import { normalizeForSearch, placeSearchText } from '../src/server/text';
+import { normalizeForSearch, placeSearchText } from '../src/shared/text';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL mancante (per esempio quello di pnpm db:up).');

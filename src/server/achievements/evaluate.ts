@@ -5,7 +5,7 @@ import {
   type AchievementStats,
 } from '@shared/achievements';
 import { RATING_MAX, fromHalves, toHalves } from '@shared/visits';
-import { normalizeForSearch } from '../text';
+import { normalizeForSearch } from '@shared/text';
 
 /** What the badges are computed from: the user's places that are not in the trash, their visits and photos. */
 export interface AchievementFacts {
