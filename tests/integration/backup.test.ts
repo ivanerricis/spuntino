@@ -174,7 +174,15 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     expect(await database.db.select().from(sessions)).toEqual([]);
     expect(await database.db.select().from(overturePlaces)).toEqual([]);
     expect(await database.db.select().from(overtureRegions)).toEqual([
-      { region: 'IT-34', release: null, count: 0, importedAt: null, status: 'pending', errorCode: null },
+      {
+        region: 'IT-34',
+        release: null,
+        count: 0,
+        importedAt: null,
+        status: 'pending',
+        errorCode: null,
+        contactsChecked: false,
+      },
     ]);
 
     // History is the current one (pre_restore included), not the archive's.
@@ -579,13 +587,21 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
   it('a restore without the Overture service (CLI) marks the regions to import again', async () => {
     await database.db
       .update(overtureRegions)
-      .set({ release: '2026-12-16.0', count: 1, status: 'ok', importedAt: new Date() });
+      .set({ release: '2026-12-16.0', count: 1, status: 'ok', importedAt: new Date(), contactsChecked: true });
     const { done } = await bare().backup({ trigger: 'manual' });
     const { runId } = await done;
     const { done: restored } = await bare().restore({ runId }, { actorId: null });
     await expect(restored).resolves.toMatchObject({ status: 'success' });
     expect(await database.db.select().from(overtureRegions)).toEqual([
-      { region: 'IT-34', release: null, count: 0, importedAt: null, status: 'pending', errorCode: null },
+      {
+        region: 'IT-34',
+        release: null,
+        count: 0,
+        importedAt: null,
+        status: 'pending',
+        errorCode: null,
+        contactsChecked: false,
+      },
     ]);
   }, 180_000);
 
@@ -1064,9 +1080,11 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       ADD COLUMN last_update_check_at timestamptz, ADD COLUMN latest_release varchar(20)`);
     await db.execute(sql`ALTER TABLE backup_settings ADD COLUMN destination_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL`);
     await db.execute(sql`UPDATE app_settings SET latest_release = '1.5.3'`);
-    // What 0015, 0016 and 0017 added goes too: that release did not have it.
+    // What 0015 to 0018 added goes too: that release did not have it.
     await db.execute(sql`ALTER TABLE user_preferences DROP COLUMN app`);
-    await db.execute(sql`ALTER TABLE places DROP COLUMN tags`);
+    await db.execute(sql`ALTER TABLE places DROP COLUMN tags, DROP COLUMN phone, DROP COLUMN website`);
+    await db.execute(sql`ALTER TABLE overture_places DROP COLUMN phone, DROP COLUMN website`);
+    await db.execute(sql`ALTER TABLE overture_regions DROP COLUMN contacts_checked`);
     await db.execute(sql`ALTER TABLE users DROP COLUMN temporary_password_expires_at, DROP COLUMN storage_limit_mb`);
     // 1.5.3: the same migrations without 0014 and the later ones.
     const older = path.join(root, 'older-release');

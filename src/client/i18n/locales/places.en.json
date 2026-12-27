@@ -50,7 +50,9 @@
       "notes": "Notes",
       "address": "Address",
       "city": "City",
-      "mapUrl": "Map link"
+      "mapUrl": "Map link",
+      "phone": "Phone",
+      "website": "Website"
     },
     "list": {
       "search": "Search your places",
@@ -101,7 +103,7 @@
       "notesHint": "Who recommended it, what you want to try.",
       "charCount": "{{count}} of {{max}} characters",
       "where": "Where it is",
-      "mapUrlHint": "Paste a Google Maps, Apple Maps or website link.",
+      "mapUrlHint": "Paste a Google Maps or Apple Maps link.",
       "saved": "{{name}} saved",
       "created": "{{name}} added to your places",
       "similarShort": "You already have:",
@@ -113,6 +115,14 @@
       "leaveText": "What you typed will be lost.",
       "leaveStay": "Stay here",
       "leaveConfirm": "Leave without saving"
+    },
+    "contacts": {
+      "title": "Contacts",
+      "hours": "Opening hours",
+      "hoursOnGoogle": "See on Google Maps",
+      "check": "Filled in for you: check that they are right.",
+      "search": "Find phone and website",
+      "none": "No phone or website found for this place."
     },
     "detail": {
       "backToList": "Back to places",
@@ -151,6 +161,8 @@
       "address_too_long": "The address is too long.",
       "city_too_long": "The city name is too long.",
       "map_url_invalid": "Enter a full web link.",
+      "phone_invalid": "Enter a valid phone number.",
+      "website_invalid": "Enter a valid web address, for example www.example.com.",
       "photo_order_invalid": "The photo order isn't valid: reload the page.",
       "currency_invalid": "Choose a valid currency.",
       "spent_invalid": "Enter a valid amount, for example 12.50.",

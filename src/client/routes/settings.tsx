@@ -10,7 +10,6 @@ import {
   Info,
   PaintBrush,
   ShieldCheck,
-  SignOut,
   SquaresFour,
   Tag,
   Translate,
@@ -23,14 +22,12 @@ import { Link } from 'react-router';
 import type { VersionInfo } from '@shared/api-types';
 import { InstallCard } from '@/components/install-card';
 import { PageHeader } from '@/components/page-header';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LanguageToggle } from '@/components/language-toggle';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { docsUrl } from '@/lib/docs';
-import { useLogout } from '@/lib/use-logout';
 import { ADMIN_PATH } from '@/routes/admin/shared';
 
 export function SettingsPage() {
@@ -178,8 +175,6 @@ export function SettingsPage() {
         </Card>
 
         <InstallCard />
-
-        <LogoutButton />
       </div>
     </>
   );
@@ -200,16 +195,5 @@ function SettingsLink({ to, icon: IconCmp, title, hint }: { to: string; icon: Ic
       </span>
       <CaretRight aria-hidden className="size-5 text-muted-foreground" />
     </Link>
-  );
-}
-
-function LogoutButton() {
-  const { t } = useTranslation();
-  const { pending, logout } = useLogout();
-  return (
-    <Button variant="outline" className="h-11 w-full sm:w-auto" disabled={pending} onClick={logout}>
-      <SignOut aria-hidden className="size-5" />
-      {t('auth.ui.logout')}
-    </Button>
   );
 }

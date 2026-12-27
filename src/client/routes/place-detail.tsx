@@ -17,6 +17,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { TextBackLink } from '@/components/back-link';
 import { CategoryIcon } from '@/components/places/category-icon';
+import { ContactList } from '@/components/places/contacts';
 import { ShareButton } from '@/components/places/share-button';
 import { StarRating } from '@/components/places/star-rating';
 import { TagLinks } from '@/components/places/tags';
@@ -137,7 +138,8 @@ export function PlaceDetailPage() {
 
   return (
     <article className="max-w-3xl space-y-5">
-      <TextBackLink to={trashed ? '/cestino' : back.to}>
+      {/* The link is taller than its text: without this the gap below looks double. */}
+      <TextBackLink to={trashed ? '/cestino' : back.to} className="mb-1">
         {trashed ? t('trash.title') : back.to === '/' ? t('places.detail.backToList') : t(back.titleKey)}
       </TextBackLink>
 
@@ -231,6 +233,8 @@ export function PlaceDetailPage() {
           </div>
         </div>
       ) : null}
+
+      {!trashed ? <ContactList place={place} /> : null}
 
       {place.notes ? (
         <section className="space-y-1">

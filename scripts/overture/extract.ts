@@ -6,7 +6,8 @@
  *
  * Reads the Overture "places" and "division_area" Parquet files from the public S3 bucket with DuckDB, keeps
  * Meta-sourced food venues with confidence >= 0.7, assigns each to a region with a spatial join and writes one
- * gzip NDJSON per region (contract: src/shared/overture.ts) plus SHA256SUMS and manifest.json.
+ * gzip NDJSON per region, one more with phones and websites (contract: src/shared/overture.ts), plus SHA256SUMS
+ * and manifest.json.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,15 +18,19 @@ import {
   OVERTURE_SOURCE,
   REGION_CODES,
   overtureAsset,
+  overtureContactsAsset,
+  type OvertureContactRow,
   type OvertureFileRow,
   type RegionCode,
 } from '../../src/shared/overture';
 import {
   RELEASE_RE,
   UsageError,
+  buildContact,
   buildRow,
   categoryPredicate,
   checkCounts,
+  contactsNdjson,
   isOwnOutput,
   parseArgs,
   parseManifest,
@@ -125,7 +130,7 @@ async function main() {
     SELECT id, names.primary AS name, ${catExpr} AS cat, geometry AS geom,
            ST_X(geometry) AS lng, ST_Y(geometry) AS lat,
            addresses[1].freeform AS addr, addresses[1].locality AS city, addresses[1].postcode AS pc,
-           addresses[1].region AS addr_region
+           addresses[1].region AS addr_region, phones, websites
     FROM ${places}
     WHERE bbox.xmin >= ${x0} AND bbox.xmax <= ${x1} AND bbox.ymin >= ${y0} AND bbox.ymax <= ${y1}
       AND confidence >= ${OVERTURE_MIN_CONFIDENCE}
@@ -142,13 +147,14 @@ async function main() {
   log('Assigning regions (spatial join)...');
   const joined = await all(
     db,
-    `SELECT f.id, f.name, f.cat, f.lat, f.lng, f.addr, f.city, f.pc, f.addr_region, r.code
+    `SELECT f.id, f.name, f.cat, f.lat, f.lng, f.addr, f.city, f.pc, f.addr_region, f.phones, f.websites, r.code
      FROM food f LEFT JOIN regions r ON ST_Intersects(r.geom, f.geom)
      QUALIFY row_number() OVER (PARTITION BY f.id ORDER BY r.code) = 1`,
   );
   log(`Join done: ${joined.length} places (${elapsed()})`);
 
   const byRegion = new Map<RegionCode, OvertureFileRow[]>(selected.map((c) => [c, []]));
+  const contactsByRegion = new Map<RegionCode, OvertureContactRow[]>(selected.map((c) => [c, []]));
   let fallback = 0;
   let unplaced = 0;
   let invalid = 0;
@@ -171,6 +177,8 @@ async function main() {
       continue;
     }
     byRegion.get(code)!.push(row);
+    const contact = buildContact({ id: r.id, phones: r.phones, websites: r.websites });
+    if (contact) contactsByRegion.get(code)!.push(contact);
   }
   log(
     `Assigned by address (outside the polygons): ${fallback}; not in any selected region: ${unplaced}; invalid rows skipped: ${invalid}`,
@@ -184,12 +192,17 @@ async function main() {
   const counts: Record<string, number> = {};
   for (const code of selected) {
     const rows = sortById(byRegion.get(code)!);
-    const gz = gzipSync(Buffer.from(regionNdjson(release, code, rows), 'utf8'), { level: 9 });
-    const name = overtureAsset(code);
-    writeFileSync(join(args.out, name), gz);
-    files.push({ name, sha256: sha256Hex(gz) });
+    const contacts = sortById(contactsByRegion.get(code)!);
+    const write = (name: string, text: string) => {
+      const gz = gzipSync(Buffer.from(text, 'utf8'), { level: 9 });
+      writeFileSync(join(args.out, name), gz);
+      files.push({ name, sha256: sha256Hex(gz) });
+      return `${(gz.length / 1024).toFixed(0)} KiB`;
+    };
+    const size = write(overtureAsset(code), regionNdjson(release, code, rows));
+    const contactsSize = write(overtureContactsAsset(code), contactsNdjson(release, code, contacts));
     counts[code] = rows.length;
-    log(`${code}: ${rows.length} rows, ${(gz.length / 1024).toFixed(0)} KiB`);
+    log(`${code}: ${rows.length} rows, ${size}; ${contacts.length} with a phone or website, ${contactsSize}`);
   }
   writeFileSync(join(args.out, 'SHA256SUMS'), sha256sums(files));
   const manifest: Manifest = { release, regions: counts };

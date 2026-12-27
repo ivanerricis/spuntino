@@ -35,6 +35,7 @@ test.describe('sign in', () => {
     await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
     await page.getByRole('button', { name: 'Accedi' }).click();
     await expect(page.getByRole('heading', { name: 'Impostazioni', level: 1 })).toBeVisible();
+    await page.goto('/profilo');
     await page.getByRole('button', { name: 'Esci' }).click();
     await expect(page.getByRole('heading', { name: 'Bentornato!' })).toBeVisible();
     // The session is really gone on the server too.

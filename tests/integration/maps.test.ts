@@ -15,7 +15,11 @@ const NOMINATIM = [
     name: 'Caffè Pedrocchi',
     category: 'amenity',
     type: 'cafe',
-    extratags: { cuisine: 'coffee_shop;italian' },
+    extratags: {
+      cuisine: 'coffee_shop;italian',
+      phone: '+390495550123;+39 049 1',
+      'contact:website': 'https://pedrocchi.example',
+    },
     display_name: 'Via Roma 12, Padova, Veneto, Italia',
     lat: '45.4064',
     lon: '11.8768',
@@ -105,6 +109,8 @@ describe('mapNominatim / tileOrigin', () => {
         lng: 11.8768,
         city: 'Padova',
         address: 'Via Roma 12',
+        phone: '+39 0495550123',
+        website: 'https://pedrocchi.example',
       },
       {
         label: 'Piazza, Borgo',
@@ -201,6 +207,8 @@ describe.skipIf(!testDatabaseUrl)('maps', { timeout: 30_000 }, () => {
       lng: 11.8768,
       city: 'Padova',
       address: 'Via Roma 12',
+      phone: '+39 0495550123',
+      website: 'https://pedrocchi.example',
     });
     expect(calls).toHaveLength(1);
     const url = new URL(calls[0]!.url);

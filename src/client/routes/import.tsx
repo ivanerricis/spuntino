@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useHoldReload } from '@/lib/unsaved';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { readGoogleExport, type ImportedList, type ImportedPlace } from '@/lib/google-import';
@@ -32,6 +33,7 @@ export function ImportPage() {
   const { t } = useTranslation();
   const [lists, setLists] = useState<ImportedList[] | null>(null);
   const [created, setCreated] = useState<Created[] | null>(null);
+  useHoldReload(lists !== null);
 
   if (!lists) {
     return (

@@ -1,11 +1,13 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { overtureAsset, overtureFileHeader, overtureFileRow } from '../../src/shared/overture';
+import { overtureAsset, overtureContactsAsset, overtureFileHeader, overtureFileRow } from '../../src/shared/overture';
 import {
   UsageError,
+  buildContact,
   buildRow,
   categoryPredicate,
   checkCounts,
+  contactsNdjson,
   isOwnOutput,
   parseArgs,
   parseManifest,
@@ -115,6 +117,23 @@ describe('regionNdjson', () => {
   });
 });
 
+describe('contacts', () => {
+  const id = 'aaaaaaaa-0000';
+  it('keeps the first phone and the own website, and skips a place with neither', () => {
+    expect(
+      buildContact({ id, phones: ['+390874555012'], websites: ['https://facebook.com/x', 'https://quercia.example'] }),
+    ).toEqual({ id, phone: '+39 0874555012', website: 'https://quercia.example' });
+    expect(buildContact({ id, phones: null, websites: ['https://facebook.com/x'] })).toBeNull();
+    expect(buildContact({ id: 'x', phones: ['0874555012'], websites: null })).toBeNull();
+  });
+  it('writes them after the same header as the region file', () => {
+    const row = buildContact({ id, phones: ['0874555012'], websites: null })!;
+    const lines = contactsNdjson('2026-12-16.0', 'IT-67', [row]).trimEnd().split('\n');
+    expect(overtureFileHeader.parse(JSON.parse(lines[0]!))).toMatchObject({ region: 'IT-67', count: 1 });
+    expect(JSON.parse(lines[1]!)).toEqual({ id, phone: '0874555012', website: null });
+  });
+});
+
 describe('sha256sums', () => {
   it('uses the sha256sum format, sorted by name', () => {
     expect(
@@ -148,7 +167,9 @@ describe('checkCounts', () => {
 
 describe('isOwnOutput', () => {
   it('recognises only the files this script writes', () => {
-    expect(['SHA256SUMS', 'manifest.json', overtureAsset('IT-67')].every(isOwnOutput)).toBe(true);
+    expect(
+      ['SHA256SUMS', 'manifest.json', overtureAsset('IT-67'), overtureContactsAsset('IT-67')].every(isOwnOutput),
+    ).toBe(true);
     expect(['package.json', 'src', '.git', `x-${overtureAsset('IT-67')}`].some(isOwnOutput)).toBe(false);
   });
 });

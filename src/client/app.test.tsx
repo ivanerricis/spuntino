@@ -201,7 +201,7 @@ describe('sign out', () => {
         return new Response(null, { status: 204 });
       },
     });
-    window.history.pushState({}, '', '/impostazioni');
+    window.history.pushState({}, '', '/profilo');
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: 'Esci' }));
     expect(await screen.findByRole('heading', { name: 'Bentornato!' })).toBeInTheDocument();

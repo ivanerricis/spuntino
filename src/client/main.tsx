@@ -4,11 +4,13 @@ import { App } from './app';
 import { initI18n } from './i18n';
 import { watchPreferences } from './lib/preferences';
 import { registerServiceWorker, watchInstall } from './lib/pwa';
+import { watchTyping } from './lib/unsaved';
 import './styles/index.css';
 
 initI18n();
 watchPreferences();
 watchInstall();
+watchTyping();
 // Only the production build has a service worker (vite-plugin-pwa); in development Vite serves the files.
 if (import.meta.env.PROD) void registerServiceWorker().catch(() => undefined);
 

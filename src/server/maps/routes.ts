@@ -11,6 +11,7 @@ import {
   type ReverseGeocodeResponse,
 } from '@shared/profile';
 import { MAP_DEFAULTS } from '@shared/admin';
+import { readPhone, readWebsite } from '@shared/contacts';
 import { ITALIAN_REGIONS } from '@shared/overture';
 import { requireAuth } from '../authz/middleware';
 import type { AuthDeps } from '../auth/context';
@@ -60,6 +61,13 @@ interface NominatimItem {
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
+/** Phone and website, only when known. */
+const contactsOf = (phone: unknown, website: unknown): Pick<GeocodeResult, 'phone' | 'website'> => {
+  const p = readPhone(phone);
+  const w = readWebsite(website);
+  return { ...(p ? { phone: p } : {}), ...(w ? { website: w } : {}) };
+};
+
 const countryOf = (code: unknown): { country?: string } => {
   const c = str(code)?.toUpperCase();
   return c ? { country: c } : {};
@@ -88,6 +96,10 @@ export function mapNominatim(raw: unknown): GeocodeResult[] {
       city: str(a.city) ?? str(a.town) ?? str(a.village) ?? str(a.municipality),
       address: road ? (number ? `${road} ${number}` : road) : null,
       ...countryOf(a.country_code),
+      ...contactsOf(
+        [item.extratags?.phone, item.extratags?.['contact:phone']],
+        [item.extratags?.website, item.extratags?.['contact:website']],
+      ),
     });
   }
   return out;
@@ -196,9 +208,16 @@ export function rankResults(results: GeocodeResult[], q: string, near?: Point): 
   return ranked.map((x) => x.r);
 }
 
-/** OpenStreetMap results, then the Overture ones that are not the same venue. */
+/**
+ * OpenStreetMap results, then the Overture ones that are not the same venue. The same venue lends OpenStreetMap the
+ * phone and website it is missing.
+ */
 export function mergeResults(osm: GeocodeResult[], overture: GeocodeResult[]): GeocodeResult[] {
-  return [...osm, ...overture.filter((o) => !osm.some((x) => sameVenue(o, x)))];
+  const enriched = osm.map((x) => {
+    const twin = overture.find((o) => (o.phone || o.website) && sameVenue(o, x));
+    return twin ? { ...x, ...contactsOf(x.phone ?? twin.phone, x.website ?? twin.website) } : x;
+  });
+  return [...enriched, ...overture.filter((o) => !osm.some((x) => sameVenue(o, x)))];
 }
 
 /** What the user sees: one ranked list, where without a position some room is always left to the Overture venues. */
@@ -241,6 +260,7 @@ export async function searchOverture(db: Database, q: string, near?: Point): Pro
       address: p.address,
       country: 'IT',
       source: 'overture' as const,
+      ...contactsOf(p.phone, p.website),
     };
   });
 }

@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { authApi, errorText } from '@/lib/auth';
 import { CopyButton } from './copy-button';
 import { OtpField, type OtpFieldHandle } from './otp-field';
+import { useHoldReload } from '@/lib/unsaved';
 import { RecoveryCodes } from './recovery-codes';
 
 /**
@@ -25,6 +26,8 @@ export function TwoFactorSetup({
   run?: <T>(action: () => Promise<T>) => Promise<T>;
 }) {
   const { t } = useTranslation();
+  // Loaded again, the page would ask for another QR code.
+  useHoldReload();
   // POST through useQuery: one request even when React mounts twice, never refetched behind the user's back.
   const setup = useQuery({
     queryKey: ['auth', '2fa-setup'],

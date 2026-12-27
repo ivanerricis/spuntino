@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PHONE_MAX, WEBSITE_MAX } from './contacts';
 
 /**
  * Extra venues from Overture Maps (places theme), only Meta-sourced ones with confidence >= 0.7.
@@ -42,6 +43,11 @@ export const OVERTURE_SOURCE = 'meta';
 /** Tag prefix of the data releases on GitHub; the rest of the tag is the Overture release (e.g. 2026-12-16.0). */
 export const OVERTURE_TAG_PREFIX = 'overture-';
 export const overtureAsset = (code: RegionCode) => `overture-${code}.ndjson.gz`;
+/**
+ * Phones and websites are in a file of their own: servers older than 1.10 refuse a region file with fields they do
+ * not know, and must go on importing the venues.
+ */
+export const overtureContactsAsset = (code: RegionCode) => `overture-contacts-${code}.ndjson.gz`;
 export const OVERTURE_FILE_FORMAT = 1;
 /** Limits the server applies to a downloaded region file. */
 export const OVERTURE_MAX_FILE_BYTES = 30 * 1024 * 1024;
@@ -146,6 +152,14 @@ export const overtureFileRow = z.strictObject({
   pc: z.string().trim().max(16).nullable(),
 });
 export type OvertureFileRow = z.infer<typeof overtureFileRow>;
+
+/** A line of the contacts file (same header as the region file): only the venues with a phone or a website. */
+export const overtureContactRow = z.strictObject({
+  id: overtureFileRow.shape.id,
+  phone: text(PHONE_MAX).nullable(),
+  website: text(WEBSITE_MAX).nullable(),
+});
+export type OvertureContactRow = z.infer<typeof overtureContactRow>;
 
 // ─── Admin API ───────────────────────────────────────────────────────────────
 export const OVERTURE_REGION_STATUSES = ['pending', 'importing', 'ok', 'failed'] as const;

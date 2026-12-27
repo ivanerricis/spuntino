@@ -3,6 +3,7 @@
     "user_exists": "Esiste già un utente con questo nome.",
     "last_admin": "Serve almeno un altro amministratore attivo.",
     "self_action": "Non puoi farlo sul tuo account da qui.",
+    "updating": "Spuntino si sta aggiornando. Riprova tra qualche minuto.",
     "maintenance": "Manutenzione in corso. Riprova tra qualche minuto.",
     "database_busy": "Il server è molto occupato. Riprova tra qualche istante.",
     "backup_busy": "È già in corso un backup o un ripristino.",

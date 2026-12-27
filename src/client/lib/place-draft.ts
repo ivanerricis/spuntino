@@ -18,6 +18,8 @@ export interface Draft {
   address: string;
   city: string;
   mapUrl: string;
+  phone: string;
+  website: string;
   coords: { lat: number; lng: number } | null;
   tags: string[];
 }
@@ -40,6 +42,8 @@ export function draftFrom(place: PlaceDto | undefined, homeCity: string | null):
     address: place?.address ?? '',
     city: place?.city ?? homeCity ?? '',
     mapUrl: place?.mapUrl ?? '',
+    phone: place?.phone ?? '',
+    website: place?.website ?? '',
     coords: place?.coords ?? null,
     tags: place?.tags ?? [],
   };
@@ -54,6 +58,8 @@ export function placeFields(d: Draft) {
     address: d.address,
     city: d.city,
     mapUrl: d.mapUrl,
+    phone: d.phone,
+    website: d.website,
     coords: d.coords,
     tags: d.tags,
   };
@@ -89,6 +95,8 @@ export const FIELD_ORDER = [
   'address',
   'city',
   'mapUrl',
+  'phone',
+  'website',
 ];
 
 /** Errors about the first visit come as "firstVisit.rating": the form knows them by their plain name. */

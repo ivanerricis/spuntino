@@ -540,7 +540,7 @@ La PWA e i cookie `Secure` richiedono HTTPS anche in LAN. Ci sono due opzioni:
   6. avvia il servizio, che applica le migrazioni;
   7. controlla `/readyz`;
   8. se il controllo fallisce, fa il **rollback automatico** del symlink e, se la nuova release ha più migrazioni, ripristina il backup del punto 4.
-- **Dal pannello (dalla 1.2):** la pagina Aggiornamenti dell'admin, o la sua programmazione, crea una richiesta che `spuntino-update.service` (root) esegue con `update.sh` senza argomenti; vedi § sicurezza, "Aggiornamento dalla UI". Durante l'aggiornamento le risposte API portano `X-App-Update: running`: i client che l'hanno visto mostrano "Aggiornamento in corso" invece di "server non raggiungibile".
+- **Dal pannello (dalla 1.2):** la pagina Aggiornamenti dell'admin, o la sua programmazione, crea una richiesta che `spuntino-update.service` (root) esegue con `update.sh` senza argomenti; vedi § sicurezza, "Aggiornamento dalla UI". Durante l'aggiornamento le risposte API portano `X-App-Update: running`: i client che l'hanno visto mostrano "Aggiornamento in corso" sopra la pagina, che resta com'è, e il server rifiuta ogni modifica (503 `updating`). Alla fine il client si ricarica da solo, se non c'è nulla di non salvato.
 - **Rollback manuale:** `deploy/rollback.sh [vX.Y.W]` sposta il symlink sulla release precedente. Se la release attuale ha più migrazioni, ripristina anche il backup `pre_update` fatto prima di arrivarci (lo storico è in `/opt/spuntino/update-history.tsv`). Le note di rilascio dicono sempre se una migrazione è reversibile.
 - Le migrazioni vanno solo in avanti e quando possibile sono "expand/contract", cioè compatibili con la release precedente.
 
@@ -877,6 +877,7 @@ Esempio, **T3 Auth backend**:
     - *Estratti già pronti, non DuckDB sul server:* leggere il dataset Overture costa circa 16 minuti per regione e una dipendenza nativa da circa 40 MB. Un'azione GitHub mensile (`scripts/overture/extract.ts`) prepara un file per regione in una release `overture-<versione>` e il server scarica solo quello, con SHA-256 e limiti (30 MB per file, 300.000 locali);
     - *Fonte:* estratti mensili dal repository, nessuna richiesta a servizi di terzi oltre a GitHub, e nulla dell'installazione nella richiesta. Si sceglie per regione italiana, aggiornamento mensile automatico;
     - *Nei suggerimenti:* uniti a quelli di OSM, prima OSM, poi Overture senza doppioni (150 m), al massimo 8;
+    - *Telefoni e siti (dalla 1.10):* in un file a parte (`overture-contacts-IT-xx.ndjson.gz`), perché i server più vecchi rifiutano un file delle regioni con campi in più. Misura di dicembre 2026: telefono nel 92-95% dei locali, sito proprio nel 30-55%. Gli orari non si salvano: Overture non li ha e OpenStreetMap li ha per il 6-22%, quindi un link apre Google Maps;
     - *Google Places escluso:* scartato per i termini d'uso delle mappe di Google in UE;
     - *Licenza:* CDLA-Permissive-2.0, con parti Apache-2.0 e CC0; credito "© OpenStreetMap contributors, Overture Maps Foundation".
   - dall'admin si possono cambiare il server delle tile e di geocoding, ad esempio verso un servizio a pagamento in futuro;

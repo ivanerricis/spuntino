@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH } from '@shared/auth';
 import { useMe } from '@/lib/auth';
 import { useOnline } from '@/lib/pwa';
-import { useServerUpdateNotice } from '@/lib/server-update';
+import { useServerUpdateScreen } from '@/lib/server-update';
 import { AddEmailStep } from '@/routes/auth/add-email';
 import { ChangePasswordStep, SetupTwoFactorStep } from '@/routes/auth/first-access';
 import { ForgotPasswordPage } from '@/routes/auth/forgot-password';
@@ -25,6 +25,17 @@ import { WelcomeStep } from '@/routes/auth/welcome';
  * The pages reached from emails (and "password dimenticata") are public: signed in or not.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
+  const serverUpdating = useServerUpdateScreen();
+  return (
+    <>
+      <Gate>{children}</Gate>
+      {/* Over the page, not in its place: what was being typed is still there at the end. */}
+      {serverUpdating ? <ServerUpdatingScreen /> : null}
+    </>
+  );
+}
+
+function Gate({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const online = useOnline();
@@ -69,10 +80,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (failed && online && !wasOnline.current) void refetch();
     wasOnline.current = online;
   }, [failed, online, refetch]);
-
-  // An announced update in progress: say so, instead of "server unreachable" or a stale page.
-  const serverUpdating = useServerUpdateNotice();
-  if (serverUpdating) return <ServerUpdatingScreen />;
 
   // One place for the public pages, before any sign-in state: they keep their token while /me loads.
   if (path === '/password-dimenticata') return <ForgotPasswordPage />;

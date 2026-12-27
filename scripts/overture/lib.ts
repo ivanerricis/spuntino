@@ -3,14 +3,18 @@
  * The contract with the server lives in src/shared/overture.ts.
  */
 import { createHash } from 'node:crypto';
+import { readPhone, readWebsite } from '../../src/shared/contacts';
 import {
   OVERTURE_CATEGORIES,
   OVERTURE_FILE_FORMAT,
   OVERTURE_MAX_ROWS,
   REGION_CODES,
   isFoodCategory,
+  overtureContactRow,
+  overtureContactsAsset,
   overtureFileHeader,
   overtureFileRow,
+  type OvertureContactRow,
   type OvertureFileRow,
   type RegionCode,
   overtureAsset,
@@ -124,18 +128,41 @@ export function buildRow(raw: RawPlace): OvertureFileRow | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** The phone and website of a place, null when it has neither. */
+export function buildContact(raw: { id: unknown; phones: unknown; websites: unknown }): OvertureContactRow | null {
+  const phone = readPhone(raw.phones);
+  const website = readWebsite(raw.websites);
+  if (!phone && !website) return null;
+  const parsed = overtureContactRow.safeParse({ id: raw.id, phone, website });
+  return parsed.success ? parsed.data : null;
+}
+
 /** Sorts by id with a plain code-unit comparison, so the output does not depend on any collation. */
-export function sortById(rows: OvertureFileRow[]): OvertureFileRow[] {
+export function sortById<T extends { id: string }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /** The NDJSON text of a region file: header line, then one line per row. Every line is validated. */
 export function regionNdjson(release: string, region: RegionCode, rows: readonly OvertureFileRow[]): string {
+  return ndjson(release, region, rows, overtureFileRow);
+}
+
+/** The same for the phones and websites of a region. */
+export function contactsNdjson(release: string, region: RegionCode, rows: readonly OvertureContactRow[]): string {
+  return ndjson(release, region, rows, overtureContactRow);
+}
+
+function ndjson(
+  release: string,
+  region: RegionCode,
+  rows: readonly unknown[],
+  schema: { parse: (row: unknown) => unknown },
+): string {
   if (rows.length > OVERTURE_MAX_ROWS)
     throw new Error(`${region}: ${rows.length} rows, over the limit of ${OVERTURE_MAX_ROWS}`);
   const header = overtureFileHeader.parse({ format: OVERTURE_FILE_FORMAT, release, region, count: rows.length });
   const lines = [JSON.stringify(header)];
-  for (const row of rows) lines.push(JSON.stringify(overtureFileRow.parse(row)));
+  for (const row of rows) lines.push(JSON.stringify(schema.parse(row)));
   return lines.join('\n') + '\n';
 }
 
@@ -154,7 +181,11 @@ export function sha256sums(files: ReadonlyArray<{ name: string; sha256: string }
 
 /** Whether a file of the output folder is one this script writes. */
 export function isOwnOutput(name: string): boolean {
-  return name === 'SHA256SUMS' || name === 'manifest.json' || REGION_CODES.some((code) => overtureAsset(code) === name);
+  return (
+    name === 'SHA256SUMS' ||
+    name === 'manifest.json' ||
+    REGION_CODES.some((code) => overtureAsset(code) === name || overtureContactsAsset(code) === name)
+  );
 }
 
 export interface Manifest {
