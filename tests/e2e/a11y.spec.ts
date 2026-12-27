@@ -74,6 +74,7 @@ function pages(): string[] {
     `/?etichette=${LONG_TAG}`,
     '/da-visitare',
     '/aggiungi',
+    '/importa',
     `/luoghi/${placeId}`,
     `/luoghi/${placeId}/modifica`,
     '/cestino',

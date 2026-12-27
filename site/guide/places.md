@@ -27,6 +27,18 @@ Usa il pulsante **Aggiungi**.
 
 Se hai già un luogo con un nome simile, te lo segnaliamo, ma puoi salvarlo comunque. Se esci dal modulo senza salvare, ti chiediamo conferma.
 
+## Importare da Google Maps
+
+Se hai già dei locali salvati su Google Maps, puoi portarli in Spuntino tutti insieme. Vai in **Profilo** e tocca **Importa da Google Maps**.
+
+1. Apri Google Takeout, il servizio di Google per scaricare i tuoi dati. Scegli solo **Salvati** e **Maps (i tuoi luoghi)** e crea l'esportazione.
+2. Scarica lo ZIP e caricalo in Spuntino. Vanno bene anche i singoli file CSV o JSON.
+3. Scegli la lista, i luoghi e la categoria. Quelli che hai già non sono selezionati.
+
+I luoghi finiscono in **Da visitare**, con la nota e il link a Google Maps. Per molti Google non scrive la posizione nel file: alla fine Spuntino te li elenca, così puoi aprirli e cercarla.
+
+Il file si legge sul dispositivo: al server arrivano solo i luoghi, non il resto dell'esportazione.
+
 ## Altre azioni nella scheda del luogo
 
 <Shot name="place" alt="Scheda di un luogo con le sue azioni" />

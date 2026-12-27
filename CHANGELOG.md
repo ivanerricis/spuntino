@@ -10,6 +10,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ### Aggiunto
 - **Etichette tue:** parole scelte da te ("Con amici", "All'aperto") da mettere sui luoghi. Si aggiungono dal modulo del luogo, si trovano con la ricerca e nei Filtri, anche più di una insieme. Nelle schede dell'elenco compaiono solo se le accendi in Aspetto.
+- **Importa da Google Maps:** dal Profilo carichi il file di Google Takeout e scegli quali luoghi salvati portare in Da visitare, con la categoria. Quelli che hai già sono segnalati. Il file si legge sul dispositivo.
 - **Preferenze sull'account:** tema, colori, testo, elenco e barra sono gli stessi su tutti i tuoi dispositivi. L'app di mappe resta di ognuno.
 - **Schede dell'elenco a scelta:** in Aspetto decidi cosa mostrare di ogni luogo tra foto, categoria, città, voto e visite.
 - **Barra in basso a scelta:** al secondo e al quarto posto puoi mettere Da visitare, Mappa, Traguardi o Cestino.

@@ -1,7 +1,8 @@
-import { DownloadSimple, FileArchive, Trash } from '@phosphor-icons/react';
+import { DownloadSimple, FileArchive, MapPinPlus, Trash } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import type { ProfileDto } from '@shared/profile';
 import { ReauthDialog } from '@/components/auth/reauth-dialog';
@@ -55,6 +56,15 @@ export function AccountSection({ username, storage }: Pick<ProfileDto, 'username
         <p className="text-sm text-pretty text-muted-foreground">
           {t(limit !== null && storage.usedBytes >= limit * 0.9 ? 'account.storageFull' : 'account.storageHint')}
         </p>
+      </div>
+      <div className="space-y-1">
+        <Button asChild variant="outline" className="h-11 w-full justify-start">
+          <Link to="/importa">
+            <MapPinPlus aria-hidden className="size-5" />
+            {t('places.import.title')}
+          </Link>
+        </Button>
+        <p className="text-sm text-muted-foreground">{t('places.import.entryHint')}</p>
       </div>
       <div className="space-y-1">
         <Button

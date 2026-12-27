@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guessCategory, guessCategoryKey, isVenue } from './osm-category';
+import { guessCategory, guessCategoryByName, guessCategoryKey, isVenue } from './osm-category';
 import { CATEGORIES } from '../test/harness';
 
 const g = (kind: string | null, cuisine: string | null = null) => guessCategoryKey({ kind, cuisine });
@@ -49,5 +49,17 @@ describe('isVenue', () => {
     expect(isVenue({ name: 'Napoli', kind: 'place:city' })).toBe(false);
     expect(isVenue({ name: null, kind: 'amenity:cafe' })).toBe(false);
     expect(isVenue({ name: 'X', kind: null })).toBe(false);
+  });
+});
+
+describe('guessCategoryByName', () => {
+  it('reads the kind of place from its name, only when the category can be used', () => {
+    expect(guessCategoryByName('Antica Pizzeria Da Michele', CATEGORIES)?.nameKey).toBe('categories.pizzeria');
+    expect(guessCategoryByName('GELATERIA La Romana', CATEGORIES)?.nameKey).toBe('categories.gelateria');
+    expect(guessCategoryByName('Da Gino', CATEGORIES)).toBeNull();
+    // Not a bar.
+    expect(guessCategoryByName('Barbara', CATEGORIES)).toBeNull();
+    const archived = CATEGORIES.map((c) => ({ ...c, archived: true }));
+    expect(guessCategoryByName('Pizzeria Sole', archived)).toBeNull();
   });
 });
