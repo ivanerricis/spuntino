@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.11.0] - 2026-12-28
+I tuoi luoghi si leggono anche senza rete.
+
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+
 ### Aggiunto
 - **Leggi senza rete:** da accendere in Impostazioni, sul dispositivo che vuoi. Elenco, ricerca e schede dei tuoi luoghi si aprono anche senza connessione, con le foto in formato piccolo. Si può solo leggere. I dati si cancellano dal dispositivo quando esci, quando spegni l'opzione e dopo 30 giorni senza collegarti al server.
 - **Avviso quando la connessione cade e quando torna,** per tutti. La riga "Sei offline" in alto ora è più evidente.
