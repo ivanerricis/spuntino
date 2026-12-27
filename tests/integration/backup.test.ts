@@ -174,7 +174,15 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     expect(await database.db.select().from(sessions)).toEqual([]);
     expect(await database.db.select().from(overturePlaces)).toEqual([]);
     expect(await database.db.select().from(overtureRegions)).toEqual([
-      { region: 'IT-34', release: null, count: 0, importedAt: null, status: 'pending', errorCode: null },
+      {
+        region: 'IT-34',
+        release: null,
+        count: 0,
+        importedAt: null,
+        status: 'pending',
+        errorCode: null,
+        contactsChecked: false,
+      },
     ]);
 
     // History is the current one (pre_restore included), not the archive's.
@@ -579,13 +587,21 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
   it('a restore without the Overture service (CLI) marks the regions to import again', async () => {
     await database.db
       .update(overtureRegions)
-      .set({ release: '2026-12-16.0', count: 1, status: 'ok', importedAt: new Date() });
+      .set({ release: '2026-12-16.0', count: 1, status: 'ok', importedAt: new Date(), contactsChecked: true });
     const { done } = await bare().backup({ trigger: 'manual' });
     const { runId } = await done;
     const { done: restored } = await bare().restore({ runId }, { actorId: null });
     await expect(restored).resolves.toMatchObject({ status: 'success' });
     expect(await database.db.select().from(overtureRegions)).toEqual([
-      { region: 'IT-34', release: null, count: 0, importedAt: null, status: 'pending', errorCode: null },
+      {
+        region: 'IT-34',
+        release: null,
+        count: 0,
+        importedAt: null,
+        status: 'pending',
+        errorCode: null,
+        contactsChecked: false,
+      },
     ]);
   }, 180_000);
 

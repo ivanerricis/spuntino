@@ -202,7 +202,7 @@ export interface OvertureServiceDeps {
 export async function resetRegions(db: Database): Promise<void> {
   await db
     .update(overtureRegions)
-    .set({ release: null, status: 'pending', count: 0, importedAt: null, errorCode: null });
+    .set({ release: null, status: 'pending', count: 0, importedAt: null, errorCode: null, contactsChecked: false });
 }
 
 /**
