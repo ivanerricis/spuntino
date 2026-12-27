@@ -2,7 +2,7 @@ import { Faders, ListBullets, MagnifyingGlass, MapTrifold, Plus, Trash, X } from
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import {
   LIST_SORTS,
   TAGS_MAX,
@@ -133,6 +133,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
 
   // The URL holds the search in force; the field runs ahead of it by the debounce. `own` is what the field
   // last wrote there: any other value came from a link or back/forward, and the field follows it.
+  const { pathname } = useLocation();
   const urlQ = params.get('q') ?? '';
   const [search, setSearch] = useState(urlQ);
   const [sync, setSync] = useState({ url: urlQ, own: urlQ });
@@ -144,6 +145,8 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
     const typed = search.trim();
     if (typed === urlQ) return;
     const timer = setTimeout(() => {
+      // A result tapped meanwhile is on its way in: writing here would undo it.
+      if (window.location.pathname !== pathname) return;
       setSync((current) => ({ ...current, own: typed }));
       setParams(
         (prev) => {
@@ -156,7 +159,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
       );
     }, 250);
     return () => clearTimeout(timer);
-  }, [search, urlQ, setParams]);
+  }, [search, urlQ, setParams, pathname]);
   const q = urlQ.trim();
 
   const filters: PlaceMapQuery = {
