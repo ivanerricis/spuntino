@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import {
   LIST_SORTS,
+  TAGS_MAX,
   type ListSort,
   type PlaceListQuery,
   type PlaceMapQuery,
@@ -616,13 +617,13 @@ function Filters({
 
 function FilterChip({ label, onRemove, removeLabel }: { label: string; onRemove: () => void; removeLabel: string }) {
   return (
-    <li className="flex h-9 items-center gap-1 rounded-full bg-accent pr-1 pl-3 text-sm font-medium">
-      {label}
+    <li className="flex h-9 max-w-full items-center gap-1 rounded-full bg-accent pr-1 pl-3 text-sm font-medium">
+      <span className="truncate">{label}</span>
       <button
         type="button"
         onClick={onRemove}
         aria-label={removeLabel}
-        className="grid size-8 place-items-center rounded-full outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/60"
+        className="grid size-8 shrink-0 place-items-center rounded-full outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/60"
       >
         <X aria-hidden weight="bold" className="size-4" />
       </button>
@@ -717,6 +718,7 @@ function FiltersSheet({
                 value={draft.tags}
                 onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
                 labelledBy={`${uid}-tags`}
+                disabled={draft.tags.length >= TAGS_MAX}
               />
             </div>
           ) : null}

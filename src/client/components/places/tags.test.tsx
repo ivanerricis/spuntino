@@ -45,6 +45,7 @@ describe('tags in the form', () => {
     await userEvent.type(screen.getByLabelText('Nuova etichetta'), 'ROMANTICO');
     await userEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
     expect(screen.queryByLabelText('Nuova etichetta')).not.toBeInTheDocument();
+    expect(tags.getByRole('button', { name: 'Nuova' })).toHaveFocus();
     expect(await saved()).toEqual(['Con amici', 'Vista mare', 'Romantico']);
   });
 
@@ -60,9 +61,30 @@ describe('tags in the form', () => {
     await userEvent.click(await tags.findByRole('button', { name: 'Nuova' }));
     await userEvent.type(screen.getByLabelText('Nuova etichetta'), 'No{Escape}');
     expect(screen.queryByLabelText('Nuova etichetta')).not.toBeInTheDocument();
+    expect(tags.getByRole('button', { name: 'Nuova' })).toHaveFocus();
     await userEvent.click(tags.getByRole('button', { name: 'Nuova' }));
     await userEvent.type(screen.getByLabelText('Nuova etichetta'), 'Terrazza');
     expect(await saved()).toEqual(['Terrazza']);
+  });
+
+  it('one written with other capitals on this place is on, and can be taken off', async () => {
+    const { saved } = edit(['con amici'], ['Con amici']);
+    const tag = await within(await group()).findByRole('button', { name: 'Con amici' });
+    expect(tag).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(tag);
+    expect(tag).toHaveAttribute('aria-pressed', 'false');
+    expect(await saved()).toEqual([]);
+  });
+
+  it('writing the tenth keeps the focus in the group', async () => {
+    const nine = Array.from({ length: 9 }, (_, i) => `Etichetta ${i}`);
+    edit(nine, nine);
+    const tags = within(await group());
+    await userEvent.click(await tags.findByRole('button', { name: 'Nuova' }));
+    await userEvent.type(screen.getByLabelText('Nuova etichetta'), 'Ultima{Enter}');
+    expect(screen.queryByLabelText('Nuova etichetta')).not.toBeInTheDocument();
+    expect(document.activeElement).toContainElement(await group());
+    expect(document.body).not.toHaveFocus();
   });
 
   it('with ten there is no room for more until one is taken off', async () => {

@@ -1,5 +1,5 @@
 import { Plus, Tag } from '@phosphor-icons/react';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cleanTag, sameTag, TAG_MAX, TAGS_MAX } from '@shared/places';
@@ -68,14 +68,14 @@ export function TagToggles({
   return (
     <div role="group" aria-labelledby={labelledBy} className="flex flex-wrap gap-2">
       {tags.map((tag) => {
-        const on = value.includes(tag);
+        const on = value.some((x) => sameTag(x, tag));
         return (
           <button
             key={tag}
             type="button"
             aria-pressed={on}
             disabled={disabled && !on}
-            onClick={() => onChange(on ? value.filter((x) => x !== tag) : [...value, tag])}
+            onClick={() => onChange(on ? value.filter((x) => !sameTag(x, tag)) : [...value, tag])}
             className={cn(
               big,
               focus,
@@ -103,6 +103,8 @@ export function TagsField({ value, onChange }: { value: string[]; onChange: (tag
   // Made here, then switched off: they stay in sight until the form closes.
   const [made, setMade] = useState<string[]>([]);
   const opener = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
   // Who has none yet starts from a few ideas; they become tags only if chosen.
   const ideas = loaded && !own.length ? t('places.tags.ideas').split('|') : [];
   const shown = [...own, ...ideas, ...value, ...made].filter((x, i, all) => all.findIndex((y) => sameTag(x, y)) === i);
@@ -115,24 +117,32 @@ export function TagsField({ value, onChange }: { value: string[]; onChange: (tag
     // Written again with other capitals, it is still the same tag.
     const known = shown.find((x) => sameTag(x, tag)) ?? tag;
     if (!shown.includes(known)) setMade((m) => [...m, known]);
-    if (!value.includes(known)) onChange([...value, known]);
+    if (!value.some((x) => sameTag(x, known))) onChange([...value, known]);
   };
   const close = () => {
+    refocus.current = true;
     setAdding(false);
-    opener.current?.focus();
   };
+  // The text field goes away with the focus in it: it returns to "Nuova", back only after this render, or to the
+  // whole group when there is no room for more.
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (!adding || full) (opener.current ?? field.current)?.focus();
+  });
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault(); // it would save the place
+      refocus.current = true;
       add();
     } else if (e.key === 'Escape') {
       setText('');
-      setAdding(false);
+      close();
     }
   };
 
   return (
-    <div className="space-y-2 pb-4">
+    <div ref={field} tabIndex={-1} className="space-y-2 pb-4 outline-none">
       <div>
         <p id={`${uid}-label`} className="text-base font-medium">
           {t('places.tags.label')}
