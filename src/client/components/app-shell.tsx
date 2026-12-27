@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router';
 import { useAchievementCheck } from '@/lib/achievements';
 import { usePreferencesSync } from '@/lib/preferences-sync';
-import { useOnline } from '@/lib/pwa';
+import { useMe } from '@/lib/auth';
+import { useCopySync, useOffline } from '@/lib/offline';
 import { useRatingImageSync } from '@/lib/use-rating-image-sync';
 import { cn } from '@/lib/utils';
 import { EmailBanner } from './email-banner';
 import { MainNav } from './main-nav';
-import { OfflineNotice } from './pwa-update';
+import { OfflineNotice, OfflineToasts } from './offline';
 
 function Brand() {
   const { t } = useTranslation();
@@ -34,11 +35,12 @@ function Brand() {
  */
 export function AppShell({ children, status }: { children: ReactNode; status?: ReactNode }) {
   const { t } = useTranslation();
-  const online = useOnline();
+  const { offline } = useOffline();
+  useCopySync(useMe().data);
   usePreferencesSync();
   useRatingImageSync();
   useAchievementCheck();
-  const message = status ?? (online ? null : <OfflineNotice />);
+  const message = status ?? (offline ? <OfflineNotice /> : null);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
       {/* First stop for keyboard users (WCAG 2.4.1): straight to the page content, past the navigation. */}
@@ -59,10 +61,11 @@ export function AppShell({ children, status }: { children: ReactNode; status?: R
           aria-live="polite"
           aria-label={t('status.region')}
           data-testid="status-region"
-          className={cn('mx-4 flex items-center text-sm sm:mx-6 lg:mx-10', message ? 'h-10' : 'h-4 lg:h-10')}
+          className={cn('mx-4 flex items-center text-sm sm:mx-6 lg:mx-10', message ? 'min-h-10 py-2' : 'h-4 lg:h-10')}
         >
           {message}
         </div>
+        <OfflineToasts />
         <main
           id="main"
           tabIndex={-1}

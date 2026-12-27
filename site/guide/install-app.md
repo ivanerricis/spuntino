@@ -21,4 +21,15 @@ Quando c'è una nuova versione compare **Nuova versione disponibile**. Tocca **A
 
 ## Senza connessione
 
-Spuntino ha bisogno della rete per mostrare i tuoi luoghi. Se la connessione cade mentre lo usi, te lo segnaliamo.
+Quando la connessione cade, un avviso te lo dice e una riga in alto resta finché non torna.
+
+Per leggere i tuoi luoghi anche senza rete, accendi **Impostazioni → Leggi senza rete**. Parte spento e vale solo per il dispositivo su cui lo accendi: fallo solo su un dispositivo tuo.
+
+- **Cosa trovi senza rete:** l'elenco con ricerca e filtri, e le schede con note, visite e foto in formato piccolo. In alto vedi a quando risalgono i dati.
+- **Cosa non trovi:** gli scontrini, le foto grandi, la mappa e le altre pagine.
+- **Puoi solo leggere:** i pulsanti per aggiungere e modificare restano spenti finché non torna la connessione.
+- **Quando si aggiorna:** da solo, mentre usi l'app con la rete. Scarica solo quello che è cambiato.
+
+I dati si cancellano dal dispositivo quando esci dall'account, quando spegni l'opzione e dopo 30 giorni senza collegarti al server. Se l'app è chiusa, la cancellazione avviene alla prima apertura. Se perdi il telefono, fino ad allora li protegge solo il blocco dello schermo.
+
+Dopo un'uscita, l'opzione resta accesa per te: rientrando con lo stesso account i luoghi si salvano di nuovo. Su iPhone e iPad installa l'app nella schermata Home: nel browser, Safari può cancellare i dati dei siti che non apri da qualche giorno. Serve l'indirizzo sicuro (https) di Spuntino.

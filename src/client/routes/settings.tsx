@@ -3,6 +3,7 @@ import {
   ArrowCircleUp,
   CaretRight,
   ChartBar,
+  CheckCircle,
   EnvelopeSimple,
   MapTrifold,
   Notebook,
@@ -14,18 +15,23 @@ import {
   Tag,
   Translate,
   Trash,
+  WifiSlash,
   type Icon,
 } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { VersionInfo } from '@shared/api-types';
+import type { Me } from '@shared/auth';
 import { InstallCard } from '@/components/install-card';
 import { PageHeader } from '@/components/page-header';
 import { Card } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LanguageToggle } from '@/components/language-toggle';
 import { apiFetch } from '@/lib/api';
+import { offlineSupported, useCopySync, useCopyTime, useOffline, useOfflineChoice } from '@/lib/offline';
 import { useMe } from '@/lib/auth';
 import { docsUrl } from '@/lib/docs';
 import { ADMIN_PATH } from '@/routes/admin/shared';
@@ -63,6 +69,8 @@ export function SettingsPage() {
           />
           <SettingsLink to="/cestino" icon={Trash} title={t('trash.title')} hint={t('pages.settings.trashHint')} />
         </Card>
+
+        <OfflineCard me={me.data} />
 
         {me.data?.role === 'admin' ? (
           <section aria-labelledby="admin-group" className="space-y-2">
@@ -177,6 +185,54 @@ export function SettingsPage() {
         <InstallCard />
       </div>
     </>
+  );
+}
+
+/** "Leggi senza rete": off until the user switches it on, on this device only. */
+function OfflineCard({ me }: { me: Me | null | undefined }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const { on, setOn } = useOfflineChoice(me?.id);
+  const { copiedAt } = useOffline();
+  const sync = useCopySync(me);
+  const copyTime = useCopyTime();
+  const supported = offlineSupported();
+  return (
+    <Card className="gap-3 px-5 py-4">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <WifiSlash aria-hidden weight="duotone" className="size-5 text-primary" />
+          <label htmlFor={id}>{t('offline.option')}</label>
+        </h2>
+        <Switch
+          id={id}
+          aria-describedby={`${id}-hint`}
+          checked={on && supported}
+          disabled={!supported || !me}
+          onCheckedChange={setOn}
+        />
+      </div>
+      <p id={`${id}-hint`} className="text-sm text-pretty text-muted-foreground">
+        {t(supported ? 'offline.optionHint' : 'offline.unsupported')}
+      </p>
+      {on && supported ? (
+        <p
+          role="status"
+          className="flex min-h-11 items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-medium text-accent-foreground"
+        >
+          {copiedAt && !(sync.isFetching && sync.isPending) ? (
+            <>
+              <CheckCircle aria-hidden weight="duotone" className="size-5 shrink-0 text-primary" />
+              {t('offline.ready', { when: copyTime(copiedAt) })}
+            </>
+          ) : sync.isError ? (
+            t('offline.failed')
+          ) : (
+            t('offline.preparing')
+          )}
+        </p>
+      ) : null}
+    </Card>
   );
 }
 

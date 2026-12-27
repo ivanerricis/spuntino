@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { TextBackLink } from '@/components/back-link';
+import { NeedsServer } from '@/components/offline';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { ContactList } from '@/components/places/contacts';
 import { ShareButton } from '@/components/places/share-button';
@@ -43,6 +44,7 @@ import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { useLastList } from '@/lib/last-list';
 import { useFormat } from '@/lib/format';
+import { NotInCopyError, useReadOnly } from '@/lib/offline';
 import { invalidatePlaces, mapsUrl, placesApi, useClearVisits, useDeleteVisit, usePlace } from '@/lib/places';
 import { usePreferences } from '@/lib/preferences';
 import { undoRemove } from '@/lib/undo-remove';
@@ -60,6 +62,7 @@ export function PlaceDetailPage() {
   const query = usePlace(id);
   const { tree, nameOf } = useCategoryTree();
   const mapConfig = useMapConfig();
+  const readOnly = useReadOnly();
   const { maps } = usePreferences();
   const clearVisits = useClearVisits();
   const deleteVisit = useDeleteVisit();
@@ -119,7 +122,7 @@ export function PlaceDetailPage() {
   if (!query.data || gone) {
     return (
       <div className="space-y-4 text-center">
-        <p>{t('places.detail.notFound')}</p>
+        <p>{t(query.error instanceof NotInCopyError ? 'offline.notHere' : 'places.detail.notFound')}</p>
         <Button asChild variant="secondary">
           <Link to="/">{t('places.detail.backToList')}</Link>
         </Button>
@@ -212,23 +215,29 @@ export function PlaceDetailPage() {
       {!trashed ? (
         <div className="flex flex-wrap gap-2">
           {visited ? (
-            <Button className="h-11 max-sm:grow" onClick={() => setDialog({ visitId: null })}>
-              <Plus aria-hidden weight="bold" className="size-5" />
-              {t('visits.add')}
-            </Button>
+            <NeedsServer>
+              <Button className="h-11 max-sm:grow" onClick={() => setDialog({ visitId: null })}>
+                <Plus aria-hidden weight="bold" className="size-5" />
+                {t('visits.add')}
+              </Button>
+            </NeedsServer>
           ) : (
-            <Button className="h-11 max-sm:grow" onClick={() => setDialog({ visitId: null })}>
-              <CheckCircle aria-hidden weight="bold" className="size-5" />
-              {t('places.detail.markVisited')}
-            </Button>
+            <NeedsServer>
+              <Button className="h-11 max-sm:grow" onClick={() => setDialog({ visitId: null })}>
+                <CheckCircle aria-hidden weight="bold" className="size-5" />
+                {t('places.detail.markVisited')}
+              </Button>
+            </NeedsServer>
           )}
           <div className="flex gap-2 max-sm:grow">
-            <Button asChild variant="outline" className="h-11 max-sm:grow">
-              <Link to={`/luoghi/${place.id}/modifica`}>
-                <PencilSimple aria-hidden weight="bold" className="size-5" />
-                {t('places.detail.edit')}
-              </Link>
-            </Button>
+            <NeedsServer>
+              <Button asChild variant="outline" className="h-11 max-sm:grow">
+                <Link to={`/luoghi/${place.id}/modifica`}>
+                  <PencilSimple aria-hidden weight="bold" className="size-5" />
+                  {t('places.detail.edit')}
+                </Link>
+              </Button>
+            </NeedsServer>
             <ShareButton place={place} category={nameOf(category)} />
           </div>
         </div>
@@ -272,7 +281,7 @@ export function PlaceDetailPage() {
               {[place.address, place.city].filter(Boolean).join(', ')}
             </p>
           ) : null}
-          {place.coords && mapConfig.data ? (
+          {place.coords && mapConfig.data && !readOnly ? (
             <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
               <PlaceMap
                 config={mapConfig.data}
@@ -283,21 +292,25 @@ export function PlaceDetailPage() {
             </Suspense>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="h-11">
-              <a href={mapsUrl(place, maps)} target="_blank" rel="noopener noreferrer">
-                <MapTrifold aria-hidden weight="bold" className="size-5" />
-                {t('map.openIn', { app: t(`map.apps.${maps}`) })}
-                <span className="sr-only">{t('common.newTab')}</span>
-              </a>
-            </Button>
-            {place.mapUrl ? (
+            <NeedsServer>
               <Button asChild variant="outline" className="h-11">
-                <a href={place.mapUrl} target="_blank" rel="noopener noreferrer nofollow">
-                  <ArrowSquareOut aria-hidden weight="bold" className="size-5" />
-                  {t('map.openLink')}
+                <a href={mapsUrl(place, maps)} target="_blank" rel="noopener noreferrer">
+                  <MapTrifold aria-hidden weight="bold" className="size-5" />
+                  {t('map.openIn', { app: t(`map.apps.${maps}`) })}
                   <span className="sr-only">{t('common.newTab')}</span>
                 </a>
               </Button>
+            </NeedsServer>
+            {place.mapUrl ? (
+              <NeedsServer>
+                <Button asChild variant="outline" className="h-11">
+                  <a href={place.mapUrl} target="_blank" rel="noopener noreferrer nofollow">
+                    <ArrowSquareOut aria-hidden weight="bold" className="size-5" />
+                    {t('map.openLink')}
+                    <span className="sr-only">{t('common.newTab')}</span>
+                  </a>
+                </Button>
+              </NeedsServer>
             ) : null}
           </div>
         </section>
@@ -308,21 +321,25 @@ export function PlaceDetailPage() {
           {/* Rarely needed, and it deletes the visits: down here with the trash. */}
           {visited ? (
             <div>
-              <Button variant="ghost" className="h-11" onClick={() => setConfirmUndo(true)}>
-                <ArrowCounterClockwise aria-hidden weight="bold" className="size-5" />
-                {t('places.detail.backToVisit')}
-              </Button>
+              <NeedsServer>
+                <Button variant="ghost" className="h-11" onClick={() => setConfirmUndo(true)}>
+                  <ArrowCounterClockwise aria-hidden weight="bold" className="size-5" />
+                  {t('places.detail.backToVisit')}
+                </Button>
+              </NeedsServer>
             </div>
           ) : null}
-          <Button
-            variant="ghost"
-            className="h-11 text-destructive hover:text-destructive"
-            onClick={() => remove.mutate(place.id)}
-            disabled={remove.isPending}
-          >
-            <Trash aria-hidden weight="bold" className="size-5" />
-            {t('places.detail.delete')}
-          </Button>
+          <NeedsServer>
+            <Button
+              variant="ghost"
+              className="h-11 text-destructive hover:text-destructive"
+              onClick={() => remove.mutate(place.id)}
+              disabled={remove.isPending}
+            >
+              <Trash aria-hidden weight="bold" className="size-5" />
+              {t('places.detail.delete')}
+            </Button>
+          </NeedsServer>
           <p className="text-sm text-muted-foreground">{t('trash.hint')}</p>
         </div>
       ) : null}

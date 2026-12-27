@@ -1,9 +1,8 @@
-import { WifiSlash } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { applyUpdate, useOnline, usePwa } from '@/lib/pwa';
+import { applyUpdate, usePwa } from '@/lib/pwa';
 import { useServerUpdate } from '@/lib/server-update';
 import { hasUnsaved } from '@/lib/unsaved';
 
@@ -43,17 +42,4 @@ export function UpdatePrompt() {
     });
   }, [updateReady, t]);
   return null;
-}
-
-/** Line for the page's status region while the device is offline (the data needs the server). */
-export function OfflineNotice() {
-  const { t } = useTranslation();
-  const online = useOnline();
-  if (online) return null;
-  return (
-    <span className="flex items-center gap-2 font-medium">
-      <WifiSlash aria-hidden weight="duotone" className="size-5 shrink-0 text-primary" />
-      {t('pwa.offline')}
-    </span>
-  );
 }

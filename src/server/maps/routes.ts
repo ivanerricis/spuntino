@@ -22,7 +22,7 @@ import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import type { OvertureService } from '../overture/service';
 import { parseQuery } from '../http/validate';
-import { normalizeForSearch } from '../text';
+import { normalizeForSearch } from '@shared/text';
 import { APP_VERSION } from '../version';
 
 export const GEOCODE_GLOBAL_INTERVAL_MS = 1000;

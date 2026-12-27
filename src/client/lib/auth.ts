@@ -19,7 +19,8 @@ import type {
 } from '@shared/auth';
 import type { TFunction } from 'i18next';
 import { ApiRequestError, apiFetch, apiSend } from './api';
-import { forgetRatingImage } from './preferences';
+import { forgetCopy, FROM_COPY, noteUser, withCopy } from './offline';
+import { accountPreferences, forgetRatingImage, getPreferences } from './preferences';
 
 export const ME_KEY = ['auth', 'me'] as const;
 export const SESSIONS_KEY = ['auth', 'sessions'] as const;
@@ -30,14 +31,29 @@ export const AUTH_CONFIG_KEY = ['auth', 'config'] as const;
  * clean cache as "Esci": only when there was a user, so the first load and the sign-in screen keep theirs.
  */
 export async function fetchMe(qc: QueryClient): Promise<Me | null> {
+  const live = qc.getQueryData<Me | null>(ME_KEY);
   try {
-    return await apiFetch<Me>('/api/auth/me');
+    return await withCopy(
+      async (init) => {
+        const me = await apiFetch<Me>('/api/auth/me', init);
+        noteUser(me.id);
+        return me;
+      },
+      ({ me }) => {
+        if (live) return live;
+        // The choices of the device are at least as recent as the ones in the copy, and must not be undone by it.
+        return me.preferences ? { ...me, preferences: accountPreferences(getPreferences()) } : me;
+      },
+    );
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 401) {
       // Here, not in an effect: it runs before the gate renders the sign-in screen and its own queries.
-      if (qc.getQueryData(ME_KEY)) signedOut(qc);
+      if (live) signedOut(qc);
       // Also when the session ended while the app was closed, so nothing was in the cache.
-      else forgetRatingImage();
+      else {
+        forgetRatingImage();
+        void forgetCopy();
+      }
       return null;
     }
     throw err;
@@ -45,7 +61,13 @@ export async function fetchMe(qc: QueryClient): Promise<Me | null> {
 }
 
 export function useMe() {
-  return useQuery({ queryKey: ME_KEY, queryFn: ({ client }) => fetchMe(client), staleTime: 60_000, retry: 1 });
+  return useQuery({
+    queryKey: ME_KEY,
+    queryFn: ({ client }) => fetchMe(client),
+    staleTime: 60_000,
+    retry: 1,
+    ...FROM_COPY,
+  });
 }
 
 export const authApi = {
@@ -85,6 +107,7 @@ export function signedOut(qc: QueryClient) {
   qc.removeQueries({ predicate: (q) => !(q.queryKey[0] === ME_KEY[0] && q.queryKey[1] === ME_KEY[1]) });
   qc.getMutationCache().clear();
   forgetRatingImage();
+  void forgetCopy();
 }
 
 /** Reacts to auth errors from any call: expired session → login, wrong step → re-read /me. */

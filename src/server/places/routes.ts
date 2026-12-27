@@ -25,6 +25,7 @@ import {
   type TopPlacesResponse,
   type TrashResponse,
 } from '@shared/places';
+import { offlineDetailsQuery, type OfflineDetailsResponse, type OfflineIndexResponse } from '@shared/offline';
 import { toCents, toHalves } from '@shared/visits';
 import { requireCan } from '../authz/middleware';
 import { requireAuth } from '../authz/middleware';
@@ -35,9 +36,10 @@ import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
 import { haversineMeters } from '../maps/routes';
 import { removePlaceFiles } from '../media/storage';
-import { normalizeForSearch, placeSearchText } from '../text';
+import { normalizeForSearch, placeSearchText } from '@shared/text';
 import { coversOf, idParam, purgeAtOf, summaryOf, type PlaceRow } from './dto';
-import { placeDetail, recomputePlace } from './visits';
+import { APP_VERSION } from '../version';
+import { placeDetail, placeDetailsForCopy, recomputePlace } from './visits';
 
 type Scope = 'active' | 'trashed';
 
@@ -49,6 +51,13 @@ const normalizedName = (name: string) => [...normalizeForSearch(name)].slice(0, 
 
 /** Two places with the same name this close are the same one, for the import. */
 const SAME_PLACE_METERS = 300;
+
+/**
+ * Changes whenever the detail of a place does. With the category, because moving places to another one leaves
+ * updated_at alone; with the app version, because a new one may add fields.
+ */
+const copyVersion = (p: Pick<PlaceRow, 'updatedAt' | 'categoryId'>) =>
+  `${p.updatedAt.getTime()}.${p.categoryId}.${APP_VERSION}`;
 
 /** Escapes LIKE wildcards so user input is always matched literally. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
@@ -314,6 +323,28 @@ export function createPlaceRoutes(deps: AuthDeps) {
       .limit(5);
     return c.json<SimilarPlacesResponse>({
       items: rows.map((p) => ({ id: p.id, name: p.name, city: p.city, status: p.status, categoryId: p.categoryId })),
+    });
+  });
+
+  // ─── Copy on the device, to read without a connection (registered before /:id) ───
+  r.get('/offline', async (c) => {
+    const userId = me(c);
+    const rows = await db
+      .select({ id: places.id, updatedAt: places.updatedAt, categoryId: places.categoryId })
+      .from(places)
+      .where(and(eq(places.userId, userId), isNull(places.deletedAt)));
+    return c.json<OfflineIndexResponse>({ userId, items: rows.map((p) => ({ id: p.id, version: copyVersion(p) })) });
+  });
+
+  r.get('/offline/details', async (c) => {
+    const { ids } = parseQuery(c, offlineDetailsQuery);
+    const rows = await db
+      .select()
+      .from(places)
+      .where(and(eq(places.userId, me(c)), isNull(places.deletedAt), inArray(places.id, ids)));
+    const details = await placeDetailsForCopy(db, rows);
+    return c.json<OfflineDetailsResponse>({
+      items: details.map((place, i) => ({ version: copyVersion(rows[i]!), place })),
     });
   });
 

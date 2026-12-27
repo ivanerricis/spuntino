@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { CategoryDto } from '@shared/categories';
 import type { PlaceSummary } from '@shared/places';
+import { NeedsServer } from '@/components/offline';
 import { SwipeRow } from '@/components/swipe-row';
 import { errorText } from '@/lib/auth';
+import { useReadOnly } from '@/lib/offline';
 import { usePreferences } from '@/lib/preferences';
 import { useFormat } from '@/lib/format';
 import { invalidatePlaces, placesApi } from '@/lib/places';
@@ -46,6 +48,7 @@ export function PlaceCard({
   const rating = shows('rating') ? place.rating : null;
   const many = shows('visits') && place.visitCount > 1;
   const card = layout === 'card';
+  const readOnly = useReadOnly();
   const qc = useQueryClient();
   const trash = useMutation({
     mutationFn: () => placesApi.remove(place.id),
@@ -87,18 +90,20 @@ export function PlaceCard({
       <span className="sr-only">{t('places.status.visited')}</span>
     </span>
   ) : (
-    <button
-      type="button"
-      data-visit={place.id}
-      onClick={() => onVisit(place)}
-      aria-label={t('places.visit.action', { name: place.name })}
-      className={cn(
-        'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/60',
-        statusClass,
-      )}
-    >
-      <Circle aria-hidden weight="bold" className="size-7" />
-    </button>
+    <NeedsServer>
+      <button
+        type="button"
+        data-visit={place.id}
+        onClick={() => onVisit(place)}
+        aria-label={t('places.visit.action', { name: place.name })}
+        className={cn(
+          'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/60',
+          statusClass,
+        )}
+      >
+        <Circle aria-hidden weight="bold" className="size-7" />
+      </button>
+    </NeedsServer>
   );
 
   const text = (
@@ -162,11 +167,15 @@ export function PlaceCard({
     <SwipeRow
       className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs has-[a:hover]:bg-accent/40"
       right={
-        visited
+        visited || readOnly
           ? undefined
           : { label: t('places.swipe.visit'), icon: CheckCircle, tone: 'primary', run: () => onVisit(place) }
       }
-      left={{ label: t('places.swipe.trash'), icon: Trash, tone: 'destructive', run: () => trash.mutate() }}
+      left={
+        readOnly
+          ? undefined
+          : { label: t('places.swipe.trash'), icon: Trash, tone: 'destructive', run: () => trash.mutate() }
+      }
     >
       {shows('photo') ? (
         <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent text-primary">

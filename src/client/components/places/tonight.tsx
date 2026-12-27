@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PICK_SOURCES, type PickSource, type PlacePickResponse } from '@shared/places';
+import { NeedsServer } from '@/components/offline';
 import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -25,16 +26,18 @@ export function Tonight({ initial }: { initial: PickSource }) {
   useCities();
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <Button
-        type="button"
-        variant="ghost"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-        className="h-11 min-w-11 px-2.5 lg:border lg:bg-card lg:px-4 lg:shadow-xs"
-      >
-        <DiceFive aria-hidden weight="duotone" className="size-6 lg:size-5" />
-        <span className="sr-only lg:not-sr-only">{t('places.tonight.title')}</span>
-      </Button>
+      <NeedsServer>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          className="h-11 min-w-11 px-2.5 lg:border lg:bg-card lg:px-4 lg:shadow-xs"
+        >
+          <DiceFive aria-hidden weight="duotone" className="size-6 lg:size-5" />
+          <span className="sr-only lg:not-sr-only">{t('places.tonight.title')}</span>
+        </Button>
+      </NeedsServer>
       <SheetContent
         side="bottom"
         className="max-h-[90dvh] overflow-y-auto rounded-t-3xl will-change-transform data-[state=open]:animate-[sheet-up_300ms_cubic-bezier(0.32,0.72,0,1)] sm:mx-auto sm:max-w-lg"

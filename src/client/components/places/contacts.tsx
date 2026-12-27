@@ -6,6 +6,7 @@ import { PHONE_MAX, phoneHref, WEBSITE_MAX, websiteLabel } from '@shared/contact
 import type { PlaceDto } from '@shared/places';
 import type { GeocodeResult } from '@shared/profile';
 import { FormField } from '@/components/form-field';
+import { NeedsServer } from '@/components/offline';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { errorText } from '@/lib/auth';
@@ -47,21 +48,25 @@ export function ContactList({ place }: { place: PlaceDto }) {
       ) : null}
       {place.website ? (
         <li>
-          <a href={place.website} target="_blank" rel="noopener noreferrer nofollow" className={ROW}>
-            <Globe aria-hidden weight="duotone" className="size-6 shrink-0 text-primary" />
-            <RowText label={t('places.fields.website')}>
-              <span className="line-clamp-2">{websiteLabel(place.website)}</span>
-            </RowText>
-            {outside}
-          </a>
+          <NeedsServer>
+            <a href={place.website} target="_blank" rel="noopener noreferrer nofollow" className={ROW}>
+              <Globe aria-hidden weight="duotone" className="size-6 shrink-0 text-primary" />
+              <RowText label={t('places.fields.website')}>
+                <span className="line-clamp-2">{websiteLabel(place.website)}</span>
+              </RowText>
+              {outside}
+            </a>
+          </NeedsServer>
         </li>
       ) : null}
       <li>
-        <a href={googleMapsUrl(place)} target="_blank" rel="noopener noreferrer" className={ROW}>
-          <Clock aria-hidden weight="duotone" className="size-6 shrink-0 text-primary" />
-          <RowText label={t('places.contacts.hours')}>{t('places.contacts.hoursOnGoogle')}</RowText>
-          {outside}
-        </a>
+        <NeedsServer>
+          <a href={googleMapsUrl(place)} target="_blank" rel="noopener noreferrer" className={ROW}>
+            <Clock aria-hidden weight="duotone" className="size-6 shrink-0 text-primary" />
+            <RowText label={t('places.contacts.hours')}>{t('places.contacts.hoursOnGoogle')}</RowText>
+            {outside}
+          </a>
+        </NeedsServer>
       </li>
     </ul>
   );

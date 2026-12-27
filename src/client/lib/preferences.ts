@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { PLACE_SORTS, type PlaceSort } from '@shared/places';
 import { accessibleAccent, isHexColor } from './color';
+import type { StoredPreferences } from '@shared/preferences';
 
 /**
  * Preferences (appearance, list, bottom bar and maps): the app reads the copy in localStorage (`spuntino:prefs`), and
@@ -396,4 +397,10 @@ function getThemeSnapshot(): ResolvedTheme {
 
 export function useResolvedTheme(): ResolvedTheme {
   return useSyncExternalStore(subscribeTheme, getThemeSnapshot, () => 'light');
+}
+
+/** What goes to the account: everything but the maps app, which depends on the device (Apple Maps on the iPhone). */
+export function accountPreferences(prefs: Preferences): StoredPreferences {
+  const { maps: _device, ...rest } = prefs;
+  return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as StoredPreferences;
 }

@@ -12,8 +12,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useMatch } from 'react-router';
 import { Avatar } from '@/components/avatar';
+import { NeedsServer } from '@/components/offline';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMe } from '@/lib/auth';
+import { useReadOnly } from '@/lib/offline';
 import { usePreferences, type NavChoice } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 
@@ -32,6 +34,8 @@ interface NavItem {
   sideBottom?: boolean;
   /** In the sidebar, an icon-only button (name from aria-label + tooltip). */
   iconOnly?: boolean;
+  /** Of no use without the server: dimmed while the app shows the copy on the device. */
+  server?: boolean;
   /** Other paths that belong to this section (place detail, trash…): the item stays highlighted there. */
   alsoActive?: string[];
 }
@@ -45,16 +49,22 @@ const NAV_ITEMS: NavItem[] = [
     alsoActive: ['/luoghi/'],
   },
   { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
-  { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true },
+  { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true, server: true },
   { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
   { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true, avatar: true },
   { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideBottom: true, iconOnly: true },
 ];
 
 /** Only in the sidebar, just above the account row; on phones the trash is next to the title of the lists. */
-const TRASH_ITEM: NavItem = { to: '/cestino', labelKey: 'trash.title', icon: Trash };
+const TRASH_ITEM: NavItem = { to: '/cestino', labelKey: 'trash.title', icon: Trash, server: true };
 
-const MAP_ITEM: NavItem = { to: '/?vista=mappa', labelKey: 'places.mapView.open', icon: MapTrifold, map: true };
+const MAP_ITEM: NavItem = {
+  to: '/?vista=mappa',
+  labelKey: 'places.mapView.open',
+  icon: MapTrifold,
+  map: true,
+  server: true,
+};
 const itemAt = (to: string) => NAV_ITEMS.find((i) => i.to === to)!;
 const CHOICES: Record<NavChoice, NavItem> = {
   to_visit: itemAt('/da-visitare'),
@@ -114,6 +124,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
   const { to, labelKey, icon: IconCmp, primary, end } = item;
   const { pathname, search } = useLocation();
   const me = useMe().data;
+  const readOnly = useReadOnly();
   const iconsOnly = usePreferences().navWords === 'hide' && variant === 'bottom';
   const inSection = (item.alsoActive ?? []).some((p) => pathname.startsWith(p));
   const { navSecond, navFourth } = usePreferences();
@@ -123,11 +134,12 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
     pathname === '/' &&
     new URLSearchParams(search).get('vista') === 'mappa';
   const activeWhen = (exact: boolean) => (item.map ? onMap : inSection || (exact && !(onMap && to === '/')));
-  return (
+  const entry = (
     <li>
       <NavLink
         to={to}
         end={end ?? false}
+        {...(item.server && readOnly ? { 'aria-disabled': true } : {})}
         // The router only compares the path: with the map in the bar, its item and "Luoghi" have the same one.
         {...(pathname === '/' && !activeWhen(true) ? { 'aria-current': 'false' as const } : {})}
         className={({ isActive: exact }) => {
@@ -177,6 +189,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
       </NavLink>
     </li>
   );
+  return item.server ? <NeedsServer>{entry}</NeedsServer> : entry;
 }
 
 /**

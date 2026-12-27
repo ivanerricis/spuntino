@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 /**
  * PWA state shared outside React: a waiting service worker (new version), the browser's install prompt and the
  * connection. The service worker comes from vite-plugin-pwa (`sw.js`, built only for production) and never
- * caches API responses: offline the app shell opens, the data does not.
+ * caches API responses: offline the app shell opens, and the data only for who asked for a copy (lib/offline.ts).
  */
 
 /** Chromium's install prompt event (not in lib.dom). */

@@ -21,6 +21,8 @@ import type {
   TrashResponse,
 } from '@shared/places';
 import type { ReceiptDto, VisitDto, VisitInput } from '@shared/visits';
+import { distinctWords, listPlaces, topPlaces } from '@shared/local-places';
+import { FROM_COPY, OFFLINE_KEY, placesIn, withCopy } from './offline';
 import { ACHIEVEMENTS_KEY } from './achievements';
 import { ApiRequestError, apiFetch, apiSend, apiUpload } from './api';
 import { errorText } from './auth';
@@ -54,23 +56,43 @@ export function listParams(query: PlaceListQuery | PlacePickQuery): string {
 const enc = encodeURIComponent;
 
 export const placesApi = {
-  list: (query: PlaceListQuery) => apiFetch<PlaceListResponse>(`/api/places?${listParams(query)}`),
+  list: (query: PlaceListQuery) =>
+    withCopy(
+      (init) => apiFetch<PlaceListResponse>(`/api/places?${listParams(query)}`, init),
+      (copy) => listPlaces(placesIn(copy), copy.categories.categories, query),
+    ),
   map: (query: PlaceMapQuery) => apiFetch<PlaceMapResponse>(`/api/places/map?${listParams(query)}`),
   pick: (query: PlacePickQuery) => apiFetch<PlacePickResponse>(`/api/places/pick?${listParams(query)}`),
-  get: (id: string) => apiFetch<PlaceDto>(`/api/places/${enc(id)}`),
+  get: (id: string) =>
+    withCopy(
+      (init) => apiFetch<PlaceDto>(`/api/places/${enc(id)}`, init),
+      (copy) => placesIn(copy).find((p) => p.id === id),
+    ),
   create: (input: PlaceCreateInput) => apiSend<PlaceDto>('POST', '/api/places', input),
   importCheck: (input: PlaceImportCheckInput) =>
     apiSend<PlaceImportCheckResponse>('POST', '/api/places/import/check', input),
   import: (input: PlaceImportInput) => apiSend<PlaceImportResponse>('POST', '/api/places/import', input),
   update: (id: string, input: PlaceUpdateInput) => apiSend<PlaceDto>('PUT', `/api/places/${enc(id)}`, input),
-  top: () => apiFetch<TopPlacesResponse>('/api/places/top'),
+  top: () =>
+    withCopy(
+      (init) => apiFetch<TopPlacesResponse>('/api/places/top', init),
+      (copy) => ({ items: topPlaces(placesIn(copy)) }),
+    ),
   remove: (id: string) => apiSend<void>('DELETE', `/api/places/${enc(id)}`),
   restore: (id: string) => apiSend<PlaceDto>('POST', `/api/places/${enc(id)}/restore`),
   removeForever: (id: string) => apiSend<void>('DELETE', `/api/places/${enc(id)}/permanent`),
   emptyTrash: () => apiSend<void>('DELETE', '/api/places/trash'),
   trash: () => apiFetch<TrashResponse>('/api/places/trash'),
-  cities: () => apiFetch<CitiesResponse>('/api/places/cities'),
-  tags: () => apiFetch<TagsResponse>('/api/places/tags'),
+  cities: () =>
+    withCopy(
+      (init) => apiFetch<CitiesResponse>('/api/places/cities', init),
+      (copy) => ({ cities: distinctWords(placesIn(copy).map((p) => p.city)) }),
+    ),
+  tags: () =>
+    withCopy(
+      (init) => apiFetch<TagsResponse>('/api/places/tags', init),
+      (copy) => ({ tags: distinctWords(placesIn(copy).flatMap((p) => p.tags)) }),
+    ),
   similar: (name: string, city: string | null, excludeId?: string | undefined) => {
     const params = new URLSearchParams({ name });
     if (city) params.set('city', city);
@@ -104,12 +126,13 @@ export function usePlace(id: string | undefined) {
     queryKey: placeKey(id ?? ''),
     queryFn: () => placesApi.get(id!),
     enabled: Boolean(id),
+    ...FROM_COPY,
   });
 }
 
 /** "I tuoi top 3": places visited at least twice. */
 export function useTopPlaces() {
-  return useQuery({ queryKey: [...PLACES_KEY, 'top'], queryFn: placesApi.top, staleTime: 60_000 });
+  return useQuery({ queryKey: [...PLACES_KEY, 'top'], queryFn: placesApi.top, staleTime: 60_000, ...FROM_COPY });
 }
 
 /**
@@ -117,13 +140,23 @@ export function useTopPlaces() {
  * re-rendered it. Changes to places invalidate it (PLACES_KEY), so a long staleTime is safe.
  */
 export function useCities(): string[] {
-  const cities = useQuery({ queryKey: [...PLACES_KEY, 'cities'], queryFn: placesApi.cities, staleTime: 5 * 60_000 });
+  const cities = useQuery({
+    queryKey: [...PLACES_KEY, 'cities'],
+    queryFn: placesApi.cities,
+    staleTime: 5 * 60_000,
+    ...FROM_COPY,
+  });
   return cities.data?.cities ?? [];
 }
 
 /** The user's tags, those on their places; kept like the cities. */
 export function useTags(): { tags: string[]; loaded: boolean } {
-  const tags = useQuery({ queryKey: [...PLACES_KEY, 'tags'], queryFn: placesApi.tags, staleTime: 5 * 60_000 });
+  const tags = useQuery({
+    queryKey: [...PLACES_KEY, 'tags'],
+    queryFn: placesApi.tags,
+    staleTime: 5 * 60_000,
+    ...FROM_COPY,
+  });
   return { tags: tags.data?.tags ?? [], loaded: tags.isSuccess };
 }
 
@@ -132,6 +165,7 @@ export async function invalidatePlaces(qc: QueryClient, place?: PlaceDto) {
   if (place) qc.setQueryData(placeKey(place.id), place);
   // Not awaited: a save never waits for the badges.
   void qc.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY });
+  void qc.invalidateQueries({ queryKey: OFFLINE_KEY });
   await Promise.all([
     qc.invalidateQueries({ queryKey: PLACES_KEY }),
     qc.invalidateQueries({ queryKey: ['categories'] }),

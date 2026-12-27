@@ -172,7 +172,7 @@
     "updateTitle": "Nuova versione disponibile",
     "updateText": "Si applica da sola appena non hai nulla da salvare.",
     "update": "Aggiorna",
-    "offline": "Sei offline: le modifiche si salvano quando torna la connessione.",
+    "offline": "Le modifiche si salvano quando torna la connessione.",
     "offlineTitle": "Sei offline",
     "offlineText": "Spuntino ha bisogno della connessione per mostrare i tuoi posti. Riprova quando sei di nuovo online.",
     "installTitle": "Installa l'app",
@@ -318,5 +318,27 @@
         "how": "Scrivi la recensione di 50 visite."
       }
     }
+  },
+  "offline": {
+    "option": "Leggi senza rete",
+    "optionHint": "Luoghi, visite e foto piccole restano su questo dispositivo, per leggerli anche senza connessione. Accendilo solo su un dispositivo tuo.",
+    "unsupported": "Qui non si può usare: serve l'indirizzo sicuro di Spuntino (https) e un browser aggiornato.",
+    "preparing": "Sto salvando i tuoi luoghi…",
+    "ready": "Pronto: aggiornato {{when}}",
+    "failed": "Non sono riuscito a salvarli: riprovo tra poco.",
+    "readOnly": "Sei offline: puoi solo leggere",
+    "serverDown": "Il server non risponde: puoi solo leggere",
+    "serverDownTitle": "Il server non risponde",
+    "copiedAt": "Dati aggiornati {{when}}",
+    "today": "oggi alle {{time}}",
+    "yesterday": "ieri alle {{time}}",
+    "onDay": "il {{day}} alle {{time}}",
+    "gone": "Quello che salvi parte quando torna la connessione.",
+    "goneReadOnly": "Puoi leggere i tuoi luoghi. Per aggiungere o modificare serve la connessione.",
+    "back": "Di nuovo online",
+    "needsServer": "Serve la connessione: riprova quando torna.",
+    "pageTitle": "Qui serve la connessione",
+    "pageText": "Senza rete puoi leggere i tuoi luoghi e le loro schede. Questa pagina si apre da sola quando torna la connessione.",
+    "notHere": "Questo luogo non è tra quelli salvati sul dispositivo. Lo ritrovi quando torna la connessione."
   }
 }

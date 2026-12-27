@@ -41,7 +41,7 @@ L'ordine è in `src/server/app.ts` e conta:
 - **Le regole importanti stanno anche nel database,** come vincoli: valgono pure se il codice sbaglia.
 - **File e database:** il file si scrive prima della riga che lo cita, e si cancella dopo. Quelli rimasti senza riga li mette da parte la pulizia periodica.
 - **Backup e ripristino** condividono un blocco nel database, valido anche per la riga di comando: ne gira uno solo alla volta.
-- **Senza rete** il client apre lo stesso, ma non mostra i luoghi: il service worker conserva i file dell'app, mai le risposte dell'API.
+- **Senza rete** il client apre lo stesso, ma non mostra i luoghi: il service worker conserva i file dell'app, mai le risposte dell'API. Fa eccezione chi accende "Leggi senza rete" (`src/client/lib/offline.ts`): la pagina tiene in una sola cache del browser una copia dei luoghi e delle miniature, in sola lettura. Quando il server non risponde, `withCopy` risponde con quella, con gli stessi filtri e ordini del server (`src/shared/local-places.ts`, confrontati in `tests/integration/offline.test.ts`). La copia sparisce con la sessione, spegnendo l'opzione e dopo 30 giorni.
 
 ## Le prove
 

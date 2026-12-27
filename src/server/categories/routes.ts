@@ -19,7 +19,7 @@ import type { AppEnv } from '../http/env';
 import { ApiException, dbErrorCode } from '../http/errors';
 import { parseBody } from '../http/validate';
 import { idParam } from '../places/dto';
-import { normalizeForSearch } from '../text';
+import { normalizeForSearch } from '@shared/text';
 
 type CategoryRow = typeof categories.$inferSelect;
 

@@ -25,7 +25,7 @@ import { createDatabase } from '../src/server/db/client';
 import { uuidv7 } from '../src/server/db/ids';
 import { runMigrations } from '../src/server/db/migrate';
 import { categories, places, placeVisits, totpCredentials, users } from '../src/server/db/schema';
-import { normalizeForSearch, placeSearchText } from '../src/server/text';
+import { normalizeForSearch, placeSearchText } from '../src/shared/text';
 
 const arg = (name: string, fallback: number) => {
   const i = process.argv.indexOf(`--${name}`);

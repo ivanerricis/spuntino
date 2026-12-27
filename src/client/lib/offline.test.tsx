@@ -1,0 +1,384 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Me } from '@shared/auth';
+import { VERSION_HEADER } from '@shared/constants';
+import type { PlaceDto } from '@shared/places';
+import { OfflineNotice, NeedsServer, OnlinePage } from '@/components/offline';
+import { initI18n } from '@/i18n';
+import { ME_KEY, fetchMe, signedOut } from './auth';
+import {
+  COPY_MAX_AGE_MS,
+  cleanUpCopy,
+  forgetCopy,
+  NotInCopyError,
+  OFFLINE_CACHE,
+  resetOfflineForTests,
+  syncCopy,
+  useOfflineChoice,
+  useOfflineProbe,
+  useReadOnly,
+} from './offline';
+import { placesApi } from './places';
+import { setPreferences } from './preferences';
+
+/** Cache Storage, which jsdom does not have: a deleted cache keeps taking writes nobody sees, as in browsers. */
+class FakeCache {
+  entries = new Map<string, Response>();
+  key = (r: string | Request) => new URL(typeof r === 'string' ? r : r.url, location.origin).href;
+  match = async (r: string | Request) => this.entries.get(this.key(r))?.clone();
+  put = async (r: string | Request, res: Response) => void this.entries.set(this.key(r), res);
+  delete = async (r: string | Request) => this.entries.delete(this.key(r));
+  keys = async () => [...this.entries.keys()].map((url) => new Request(url));
+}
+const stores = new Map<string, FakeCache>();
+const fakeCaches = {
+  open: async (name: string) => stores.get(name) ?? stores.set(name, new FakeCache()).get(name)!,
+  delete: async (name: string) => stores.delete(name),
+};
+const kept = () => [...(stores.get(OFFLINE_CACHE)?.entries.keys() ?? [])].map((u) => u.replace(location.origin, ''));
+
+const ME = {
+  id: 'u1',
+  username: 'gio',
+  step: 'done',
+  show2faReminder: true,
+  avatar: { kind: 'photo', illustration: null, photoUrl: '/api/profile/avatar/photo?v=1' },
+  preferences: { theme: 'light' },
+} as unknown as Me;
+const photo = (id: string) => ({
+  id,
+  width: 1,
+  height: 1,
+  url: `/api/photos/${id}`,
+  thumbUrl: `/api/photos/${id}?size=thumb`,
+});
+const place = (id: string, name: string, photos: string[] = []): PlaceDto => ({
+  id,
+  name,
+  categoryId: 'c1',
+  status: 'to_visit',
+  rating: null,
+  visitCount: 0,
+  lastVisitedOn: null,
+  notes: null,
+  address: null,
+  city: 'Bari',
+  mapUrl: null,
+  phone: null,
+  website: null,
+  tags: ['Mare'],
+  coords: null,
+  photos: photos.map(photo),
+  visits: [],
+  spending: [],
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  deletedAt: null,
+});
+
+let server: Map<string, { version: string; place: PlaceDto }>;
+let mode: 'up' | 'down' | 'proxy' | 'signedOut';
+let userId: string;
+let asked: string[];
+const headers = { [VERSION_HEADER]: __APP_VERSION__, 'Content-Type': 'application/json' };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+
+const answer = vi.fn(async (input: RequestInfo | URL) => {
+  const url = new URL(String(input), location.origin);
+  asked.push(url.pathname + url.search);
+  if (mode === 'down') throw new TypeError('Failed to fetch');
+  if (mode === 'proxy') return new Response('Bad gateway', { status: 502 });
+  if (mode === 'signedOut') return json({ error: { code: 'unauthorized', message: '' } }, 401);
+  switch (url.pathname) {
+    case '/api/auth/me':
+      return json({ ...ME, id: userId });
+    case '/api/places/offline':
+      return json({ userId, items: [...server.values()].map(({ version, place: p }) => ({ id: p.id, version })) });
+    case '/api/places/offline/details': {
+      const ids = url.searchParams.get('ids')!.split(',');
+      return json({ items: ids.flatMap((id) => server.get(id) ?? []) });
+    }
+    case '/api/categories':
+      return json({ categories: [{ id: 'c1', parentId: 'm1' }] });
+    default:
+      return url.pathname.startsWith('/api/photos/') || url.pathname.startsWith('/api/profile/')
+        ? new Response('img')
+        : json({ items: [], total: 0, counts: { toVisit: 0, visited: 0 } });
+  }
+});
+
+const never = () => new AbortController().signal;
+const switchOn = () => {
+  localStorage.setItem('spuntino:offline', JSON.stringify({ user: 'u1', syncedAt: null, wipedAt: 0 }));
+  resetOfflineForTests();
+};
+const stored = () => JSON.parse(localStorage.getItem('spuntino:offline') ?? '{}') as Record<string, unknown>;
+
+beforeEach(() => {
+  initI18n('it');
+  localStorage.clear();
+  stores.clear();
+  server = new Map([
+    ['p1', { version: '1', place: place('p1', 'Molo', ['a']) }],
+    ['p2', { version: '1', place: place('p2', 'Aurora', ['b']) }],
+  ]);
+  mode = 'up';
+  userId = 'u1';
+  asked = [];
+  vi.stubGlobal('caches', fakeCaches);
+  vi.stubGlobal('fetch', answer);
+  Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true });
+  resetOfflineForTests();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'serviceWorker');
+  resetOfflineForTests();
+});
+
+describe('copy on the device', () => {
+  it('is not made, and answers nothing, until the user switches it on', async () => {
+    expect(await syncCopy(ME, never())).toBeNull();
+    expect(asked).toEqual([]);
+    mode = 'down';
+    await expect(placesApi.list({})).rejects.toThrow(TypeError);
+  });
+
+  it('keeps texts and small photos, then asks only for what changed', async () => {
+    switchOn();
+    await syncCopy(ME, never());
+    expect(kept().sort()).toEqual([
+      '/api/photos/a?size=thumb',
+      '/api/photos/b?size=thumb',
+      '/api/profile/avatar/photo?v=1',
+      '/offline-copy.json',
+    ]);
+
+    asked = [];
+    server.set('p1', { version: '2', place: place('p1', 'Molo nuovo', ['c']) });
+    server.delete('p2');
+    await syncCopy(ME, never());
+    expect(asked).toEqual([
+      '/api/places/offline',
+      '/api/categories',
+      '/api/places/offline/details?ids=p1',
+      '/api/photos/c?size=thumb',
+    ]);
+    expect(kept()).not.toContain('/api/photos/a?size=thumb');
+    expect(kept()).not.toContain('/api/photos/b?size=thumb');
+    mode = 'down';
+    expect((await placesApi.list({})).items.map((p) => p.name)).toEqual(['Molo nuovo']);
+  });
+
+  it.each(['down', 'proxy'] as const)('answers when the server is %s, for every list and detail', async (how) => {
+    switchOn();
+    await syncCopy(ME, never());
+    mode = how;
+    expect((await placesApi.list({ q: 'auro' })).items.map((p) => p.name)).toEqual(['Aurora']);
+    asked = [];
+    expect((await placesApi.get('p1')).name).toBe('Molo');
+    expect(await placesApi.cities()).toEqual({ cities: ['Bari'] });
+    expect(await placesApi.tags()).toEqual({ tags: ['Mare'] });
+    expect(await placesApi.top()).toEqual({ items: [] });
+    await expect(placesApi.get('other')).rejects.toThrow(NotInCopyError);
+    // After the first failure it no longer waits for the server.
+    expect(asked).toEqual([]);
+  });
+
+  it('an error of the server is an answer: the copy stays out of it', async () => {
+    switchOn();
+    await syncCopy(ME, never());
+    mode = 'signedOut';
+    await expect(placesApi.list({})).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('opens the app without the server, with the preferences of the device', async () => {
+    switchOn();
+    await syncCopy(ME, never());
+    setPreferences({ theme: 'dark' });
+    mode = 'down';
+    const me = await fetchMe(new QueryClient());
+    expect(me).toMatchObject({ id: 'u1', show2faReminder: false, preferences: { theme: 'dark' } });
+    // With the app already open, what it has stays.
+    const qc = new QueryClient();
+    qc.setQueryData(ME_KEY, ME);
+    expect(await fetchMe(qc)).toBe(ME);
+  });
+});
+
+describe('forgetting the copy', () => {
+  beforeEach(async () => {
+    switchOn();
+    await syncCopy(ME, never());
+    expect(stores.has(OFFLINE_CACHE)).toBe(true);
+  });
+  const gone = () => {
+    expect(stores.has(OFFLINE_CACHE)).toBe(false);
+    expect(stored().syncedAt).toBeNull();
+  };
+
+  it('on "Esci", keeping the choice for when the same user is back', async () => {
+    signedOut(new QueryClient());
+    await waitFor(gone);
+    expect(stored().user).toBe('u1');
+    mode = 'down';
+    await expect(placesApi.list({})).rejects.toThrow(TypeError);
+  });
+
+  it('when the session has ended while the app was closed', async () => {
+    mode = 'signedOut';
+    expect(await fetchMe(new QueryClient())).toBeNull();
+    await waitFor(gone);
+  });
+
+  it('when somebody else signs in', async () => {
+    userId = 'u2';
+    await fetchMe(new QueryClient());
+    await waitFor(gone);
+  });
+
+  it.each([
+    ['after 30 days', COPY_MAX_AGE_MS + 1000],
+    ['with a date in the future', -3 * 86_400_000],
+  ])('%s', async (_, later) => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + later);
+    mode = 'down';
+    await expect(placesApi.list({})).rejects.toThrow(TypeError);
+    cleanUpCopy();
+    await waitFor(gone);
+    vi.restoreAllMocks();
+  });
+
+  it('when the browser has thrown it away', async () => {
+    stores.clear();
+    mode = 'down';
+    await expect(placesApi.list({})).rejects.toThrow(TypeError);
+    expect(stored().syncedAt).toBeNull();
+  });
+
+  it('a synchronisation under way does not bring it back', async () => {
+    server.set('p1', { version: '9', place: place('p1', 'Tardi', ['z']) });
+    const running = syncCopy(ME, never());
+    await forgetCopy();
+    expect(await running).toBeNull();
+    gone();
+  });
+
+  it('nor when "Esci" was in another tab', async () => {
+    const running = syncCopy(ME, never());
+    localStorage.setItem('spuntino:offline', JSON.stringify({ user: 'u1', syncedAt: null, wipedAt: 5 }));
+    stores.clear();
+    expect(await running).toBeNull();
+    expect(kept()).toEqual([]);
+  });
+
+  it('nor with the places of another session', async () => {
+    userId = 'u2';
+    expect(await syncCopy(ME, never())).toBeNull();
+  });
+});
+
+describe('screens', () => {
+  function Probe() {
+    useOfflineProbe();
+    return <p>{useReadOnly() ? 'sola lettura' : 'normale'}</p>;
+  }
+  function Choice() {
+    const { on, setOn } = useOfflineChoice('u1');
+    return <button onClick={() => setOn(!on)}>{on ? 'accesa' : 'spenta'}</button>;
+  }
+  const show = (ui: React.ReactNode, qc = new QueryClient()) =>
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </QueryClientProvider>,
+    );
+  const goOffline = async () => {
+    switchOn();
+    await syncCopy(ME, never());
+    mode = 'down';
+    await placesApi.list({});
+  };
+
+  it('a button that needs the server stays, and says why it does nothing', async () => {
+    await goOffline();
+    const run = vi.fn();
+    show(
+      <NeedsServer>
+        <button onClick={run}>Modifica</button>
+      </NeedsServer>,
+    );
+    const button = screen.getByRole('button', { name: 'Modifica' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('the notice tells when the copy is from', async () => {
+    await goOffline();
+    show(<OfflineNotice />);
+    expect(screen.getByText(/puoi solo leggere/)).toBeInTheDocument();
+    expect(screen.getByText(/Dati aggiornati oggi alle/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, /Dati aggiornati ieri alle/],
+    [5, /Dati aggiornati il \d+ \S+ alle/],
+  ])('and %i days later its day', async (days, text) => {
+    await goOffline();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    vi.useFakeTimers({ now: Date.now() + days * 86_400_000, toFake: ['Date'] });
+    show(<OfflineNotice />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it('a page outside the copy waits for the connection, one already open stays', async () => {
+    await goOffline();
+    vi.useFakeTimers();
+    show(
+      <>
+        <Probe />
+        <OnlinePage>
+          <p>modulo</p>
+        </OnlinePage>
+      </>,
+    );
+    expect(screen.getByText('sola lettura')).toBeInTheDocument();
+    expect(screen.queryByText('modulo')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Qui serve la connessione' })).toBeInTheDocument();
+    // Still nothing, then the server is back.
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(screen.getByText('sola lettura')).toBeInTheDocument();
+    mode = 'up';
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(screen.getByText('normale')).toBeInTheDocument();
+    expect(screen.getByText('modulo')).toBeInTheDocument();
+  });
+
+  it('an app left open past the 30 days lets the copy go', async () => {
+    await goOffline();
+    vi.useFakeTimers();
+    const qc = new QueryClient();
+    const reset = vi.spyOn(qc, 'resetQueries');
+    show(<Probe />, qc);
+    vi.setSystemTime(Date.now() + COPY_MAX_AGE_MS + 1000);
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(reset).toHaveBeenCalled();
+    expect(stores.has(OFFLINE_CACHE)).toBe(false);
+  });
+
+  it('the switch turns it on for this user, and off deletes the copy even without the server', async () => {
+    await goOffline();
+    show(<Choice />);
+    fireEvent.click(screen.getByRole('button', { name: 'accesa' }));
+    expect(screen.getByRole('button', { name: 'spenta' })).toBeInTheDocument();
+    await waitFor(() => expect(stores.has(OFFLINE_CACHE)).toBe(false));
+    expect(stored().user).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'spenta' }));
+    expect(stored().user).toBe('u1');
+  });
+});
