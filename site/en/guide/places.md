@@ -18,7 +18,8 @@ Use the **Add** button.
 - **Name** and **category** are enough: you can add the rest whenever you like.
 - **Find the place:** type the name and city, for example "Sorbillo Naples", and choose the right result: we fill in the name, address and location for you. Suggestions appear as you type; if the place is not there, press **Search** for a full search. The data comes from OpenStreetMap: a place that nobody has mapped there yet cannot be found, but you can always type it in by hand. If the administrator has turned it on, the results also include places from the Overture Maps Foundation dataset. Results in Italy come before those abroad. With **Show the closest to me first** the app uses your location, rounded to about 1 km, to sort them: it is not saved.
 - **Where it is:** address, city, **Find coordinates**, **Use my location**, or **Pick on the map** and tap the exact spot.
-- **Map link:** you can paste a link from Google Maps, Apple Maps or the place's website.
+- **Map link:** you can paste a link from Google Maps or Apple Maps.
+- **Phone and website:** if you choose the venue with **Find the place**, we fill them in when we know them. They may be old: check them, and correct them if needed. For a place already saved open **Edit** and tap **Find phone and website**, then choose the right venue.
 - **Tags:** your own words to find the place again, like "With friends" or "Outdoors". Tap the ones you already use, or **New** to write another: 10 per place at most. In the page of the place, tapping one shows every place that has it. A tag that is no longer on any place goes away by itself.
 - **Notes:** who recommended it, what you want to try. Every place has them, even after you have visited.
 - **Photos:** up to 10 per place (JPEG, PNG or WebP, 10 MB each at most). We remove location and camera data before saving them.
@@ -45,6 +46,8 @@ The file is read on your device: only the places reach the server, not the rest 
 
 - **Edit**
 - **Share:** sends the name, category, rating, address and Google Maps link through your phone's apps, or copies the text. Reviews, notes, tags, spending and receipts stay private.
+- **Phone** and **Website**, if the place has them: tap to call or to open the site.
+- **Opening hours:** opens the venue's page on Google Maps. Spuntino does not save the hours, because they change often.
 - **Open in Google Maps** (or in the maps app chosen in [**Appearance**](/en/guide/profile-appearance))
 - **Move to trash**
 

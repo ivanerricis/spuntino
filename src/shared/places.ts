@@ -5,6 +5,7 @@
  * Error messages are i18n keys (places.errors.*).
  */
 import { z } from 'zod';
+import { phoneSchema, websiteSchema } from './contacts';
 import { longText, visitInput, type SpendingDto, type VisitDto } from './visits';
 
 export const PLACE_NAME_MAX = 120;
@@ -87,6 +88,8 @@ const baseFields = {
   address: optionalText(PLACE_ADDRESS_MAX, 'places.errors.address_too_long'),
   city: optionalText(PLACE_CITY_MAX, 'places.errors.city_too_long'),
   mapUrl: mapUrlSchema,
+  phone: phoneSchema,
+  website: websiteSchema,
   /** Both or neither (DB CHECK places_coords_pair). */
   coords: coordsSchema,
   /** Left out, the place keeps the ones it has: an app still open from before the tags must not delete them. */
@@ -109,7 +112,7 @@ export const IMPORT_MAX_ITEMS = 2000;
  * POST /api/places/import: places saved elsewhere, all still to visit. All of them or none; a long list comes in
  * several requests, each within the size limit of a request body.
  */
-const { tags: _tags, ...importFields } = baseFields;
+const { tags: _tags, phone: _phone, website: _website, ...importFields } = baseFields;
 export const placeImportInput = z.strictObject({ items: z.array(z.strictObject(importFields)).min(1).max(100) });
 
 /** POST /api/places/import/check: which of these the user already has. */
@@ -278,6 +281,8 @@ export interface PlaceDto {
   address: string | null;
   city: string | null;
   mapUrl: string | null;
+  phone: string | null;
+  website: string | null;
   tags: string[];
   coords: { lat: number; lng: number } | null;
   /** Photos of the place itself (added while still to visit), managed with /api/places/:id/photos. */

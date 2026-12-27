@@ -27,6 +27,8 @@ describe('draftFrom', () => {
       address: '',
       city: 'Napoli',
       mapUrl: '',
+      phone: '',
+      website: '',
       coords: null,
       tags: [],
     });

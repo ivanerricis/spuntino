@@ -35,7 +35,7 @@ Un'azione GitHub del repository ([`.github/workflows/overture-data.yml`](https:/
 
 - legge l'ultima versione di Overture e tiene solo i locali per mangiare e bere: ristoranti di ogni tipo, pizzerie, bar, caffè, gelaterie, panifici, pasticcerie, pub, enoteche, birrerie e simili;
 - li divide per le 20 regioni italiane;
-- pubblica una release `overture-<versione Overture>` con un file `overture-IT-xx.ndjson.gz` per regione, `SHA256SUMS`, `manifest.json` e le attestazioni di build.
+- pubblica una release `overture-<versione Overture>` con un file `overture-IT-xx.ndjson.gz` per regione, uno `overture-contacts-IT-xx.ndjson.gz` con telefoni e siti, `SHA256SUMS`, `manifest.json` e le attestazioni di build.
 
 La release dei dati non è mai segnata come "ultima": gli aggiornamenti dell'app e `get.sh` la ignorano. Le ultime 2 restano, le altre si cancellano. L'azione si ferma se una regione è vuota o se il totale cala di oltre il 30%.
 
@@ -50,6 +50,7 @@ Il server controlla una volta al giorno (la prima volta circa 2 minuti dopo l'av
 - Il server controlla l'impronta SHA-256 di ogni file con `SHA256SUMS`. Non controlla le attestazioni: se vuoi farlo a mano, `gh attestation verify <file> --repo <proprietario>/<repository>`.
 - Limiti: 30 MB per file e 300.000 locali.
 - La richiesta non invia nulla dell'installazione.
+- Telefoni e siti sono in un file a parte, nelle release di dati pubblicate da gennaio 2027. Se manca o non è valido, i locali si importano lo stesso, senza.
 - Se lo scarico fallisce restano i dati di prima, e la regione mostra il motivo.
 - Con `UPDATE_CHECK_REPO=off` non parte nessun controllo né scarico.
 

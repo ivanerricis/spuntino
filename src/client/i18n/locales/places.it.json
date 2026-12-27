@@ -50,7 +50,9 @@
       "notes": "Note",
       "address": "Indirizzo",
       "city": "Città",
-      "mapUrl": "Link alla mappa"
+      "mapUrl": "Link alla mappa",
+      "phone": "Telefono",
+      "website": "Sito"
     },
     "list": {
       "search": "Cerca nei tuoi luoghi",
@@ -101,7 +103,7 @@
       "notesHint": "Chi te l'ha consigliato, cosa vuoi provare.",
       "charCount": "{{count}} di {{max}} caratteri",
       "where": "Dove si trova",
-      "mapUrlHint": "Incolla il link di Google Maps, Apple Mappe o del sito del locale.",
+      "mapUrlHint": "Incolla il link di Google Maps o Apple Mappe.",
       "saved": "{{name}} salvato",
       "created": "{{name}} aggiunto ai tuoi luoghi",
       "similarShort": "Hai già:",
@@ -113,6 +115,14 @@
       "leaveText": "Quello che hai scritto andrà perso.",
       "leaveStay": "Resta qui",
       "leaveConfirm": "Esci senza salvare"
+    },
+    "contacts": {
+      "title": "Contatti",
+      "hours": "Orari",
+      "hoursOnGoogle": "Vedi su Google Maps",
+      "check": "Compilati da soli: controlla che siano giusti.",
+      "search": "Cerca telefono e sito",
+      "none": "Nessun telefono o sito trovato per questo locale."
     },
     "detail": {
       "backToList": "Torna ai luoghi",
@@ -151,6 +161,8 @@
       "address_too_long": "L'indirizzo è troppo lungo.",
       "city_too_long": "Il nome della città è troppo lungo.",
       "map_url_invalid": "Inserisci un link web completo.",
+      "phone_invalid": "Scrivi un numero di telefono valido.",
+      "website_invalid": "Scrivi un indirizzo web valido, ad esempio www.esempio.it.",
       "photo_order_invalid": "L'ordine delle foto non è valido: ricarica la pagina.",
       "currency_invalid": "Scegli una valuta valida.",
       "spent_invalid": "Scrivi un importo valido, ad esempio 12,50.",

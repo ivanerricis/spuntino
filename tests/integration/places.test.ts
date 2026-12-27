@@ -242,6 +242,22 @@ describe.skipIf(!testDatabaseUrl)('places', { timeout: 30_000 }, () => {
       expect(Object.keys(res.body.error?.fields ?? {}), JSON.stringify(res.body.error)).toContain(field);
     });
 
+    it('phone and website: checked, completed, kept by an update that leaves them out, and exported', async () => {
+      const { agent } = await loginUser(fx.t);
+      const p = await createPlace(agent, pizzeria, { phone: ' 081  5550123 ', website: 'www.locale.example' });
+      expect(p).toMatchObject({ phone: '081 5550123', website: 'https://www.locale.example' });
+      const put = (extra: object) =>
+        agent.put<PlaceDto>(`/api/places/${p.id}`, { name: p.name, categoryId: pizzeria, ...extra });
+      expect((await put({})).body).toMatchObject({ phone: p.phone, website: p.website });
+      expect((await put({ website: '' })).body).toMatchObject({ phone: p.phone, website: null });
+      const { body: file } = await agent.get<{ places: object[] }>('/api/profile/export');
+      expect(file.places[0]).toMatchObject({ phone: p.phone, website: null });
+      for (const bad of [{ phone: 'chiama' }, { website: 'javascript:alert(1)' }]) {
+        const res = await agent.put(`/api/places/${p.id}`, { name: p.name, categoryId: pizzeria, ...bad });
+        expect([res.status, Object.keys(res.body.error?.fields ?? {})]).toEqual([400, Object.keys(bad)]);
+      }
+    });
+
     it('accepts notes of exactly 5000 characters and an https mapUrl', async () => {
       const { agent } = await loginUser(fx.t);
       const p = await createPlace(agent, pizzeria, { notes: 'x'.repeat(5000), mapUrl: 'http://maps.example/a?b=1' });

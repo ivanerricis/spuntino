@@ -103,6 +103,9 @@ export function createPlaceRoutes(deps: AuthDeps) {
     address: body.address,
     city: body.city,
     mapUrl: body.mapUrl,
+    // Left out, the ones the place has stay.
+    ...(body.phone === undefined ? {} : { phone: body.phone }),
+    ...(body.website === undefined ? {} : { website: body.website }),
     lat: body.coords?.lat ?? null,
     lng: body.coords?.lng ?? null,
   });

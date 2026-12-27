@@ -308,6 +308,9 @@ export const places = pgTable(
     city: varchar('city', { length: 100 }),
     /** Only http(s) links, validated server-side. */
     mapUrl: varchar('map_url', { length: 2048 }),
+    phone: varchar('phone', { length: 40 }),
+    /** Only http(s) links, validated server-side. */
+    website: varchar('website', { length: 2048 }),
     /** The user's own words for the place; the ones a user has are those on their places, there is no list of them. */
     tags: text('tags')
       .array()
@@ -658,6 +661,8 @@ export const overtureRegions = pgTable(
   {
     region: text('region').primaryKey(),
     release: text('release'),
+    /** False until phones and websites were looked for in the release (never before 1.10): the import runs again. */
+    contactsChecked: boolean('contacts_checked').notNull().default(false),
     count: integer('count').notNull().default(0),
     importedAt: tz('imported_at'),
     status: text('status').notNull().default('pending'),
@@ -682,6 +687,8 @@ export const overturePlaces = pgTable(
     address: text('address'),
     city: text('city'),
     postcode: text('postcode'),
+    phone: text('phone'),
+    website: text('website'),
     searchText: text('search_text').notNull(),
   },
   (t) => [

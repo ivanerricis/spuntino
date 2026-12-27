@@ -47,6 +47,8 @@ interface Venue {
   address?: string;
   notes?: string;
   tags?: string[];
+  phone?: string;
+  website?: string;
   visits?: { rating: number; visitedOn: string; review?: string; spent?: number }[];
 }
 
@@ -60,6 +62,8 @@ const VENUES: Record<Lang, Venue[]> = {
       address: 'Via delle Tovaglie Finte 12',
       notes: 'Consigliata da Marta. Chiedere un tavolo nel cortile.',
       tags: ['Con amici', "All'aperto"],
+      phone: '+39 051 555 0123',
+      website: 'https://www.trattoriadelglicine.example',
       visits: [
         { rating: 4.5, visitedOn: '2026-11-21', review: 'Tortellini in brodo da applauso.', spent: 32 },
         { rating: 5, visitedOn: '2026-09-12', review: 'Lasagne perfette, servizio gentilissimo.', spent: 28.5 },
@@ -106,6 +110,8 @@ const VENUES: Record<Lang, Venue[]> = {
       address: '12 Made-up Lane',
       notes: 'Recommended by Martha. Ask for a table in the courtyard.',
       tags: ['With friends', 'Outdoors'],
+      phone: '+44 117 496 0123',
+      website: 'https://www.wisteriatable.example',
       visits: [
         { rating: 4.5, visitedOn: '2026-11-21', review: 'The mushroom pie deserves applause.', spent: 32 },
         { rating: 5, visitedOn: '2026-09-12', review: 'Perfect roast, very kind service.', spent: 28.5 },
@@ -221,6 +227,8 @@ async function addVenues(ctx: Awaited<ReturnType<typeof signIn>>, venues: Venue[
         ...(v.address ? { address: v.address } : {}),
         ...(v.notes ? { notes: v.notes } : {}),
         ...(v.tags ? { tags: v.tags } : {}),
+        ...(v.phone ? { phone: v.phone } : {}),
+        ...(v.website ? { website: v.website } : {}),
         ...(visits[0] ? { status: 'visited', firstVisit: visits[0] } : { status: 'to_visit' }),
       },
     });
@@ -319,7 +327,11 @@ async function shoot(
       reducedMotion: 'reduce',
       serviceWorkers: 'block',
     });
-    await context.addInitScript((t) => localStorage.setItem('spuntino:prefs', JSON.stringify({ theme: t })), theme);
+    await context.addInitScript((t) => {
+      localStorage.setItem('spuntino:prefs', JSON.stringify({ theme: t }));
+      // Otherwise the account gives back the theme of the first screenshot.
+      localStorage.setItem('spuntino:prefs-sync', JSON.stringify({ off: true, user: null, pending: false }));
+    }, theme);
     // Nothing leaves this machine, and the updates page gets a fixed answer.
     await context.route(
       (u) => u.origin !== BASE,

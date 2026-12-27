@@ -56,6 +56,8 @@ test.beforeAll(async ({ browser }) => {
       notes: 'Provare anche la nocciola.',
       city: 'Bologna',
       tags: ['Con amici', LONG_TAG],
+      phone: '+39 051 555 0123',
+      website: 'https://gelateria-dal-nome-senza-fine.example/menu/gusti-di-stagione',
       coords: { lat: 44.494, lng: 11.343 },
     },
   });

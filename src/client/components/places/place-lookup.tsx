@@ -41,7 +41,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
  * and address, which the user just saw; Nominatim adds what Photon is missing.
  */
 async function withDetails(r: GeocodeResult, cancel: AbortSignal): Promise<GeocodeResult> {
-  if (!r.osm || r.cuisine) return r;
+  if (!r.osm || (r.cuisine && r.phone && r.website)) return r;
   // One signal for both the time limit and a cancel from outside (unmount, Escape, another search).
   const ctrl = new AbortController();
   const stop = () => ctrl.abort();
@@ -65,7 +65,9 @@ async function withDetails(r: GeocodeResult, cancel: AbortSignal): Promise<Geoco
     return {
       ...r,
       kind: d.kind ?? r.kind,
-      cuisine: d.cuisine,
+      cuisine: d.cuisine ?? r.cuisine,
+      ...(d.phone && !r.phone ? { phone: d.phone } : {}),
+      ...(d.website && !r.website ? { website: d.website } : {}),
       address: r.address ?? d.address,
       city: r.city ?? d.city,
     };

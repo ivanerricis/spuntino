@@ -10,9 +10,12 @@ import {
   OVERTURE_MAX_ROWS,
   OVERTURE_TAG_PREFIX,
   overtureAsset,
+  overtureContactRow,
+  overtureContactsAsset,
   overtureFileHeader,
   overtureFileRow,
   overtureKind,
+  type OvertureContactRow,
   type OvertureErrorCode,
   type OvertureRegionDto,
   type OvertureStatusDto,
@@ -60,6 +63,8 @@ export interface ParsedPlace {
   city: string | null;
   postcode: string | null;
   searchText: string;
+  phone?: string | null;
+  website?: string | null;
 }
 
 /** Positive when release a is newer than b ("2026-12-16.1" > "2026-12-16.0" > "2026-11-18.3"). */
@@ -93,14 +98,14 @@ export function checksumFor(sums: string, file: string): string | null {
   return null;
 }
 
-/** Checks, decompresses and validates one region file. Throws OvertureImportError; never trusts the content. */
-export async function parseRegionFile(
+/** Checks and decompresses one published file and reads its rows. Throws OvertureImportError; never trusts the content. */
+async function readRows<T>(
   gz: Buffer,
   sums: string,
-  region: RegionCode,
-  release: string,
-): Promise<ParsedPlace[]> {
-  const expected = checksumFor(sums, overtureAsset(region));
+  { asset, region, release }: { asset: string; region: RegionCode; release: string },
+  schema: { safeParse: (row: unknown) => { success: true; data: T } | { success: false } },
+): Promise<T[]> {
+  const expected = checksumFor(sums, asset);
   if (!expected || createHash('sha256').update(gz).digest('hex') !== expected)
     throw new OvertureImportError('checksum');
 
@@ -129,8 +134,7 @@ export async function parseRegionFile(
   if (rowCount !== header.data.count) throw new OvertureImportError('format', 'count');
   if (rowCount > OVERTURE_MAX_ROWS) throw new OvertureImportError('too_large', 'rows');
 
-  const seen = new Set<string>();
-  const out: ParsedPlace[] = [];
+  const out: T[] = [];
   for (let i = 1; i < lines.length; i++) {
     let parsed: unknown;
     try {
@@ -138,12 +142,36 @@ export async function parseRegionFile(
     } catch {
       throw new OvertureImportError('format', `line ${i + 1}`);
     }
-    const row = overtureFileRow.safeParse(parsed);
+    const row = schema.safeParse(parsed);
     if (!row.success) throw new OvertureImportError('format', `line ${i + 1}`);
-    const k = overtureKind(row.data.cat);
-    if (!k || seen.has(row.data.id)) continue;
-    seen.add(row.data.id);
-    const r = row.data;
+    out.push(row.data);
+  }
+  return out;
+}
+
+/** The phones and websites of a region, from their own file. */
+export function parseContactsFile(
+  gz: Buffer,
+  sums: string,
+  region: RegionCode,
+  release: string,
+): Promise<OvertureContactRow[]> {
+  return readRows(gz, sums, { asset: overtureContactsAsset(region), region, release }, overtureContactRow);
+}
+
+/** The venues of one region file. */
+export async function parseRegionFile(
+  gz: Buffer,
+  sums: string,
+  region: RegionCode,
+  release: string,
+): Promise<ParsedPlace[]> {
+  const seen = new Set<string>();
+  const out: ParsedPlace[] = [];
+  for (const r of await readRows(gz, sums, { asset: overtureAsset(region), region, release }, overtureFileRow)) {
+    const k = overtureKind(r.cat);
+    if (!k || seen.has(r.id)) continue;
+    seen.add(r.id);
     out.push({
       id: r.id,
       region,
@@ -334,13 +362,25 @@ export class OvertureService {
       const asset = await this.download(`${base}/${overtureAsset(code)}`, OVERTURE_MAX_FILE_BYTES);
       const sums = (await this.download(`${base}/SHA256SUMS`, 1024 * 1024)).toString('utf8');
       const places = await parseRegionFile(asset, sums, code, release);
+      const contacts = await this.contactsOf(base, sums, code, release);
+      for (const p of places) {
+        const c = contacts?.get(p.id);
+        if (c) Object.assign(p, { phone: c.phone, website: c.website });
+      }
 
       const done = await db.transaction(async (tx) => {
         await withoutTimeLimit(tx);
         // First the row: if the admin dropped the region meanwhile, nothing is written.
         const [kept] = await tx
           .update(overtureRegions)
-          .set({ release, count: places.length, importedAt: this.now(), status: 'ok', errorCode: null })
+          .set({
+            release,
+            contactsChecked: contacts !== null,
+            count: places.length,
+            importedAt: this.now(),
+            status: 'ok',
+            errorCode: null,
+          })
           .where(eq(overtureRegions.region, code))
           .returning({ region: overtureRegions.region });
         if (!kept) return false;
@@ -377,6 +417,25 @@ export class OvertureService {
     }
   }
 
+  /**
+   * Phones and websites of the region by venue. Releases made before 1.10 have none. Null when the file is there but
+   * cannot be used: the venues are imported anyway and the next sync tries again.
+   */
+  private async contactsOf(base: string, sums: string, code: RegionCode, release: string) {
+    const asset = overtureContactsAsset(code);
+    if (!checksumFor(sums, asset)) return new Map<string, OvertureContactRow>();
+    try {
+      const gz = await this.download(`${base}/${asset}`, OVERTURE_MAX_FILE_BYTES);
+      return new Map((await parseContactsFile(gz, sums, code, release)).map((c) => [c.id, c]));
+    } catch (err) {
+      this.deps.logger.warn(
+        { region: code, release, reason: err instanceof Error ? err.message : 'errore' },
+        'telefoni e siti dei locali Overture non importati',
+      );
+      return null;
+    }
+  }
+
   /** Looks for a newer release and imports every picked region that is missing it. Concurrent calls share one run. */
   sync(): Promise<void> {
     this.syncing ??= this.runSync().finally(() => {
@@ -408,7 +467,8 @@ export class OvertureService {
     if (!latest) return;
     for (const r of picked) {
       const current = r.release;
-      if (current !== null && r.status !== 'failed' && compareReleases(current, latest) >= 0) continue;
+      const done = r.status !== 'failed' && r.contactsChecked;
+      if (current !== null && done && compareReleases(current, latest) >= 0) continue;
       if (!ITALIAN_REGIONS.some((x) => x.code === r.region)) continue;
       await this.importRegion(r.region as RegionCode, latest);
     }

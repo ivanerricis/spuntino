@@ -83,6 +83,8 @@ export const PLACE: PlaceDto = {
   address: 'Via Cesare Sersale 1',
   city: 'Napoli',
   mapUrl: null,
+  phone: null,
+  website: null,
   coords: null,
   tags: [],
   photos: [],

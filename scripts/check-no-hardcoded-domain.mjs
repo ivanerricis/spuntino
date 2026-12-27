@@ -31,6 +31,8 @@ const ALLOW = [
   // Daily update check and release links (UPDATE_CHECK_REPO, can be off): the project's releases, not this server.
   /^https:\/\/api\.github\.com\/repos\//,
   /^https:\/\/github\.com\/\$\{/,
+  // The website of a place, written by the user without https (src/shared/contacts.ts).
+  /^https:\/\/\$\{v\}$/,
 ];
 const URL_RE = /https?:\/\/[^\s'"`)<>]+/g;
 const files = [];

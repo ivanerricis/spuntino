@@ -18,6 +18,7 @@ import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { PageHeader } from '@/components/page-header';
 import { CategorySelect } from '@/components/places/category-select';
+import { ContactFields } from '@/components/places/contacts';
 import { FirstVisitFields } from '@/components/places/first-visit-fields';
 import { LeaveGuard } from '@/components/places/leave-guard';
 import { LocationSection } from '@/components/places/location-section';
@@ -143,9 +144,14 @@ function PlaceForm({
   const categories = useCategoryTree().data?.categories ?? [];
   // The name last written by a lookup: a later lookup may replace it, a name typed by the user is kept.
   const autoName = useRef<string | null>(shared?.name ?? null);
+  // The same for phone and website.
+  const [autoContacts, setAutoContacts] = useState({ phone: '', website: '' });
   /** A venue or point chosen on the map: fills everything it knows (name, address, city, position, category). */
   const fillFrom = (r: GeocodeResult | null, coords?: { lat: number; lng: number }) => {
     const guessed = r && isVenue(r) ? guessCategory(r, categories) : null;
+    const contacts = r && isVenue(r) ? { phone: r.phone ?? '', website: r.website ?? '' } : autoContacts;
+    const contact = (d: Draft, key: 'phone' | 'website') =>
+      d[key].trim() === '' || d[key] === autoContacts[key] ? contacts[key] : d[key];
     setDraft((d) => {
       const typedName = d.name.trim() !== '' && d.name !== autoName.current;
       const venue = r && isVenue(r) ? r.name : null;
@@ -158,9 +164,14 @@ function PlaceForm({
         address: r?.address ?? d.address,
         city: r?.city ?? d.city,
         categoryId: d.categoryId || guessed?.id || '',
+        phone: contact(d, 'phone'),
+        website: contact(d, 'website'),
       };
     });
-    setFields(({ name: _n, coords: _c, address: _a, city: _ci, categoryId: _k, ...rest }) => rest);
+    setAutoContacts(contacts);
+    setFields(
+      ({ name: _n, coords: _c, address: _a, city: _ci, categoryId: _k, phone: _p, website: _w, ...rest }) => rest,
+    );
     toast.success(r && isVenue(r) ? t('map.filledFrom', { name: r.name }) : t('map.positionSet'));
   };
 
@@ -337,6 +348,15 @@ function PlaceForm({
         </FormField>
 
         <LocationSection draft={draft} set={set} err={err} fid={fid} onPick={fillFrom} />
+
+        <ContactFields
+          draft={draft}
+          set={set}
+          err={err}
+          fid={fid}
+          editing={editing}
+          filled={(['phone', 'website'] as const).some((k) => autoContacts[k] !== '' && draft[k] === autoContacts[k])}
+        />
 
         {editing && place ? (
           <div className="py-3">

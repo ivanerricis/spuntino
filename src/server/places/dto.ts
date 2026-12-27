@@ -204,6 +204,8 @@ export function placeDtoOf(
     address: row.address,
     city: row.city,
     mapUrl: row.mapUrl,
+    phone: row.phone,
+    website: row.website,
     tags: row.tags,
     coords: row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : null,
     photos: photos.map(photoDto),

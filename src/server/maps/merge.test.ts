@@ -43,6 +43,12 @@ describe('mergeResults', () => {
     expect(mergeResults(osm, [near])).toEqual(osm);
   });
 
+  it('takes from it the phone and website that OpenStreetMap is missing', () => {
+    const osm = [result('Pizzeria Da Gino', 45, 9, { phone: '049 111' }), result('Bar Uno', 45, 9)];
+    const twin = { ...ov('Da Gino', 45, 9), phone: '049 222', website: 'https://gino.example' };
+    expect(mergeResults(osm, [twin])).toEqual([{ ...osm[0], website: 'https://gino.example' }, osm[1]]);
+  });
+
   it('drops it when one name contains the other, accents aside', () => {
     const osm = [result('Caffè Pedrocchi', 45, 9)];
     expect(mergeResults(osm, [ov('Pedrocchi', 45.0001, 9)])).toEqual(osm);

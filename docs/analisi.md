@@ -877,6 +877,7 @@ Esempio, **T3 Auth backend**:
     - *Estratti già pronti, non DuckDB sul server:* leggere il dataset Overture costa circa 16 minuti per regione e una dipendenza nativa da circa 40 MB. Un'azione GitHub mensile (`scripts/overture/extract.ts`) prepara un file per regione in una release `overture-<versione>` e il server scarica solo quello, con SHA-256 e limiti (30 MB per file, 300.000 locali);
     - *Fonte:* estratti mensili dal repository, nessuna richiesta a servizi di terzi oltre a GitHub, e nulla dell'installazione nella richiesta. Si sceglie per regione italiana, aggiornamento mensile automatico;
     - *Nei suggerimenti:* uniti a quelli di OSM, prima OSM, poi Overture senza doppioni (150 m), al massimo 8;
+    - *Telefoni e siti (dalla 1.10):* in un file a parte (`overture-contacts-IT-xx.ndjson.gz`), perché i server più vecchi rifiutano un file delle regioni con campi in più. Misura di dicembre 2026: telefono nel 92-95% dei locali, sito proprio nel 30-55%. Gli orari non si salvano: Overture non li ha e OpenStreetMap li ha per il 6-22%, quindi un link apre Google Maps;
     - *Google Places escluso:* scartato per i termini d'uso delle mappe di Google in UE;
     - *Licenza:* CDLA-Permissive-2.0, con parti Apache-2.0 e CC0; credito "© OpenStreetMap contributors, Overture Maps Foundation".
   - dall'admin si possono cambiare il server delle tile e di geocoding, ad esempio verso un servizio a pagamento in futuro;

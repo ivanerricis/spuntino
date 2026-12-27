@@ -3,7 +3,13 @@ import { gzipSync } from 'node:zlib';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { OVERTURE_MAX_FILE_BYTES, overtureAsset, type OvertureStatusDto, type RegionCode } from '@shared/overture';
+import {
+  OVERTURE_MAX_FILE_BYTES,
+  overtureAsset,
+  overtureContactsAsset,
+  type OvertureStatusDto,
+  type RegionCode,
+} from '@shared/overture';
 import type { GeocodeResponse } from '@shared/profile';
 import type { FetchLike } from '../../src/server/auth/hibp';
 import { createDatabase } from '../../src/server/db/client';
@@ -70,6 +76,16 @@ describe.skipIf(!testDatabaseUrl)('Overture Maps venues', { timeout: 60_000 }, (
       lines.push(`${digest}  ${overtureAsset(code)}`);
     }
     assets.set(`${base(release)}/SHA256SUMS`, Buffer.from(lines.join('\n') + '\n'));
+  };
+
+  /** Adds the phones and websites of a region to a release already published. */
+  const publishContacts = (release: string, code: RegionCode, rows: unknown[], lie = false) => {
+    const buf = regionFile(code, release, rows);
+    const digest = lie ? '0'.repeat(64) : createHash('sha256').update(buf).digest('hex');
+    const sums = `${base(release)}/SHA256SUMS`;
+    const others = (assets.get(sums) as Buffer).toString().replace(/^.*contacts.*\n/gm, '');
+    assets.set(`${base(release)}/${overtureContactsAsset(code)}`, buf);
+    assets.set(sums, Buffer.from(`${others}${digest}  ${overtureContactsAsset(code)}\n`));
   };
 
   /** A database of its own: geocoding settings and the Overture tables are global, other suites change them. */
@@ -259,6 +275,39 @@ describe.skipIf(!testDatabaseUrl)('Overture Maps venues', { timeout: 60_000 }, (
       expect((await places()).map((p) => p.id)).toEqual(['aaaaaaaa-0001']);
       await service.importRegion('IT-34', '2026-12-16.0');
       expect(await regionRow('IT-34')).toMatchObject({ status: 'ok', errorCode: null });
+    });
+
+    it('adds phones and websites from their own file, trying again when it cannot be used', async () => {
+      const release = '2026-12-16.0';
+      publish(release, {
+        'IT-34': regionFile('IT-34', release, [row('aaaaaaaa-0001', 'Uno'), row('aaaaaaaa-0002', 'Due')]),
+      });
+      const contacts = [
+        { id: 'aaaaaaaa-0001', phone: '+39 049 555', website: 'https://uno.example' },
+        { id: 'aaaaaaaa-0009', phone: '049 1', website: null },
+      ];
+      publishContacts(release, 'IT-34', contacts, true);
+      await service.setRegions(['IT-34']);
+      await service.settled();
+      // The venues are there anyway.
+      expect(await regionRow('IT-34')).toMatchObject({ status: 'ok', count: 2, contactsChecked: false });
+      publishContacts(release, 'IT-34', contacts);
+      await service.sync();
+      expect(await regionRow('IT-34')).toMatchObject({ status: 'ok', count: 2, contactsChecked: true });
+      expect((await places()).map((p) => [p.name, p.phone, p.website]).sort()).toEqual([
+        ['Due', null, null],
+        ['Uno', '+39 049 555', 'https://uno.example'],
+      ]);
+      const { agent } = await loginUser(t);
+      const { results } = (await agent.get<GeocodeResponse>('/api/geocode/suggest?q=Uno')).body;
+      expect(results.at(-1)).toMatchObject({ name: 'Uno', phone: '+39 049 555', website: 'https://uno.example' });
+
+      // Imported by a version that did not know them: once more, though the release is the same.
+      await fx.database.db.update(overtureRegions).set({ contactsChecked: false });
+      requested.length = 0;
+      await service.sync();
+      expect(requested.some((u) => u.endsWith(overtureContactsAsset('IT-34')))).toBe(true);
+      expect((await regionRow('IT-34'))!.contactsChecked).toBe(true);
     });
 
     it('keeps the last known latest release when GitHub cannot be reached', async () => {
