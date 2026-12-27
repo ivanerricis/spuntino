@@ -28,7 +28,7 @@ Se il server non prende in carico la richiesta entro 5 minuti (servizio spento o
 Per qualche minuto l'app non risponde, per tutti.
 :::
 
-Chi la sta usando vede prima l'avviso "Spuntino si sta aggiornando", poi la schermata "Aggiornamento in corso", che torna all'app da sola. Chi la apre proprio in quei minuti vede "Non riesco a raggiungere Spuntino. Controlla la connessione e riprova." e può riprovare. La pagina resta aperta e aspetta: quando il server torna, mostra l'esito e, se la versione è cambiata, il pulsante **Ricarica l'app**.
+Da quando parte l'aggiornamento nessuno può fare modifiche, nemmeno gli amministratori: chi sta usando l'app vede la schermata "Aggiornamento in corso", e quello che stava scrivendo resta lì. Alla fine l'app si ricarica da sola con la versione nuova. Se c'è qualcosa di non salvato aspetta, e mostra l'avviso con il pulsante **Aggiorna**. Chi la apre proprio in quei minuti vede "Non riesco a raggiungere Spuntino. Controlla la connessione e riprova." e può riprovare. Quando il server torna, la pagina Aggiornamenti mostra l'esito.
 
 ## Aggiornamento programmato
 

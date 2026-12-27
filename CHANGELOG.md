@@ -6,12 +6,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ### Note di migrazione
 - La migrazione `0018` aggiunge telefono e sito ai luoghi. Si applica da sola con l'aggiornamento e non tocca i dati.
-- Con i locali di Overture attivi, il server riscarica una volta le regioni scelte. Telefoni e siti arrivano con la prossima release di dati, a gennaio 2027.
+- Con i locali di Overture attivi, il server riscarica una volta le regioni scelte, ora con telefoni e siti.
 
 ### Aggiunto
 - **Telefono, sito e orari:** nella scheda del luogo tocchi per chiamare o aprire il sito. Gli orari si vedono su Google Maps. Scegliendo un locale dalla ricerca, telefono e sito si compilano da soli quando li conosciamo; per i luoghi già salvati c'è "Cerca telefono e sito" in Modifica.
 
 ### Modificato
+- **Durante l'aggiornamento:** nessuno può fare modifiche finché non finisce, e quello che stavi scrivendo resta lì. Poi l'app si ricarica da sola con la versione nuova. Vale dagli aggiornamenti successivi a questo.
+- **Esci** è in fondo al Profilo, non più nelle Impostazioni.
 - **Scheda del luogo:** meno spazio vuoto sotto "Torna ai luoghi".
 
 ## [1.9.0] - 2026-12-27

@@ -1,4 +1,4 @@
-import { CheckCircle, ListBullets, PencilSimple, Bookmarks, Tag, Trophy } from '@phosphor-icons/react';
+import { CheckCircle, ListBullets, PencilSimple, Bookmarks, SignOut, Tag, Trophy } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,7 @@ import { ApiRequestError } from '@/lib/api';
 import { errorText, ME_KEY } from '@/lib/auth';
 import { usePreferences } from '@/lib/preferences';
 import { PROFILE_KEY, profileApi, useProfile } from '@/lib/profile';
+import { useLogout } from '@/lib/use-logout';
 
 /** Profile: avatar, optional names and home city, a few numbers. Visible only to the user and to admins. */
 export function ProfilePage() {
@@ -103,6 +104,10 @@ export function ProfilePage() {
           </div>
         </div>
       )}
+      {/* Outside the data: signing out works even when the profile does not load. */}
+      <div className="mt-4">
+        <LogoutButton />
+      </div>
       {avatarOpen && profile.data ? <AvatarDialog profile={profile.data} onClose={() => setAvatarOpen(false)} /> : null}
     </>
   );
@@ -253,5 +258,16 @@ function AvatarDialog({ profile, onClose }: { profile: ProfileDto; onClose: () =
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LogoutButton() {
+  const { t } = useTranslation();
+  const { pending, logout } = useLogout();
+  return (
+    <Button variant="outline" className="h-11 w-full sm:w-auto" disabled={pending} onClick={logout}>
+      <SignOut aria-hidden className="size-5" />
+      {t('auth.ui.logout')}
+    </Button>
   );
 }

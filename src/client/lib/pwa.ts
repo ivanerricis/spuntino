@@ -15,13 +15,15 @@ interface BeforeInstallPromptEvent extends Event {
 export interface PwaState {
   /** A new version is installed and waiting: the "Aggiorna" toast. */
   updateReady: boolean;
+  /** The version of the server that answered last; null before the first answer. */
+  serverVersion: string | null;
   /** The browser offers its install prompt (Chromium on Android and desktop). */
   installable: boolean;
   /** Installed in this visit (the app now opens from the home screen). */
   installed: boolean;
 }
 
-let state: PwaState = { updateReady: false, installable: false, installed: false };
+let state: PwaState = { updateReady: false, serverVersion: null, installable: false, installed: false };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<PwaState>): void {
@@ -41,7 +43,9 @@ export function usePwa(): PwaState {
 let installEvent: BeforeInstallPromptEvent | null = null;
 let skipWaiting: (() => void) | null = null;
 let checkForUpdate: (() => void) | null = null;
-let mismatchSeen = false;
+/** Another tab let the new version in: here only the page is still the old one. */
+let tookOver = false;
+let checkedVersion: string | null = null;
 
 /** Started before React renders, so the prompt is not missed if the browser fires it early. */
 export function watchInstall(win: Window = window): void {
@@ -81,8 +85,8 @@ export function isIos(nav: Navigator = navigator): boolean {
 }
 
 /**
- * Registers `/sw.js` (production builds only). A new version waits until the user taps "Aggiorna" (never on
- * its own, so nothing typed is lost); ignored, it takes over at the next cold start. Checked every hour and
+ * Registers `/sw.js` (production builds only). A new version waits for `applyUpdate`: UpdatePrompt calls it as soon
+ * as nothing typed can be lost. Checked every hour and
  * whenever the API reports a different version.
  */
 export async function registerServiceWorker(win: Window = window): Promise<void> {
@@ -90,8 +94,14 @@ export async function registerServiceWorker(win: Window = window): Promise<void>
   const { Workbox } = await import('workbox-window');
   const wb = new Workbox('/sw.js', { scope: '/' });
   wb.addEventListener('waiting', () => set({ updateReady: true }));
+  let applying = false;
+  wb.addEventListener('controlling', () => {
+    tookOver = true;
+    if (applying) win.location.reload();
+  });
   skipWaiting = () => {
-    wb.addEventListener('controlling', () => win.location.reload());
+    if (tookOver) return win.location.reload();
+    applying = true;
     wb.messageSkipWaiting();
   };
   checkForUpdate = () => void wb.update().catch(() => undefined);
@@ -106,8 +116,10 @@ export function applyUpdate(): void {
 
 /** Every API response carries the server version: a different one means a new release, so look for it now. */
 export function noteServerVersion(version: string | null): void {
-  if (!version || version === __APP_VERSION__ || mismatchSeen) return;
-  mismatchSeen = true;
+  if (!version) return;
+  if (version !== state.serverVersion) set({ serverVersion: version });
+  if (version === __APP_VERSION__ || version === checkedVersion) return;
+  checkedVersion = version;
   checkForUpdate?.();
 }
 
@@ -126,9 +138,10 @@ export function useOnline(): boolean {
 
 /** Tests only. */
 export function resetPwaForTests(): void {
-  state = { updateReady: false, installable: false, installed: false };
+  state = { updateReady: false, serverVersion: null, installable: false, installed: false };
   installEvent = null;
   skipWaiting = null;
   checkForUpdate = null;
-  mismatchSeen = false;
+  tookOver = false;
+  checkedVersion = null;
 }

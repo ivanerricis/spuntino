@@ -28,7 +28,7 @@ If the server does not pick up the request within 5 minutes (service off or brok
 For a few minutes the app does not answer, for everyone.
 :::
 
-People who are using it first see the notice "Spuntino is updating", then the "Update in progress" screen, which returns to the app by itself. Anyone who opens it during those minutes sees "Can't reach Spuntino. Check your connection and try again." and can try again. The page stays open and waits: when the server is back, it shows the outcome and, if the version has changed, the **Reload the app** button.
+From the moment the update starts nobody can change anything, not even admins: people using the app see the "Update in progress" screen, and what they were writing stays there. At the end the app reloads by itself with the new version. If something is not saved yet it waits, and shows a notice with the **Update** button. Anyone who opens it during those minutes sees "Can't reach Spuntino. Check your connection and try again." and can try again. When the server is back, the Updates page shows the outcome.
 
 ## Scheduled update
 

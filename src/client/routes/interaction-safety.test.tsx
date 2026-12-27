@@ -33,11 +33,11 @@ describe('Logout', () => {
   it('stays signed in when the server could not end the session, and can be tried again', async () => {
     let fail = true;
     const fetchMock = mockApi({ 'POST /api/auth/logout': () => (fail ? apiError(500, 'internal') : noContent()) });
-    openAt('/impostazioni');
+    openAt('/profilo');
     const button = await screen.findByRole('button', { name: 'Esci' });
     await userEvent.click(button);
     expect(await screen.findByText('Non sei uscito: riprova.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Impostazioni' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Profilo' })).toBeInTheDocument();
     expect(button).toBeEnabled();
 
     fail = false;
@@ -48,7 +48,7 @@ describe('Logout', () => {
 
   it('a session already gone on the server counts as signed out', async () => {
     mockApi({ 'POST /api/auth/logout': () => apiError(401, 'auth.unauthenticated') });
-    openAt('/impostazioni');
+    openAt('/profilo');
     await userEvent.click(await screen.findByRole('button', { name: 'Esci' }));
     expect(await screen.findByRole('heading', { name: 'Bentornato!' })).toBeInTheDocument();
   });
@@ -365,7 +365,6 @@ describe('Compact density', () => {
     expect(styles(links.parentElement!)).not.toMatch(/padding|gap/);
     expect(styles(links)).toContain('min-height: 3.25rem');
     expect(styles(stack)).toContain('margin-block-end');
-    expect(styles(screen.getByRole('button', { name: 'Esci' }))).toBe('');
     expect(css).not.toMatch(/(^|[;{\s])height:|--spacing|--control/);
     delete document.documentElement.dataset.density;
   });

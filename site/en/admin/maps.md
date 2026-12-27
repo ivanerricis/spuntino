@@ -50,7 +50,7 @@ Once a day (the first time about 2 minutes after start-up) the server checks the
 - The server checks the SHA-256 digest of every file against `SHA256SUMS`. It does not check the attestations: if you want to do it by hand, `gh attestation verify <file> --repo <owner>/<repository>`.
 - Limits: 30 MB per file and 300,000 venues.
 - The request sends nothing about your installation.
-- Phones and websites are in a file of their own, in the data releases published from January 2027. If it is missing or not valid, the venues are imported anyway, without them.
+- Phones and websites are in a file of their own, in the data releases published from the end of December 2026. If it is missing or not valid, the venues are imported anyway, without them.
 - If the download fails the previous data stays, and the region shows the reason.
 - With `UPDATE_CHECK_REPO=off` no check or download ever starts.
 

@@ -3,6 +3,7 @@
     "user_exists": "A user with this name already exists.",
     "last_admin": "At least one other active administrator is needed.",
     "self_action": "You can't do this to your own account from here.",
+    "updating": "Spuntino is updating. Try again in a few minutes.",
     "maintenance": "Maintenance in progress. Try again in a few minutes.",
     "database_busy": "The server is very busy. Try again in a moment.",
     "backup_busy": "A backup or restore is already running.",

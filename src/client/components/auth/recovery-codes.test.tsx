@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';
+import { hasUnsaved } from '@/lib/unsaved';
 import { RecoveryCodes } from './recovery-codes';
 
 beforeAll(() => {
@@ -14,7 +15,10 @@ const CODES = ['AAAAA-BBBBB', 'CCCCC-DDDDD', 'EEEEE-FFFFF'];
 describe('RecoveryCodes', () => {
   it('lists the codes and goes on only after "I saved them"', async () => {
     const onDone = vi.fn();
-    render(<RecoveryCodes codes={CODES} onDone={onDone} doneLabel="Fatto" />);
+    expect(hasUnsaved()).toBe(false);
+    const { unmount } = render(<RecoveryCodes codes={CODES} onDone={onDone} doneLabel="Fatto" />);
+    // Shown once: a new version of the app must not reload the page now.
+    expect(hasUnsaved()).toBe(true);
     const list = screen.getByRole('list', { name: 'I tuoi codici di recupero' });
     expect(list.querySelectorAll('li')).toHaveLength(3);
     const done = screen.getByRole('button', { name: 'Fatto' });
@@ -23,6 +27,8 @@ describe('RecoveryCodes', () => {
     expect(done).toBeEnabled();
     await userEvent.click(done);
     expect(onDone).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(hasUnsaved()).toBe(false);
   });
 
   it('copies all the codes, one per line', async () => {

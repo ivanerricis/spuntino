@@ -35,6 +35,8 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
   });
   // One settings row for the whole shared test database: every test starts from a clean state.
   beforeEach(async () => {
+    // Past the 3 seconds an answer about a running update is remembered.
+    fx.t.clock.advance(3_100);
     await fx.t.db.delete(updateSettings);
     for (const f of ['runner', 'status.json', 'last.log']) await rm(path.join(stateDir, f), { force: true });
     for (const f of ['request', 'request.expired']) {
@@ -166,6 +168,8 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
   });
 
   it('refuses a new request while a run is in progress', async () => {
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
     await writeFile(path.join(stateDir, 'runner'), 'v1.2.0\n');
     await status({
       state: 'running',
@@ -175,8 +179,6 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
       finishedAt: '',
       exitCode: null,
     });
-    const admin = await loginAdmin(fx.t);
-    await elevate(admin.agent, admin.password, admin.secret);
     expect((await admin.agent.post('/api/admin/updates/run')).body.error?.code).toBe('update_busy');
   });
 
@@ -184,6 +186,10 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
     await writeFile(path.join(stateDir, 'runner'), 'v1.2.0\n');
     const admin = await loginAdmin(fx.t);
     await elevate(admin.agent, admin.password, admin.secret);
+    // Not taken within a minute: asked for, but it no longer stops anybody.
+    await leaveRequest(2 * MIN);
+    fx.t.clock.advance(3_100);
+    expect((await admin.agent.get('/api/version')).headers.get('X-App-Update')).toBeNull();
     await leaveRequest(6 * MIN);
     fx.t.clock.advance(3_100);
     expect((await admin.agent.get('/api/version')).headers.get('X-App-Update')).toBeNull();
@@ -416,6 +422,57 @@ describe.skipIf(!testDatabaseUrl)('update from the admin panel', { timeout: 30_0
         await fx.t.db.delete(backupRuns).where(eq(backupRuns.id, run!.id));
       }
     });
+  });
+
+  it('while an update is asked for or running nobody can change anything, not even an admin', async () => {
+    await writeFile(path.join(stateDir, 'runner'), 'v1.2.0\n');
+    const user = await loginUser(fx.t);
+    const admin = await loginAdmin(fx.t);
+    await elevate(admin.agent, admin.password, admin.secret);
+    const change = (agent: typeof user.agent) =>
+      agent.send('PUT', '/api/profile', { displayName: 'Anna', firstName: '', lastName: '', homeCity: '' });
+    expect((await change(user.agent)).status).toBe(200);
+    // At once, without waiting for the few seconds the answer is remembered.
+    expect((await admin.agent.send('POST', '/api/admin/updates/run')).status).toBe(202);
+    for (const agent of [user.agent, admin.agent]) {
+      const res = await change(agent);
+      expect(res.status).toBe(503);
+      expect((res.body as { error: { code: string } }).error.code).toBe('updating');
+      expect(res.headers.get('X-App-Update')).toBe('running');
+      expect(res.headers.get('Retry-After')).toBe('30');
+    }
+    // Reading and signing out still work; a second request says that one is going on.
+    expect((await user.agent.get('/api/places')).status).toBe(200);
+    expect((await admin.agent.send('POST', '/api/admin/updates/run')).status).toBe(409);
+    expect((await user.agent.send('POST', '/api/auth/logout')).status).toBe(204);
+    await rm(path.join(requestDir, 'request'), { force: true });
+    fx.t.clock.advance(MIN);
+    expect((await change(admin.agent)).status).toBe(200);
+  });
+
+  it('a run cut short by a restart of the server does not lock everybody out', async () => {
+    let now = new Date('2026-12-27T10:00:00Z');
+    const at = (s: string) => new Date(`2026-12-27T${s}Z`);
+    const s = new UpdateService({
+      db: fx.t.db,
+      requestDir,
+      stateDir,
+      logger: createLogger('silent'),
+      now: () => now,
+    });
+    const running = (startedAt: string) =>
+      status({ state: 'running', from: 'v1.2.0', to: '', startedAt, finishedAt: '', exitCode: null });
+    // Started before this process: the end of an update, for a few minutes.
+    await running('2026-12-27T09:58:00Z');
+    expect(await s.announced()).toBe(true);
+    now = at('10:09:00');
+    expect(await s.announced()).toBe(true);
+    now = at('10:11:00');
+    expect(await s.announced()).toBe(false);
+    // Started by this process: until its end.
+    await running('2026-12-27T10:12:00Z');
+    now = at('10:40:00');
+    expect(await s.announced()).toBe(true);
   });
 
   it('shows only the end of a very long log', async () => {

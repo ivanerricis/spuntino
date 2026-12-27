@@ -17,6 +17,10 @@ const ANNOUNCE_CACHE_MS = 3000;
 export const RUN_STALE_MS = 60 * 60 * 1000;
 /** The root unit takes a request at once: one still there after this long is not going to be picked up. */
 export const REQUEST_STALE_MS = 5 * 60 * 1000;
+/** A run that restarted this process ends within minutes (update.sh waits 90 seconds): after this it was cut short. */
+const AFTER_RESTART_MS = 10 * 60 * 1000;
+/** A request waiting longer than this is probably not going to be taken: no reason to stop everybody for it. */
+const REQUEST_LOCK_MS = 60 * 1000;
 const LOG_MAX_BYTES = 32 * 1024;
 
 const VERSION = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -35,6 +39,7 @@ const statusFile = z.object({
 const keepUpdatedAt = { updatedAt: sql`${updateSettings.updatedAt}` };
 
 export class UpdateService {
+  private readonly bootAt: number;
   constructor(
     private readonly deps: {
       db: Database;
@@ -47,7 +52,9 @@ export class UpdateService {
       /** Whether a backup or restore is running; injectable for tests (the shared test database has leftovers). */
       busy?: () => Promise<boolean>;
     },
-  ) {}
+  ) {
+    this.bootAt = this.now().getTime();
+  }
 
   private now(): Date {
     return this.deps.now?.() ?? new Date();
@@ -158,21 +165,34 @@ export class UpdateService {
   private announcedMemo: { at: number; value: boolean } | null = null;
 
   /**
-   * Whether every client should hear that the server is about to go away (the X-App-Update header). It runs on
-   * every API response, so the two file checks happen at most once every 3 seconds.
+   * An update is asked for or running: every client hears it (the X-App-Update header) and nobody can change
+   * anything. It runs on every API request, so the two file checks happen at most once every 3 seconds.
    */
   async announced(): Promise<boolean> {
     const at = this.now().getTime();
     if (this.announcedMemo && at - this.announcedMemo.at < ANNOUNCE_CACHE_MS) return this.announcedMemo.value;
     let value = false;
     try {
-      value = (await this.pending()) || (await this.status())?.state === 'running';
+      value = ((await this.pending()) && (await this.justAsked(at))) || (await this.running(at));
     } catch {
       // Never fail a response for this.
     }
     this.announcedMemo = { at, value };
     return value;
   }
+
+  private async justAsked(at: number): Promise<boolean> {
+    const info = await stat(this.requestPath).catch(() => null);
+    return info !== null && at - info.mtimeMs <= REQUEST_LOCK_MS;
+  }
+
+  /** A run that died after restarting the server (a reboot) must not lock everybody out until RUN_STALE_MS. */
+  private async running(at: number): Promise<boolean> {
+    const s = await this.status();
+    if (s?.state !== 'running') return false;
+    return Date.parse(s.startedAt) >= this.bootAt || at - this.bootAt <= AFTER_RESTART_MS;
+  }
+
   async overview(): Promise<UpdateOverview> {
     await this.reconcile();
     const row = await this.loadSettings();
@@ -211,6 +231,7 @@ export class UpdateService {
     const at = this.now();
     await rm(this.expiredPath, { force: true });
     await writeFile(this.requestPath, '', { mode: 0o640 });
+    this.announcedMemo = null;
     // The expiry is counted on this clock. The runner may have taken the file already.
     await utimes(this.requestPath, at, at).catch(() => {});
     await this.loadSettings();

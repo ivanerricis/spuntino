@@ -50,7 +50,7 @@ Il server controlla una volta al giorno (la prima volta circa 2 minuti dopo l'av
 - Il server controlla l'impronta SHA-256 di ogni file con `SHA256SUMS`. Non controlla le attestazioni: se vuoi farlo a mano, `gh attestation verify <file> --repo <proprietario>/<repository>`.
 - Limiti: 30 MB per file e 300.000 locali.
 - La richiesta non invia nulla dell'installazione.
-- Telefoni e siti sono in un file a parte, nelle release di dati pubblicate da gennaio 2027. Se manca o non è valido, i locali si importano lo stesso, senza.
+- Telefoni e siti sono in un file a parte, nelle release di dati pubblicate da fine dicembre 2026. Se manca o non è valido, i locali si importano lo stesso, senza.
 - Se lo scarico fallisce restano i dati di prima, e la regione mostra il motivo.
 - Con `UPDATE_CHECK_REPO=off` non parte nessun controllo né scarico.
 

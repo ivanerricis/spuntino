@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,8 @@ import {
   resetPwaForTests,
   watchInstall,
 } from './pwa';
+import { noteServerAnswer, resetServerUpdateForTests } from './server-update';
+import { watchTyping } from './unsaved';
 
 const wb = vi.hoisted(() => {
   const handlers = new Map<string, () => void>();
@@ -58,6 +61,7 @@ function setOnline(value: boolean) {
 
 beforeEach(() => {
   resetPwaForTests();
+  resetServerUpdateForTests();
   wb.handlers.clear();
   vi.clearAllMocks();
 });
@@ -66,6 +70,7 @@ afterEach(() => {
 });
 
 watchInstall();
+watchTyping();
 
 describe('install', () => {
   it('keeps the browser prompt for Settings and shows it once on request', async () => {
@@ -117,23 +122,102 @@ describe('install', () => {
 });
 
 describe('updates', () => {
-  it('offers "Aggiorna" when a new version waits, and applies it only on request', async () => {
-    const user = userEvent.setup();
+  const newVersion = async () => {
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {} });
     await registerServiceWorker();
     expect(wb.register).toHaveBeenCalledOnce();
+    const qc = new QueryClient();
     render(
-      <>
+      <QueryClientProvider client={qc}>
         <UpdatePrompt />
         <Toaster />
-      </>,
+        <input aria-label="Nome" />
+        <input aria-label="Cerca" type="search" />
+      </QueryClientProvider>,
     );
     act(() => wb.handlers.get('waiting')?.());
-    expect(await screen.findByText('Nuova versione disponibile')).toBeInTheDocument();
+    return qc;
+  };
+
+  it('reloads by itself once the server runs the new version and its update is over', async () => {
+    await newVersion();
+    // The answer of the server decides: a release put back must not load the app of the other one.
+    act(() => noteServerVersion('0.0.0-test'));
     expect(wb.messageSkipWaiting).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Aggiorna' }));
+    act(() => {
+      noteServerAnswer('running');
+      noteServerVersion('9.9.9');
+    });
+    expect(wb.messageSkipWaiting).not.toHaveBeenCalled();
+    // A search is not something to lose.
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Cerca' }), 'pizza');
+    act(() => noteServerAnswer(null));
     expect(wb.messageSkipWaiting).toHaveBeenCalledOnce();
-    expect(wb.handlers.has('controlling')).toBe(true);
+  });
+
+  it('with something being typed offers "Aggiorna", and reloads when nothing can be lost', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await newVersion();
+      const name = screen.getByRole('textbox', { name: 'Nome' });
+      await userEvent.type(name, 'Sorbillo');
+      act(() => noteServerVersion('9.9.9'));
+      act(() => void vi.advanceTimersByTime(6000));
+      expect(await screen.findByText('Nuova versione disponibile')).toBeInTheDocument();
+      expect(wb.messageSkipWaiting).not.toHaveBeenCalled();
+      await userEvent.clear(name);
+      act(() => void vi.advanceTimersByTime(20_000));
+      expect(wb.messageSkipWaiting).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('"Aggiorna" applies it at once', async () => {
+    await newVersion();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Nome' }), 'Sorbillo');
+    act(() => noteServerVersion('9.9.9'));
+    expect(wb.messageSkipWaiting).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Aggiorna' }));
+    expect(wb.messageSkipWaiting).toHaveBeenCalledOnce();
+  });
+
+  it('reloads also when another tab has already let the new version in', async () => {
+    const reload = vi.fn();
+    const win = { navigator: { serviceWorker: {} }, location: { reload }, setInterval: vi.fn() };
+    await registerServiceWorker(win as unknown as Window);
+    // The other tab did it: here something may still be typed.
+    wb.handlers.get('controlling')?.();
+    expect(reload).not.toHaveBeenCalled();
+    applyUpdate();
+    expect(reload).toHaveBeenCalledOnce();
+    expect(wb.messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it('reloads when the version it let in takes over', async () => {
+    const reload = vi.fn();
+    const win = { navigator: { serviceWorker: {} }, location: { reload }, setInterval: vi.fn() };
+    await registerServiceWorker(win as unknown as Window);
+    applyUpdate();
+    expect(wb.messageSkipWaiting).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
+    wb.handlers.get('controlling')?.();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each(['dialog', 'a form that asks before leaving', 'a save going on'])('waits for %s', async (what) => {
+    const qc = await newVersion();
+    const guard = (e: Event) => e.preventDefault();
+    let box: HTMLElement | undefined;
+    if (what === 'dialog') {
+      box = document.body.appendChild(document.createElement('div'));
+      box.setAttribute('role', 'dialog');
+    } else if (what === 'a save going on') vi.spyOn(qc, 'isMutating').mockReturnValue(1);
+    else window.addEventListener('beforeunload', guard);
+    act(() => noteServerVersion('9.9.9'));
+    box?.remove();
+    window.removeEventListener('beforeunload', guard);
+    expect(wb.messageSkipWaiting).not.toHaveBeenCalled();
   });
 
   it('looks for a new version once when the server reports another one', async () => {

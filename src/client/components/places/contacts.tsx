@@ -88,8 +88,15 @@ export function ContactFields({
   const config = useMapConfig();
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  // The values taken from a result here, as the lookup of a new place does.
+  const [picked, setPicked] = useState<{ phone?: string; website?: string }>({});
   const resultsRef = useRef<HTMLDivElement>(null);
-  const canSearch = editing && config.data?.geocodingEnabled && !(draft.phone.trim() && draft.website.trim());
+  const missing = (['phone', 'website'] as const).filter((k) => draft[k].trim() === '');
+  const toCheck =
+    filled ||
+    (picked.phone !== undefined && picked.phone === draft.phone) ||
+    (picked.website !== undefined && picked.website === draft.website);
+  const canSearch = editing && config.data?.geocodingEnabled && missing.length > 0;
 
   const search = async () => {
     const query = [draft.name, draft.city]
@@ -103,7 +110,7 @@ export function ContactFields({
     setSearching(true);
     try {
       const res = await mapApi.geocode(query, draft.coords ?? undefined);
-      setResults(res.results.filter((r) => r.phone || r.website));
+      setResults(res.results.filter((r) => missing.some((k) => r[k])));
       requestAnimationFrame(() => resultsRef.current?.focus());
     } catch (e) {
       toast.error(errorText(t, e));
@@ -113,11 +120,13 @@ export function ContactFields({
   };
 
   const pick = (r: GeocodeResult) => {
-    if (r.phone) set('phone', r.phone);
-    if (r.website) set('website', r.website);
+    // Only the empty fields: what is already there may be newer than the archive.
+    const found = missing.filter((k) => r[k]);
+    for (const k of found) set(k, r[k]!);
+    setPicked(Object.fromEntries(found.map((k) => [k, r[k]!])));
     setResults(null);
     toast.success(t('map.filledFrom', { name: r.name ?? r.label }));
-    document.getElementById(fid('phone'))?.focus();
+    if (found[0]) document.getElementById(fid(found[0]))?.focus();
   };
 
   return (
@@ -125,7 +134,7 @@ export function ContactFields({
       <h2 id={`${fid('contacts')}-title`} className="text-lg font-semibold">
         {t('places.contacts.title')}
       </h2>
-      {filled ? <p className="pb-1 text-sm text-muted-foreground">{t('places.contacts.check')}</p> : null}
+      {toCheck ? <p className="pb-1 text-sm text-muted-foreground">{t('places.contacts.check')}</p> : null}
       {canSearch ? (
         <div className="pb-2">
           <Button type="button" variant="outline" className="h-11" onClick={() => void search()} disabled={searching}>

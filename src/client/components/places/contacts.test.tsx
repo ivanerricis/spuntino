@@ -117,6 +117,25 @@ describe('Contacts in the form', () => {
     });
   }, 30_000);
 
+  it('looking for the missing website never touches the phone already there', async () => {
+    const other = { ...VENUE, name: 'Solo telefono', label: 'Solo telefono', phone: '081 1' };
+    mockApi({
+      'GET /api/places/p1': () => json({ ...PLACE, phone: '081 777' }),
+      'GET /api/geocode': () => json({ results: [other, { ...VENUE, phone: PHONE, website: SITE }] }),
+    });
+    openAt('/luoghi/p1/modifica');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerca telefono e sito' }));
+    const found = await screen.findByRole('button', { name: /locale\.example/ });
+    // It has nothing that is missing here.
+    expect(screen.queryByRole('button', { name: /Solo telefono/ })).not.toBeInTheDocument();
+    await userEvent.click(found);
+    expect(screen.getByRole('textbox', { name: 'Telefono' })).toHaveValue('081 777');
+    const site = screen.getByRole('textbox', { name: 'Sito' });
+    expect(site).toHaveValue(SITE);
+    expect(site).toHaveFocus();
+    expect(screen.getByText('Compilati da soli: controlla che siano giusti.')).toBeInTheDocument();
+  }, 30_000);
+
   it('says when nothing is found or the search fails, and marks a wrong website', async () => {
     let n = 0;
     mockApi({

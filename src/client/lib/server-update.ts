@@ -1,12 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 /**
- * The server announces an update (X-App-Update on every API response) before it goes away for a few minutes.
- * Remembered here, and in sessionStorage for a reload, so that when the server stops answering the app shows
- * "update in progress" instead of "server unreachable". Without an announcement nothing changes: a server that
+ * The server announces an update (X-App-Update on every API response) before it goes away for a few minutes, and
+ * from then on refuses every change. Remembered here, and in sessionStorage for a reload, so that when the server
+ * stops answering the app still shows "update in progress" instead of "server unreachable". Without an announcement nothing changes: a server that
  * does not answer may just be down.
  */
 const KEY = 'spuntino.serverUpdate';
@@ -77,32 +75,19 @@ export function useServerUpdate(): ServerUpdateState {
 }
 
 /**
- * Follows the update the server announced: a notice while the app still works, then the "update in progress"
- * screen while the server is away; back, every query is fetched again (the new version may answer differently).
- * Returns true while that screen must be shown.
+ * Follows the update the server announced. Returns true from the announcement until the server is back without it:
+ * then every query is fetched again (the new version may answer differently).
  */
-export function useServerUpdateNotice(): boolean {
-  const { t } = useTranslation();
+export function useServerUpdateScreen(): boolean {
   const qc = useQueryClient();
   const { announced, updating } = useServerUpdate();
+  const shown = announced || updating;
+  const wasShown = useRef(shown);
   useEffect(() => {
-    // Spuntino answered without the announcement: the update is over (or never started).
-    if (!announced) {
-      toast.dismiss('server-update');
-      return;
-    }
-    toast.info(t('serverUpdate.announceTitle'), {
-      id: 'server-update',
-      description: t('serverUpdate.announceText'),
-      duration: 15_000,
-    });
-  }, [announced, t]);
-  const wasUpdating = useRef(updating);
-  useEffect(() => {
-    if (wasUpdating.current && !updating) void qc.invalidateQueries();
-    wasUpdating.current = updating;
-  }, [updating, qc]);
-  return updating;
+    if (wasShown.current && !shown) void qc.invalidateQueries();
+    wasShown.current = shown;
+  }, [shown, qc]);
+  return shown;
 }
 
 /** Tests only. */

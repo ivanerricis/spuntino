@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { initI18n } from '../i18n';
 import { readGoogleExport, type ImportedPlace } from '../lib/google-import';
 import { CATEGORIES, apiError, bodyOf, calls, json, mockApi, openAt } from '../test/harness';
+import { hasUnsaved } from '@/lib/unsaved';
 
 // The reader has tests of its own, on real files: here only its answer counts.
 vi.mock('../lib/google-import', () => ({ readGoogleExport: vi.fn() }));
@@ -76,6 +77,8 @@ describe('Import from Google Maps', () => {
     openAt('/importa');
     await load();
     expect(await screen.findByRole('heading', { name: 'Scegli cosa importare' })).toBeInTheDocument();
+    // The choices are only on this page: a new version of the app waits.
+    expect(hasUnsaved()).toBe(true);
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Già salvato/ })).not.toBeChecked());
     expect(screen.getByText('2 scelti su 3')).toBeInTheDocument();
     // The name says what the first is; the other waits for the category.

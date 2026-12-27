@@ -165,6 +165,19 @@ export function createApp({
   api.use(maintenanceGuard(backup, db));
   api.route('/maintenance', createMaintenanceRoutes(backup));
   api.use(originCheck(config.origin));
+  // While an update is asked for or running nobody changes anything: the app shows it, this is the rule.
+  // Signing in and out change nothing, and the last one answers by itself that an update is already going on.
+  const duringUpdate = ['/auth/login', '/auth/2fa', '/auth/reauth', '/auth/logout', '/admin/updates/run'];
+  api.use(async (c, next) => {
+    const allowed =
+      ['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) || duringUpdate.includes(c.req.path.slice('/api'.length));
+    if (allowed || !(await updater?.announced())) return next();
+    c.header('Retry-After', '30');
+    return c.json(
+      apiError('updating', 'Spuntino si sta aggiornando. Riprova tra qualche minuto.', c.get('requestId')),
+      503,
+    );
+  });
   // JSON everywhere, except the upload routes: multipart only, with their own size limit (uploadGuard, below).
   api.use(uploadAware(jsonOnly, apiBodyLimit));
   if (db && config.APP_SECRET_KEY) {

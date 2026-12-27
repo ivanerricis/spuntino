@@ -540,7 +540,7 @@ La PWA e i cookie `Secure` richiedono HTTPS anche in LAN. Ci sono due opzioni:
   6. avvia il servizio, che applica le migrazioni;
   7. controlla `/readyz`;
   8. se il controllo fallisce, fa il **rollback automatico** del symlink e, se la nuova release ha più migrazioni, ripristina il backup del punto 4.
-- **Dal pannello (dalla 1.2):** la pagina Aggiornamenti dell'admin, o la sua programmazione, crea una richiesta che `spuntino-update.service` (root) esegue con `update.sh` senza argomenti; vedi § sicurezza, "Aggiornamento dalla UI". Durante l'aggiornamento le risposte API portano `X-App-Update: running`: i client che l'hanno visto mostrano "Aggiornamento in corso" invece di "server non raggiungibile".
+- **Dal pannello (dalla 1.2):** la pagina Aggiornamenti dell'admin, o la sua programmazione, crea una richiesta che `spuntino-update.service` (root) esegue con `update.sh` senza argomenti; vedi § sicurezza, "Aggiornamento dalla UI". Durante l'aggiornamento le risposte API portano `X-App-Update: running`: i client che l'hanno visto mostrano "Aggiornamento in corso" sopra la pagina, che resta com'è, e il server rifiuta ogni modifica (503 `updating`). Alla fine il client si ricarica da solo, se non c'è nulla di non salvato.
 - **Rollback manuale:** `deploy/rollback.sh [vX.Y.W]` sposta il symlink sulla release precedente. Se la release attuale ha più migrazioni, ripristina anche il backup `pre_update` fatto prima di arrivarci (lo storico è in `/opt/spuntino/update-history.tsv`). Le note di rilascio dicono sempre se una migrazione è reversibile.
 - Le migrazioni vanno solo in avanti e quando possibile sono "expand/contract", cioè compatibili con la release precedente.
 

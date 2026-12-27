@@ -69,7 +69,7 @@ test('adds an email, confirms it, then recovers the password with it', async ({ 
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('link', { name: 'Vai a Spuntino' }).click();
 
-  await page.goto('/impostazioni');
+  await page.goto('/profilo');
   await page.getByRole('button', { name: 'Esci' }).click();
   await page.getByRole('link', { name: 'Password dimenticata?' }).click();
   // The login form has a field with the same name: wait for the new page before filling it.

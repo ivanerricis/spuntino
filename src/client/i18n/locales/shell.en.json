@@ -170,7 +170,7 @@
   },
   "pwa": {
     "updateTitle": "New version available",
-    "updateText": "Update to use it now, or it will apply the next time you open the app.",
+    "updateText": "It is applied by itself as soon as you have nothing to save.",
     "update": "Update",
     "offline": "You're offline: changes are saved once you're back online.",
     "offlineTitle": "You're offline",
@@ -183,10 +183,8 @@
     "iosStep2": "Choose <icon /> <strong>Add to Home Screen</strong>."
   },
   "serverUpdate": {
-    "announceTitle": "Spuntino is updating",
-    "announceText": "Soon it will not answer for a few minutes: save what you are writing.",
     "title": "Update in progress",
-    "text": "Spuntino will be back in a few minutes. This page tries again by itself: nothing to do.",
+    "text": "Spuntino will be back by itself in a few minutes. Until then nothing can be changed: what you were writing stays here.",
     "retry": "Try again now"
   },
   "achievements": {

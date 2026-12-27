@@ -170,7 +170,7 @@
   },
   "pwa": {
     "updateTitle": "Nuova versione disponibile",
-    "updateText": "Aggiorna per usarla subito, oppure si applicherà alla prossima apertura.",
+    "updateText": "Si applica da sola appena non hai nulla da salvare.",
     "update": "Aggiorna",
     "offline": "Sei offline: le modifiche si salvano quando torna la connessione.",
     "offlineTitle": "Sei offline",
@@ -183,10 +183,8 @@
     "iosStep2": "Scegli <icon /> <strong>Aggiungi alla schermata Home</strong>."
   },
   "serverUpdate": {
-    "announceTitle": "Spuntino si sta aggiornando",
-    "announceText": "Tra poco non risponderà per qualche minuto: salva quello che stai scrivendo.",
     "title": "Aggiornamento in corso",
-    "text": "Spuntino torna disponibile tra qualche minuto. Questa pagina riprova da sola: non serve fare nulla.",
+    "text": "Spuntino torna da solo tra qualche minuto. Fino ad allora non si possono fare modifiche: quello che stavi scrivendo resta qui.",
     "retry": "Riprova ora"
   },
   "achievements": {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useHoldReload } from '@/lib/unsaved';
 import { CopyButton } from './copy-button';
 
 /** The codes are shown once: copy, download, and an explicit "I saved them" before going on. */
@@ -17,6 +18,7 @@ export function RecoveryCodes({
   doneLabel: string;
 }) {
   const { t } = useTranslation();
+  useHoldReload();
   const [saved, setSaved] = useState(false);
   const switchId = useId();
   const text = codes.join('\n');

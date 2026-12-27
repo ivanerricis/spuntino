@@ -1,4 +1,5 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import type { Me } from '@shared/auth';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,13 @@ import {
 
 beforeAll(() => {
   initI18n('it');
+  // jsdom has no modal dialogs (tests/e2e/server-update.spec.ts uses the real one).
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+  };
 });
 afterEach(() => {
   act(() => void toast.dismiss());
@@ -95,39 +103,59 @@ describe('server update store', () => {
 });
 
 describe('update in progress, for everybody', () => {
-  it('announces the update, shows its screen while the server is away, and comes back by itself', async () => {
-    let phase: 'announced' | 'away' | 'back' = 'announced';
+  it('covers the page from the announcement to the end, and what was typed is still there', async () => {
+    let phase: 'before' | 'announced' | 'away' | 'back' = 'before';
+    const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
+        urls.push(url);
         if (phase === 'away') throw new TypeError('Failed to fetch');
         const update = phase === 'announced';
         if (url === '/api/auth/me') return fromApp(USER, update);
         if (url === '/api/version') return fromApp({ version: '1.2.0', releaseNotesUrl: null }, update);
-        if (url.startsWith('/api/places')) return fromApp({ items: [], nextCursor: null, total: 0 }, update);
+        if (url === '/api/categories') return fromApp({ categories: [], recent: [] }, update);
         return fromApp({ items: [] }, update);
       }),
     );
-    window.history.pushState({}, '', '/impostazioni');
+    window.history.pushState({}, '', '/aggiungi');
     render(<App />);
-    expect(await screen.findByText('Spuntino si sta aggiornando')).toBeInTheDocument();
-    expect(screen.getByText(/salva quello che stai scrivendo/)).toBeInTheDocument();
+    const name = await screen.findByRole('textbox', { name: 'Nome' });
+    await userEvent.type(name, 'Sorbillo');
+    expect(screen.queryByRole('heading', { name: 'Aggiornamento in corso' })).toBeNull();
 
-    phase = 'away';
-    // Any request now fails: the app knows why.
-    await act(async () => {
-      await apiFetch('/api/version').catch(() => undefined);
-    });
-    expect(await screen.findByRole('heading', { name: 'Aggiornamento in corso' })).toBeInTheDocument();
-    expect(screen.queryByText(/Non riesco a raggiungere Spuntino/)).toBeNull();
+    const ask = () => act(async () => void (await apiFetch('/api/version').catch(() => undefined)));
+    phase = 'announced';
+    await ask();
+    const screenDialog = await screen.findByRole('dialog', { name: 'Aggiornamento in corso' });
+    expect(screenDialog).toHaveTextContent('non si possono fare modifiche');
     // The Spuntino loader, decorative: the heading and the text say what is happening.
     expect(screen.getByTestId('spuntino-loader')).toHaveAttribute('aria-hidden', 'true');
+    // Escape reaches neither it nor what is open below.
+    const below = vi.fn();
+    document.addEventListener('keydown', below);
+    document.addEventListener('pointerdown', below);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      target: screen.getByRole('heading', { name: 'Aggiornamento in corso' }),
+    });
+    document.removeEventListener('keydown', below);
+    document.removeEventListener('pointerdown', below);
+    expect(below).not.toHaveBeenCalled();
+
+    phase = 'away';
+    await ask();
+    expect(screenDialog).toBeInTheDocument();
+    expect(screen.queryByText(/Non riesco a raggiungere Spuntino/)).toBeNull();
 
     phase = 'back';
-    expect(await screen.findByRole('button', { name: 'Riprova ora' })).toBeEnabled();
-    act(() => screen.getByRole('button', { name: 'Riprova ora' }).click());
-    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Aggiornamento in corso' })).toBeNull(), {
-      timeout: 6000,
-    });
-  }, 15_000);
+    urls.length = 0;
+    await ask();
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Aggiornamento in corso' })).toBeNull());
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue('Sorbillo');
+    // The new version may answer differently: everything is asked again.
+    await vi.waitFor(() => expect(urls).toContain('/api/auth/me'));
+  }, 20_000);
 });
