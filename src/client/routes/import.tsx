@@ -180,10 +180,10 @@ function PickPlaces({
             aria-labelledby={`${uid}-list`}
             value={String(index)}
             onValueChange={(v) => v && setIndex(Number(v))}
-            className="w-full flex-wrap"
+            className="flex w-full flex-wrap"
           >
             {lists.map((list, i) => (
-              <ToggleGroupItem key={i} value={String(i)} className="h-11 max-w-full flex-none rounded-full px-4">
+              <ToggleGroupItem key={i} value={String(i)} className="h-11 w-auto max-w-full rounded-full px-4">
                 <span className="truncate">{list.name ?? t('places.import.starred')}</span>
                 <span className="text-muted-foreground tabular-nums">{list.places.length}</span>
               </ToggleGroupItem>
