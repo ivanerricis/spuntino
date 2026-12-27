@@ -13,16 +13,16 @@ const BLIP_MS = 1500;
 
 /**
  * Around a button or link that needs the server: while the app shows the copy on the device it stays where it is,
- * dimmed, and a tap says why. Still reachable with the keyboard, so that it can say it to everybody.
+ * dimmed, and a tap says why. Still reachable with the keyboard, so that it can say it to everybody. `internet`: it goes to another site, so it works when only the server is down.
  */
-export function NeedsServer({ children }: { children: ReactElement }) {
+export function NeedsServer({ children, internet = false }: { children: ReactElement; internet?: boolean }) {
   const { t } = useTranslation();
-  const readOnly = useReadOnly();
-  if (!readOnly) return children;
+  const { readOnly, serverDown } = useOffline();
+  if (!readOnly || (internet && serverDown)) return children;
   const explain = (e: SyntheticEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    toast(t('offline.needsServer'), {
+    toast(t(serverDown ? 'offline.serverDownTitle' : 'offline.needsServer'), {
       id: 'needs-server',
       icon: <WifiSlash aria-hidden weight="duotone" className="size-5" />,
     });

@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@shared/auth';
 import { VERSION_HEADER } from '@shared/constants';
 import type { PlaceDto } from '@shared/places';
-import { OfflineNotice, NeedsServer, OnlinePage } from '@/components/offline';
+import { toast } from 'sonner';
+import { NeedsServer, OfflineNotice, OfflineToasts, OnlinePage } from '@/components/offline';
+import { SettingsPage } from '@/routes/settings';
 import { initI18n } from '@/i18n';
 import { ME_KEY, fetchMe, signedOut } from './auth';
 import {
@@ -380,5 +382,98 @@ describe('screens', () => {
     expect(stored().user).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'spenta' }));
     expect(stored().user).toBe('u1');
+  });
+
+  it('in Settings: ready once saved, and again after switching it off and on', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(ME_KEY, ME);
+    show(<SettingsPage />, qc);
+    const option = screen.getByRole('switch', { name: 'Leggi senza rete' });
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(option);
+      expect(await screen.findByText(/Pronto: aggiornato oggi alle/)).toBeInTheDocument();
+      expect(kept()).toContain('/offline-copy.json');
+      fireEvent.click(option);
+      await waitFor(() => expect(stores.has(OFFLINE_CACHE)).toBe(false));
+      expect(screen.queryByText(/Pronto/)).toBeNull();
+    }
+  });
+
+  it('in Settings: says when it could not save them, and when the browser cannot', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(ME_KEY, ME);
+    mode = 'proxy';
+    const { unmount } = show(<SettingsPage />, qc);
+    fireEvent.click(screen.getByRole('switch', { name: 'Leggi senza rete' }));
+    // useMe and the synchronisation retry once.
+    expect(await screen.findByText(/Non sono riuscito a salvarli/, {}, { timeout: 5000 })).toBeInTheDocument();
+    unmount();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    show(<SettingsPage />, qc);
+    expect(screen.getByRole('switch', { name: 'Leggi senza rete' })).toBeDisabled();
+    expect(screen.getByText(/serve l'indirizzo sicuro/)).toBeInTheDocument();
+  });
+
+  it('from an open page to another one without a connection: the second one waits', async () => {
+    const pages = (name: string) => (
+      <OnlinePage key={name}>
+        <p>{name}</p>
+      </OnlinePage>
+    );
+    const wrap = (ui: React.ReactNode) => <MemoryRouter>{ui}</MemoryRouter>;
+    const { rerender } = render(wrap(pages('traguardi')));
+    expect(screen.getByText('traguardi')).toBeInTheDocument();
+    await act(goOffline);
+    expect(screen.getByText('traguardi')).toBeInTheDocument();
+    rerender(wrap(pages('profilo')));
+    expect(screen.queryByText('profilo')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Qui serve la connessione' })).toBeInTheDocument();
+  });
+
+  it('with only the server down, links to other sites still work', async () => {
+    await goOffline();
+    show(
+      <>
+        <NeedsServer internet>
+          <a href="https://example.test">Sito</a>
+        </NeedsServer>
+        <NeedsServer>
+          <a href="/x">Modifica</a>
+        </NeedsServer>
+        <OfflineNotice />
+      </>,
+    );
+    expect(screen.getByRole('link', { name: 'Sito' })).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('link', { name: 'Modifica' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/Il server non risponde: puoi solo leggere/)).toBeInTheDocument();
+  });
+
+  it('a message when the connection goes, not for a moment, and one when it is back', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get');
+    const change = (value: boolean) =>
+      act(() => {
+        online.mockReturnValue(value);
+        window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+      });
+    vi.useFakeTimers();
+    const warning = vi.spyOn(toast, 'warning');
+    const success = vi.spyOn(toast, 'success');
+    show(<OfflineToasts />);
+    change(false);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    change(true);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(warning).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    change(false);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(warning).toHaveBeenCalledWith(
+      'Sei offline',
+      expect.objectContaining({ description: 'Quello che salvi parte quando torna la connessione.' }),
+    );
+    change(true);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(success).toHaveBeenCalledWith('Di nuovo online', expect.anything());
+    vi.restoreAllMocks();
   });
 });

@@ -48,7 +48,7 @@ export function ContactList({ place }: { place: PlaceDto }) {
       ) : null}
       {place.website ? (
         <li>
-          <NeedsServer>
+          <NeedsServer internet>
             <a href={place.website} target="_blank" rel="noopener noreferrer nofollow" className={ROW}>
               <Globe aria-hidden weight="duotone" className="size-6 shrink-0 text-primary" />
               <RowText label={t('places.fields.website')}>
@@ -60,7 +60,7 @@ export function ContactList({ place }: { place: PlaceDto }) {
         </li>
       ) : null}
       <li>
-        <NeedsServer>
+        <NeedsServer internet>
           <a href={googleMapsUrl(place)} target="_blank" rel="noopener noreferrer" className={ROW}>
             <Clock aria-hidden weight="duotone" className="size-6 shrink-0 text-primary" />
             <RowText label={t('places.contacts.hours')}>{t('places.contacts.hoursOnGoogle')}</RowText>

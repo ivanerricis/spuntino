@@ -39,8 +39,8 @@ const AdminSummaryPage = lazy(() => admin().then((m) => ({ default: m.AdminSumma
 const AdminUserPage = lazy(() => admin().then((m) => ({ default: m.AdminUserPage })));
 const AdminUsersPage = lazy(() => admin().then((m) => ({ default: m.AdminUsersPage })));
 
-/** The pages that are not in the copy on the device. */
-const online = (page: ReactElement) => <OnlinePage>{page}</OnlinePage>;
+/** The pages that are not in the copy on the device. The key: going from one to another opens it anew. */
+const online = (key: string, page: ReactElement) => <OnlinePage key={key}>{page}</OnlinePage>;
 
 /** Everything that depends on the address. */
 function Pages() {
@@ -51,26 +51,32 @@ function Pages() {
           <Routes>
             <Route index element={<HomePage />} />
             <Route path="da-visitare" element={<PlacesPage key="to_visit" mode="to_visit" />} />
-            <Route path="aggiungi" element={online(<AddPlacePage />)} />
-            <Route path="importa" element={online(<ImportPage />)} />
+            <Route path="aggiungi" element={online('addPlace', <AddPlacePage />)} />
+            <Route path="importa" element={online('import', <ImportPage />)} />
             <Route path="luoghi/:id" element={<PlaceDetailPage />} />
-            <Route path="luoghi/:id/modifica" element={online(<EditPlacePage />)} />
-            <Route path="cestino" element={online(<TrashPage />)} />
-            <Route path="traguardi" element={online(<AchievementsPage />)} />
-            <Route path="profilo" element={online(<ProfilePage />)} />
+            <Route path="luoghi/:id/modifica" element={online('editPlace', <EditPlacePage />)} />
+            <Route path="cestino" element={online('trash', <TrashPage />)} />
+            <Route path="traguardi" element={online('achievements', <AchievementsPage />)} />
+            <Route path="profilo" element={online('profile', <ProfilePage />)} />
             <Route path="impostazioni" element={<SettingsPage />} />
             <Route path="impostazioni/aspetto" element={<AppearancePage />} />
-            <Route path="impostazioni/sicurezza/:section?" element={online(<SecurityPage />)} />
-            <Route path="impostazioni/categorie" element={online(<MyCategoriesPage />)} />
-            <Route path="impostazioni/categorie-comuni" element={online(<CommonCategoriesPage />)} />
-            <Route path="impostazioni/amministrazione" element={online(<AdminSummaryPage />)} />
-            <Route path="impostazioni/amministrazione/utenti" element={online(<AdminUsersPage />)} />
-            <Route path="impostazioni/amministrazione/utenti/:id" element={online(<AdminUserPage />)} />
-            <Route path="impostazioni/amministrazione/registro" element={online(<AdminAuditPage />)} />
-            <Route path="impostazioni/amministrazione/mappe" element={online(<AdminMapsPage />)} />
-            <Route path="impostazioni/amministrazione/email" element={online(<AdminEmailPage />)} />
-            <Route path="impostazioni/amministrazione/backup" element={online(<AdminBackupPage />)} />
-            <Route path="impostazioni/amministrazione/aggiornamenti" element={online(<AdminUpdatesPage />)} />
+            <Route path="impostazioni/sicurezza/:section?" element={online('security', <SecurityPage />)} />
+            <Route path="impostazioni/categorie" element={online('myCategories', <MyCategoriesPage />)} />
+            <Route
+              path="impostazioni/categorie-comuni"
+              element={online('commonCategories', <CommonCategoriesPage />)}
+            />
+            <Route path="impostazioni/amministrazione" element={online('adminSummary', <AdminSummaryPage />)} />
+            <Route path="impostazioni/amministrazione/utenti" element={online('adminUsers', <AdminUsersPage />)} />
+            <Route path="impostazioni/amministrazione/utenti/:id" element={online('adminUser', <AdminUserPage />)} />
+            <Route path="impostazioni/amministrazione/registro" element={online('adminAudit', <AdminAuditPage />)} />
+            <Route path="impostazioni/amministrazione/mappe" element={online('adminMaps', <AdminMapsPage />)} />
+            <Route path="impostazioni/amministrazione/email" element={online('adminEmail', <AdminEmailPage />)} />
+            <Route path="impostazioni/amministrazione/backup" element={online('adminBackup', <AdminBackupPage />)} />
+            <Route
+              path="impostazioni/amministrazione/aggiornamenti"
+              element={online('adminUpdates', <AdminUpdatesPage />)}
+            />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

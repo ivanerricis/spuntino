@@ -40,7 +40,7 @@ export function ShareButton({ place, category }: { place: PlaceDto; category: st
 
   return (
     <>
-      <NeedsServer>
+      <NeedsServer internet>
         <Button variant="outline" className="h-11 max-sm:w-11 max-sm:px-0" onClick={() => void share()}>
           {copied ? (
             <Check aria-hidden weight="bold" className="size-5 text-primary" />

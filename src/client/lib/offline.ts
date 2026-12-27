@@ -275,9 +275,10 @@ export function useCopyTime() {
 
 /** The switch in Settings. */
 export function useOfflineChoice(userId: string | undefined) {
-  const { user } = useSyncExternalStore(subscribe, getState);
+  const { user, wipedAt } = useSyncExternalStore(subscribe, getState);
   return {
     on: userId !== undefined && user === userId,
+    wipedAt,
     setOn: (on: boolean) => {
       // Whatever is there may be of the user who had it before.
       void forgetCopy();
@@ -290,10 +291,11 @@ export function useOfflineChoice(userId: string | undefined) {
 
 /** Keeps the copy up to date while the app is open; every change to the places asks for it again (invalidatePlaces). */
 export function useCopySync(me: Me | null | undefined) {
-  const { on } = useOfflineChoice(me?.id);
+  const { on, wipedAt } = useOfflineChoice(me?.id);
   const { offline } = useOffline();
   return useQuery({
-    queryKey: OFFLINE_KEY,
+    // A new one after each deletion: what was synchronised before it is no longer there.
+    queryKey: [...OFFLINE_KEY, me?.id, wipedAt],
     queryFn: ({ signal }) => syncCopy(me!, signal),
     enabled: on && !offline && me?.step === 'done' && offlineSupported(),
     staleTime: 5 * 60_000,

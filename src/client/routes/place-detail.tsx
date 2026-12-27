@@ -292,7 +292,7 @@ export function PlaceDetailPage() {
             </Suspense>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <NeedsServer>
+            <NeedsServer internet>
               <Button asChild variant="outline" className="h-11">
                 <a href={mapsUrl(place, maps)} target="_blank" rel="noopener noreferrer">
                   <MapTrifold aria-hidden weight="bold" className="size-5" />
@@ -302,7 +302,7 @@ export function PlaceDetailPage() {
               </Button>
             </NeedsServer>
             {place.mapUrl ? (
-              <NeedsServer>
+              <NeedsServer internet>
                 <Button asChild variant="outline" className="h-11">
                   <a href={place.mapUrl} target="_blank" rel="noopener noreferrer nofollow">
                     <ArrowSquareOut aria-hidden weight="bold" className="size-5" />
