@@ -46,6 +46,7 @@ interface Venue {
   city: string;
   address?: string;
   notes?: string;
+  tags?: string[];
   visits?: { rating: number; visitedOn: string; review?: string; spent?: number }[];
 }
 
@@ -58,6 +59,7 @@ const VENUES: Record<Lang, Venue[]> = {
       city: 'Bologna',
       address: 'Via delle Tovaglie Finte 12',
       notes: 'Consigliata da Marta. Chiedere un tavolo nel cortile.',
+      tags: ['Con amici', "All'aperto"],
       visits: [
         { rating: 4.5, visitedOn: '2026-11-21', review: 'Tortellini in brodo da applauso.', spent: 32 },
         { rating: 5, visitedOn: '2026-09-12', review: 'Lasagne perfette, servizio gentilissimo.', spent: 28.5 },
@@ -103,6 +105,7 @@ const VENUES: Record<Lang, Venue[]> = {
       city: 'Bristol',
       address: '12 Made-up Lane',
       notes: 'Recommended by Martha. Ask for a table in the courtyard.',
+      tags: ['With friends', 'Outdoors'],
       visits: [
         { rating: 4.5, visitedOn: '2026-11-21', review: 'The mushroom pie deserves applause.', spent: 32 },
         { rating: 5, visitedOn: '2026-09-12', review: 'Perfect roast, very kind service.', spent: 28.5 },
@@ -217,6 +220,7 @@ async function addVenues(ctx: Awaited<ReturnType<typeof signIn>>, venues: Venue[
         city: v.city,
         ...(v.address ? { address: v.address } : {}),
         ...(v.notes ? { notes: v.notes } : {}),
+        ...(v.tags ? { tags: v.tags } : {}),
         ...(visits[0] ? { status: 'visited', firstVisit: visits[0] } : { status: 'to_visit' }),
       },
     });

@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.9.0] - 2026-12-27
+I luoghi salvati su Google Maps in pochi tocchi, etichette tue e un'app che diventa come la vuoi, uguale su ogni dispositivo.
+
 ### Note di migrazione
 - Le migrazioni `0016` e `0017` aggiungono una colonna alle preferenze degli utenti e una ai luoghi. Si applicano da sole con l'aggiornamento e non toccano i dati.
 - Le scelte di Aspetto ora seguono l'account: vale quello che c'è sul primo dispositivo che apri dopo l'aggiornamento, se lo avevi personalizzato. Per tenere un dispositivo diverso, spegni "Uguale su tutti i dispositivi" lì, in Aspetto.
