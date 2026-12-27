@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.10.0] - 2026-12-27
+Telefono, sito e orari a portata di tocco, e aggiornamenti che finiscono da soli.
+
 ### Note di migrazione
 - La migrazione `0018` aggiunge telefono e sito ai luoghi. Si applica da sola con l'aggiornamento e non tocca i dati.
 - Con i locali di Overture attivi, il server riscarica una volta le regioni scelte, ora con telefoni e siti.
