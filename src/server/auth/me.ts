@@ -28,7 +28,10 @@ export async function buildMe(
   }
   const until = state.session.elevatedUntil;
   const [[prefs], [profile]] = await Promise.all([
-    db.select({ locale: userPreferences.locale }).from(userPreferences).where(eq(userPreferences.userId, user.id)),
+    db
+      .select({ locale: userPreferences.locale, app: userPreferences.app })
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, user.id)),
     db
       .select({
         displayName: users.displayName,
@@ -54,6 +57,7 @@ export async function buildMe(
     show2faReminder,
     elevatedUntil: until && until > t ? until.toISOString() : null,
     locale,
+    preferences: prefs?.app ?? null,
     step: state.step,
     displayName: profile?.displayName ?? null,
     avatar: avatarDto(profile?.avatarKind ?? 'initials', profile?.avatarKey ?? null),

@@ -47,7 +47,7 @@
   },
   "appearance": {
     "title": "Appearance",
-    "intro": "Changes apply right away and are kept on this device.",
+    "intro": "Changes apply right away.",
     "back": "Settings",
     "theme": {
       "label": "Theme",
@@ -96,8 +96,17 @@
     },
     "nav": {
       "label": "Bottom bar",
+      "hint": "On phones and tablets. Places, the + and your profile stay where they are: choose the other two.",
+      "navSecond": "Second place",
+      "navFourth": "Fourth place",
+      "choices": {
+        "to_visit": "To visit",
+        "map": "Map",
+        "achievements": "Achievements",
+        "trash": "Trash"
+      },
       "labels": "Words under the icons",
-      "labelsHint": "On phones and tablets; without them only the icons stay"
+      "labelsHint": "Without them, only the icons are left"
     },
     "access": {
       "label": "Accessibility",
@@ -120,7 +129,6 @@
     "resetDone": "Appearance restored.",
     "places": {
       "label": "Places and maps",
-      "hint": "Like the appearance, they apply to this device only.",
       "start": "Start page",
       "startHint": "Where the app opens.",
       "startPlaces": "Your places",
@@ -128,7 +136,7 @@
       "sort": "List order",
       "view": "List view",
       "maps": "Maps app",
-      "mapsHint": "For the button that opens the place in maps. When you share a place the link stays a Google Maps one, which opens on any phone."
+      "mapsHint": "Only for this device. When you share a place the link is always a Google Maps one, which opens on every phone."
     },
     "presets": {
       "label": "Ready-made themes",
@@ -141,6 +149,21 @@
       "orto": "Garden",
       "enoteca": "Wine bar",
       "notte": "Night"
+    },
+    "sync": {
+      "label": "The same on every device",
+      "hint": "These choices follow your account. When off, they stay on this device only. The maps app is always chosen on each one."
+    },
+    "cards": {
+      "label": "List cards",
+      "hint": "Choose what each place shows. The name and the button to tick it off are always there.",
+      "photo": "Photo or icon",
+      "category": "Category",
+      "city": "City",
+      "rating": "Rating",
+      "visits": "Number of visits",
+      "sampleCategory": "Pizzeria",
+      "sampleCity": "Naples"
     }
   },
   "pwa": {

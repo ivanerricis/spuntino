@@ -1,4 +1,4 @@
-import { CheckCircle, ListBullets, PencilSimple, Bookmarks, Tag } from '@phosphor-icons/react';
+import { CheckCircle, ListBullets, PencilSimple, Bookmarks, Tag, Trophy } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +27,7 @@ import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiRequestError } from '@/lib/api';
 import { errorText, ME_KEY } from '@/lib/auth';
+import { usePreferences } from '@/lib/preferences';
 import { PROFILE_KEY, profileApi, useProfile } from '@/lib/profile';
 
 /** Profile: avatar, optional names and home city, a few numbers. Visible only to the user and to admins. */
@@ -91,6 +92,7 @@ export function ProfilePage() {
               </div>
             </Card>
             <Stats profile={profile.data} />
+            <AchievementsLink />
           </div>
           <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
             <ProfileForm profile={profile.data} />
@@ -103,6 +105,22 @@ export function ProfilePage() {
       )}
       {avatarOpen && profile.data ? <AvatarDialog profile={profile.data} onClose={() => setAvatarOpen(false)} /> : null}
     </>
+  );
+}
+
+/** With the achievements out of the bottom bar, phones and tablets reach them from here. */
+function AchievementsLink() {
+  const { t } = useTranslation();
+  const { navSecond, navFourth } = usePreferences();
+  if (navSecond === 'achievements' || navFourth === 'achievements') return null;
+  return (
+    <Link
+      to="/traguardi"
+      className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 font-medium outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/60 lg:hidden"
+    >
+      <Trophy aria-hidden weight="duotone" className="size-6 text-primary" />
+      {t('nav.achievements')}
+    </Link>
   );
 }
 

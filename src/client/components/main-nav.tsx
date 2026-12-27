@@ -1,10 +1,20 @@
-import { Bookmarks, GearSix, MapPin, Plus, Trash, Trophy, UserCircle, type Icon } from '@phosphor-icons/react';
+import {
+  Bookmarks,
+  GearSix,
+  MapPin,
+  MapTrifold,
+  Plus,
+  Trash,
+  Trophy,
+  UserCircle,
+  type Icon,
+} from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useMatch } from 'react-router';
 import { Avatar } from '@/components/avatar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMe } from '@/lib/auth';
-import { usePreferences } from '@/lib/preferences';
+import { usePreferences, type NavChoice } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -16,16 +26,14 @@ interface NavItem {
   /** In the bottom bar the user's own picture takes the place of the icon. */
   avatar?: boolean;
   end?: boolean;
-  /** Shown only in the sidebar: the bottom bar keeps at most 5 items. */
-  sideOnly?: boolean;
+  /** The map is a view of "Luoghi", chosen in the address: the two are never highlighted together. */
+  map?: boolean;
   /** In the sidebar, pinned to the bottom (account area) instead of the main list. */
   sideBottom?: boolean;
   /** In the sidebar, an icon-only button (name from aria-label + tooltip). */
   iconOnly?: boolean;
   /** Other paths that belong to this section (place detail, trash…): the item stays highlighted there. */
   alsoActive?: string[];
-  /** The same, only in the bottom bar: in the sidebar that page has an item of its own. */
-  bottomAlsoActive?: string[];
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -35,17 +43,40 @@ const NAV_ITEMS: NavItem[] = [
     icon: MapPin,
     end: true,
     alsoActive: ['/luoghi/'],
-    bottomAlsoActive: ['/cestino'],
   },
   { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
   { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true },
   { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
   { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true, avatar: true },
-  { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideOnly: true, sideBottom: true, iconOnly: true },
+  { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideBottom: true, iconOnly: true },
 ];
 
 /** Only in the sidebar, just above the account row; on phones the trash is next to the title of the lists. */
 const TRASH_ITEM: NavItem = { to: '/cestino', labelKey: 'trash.title', icon: Trash };
+
+const MAP_ITEM: NavItem = { to: '/?vista=mappa', labelKey: 'places.mapView.open', icon: MapTrifold, map: true };
+const itemAt = (to: string) => NAV_ITEMS.find((i) => i.to === to)!;
+const CHOICES: Record<NavChoice, NavItem> = {
+  to_visit: itemAt('/da-visitare'),
+  map: MAP_ITEM,
+  achievements: itemAt('/traguardi'),
+  trash: TRASH_ITEM,
+};
+
+/** The bar as the user wants it. The lists left out are reached from "Luoghi", which stays highlighted there. */
+function useBottomItems(): NavItem[] {
+  const { navSecond, navFourth } = usePreferences();
+  const chosen = [CHOICES[navSecond], CHOICES[navFourth]];
+  const left = [CHOICES.to_visit, CHOICES.trash].filter((i) => !chosen.includes(i)).map((i) => i.to);
+  const places = itemAt('/');
+  return [
+    { ...places, alsoActive: [...(places.alsoActive ?? []), ...left] },
+    chosen[0]!,
+    itemAt('/aggiungi'),
+    chosen[1]!,
+    itemAt('/profilo'),
+  ];
+}
 
 function IconItem({ item }: { item: NavItem }) {
   const { t } = useTranslation();
@@ -81,18 +112,26 @@ function IconItem({ item }: { item: NavItem }) {
 function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) {
   const { t } = useTranslation();
   const { to, labelKey, icon: IconCmp, primary, end } = item;
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const me = useMe().data;
   const iconsOnly = usePreferences().navWords === 'hide' && variant === 'bottom';
-  const section = [...(item.alsoActive ?? []), ...(variant === 'bottom' ? (item.bottomAlsoActive ?? []) : [])];
-  const inSection = section.some((p) => pathname.startsWith(p));
+  const inSection = (item.alsoActive ?? []).some((p) => pathname.startsWith(p));
+  const { navSecond, navFourth } = usePreferences();
+  const onMap =
+    variant === 'bottom' &&
+    (navSecond === 'map' || navFourth === 'map') &&
+    pathname === '/' &&
+    new URLSearchParams(search).get('vista') === 'mappa';
+  const activeWhen = (exact: boolean) => (item.map ? onMap : inSection || (exact && !(onMap && to === '/')));
   return (
     <li>
       <NavLink
         to={to}
         end={end ?? false}
+        // The router only compares the path: with the map in the bar, its item and "Luoghi" have the same one.
+        {...(pathname === '/' && !activeWhen(true) ? { 'aria-current': 'false' as const } : {})}
         className={({ isActive: exact }) => {
-          const isActive = exact || inSection;
+          const isActive = activeWhen(exact);
           return cn(
             'group flex font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
             variant === 'bottom'
@@ -109,7 +148,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
         }}
       >
         {({ isActive: exact }) => {
-          const isActive = exact || inSection;
+          const isActive = activeWhen(exact);
           return (
             <>
               <span
@@ -141,17 +180,18 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
 }
 
 /**
- * One navigation, two presentations: a floating bottom bar below 1024px (5 items), a sidebar from 1024px
+ * One navigation, two presentations: a floating bottom bar below 1024px (5 items, two of them chosen by the user), a sidebar from 1024px
  * with the account area (Settings, Profile) pinned to the bottom. NavLink sets aria-current="page";
  * the active item also changes icon weight and gets a pill, so colour is never the only signal.
  */
 export function MainNav({ variant }: { variant: 'bottom' | 'side' }) {
   const { t } = useTranslation();
+  const bottom = useBottomItems();
   if (variant === 'bottom') {
     return (
       <nav aria-label={t('nav.label')}>
         <ul className="grid grid-cols-5">
-          {NAV_ITEMS.filter((i) => !i.sideOnly).map((item) => (
+          {bottom.map((item) => (
             <Item key={item.to} item={item} variant="bottom" />
           ))}
         </ul>

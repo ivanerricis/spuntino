@@ -33,6 +33,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { MAP_DEFAULTS } from '../../shared/admin';
 import type { SmtpSecurity } from '../../shared/email';
+import type { StoredPreferences } from '../../shared/preferences';
 import { uuidv7 } from './ids';
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
@@ -423,6 +424,11 @@ export const userPreferences = pgTable(
     font: fontPref('font').notNull().default('default'),
     /** Null = follow the browser language. */
     locale: varchar('locale', { length: 5 }),
+    /**
+     * What the app shares between the devices of the account, as the client sends it; null = never saved.
+     * The typed columns above come from the first version and were never written.
+     */
+    app: jsonb('app').$type<StoredPreferences>(),
     updatedAt: updatedAt(),
   },
   (t) => [

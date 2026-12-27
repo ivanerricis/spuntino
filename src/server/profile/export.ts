@@ -93,19 +93,7 @@ export async function collectExport(db: Database, u: typeof users.$inferSelect, 
       homeCity: u.homeCity,
       avatar: u.avatarKind,
     },
-    preferences: prefs
-      ? {
-          theme: prefs.theme,
-          accent: prefs.accent,
-          accentCustom: prefs.accentCustom,
-          textSize: prefs.textSize,
-          density: prefs.density,
-          reducedMotion: prefs.reducedMotion,
-          highContrast: prefs.highContrast,
-          font: prefs.font,
-          locale: prefs.locale,
-        }
-      : null,
+    preferences: prefs ? { ...prefs.app, locale: prefs.locale } : null,
     personalCategories: own.map((k) => ({
       id: k.id,
       name: k.name,

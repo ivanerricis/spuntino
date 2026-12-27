@@ -94,7 +94,7 @@ I token sono in [`tokens.css`](tokens.css); l'anteprima della tavolozza è in [`
 | `data-font` | `hyperlegible` |
 | `data-rating` | Forma del voto: `star`, `heart`, `pizza`, `fork`, `fire` (cambia la maschera SVG di `.rating`), oppure `custom` con l'immagine dell'utente in `--rating-image` (maschera e sfondo, la parte vuota sotto un velo grigio) |
 
-Un piccolo script esterno, `public/prefs-boot.js`, caricato in modo sincrono nell'`<head>`, applica questi attributi **prima del primo render**, leggendoli da `localStorage`. Essendo un file esterno, la CSP resta `script-src 'self'` senza hash. Così non c'è il lampo del tema sbagliato all'avvio. I valori ufficiali stanno nel DB (`user_preferences`).
+Un piccolo script esterno, `public/prefs-boot.js`, caricato in modo sincrono nell'`<head>`, applica questi attributi **prima del primo render**, leggendoli da `localStorage`. Essendo un file esterno, la CSP resta `script-src 'self'` senza hash. Così non c'è il lampo del tema sbagliato all'avvio. La copia dell'account sta nel DB (`user_preferences.app`) e arriva con `GET /me`.
 
 ## 6. Feedback senza layout shift
 | Caso | Soluzione |

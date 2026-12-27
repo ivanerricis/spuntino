@@ -6,6 +6,7 @@ import type { CategoryDto } from '@shared/categories';
 import type { PlaceSummary } from '@shared/places';
 import { SwipeRow } from '@/components/swipe-row';
 import { errorText } from '@/lib/auth';
+import { usePreferences } from '@/lib/preferences';
 import { useFormat } from '@/lib/format';
 import { invalidatePlaces, placesApi } from '@/lib/places';
 import { undoRemove } from '@/lib/undo-remove';
@@ -15,7 +16,7 @@ import { CategoryIcon } from './category-icon';
 import { StarRating } from './star-rating';
 
 /**
- * One place in a list, as a row (thumbnail on the left) or as a card (photo on top, for the grid views).
+ * One place in a list, showing what the user chose in Aspetto (the name and the button to tick it off always), as a row (thumbnail on the left) or as a card (photo on top, for the grid views).
  * The whole card links to the detail page; the round button is the quick "spunta" for places still to visit
  * (it asks the rating first). Fixed image sizes and ratios: nothing moves when the photos arrive.
  * On touch screens a row can be swiped: right to tick it off, left to move it to the trash (with Undo).
@@ -37,7 +38,12 @@ export function PlaceCard({
 }) {
   const { t } = useTranslation();
   const format = useFormat();
+  const fields = usePreferences().cardFields;
+  const shows = (field: (typeof fields)[number]) => fields.includes(field);
   const visited = place.status === 'visited';
+  const meta = [shows('category') ? categoryName : null, shows('city') ? place.city : null].filter(Boolean).join(' · ');
+  const rating = shows('rating') ? place.rating : null;
+  const many = shows('visits') && place.visitCount > 1;
   const card = layout === 'card';
   const qc = useQueryClient();
   const trash = useMutation({
@@ -107,37 +113,45 @@ export function PlaceCard({
           {place.name}
         </Link>
       </h3>
-      <p className="truncate text-sm text-muted-foreground">{[categoryName, place.city].filter(Boolean).join(' · ')}</p>
-      <div className="mt-1 flex h-5 items-center">
-        {visited && place.rating ? (
-          <span className="flex items-center gap-1.5">
-            <StarRating value={place.rating} size={1} />
-            <span aria-hidden className="text-xs font-semibold tabular-nums">
-              {format.rating(place.rating)}
+      {meta ? <p className="truncate text-sm text-muted-foreground">{meta}</p> : null}
+      {!visited || rating || many ? (
+        <div className="mt-1 flex min-h-5 items-center">
+          {visited ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+              {rating ? (
+                <>
+                  <StarRating value={rating} size={1} />
+                  <span aria-hidden className="text-xs font-semibold tabular-nums">
+                    {format.rating(rating)}
+                  </span>
+                </>
+              ) : null}
+              {many ? (
+                <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground">
+                  <span aria-hidden>×{place.visitCount}</span>
+                  <span className="sr-only">{t('visits.count', { count: place.visitCount })}</span>
+                </span>
+              ) : null}
             </span>
-            {place.visitCount > 1 ? (
-              <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground">
-                <span aria-hidden>×{place.visitCount}</span>
-                <span className="sr-only">{t('visits.count', { count: place.visitCount })}</span>
-              </span>
-            ) : null}
-          </span>
-        ) : (
-          <span className="truncate rounded-full bg-secondary px-2 text-xs font-medium text-secondary-foreground">
-            {t('places.status.to_visit')}
-          </span>
-        )}
-      </div>
+          ) : (
+            <span className="truncate rounded-full bg-secondary px-2 text-xs font-medium text-secondary-foreground">
+              {t('places.status.to_visit')}
+            </span>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 
   if (card) {
     return (
       <li className="relative flex flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-colors has-[a:hover]:bg-accent/40">
-        <span className="grid aspect-4/3 w-full place-items-center overflow-hidden bg-accent text-primary">
-          {picture}
-        </span>
-        <div className="p-3">{text}</div>
+        {shows('photo') ? (
+          <span className="grid aspect-4/3 w-full place-items-center overflow-hidden bg-accent text-primary">
+            {picture}
+          </span>
+        ) : null}
+        <div className={cn('p-3', !shows('photo') && 'pr-14')}>{text}</div>
         {status}
       </li>
     );
@@ -152,9 +166,11 @@ export function PlaceCard({
       }
       left={{ label: t('places.swipe.trash'), icon: Trash, tone: 'destructive', run: () => trash.mutate() }}
     >
-      <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent text-primary">
-        {picture}
-      </span>
+      {shows('photo') ? (
+        <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent text-primary">
+          {picture}
+        </span>
+      ) : null}
       {text}
       {status}
     </SwipeRow>

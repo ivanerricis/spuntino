@@ -4,6 +4,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Note di migrazione
+- La migrazione `0016` aggiunge una colonna alle preferenze degli utenti. Si applica da sola con l'aggiornamento e non tocca i dati.
+- Le scelte di Aspetto ora seguono l'account: vale quello che c'è sul primo dispositivo che apri dopo l'aggiornamento, se lo avevi personalizzato. Per tenere un dispositivo diverso, spegni "Uguale su tutti i dispositivi" lì, in Aspetto.
+
+### Aggiunto
+- **Preferenze sull'account:** tema, colori, testo, elenco e barra sono gli stessi su tutti i tuoi dispositivi. L'app di mappe resta di ognuno.
+- **Schede dell'elenco a scelta:** in Aspetto decidi cosa mostrare di ogni luogo tra foto, categoria, città, voto e visite.
+- **Barra in basso a scelta:** al secondo e al quarto posto puoi mettere Da visitare, Mappa, Traguardi o Cestino.
+
+### Corretto
+- **Esporta i tuoi dati:** le preferenze nel file sono quelle scelte davvero; prima erano sempre quelle predefinite.
+
 ## [1.8.0] - 2026-12-26
 I tuoi luoghi sulla mappa, un dado per decidere dove mangiare, una grafica più leggera sul telefono e 16 traguardi nuovi.
 

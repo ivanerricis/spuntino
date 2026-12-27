@@ -25,6 +25,7 @@ describe.skipIf(!testDatabaseUrl)('profile', { timeout: 30_000 }, () => {
     for (const [m, u] of [
       ['GET', '/api/profile'],
       ['PUT', '/api/profile'],
+      ['PUT', '/api/profile/preferences'],
       ['PUT', '/api/profile/avatar'],
       ['GET', '/api/profile/avatar/photo'],
       ['DELETE', '/api/profile/avatar/photo'],
@@ -87,6 +88,38 @@ describe.skipIf(!testDatabaseUrl)('profile', { timeout: 30_000 }, () => {
       expect([res.status, res.body.error?.code], JSON.stringify(body)).toEqual([400, 'validation']);
     }
     expect((await agent.put('/api/profile', { displayName: 'x'.repeat(40) })).status).toBe(200);
+  });
+
+  it('keeps the preferences of the account next to its language, and gives them back in /me and in the export', async () => {
+    const { agent } = await loginUser(fx.t);
+    expect((await agent.get<Me>('/api/auth/me')).body.preferences).toBeNull();
+    await agent.put('/api/auth/locale', { locale: 'en' });
+    expect((await agent.get<Me>('/api/auth/me')).body.preferences).toBeNull();
+    const first = { theme: 'nero', cardFields: ['photo', 'city'] };
+    expect((await agent.put('/api/profile/preferences', first)).status).toBe(204);
+    expect((await agent.get<Me>('/api/auth/me')).body).toMatchObject({ locale: 'en', preferences: first });
+    // The whole set each time: what is no longer sent is gone.
+    await agent.put('/api/profile/preferences', { theme: 'rosa' });
+    expect((await agent.get<Me>('/api/auth/me')).body.preferences).toEqual({ theme: 'rosa' });
+    const other = await loginUser(fx.t);
+    expect((await other.agent.get<Me>('/api/auth/me')).body.preferences).toBeNull();
+  });
+
+  it('refuses preferences that are not small and flat', async () => {
+    const { agent } = await loginUser(fx.t);
+    for (const body of [
+      { theme: 'x'.repeat(65) },
+      { theme: 3 },
+      { theme: { deep: 'x' } },
+      { 'not-a-name': 'x' },
+      { cardFields: Array.from({ length: 17 }, () => 'x') },
+      Object.fromEntries(
+        Array.from({ length: 41 }, (_, i) => [`k${'abcdefghij'[i % 10]}${'abcdefghij'[Math.floor(i / 10)]}`, 'x']),
+      ),
+    ]) {
+      expect((await agent.put('/api/profile/preferences', body)).status, JSON.stringify(body).slice(0, 60)).toBe(400);
+    }
+    expect((await agent.get<Me>('/api/auth/me')).body.preferences).toBeNull();
   });
 
   it('audits profile updates with the changed keys only, never the values', async () => {

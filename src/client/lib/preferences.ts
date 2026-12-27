@@ -3,10 +3,9 @@ import { PLACE_SORTS, type PlaceSort } from '@shared/places';
 import { accessibleAccent, isHexColor } from './color';
 
 /**
- * Device preferences (appearance, list and maps): stored in localStorage (`spuntino:prefs`), so each phone or computer
- * keeps its own (Apple Maps on the iPhone, Google Maps on the PC). The appearance ones are applied as attributes on <html>.
- * public/prefs-boot.js applies the same values before first paint: keep the two in sync.
- * Once the account API exists, the server copy (user_preferences) becomes the source of truth.
+ * Preferences (appearance, list, bottom bar and maps): the app reads the copy in localStorage (`spuntino:prefs`), and
+ * the appearance ones are applied as attributes on <html>. public/prefs-boot.js applies the same values before first
+ * paint: keep the two in sync. preferences-sync.ts keeps this copy equal on all the devices of the account.
  */
 export const ACCENTS = [
   'arancio',
@@ -46,6 +45,13 @@ export type MapsApp = (typeof MAPS_APPS)[number];
 export const LIST_VIEWS = ['auto', '1', '2', '3', '4'] as const;
 export type ListView = (typeof LIST_VIEWS)[number];
 
+/** What a place shows in the lists; its name and the button to tick it off are always there. */
+export const CARD_FIELDS = ['photo', 'category', 'city', 'rating', 'visits'] as const;
+export type CardField = (typeof CARD_FIELDS)[number];
+/** What can take the second and the fourth place of the bottom bar. */
+export const NAV_CHOICES = ['to_visit', 'map', 'achievements', 'trash'] as const;
+export type NavChoice = (typeof NAV_CHOICES)[number];
+
 export interface Preferences {
   theme: ThemePref;
   accent: PaletteAccent | 'custom';
@@ -73,6 +79,10 @@ export interface Preferences {
    * start from the bar without words.
    */
   navWords: 'show' | 'hide';
+  navSecond: NavChoice;
+  navFourth: NavChoice;
+  /** The fields shown, in no particular order. */
+  cardFields: readonly CardField[];
 }
 
 /**
@@ -114,6 +124,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   maps: 'google',
   listView: 'auto',
   navWords: 'hide',
+  navSecond: 'to_visit',
+  navFourth: 'achievements',
+  cardFields: CARD_FIELDS,
 };
 
 export const STORAGE_KEY = 'spuntino:prefs';
@@ -152,6 +165,9 @@ const validators: { [K in keyof Preferences]-?: (v: unknown) => boolean } = {
   maps: oneOf(MAPS_APPS),
   listView: oneOf(LIST_VIEWS),
   navWords: oneOf(['show', 'hide']),
+  navSecond: oneOf(NAV_CHOICES),
+  navFourth: oneOf(NAV_CHOICES),
+  cardFields: (v) => Array.isArray(v) && v.every(oneOf(CARD_FIELDS)),
 };
 
 /** Parses untrusted stored JSON, keeping only valid fields. */
@@ -170,6 +186,10 @@ export function parsePreferences(raw: string | null): Preferences {
   const result = prefs as unknown as Preferences;
   if (result.accent === 'custom' && !(result.accentCustom && result.customLight && result.customDark)) {
     result.accent = DEFAULT_PREFERENCES.accent;
+  }
+  if (result.navSecond === result.navFourth) {
+    result.navSecond = DEFAULT_PREFERENCES.navSecond;
+    result.navFourth = DEFAULT_PREFERENCES.navFourth;
   }
   if (result.rating === 'custom' && !result.ratingImage) result.rating = DEFAULT_PREFERENCES.rating;
   return result;
@@ -256,6 +276,29 @@ function emit() {
   for (const l of listeners) l();
 }
 
+const chosen = new Set<() => void>();
+/** Called when a choice is made on this device (not when the ones of the account arrive). */
+export function onPreferencesChosen(fn: () => void) {
+  chosen.add(fn);
+  return () => {
+    chosen.delete(fn);
+  };
+}
+
+/** The preferences of the account take the place of the device's, except the maps app. Untrusted, like stored ones. */
+export function adoptPreferences(saved: Record<string, unknown>) {
+  const next = parsePreferences(JSON.stringify({ ...saved, maps: getPreferences().maps }));
+  if (JSON.stringify(next) === JSON.stringify(getPreferences())) return;
+  current = next;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable: still applied for this visit */
+  }
+  applyPreferences(next);
+  emit();
+}
+
 export function getPreferences(): Preferences {
   current ??= read();
   return current;
@@ -276,6 +319,7 @@ export function setPreferences(patch: Partial<Preferences>) {
   }
   applyPreferences(next);
   emit();
+  for (const fn of chosen) fn();
 }
 
 export function resetPreferences() {
@@ -287,6 +331,7 @@ export function resetPreferences() {
   }
   applyPreferences(current);
   emit();
+  for (const fn of chosen) fn();
 }
 
 /**

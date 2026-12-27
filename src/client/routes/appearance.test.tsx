@@ -66,6 +66,42 @@ describe('Appearance page', () => {
     expect(JSON.parse(localStorage.getItem('spuntino:prefs')!)).toMatchObject({ navWords: 'hide' });
   });
 
+  it('chooses what the places show, on a sample that changes with it', async () => {
+    render(<App />);
+    const city = await screen.findByRole('switch', { name: 'Città' });
+    expect(screen.getAllByText('Pizzeria · Napoli')).toHaveLength(2);
+    await userEvent.click(city);
+    expect(city).not.toBeChecked();
+    // Only the one of the general preview is left.
+    expect(screen.getAllByText('Pizzeria · Napoli')).toHaveLength(1);
+    expect(getPreferences().cardFields).toEqual(['photo', 'category', 'rating', 'visits']);
+    await userEvent.click(city);
+    expect(getPreferences().cardFields).toHaveLength(5);
+  });
+
+  it('chooses the two places of the bottom bar; taking the one of the other swaps them', async () => {
+    render(<App />);
+    const pick = async (menu: string, option: string) => {
+      await userEvent.click(await screen.findByRole('combobox', { name: menu }));
+      await userEvent.click(await screen.findByRole('option', { name: option }));
+    };
+    await pick('Secondo posto', 'Mappa');
+    expect(getPreferences()).toMatchObject({ navSecond: 'map', navFourth: 'achievements' });
+    await pick('Quarto posto', 'Mappa');
+    expect(getPreferences()).toMatchObject({ navSecond: 'achievements', navFourth: 'map' });
+  });
+
+  it('the device stops following the account, and starts again', async () => {
+    render(<App />);
+    const sync = await screen.findByRole('switch', { name: /Uguale su tutti i dispositivi/ });
+    expect(sync).toBeChecked();
+    await userEvent.click(sync);
+    expect(sync).not.toBeChecked();
+    expect(JSON.parse(localStorage.getItem('spuntino:prefs-sync')!)).toMatchObject({ off: true });
+    await userEvent.click(sync);
+    expect(sync).toBeChecked();
+  });
+
   it('picks order, view and maps app from their menus', async () => {
     render(<App />);
     const pick = async (menu: string, option: string) => {
