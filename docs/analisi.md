@@ -308,7 +308,8 @@ Legenda:
 | **Luoghi di altri utenti:** leggere | ❌ | ❌ | ✅ sola lettura 📝 |
 | Luoghi di altri: modificare o cancellare | ❌ | ❌ | ❌ |
 | Voto, recensione, stato, foto sui propri luoghi | ❌ | ✅ | ✅ |
-| Segnalare contenuti | — | n/a: nessun contenuto è visibile ad altri | n/a |
+| Segnalare contenuti | — | n/a: i contenuti condivisi li vedono solo le persone invitate nella stessa lista | n/a |
+| Liste condivise: usare quelle in cui si è (chi le ha create le gestisce) | ❌ | ✅ | ✅ solo le proprie: nessun accesso alle liste altrui |
 | Macro-categorie e sottocategorie **comuni**: leggere | ❌ | ✅ | ✅ |
 | Categorie comuni: creare, modificare, archiviare, cancellare (se non usate) | ❌ | ❌ | ✅ 📝 |
 | Sottocategorie **personali** (sotto una macro-categoria comune, visibili solo all'autore) | ❌ | ✅ proprie | ✅ proprie; quelle altrui in sola lettura |

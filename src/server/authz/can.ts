@@ -21,6 +21,8 @@ export const ACTIONS = [
   'category.personal.create',
   'category.personal.read',
   'category.personal.manage',
+  // shared lists (who sees which list is decided in lists/access.ts)
+  'list.use',
   // administration
   'user.create',
   'user.disable',
@@ -105,6 +107,7 @@ const SELF: ReadonlySet<Action> = new Set([
   'place.create',
   'category.read',
   'category.personal.create',
+  'list.use',
 ]);
 
 /** Deny by default: only an active user matching an explicit rule gets true. */

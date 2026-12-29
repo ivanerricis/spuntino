@@ -9,6 +9,11 @@
     "requiredLegend": "I campi con * sono obbligatori."
   },
   "apiErrors": {
+    "list_limit": "Hai raggiunto il numero massimo di liste.",
+    "list_full": "La lista ha già il numero massimo di persone.",
+    "list_places_limit": "La lista ha raggiunto il numero massimo di luoghi.",
+    "list_place_linked": "Questo luogo è già tra i tuoi.",
+    "list_link_invalid": "Link di invito non valido o scaduto.",
     "photos_limit": "Puoi aggiungere al massimo 10 foto per luogo.",
     "payload_too_large": "La foto è troppo grande: il massimo è 10 MB.",
     "unsupported_media_type": "Formato non supportato: usa una foto JPEG, PNG o WebP.",
@@ -20,6 +25,12 @@
     "csrf": "Richiesta non valida: ricarica la pagina e riprova.",
     "visit_photos_limit": "Puoi aggiungere al massimo 10 foto per visita.",
     "storage_limit": "Hai finito lo spazio per foto e scontrini."
+  },
+  "lists": {
+    "errors": {
+      "name_required": "Scrivi il nome della lista.",
+      "name_too_long": "Il nome della lista è troppo lungo."
+    }
   },
   "places": {
     "status": {

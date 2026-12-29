@@ -3,7 +3,6 @@ import { Hono } from 'hono';
 import type { z } from 'zod';
 import {
   FAVORITE_RATING,
-  PLACE_NAME_MAX,
   placeCreateInput,
   placeImportCheckInput,
   placeImportInput,
@@ -26,11 +25,11 @@ import {
   type TrashResponse,
 } from '@shared/places';
 import { offlineDetailsQuery, type OfflineDetailsResponse, type OfflineIndexResponse } from '@shared/offline';
-import { toCents, toHalves } from '@shared/visits';
+import { toHalves } from '@shared/visits';
 import { requireCan } from '../authz/middleware';
 import { requireAuth } from '../authz/middleware';
 import type { AuthDeps } from '../auth/context';
-import { categories, placeVisits, places } from '../db/schema';
+import { categories, places } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException } from '../http/errors';
 import { parseBody, parseQuery } from '../http/validate';
@@ -39,15 +38,10 @@ import { removePlaceFiles } from '../media/storage';
 import { normalizeForSearch, placeSearchText } from '@shared/text';
 import { coversOf, idParam, purgeAtOf, summaryOf, type PlaceRow } from './dto';
 import { APP_VERSION } from '../version';
+import { assertCategory, insertPlace, normalizedName } from './create';
 import { placeDetail, placeDetailsForCopy, recomputePlace } from './visits';
 
 type Scope = 'active' | 'trashed';
-
-const INVALID_CATEGORY = () =>
-  new ApiException(400, 'validation', { fields: { categoryId: 'places.errors.category_invalid' } });
-
-/** NFKD can make a name longer than the column ("…" becomes "..."). */
-const normalizedName = (name: string) => [...normalizeForSearch(name)].slice(0, PLACE_NAME_MAX).join('');
 
 /** Two places with the same name this close are the same one, for the import. */
 const SAME_PLACE_METERS = 300;
@@ -88,19 +82,6 @@ export function createPlaceRoutes(deps: AuthDeps) {
       .where(and(...conds));
     if (!row) throw new ApiException(404, 'not_found');
     return row;
-  }
-
-  /**
-   * A place uses a subcategory that is common or the caller's own, and neither it nor its macro is archived.
-   * Keeping the place's current category is always allowed, even if archived since.
-   */
-  async function assertCategory(userId: string, categoryId: string, currentCategoryId?: string): Promise<void> {
-    const [sub] = await db.select().from(categories).where(eq(categories.id, categoryId));
-    if (!sub || sub.parentId === null || (sub.ownerId !== null && sub.ownerId !== userId)) throw INVALID_CATEGORY();
-    if (categoryId === currentCategoryId) return;
-    if (sub.archivedAt) throw INVALID_CATEGORY();
-    const [parent] = await db.select().from(categories).where(eq(categories.id, sub.parentId));
-    if (!parent || parent.archivedAt) throw INVALID_CATEGORY();
   }
 
   /** The place's own fields; rating, status, visit count and search text are derived by recomputePlace. */
@@ -381,29 +362,12 @@ export function createPlaceRoutes(deps: AuthDeps) {
   r.post('/', requireCan('place.create', now), async (c) => {
     const userId = me(c);
     const body = await parseBody(c, placeCreateInput);
-    await assertCategory(userId, body.categoryId);
+    await assertCategory(db, userId, body.categoryId);
     const tags = await knownTags(userId, body.tags);
     const t = now();
-    const row = await db.transaction(async (tx) => {
-      const [created] = await tx
-        .insert(places)
-        .values({ ...fieldsOf(body), ...tags, userId, createdAt: t, updatedAt: t })
-        .returning();
-      if (body.status === 'visited') {
-        const v = body.firstVisit;
-        await tx.insert(placeVisits).values({
-          placeId: created!.id,
-          visitedOn: v.visitedOn,
-          rating: toHalves(v.rating),
-          review: v.review,
-          spentCents: v.spent === null ? null : toCents(v.spent),
-          currency: v.currency,
-          createdAt: t,
-          updatedAt: t,
-        });
-      }
-      return recomputePlace(tx, created!.id, t);
-    });
+    const { row } = await db.transaction((tx) =>
+      insertPlace(tx, { ...fieldsOf(body), ...tags, userId }, body.status === 'visited' ? body.firstVisit : null, t),
+    );
     return c.json<PlaceDto>(await detail(row), 201);
   });
 
@@ -438,7 +402,8 @@ export function createPlaceRoutes(deps: AuthDeps) {
   r.post('/import', requireCan('place.create', now), async (c) => {
     const userId = me(c);
     const { items } = await parseBody(c, placeImportInput);
-    for (const categoryId of new Set(items.map((item) => item.categoryId))) await assertCategory(userId, categoryId);
+    for (const categoryId of new Set(items.map((item) => item.categoryId)))
+      await assertCategory(db, userId, categoryId);
     const t = now();
     const created = await db
       .insert(places)
@@ -468,7 +433,7 @@ export function createPlaceRoutes(deps: AuthDeps) {
     const current = await findPlace(userId, idParam(c.req.param('id')), 'active');
     // Own fields only: visits are changed through their routes.
     const body = await parseBody(c, placeUpdateInput);
-    await assertCategory(userId, body.categoryId, current.categoryId);
+    await assertCategory(db, userId, body.categoryId, current.categoryId);
     const tags = await knownTags(userId, body.tags);
     const row = await db.transaction(async (tx) => {
       await tx.select({ id: places.id }).from(places).where(eq(places.id, current.id)).for('update');

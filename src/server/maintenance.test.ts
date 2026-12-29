@@ -20,6 +20,7 @@ describe('startMaintenance', () => {
       places: 0,
       users: 0,
       emailTokens: 0,
+      lists: 0,
       orphans: 0,
     }));
     const stop = startMaintenance(db, logger, { firstDelayMs: 1000, intervalMs: 5000, run });
@@ -27,7 +28,7 @@ describe('startMaintenance', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(run).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledWith(
-      { removed: { sessions: 2, throttle: 0, audit: 1, places: 0, users: 0, emailTokens: 0, orphans: 0 } },
+      { removed: { sessions: 2, throttle: 0, audit: 1, places: 0, users: 0, emailTokens: 0, lists: 0, orphans: 0 } },
       expect.any(String),
     );
     await vi.advanceTimersByTimeAsync(10_000);
@@ -38,10 +39,16 @@ describe('startMaintenance', () => {
   });
 
   it('logs a failure and keeps going', async () => {
-    const run = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('db down'))
-      .mockResolvedValue({ sessions: 0, throttle: 0, audit: 0, places: 0, users: 0, emailTokens: 0, orphans: 0 });
+    const run = vi.fn().mockRejectedValueOnce(new Error('db down')).mockResolvedValue({
+      sessions: 0,
+      throttle: 0,
+      audit: 0,
+      places: 0,
+      users: 0,
+      emailTokens: 0,
+      lists: 0,
+      orphans: 0,
+    });
     const stop = startMaintenance(db, logger, { firstDelayMs: 10, intervalMs: 100, run });
     await vi.advanceTimersByTimeAsync(10);
     expect(logger.error).toHaveBeenCalledTimes(1);

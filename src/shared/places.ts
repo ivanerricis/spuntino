@@ -81,10 +81,10 @@ const coordsSchema = z
   .optional()
   .transform((v) => v ?? null);
 
-const baseFields = {
+/** What a place is, without anything of its owner: also the fields of a place in a shared list. */
+export const placeCommonFields = {
   name: placeNameSchema,
   categoryId: z.uuid('places.errors.category_required'),
-  notes: longText(PLACE_NOTES_MAX, 'places.errors.notes_too_long'),
   address: optionalText(PLACE_ADDRESS_MAX, 'places.errors.address_too_long'),
   city: optionalText(PLACE_CITY_MAX, 'places.errors.city_too_long'),
   mapUrl: mapUrlSchema,
@@ -92,6 +92,11 @@ const baseFields = {
   website: websiteSchema,
   /** Both or neither (DB CHECK places_coords_pair). */
   coords: coordsSchema,
+};
+
+const baseFields = {
+  ...placeCommonFields,
+  notes: longText(PLACE_NOTES_MAX, 'places.errors.notes_too_long'),
   /** Left out, the place keeps the ones it has: an app still open from before the tags must not delete them. */
   tags: z.array(tagSchema).max(TAGS_MAX, 'places.errors.tags_too_many').transform(uniqueTags).optional(),
 };

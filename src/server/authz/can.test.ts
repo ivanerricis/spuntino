@@ -31,6 +31,7 @@ const rows: Row[] = [
   ['category.personal.read', 'other', false, true],
   ['category.personal.manage', 'mine', true, true],
   ['category.personal.manage', 'other', false, false],
+  ['list.use', 'none', true, true],
   ['user.create', 'none', false, true],
   ['user.disable', 'none', false, true],
   ['user.change_role', 'none', false, true],

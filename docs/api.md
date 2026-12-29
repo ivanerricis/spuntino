@@ -48,6 +48,7 @@ Ogni azione ha un nome (`place.update`, `backup.restore`…) in `src/server/auth
 | Percorso | Cosa contiene | Codice |
 |---|---|---|
 | `/api/auth` | Accesso, 2FA, sessioni, password, email | `auth/` |
+| `/api/lists` | Liste condivise: persone, inviti, luoghi in comune e opinioni | `lists/` |
 | `/api/places`, `/api/visits`, `/api/photos` | Luoghi, cestino, visite, foto e scontrini | `places/`, `media/` |
 | `/api/categories` | Categorie comuni e personali | `categories/` |
 | `/api/profile` | Profilo, immagini, esportazione, eliminazione dell'account | `profile/` |

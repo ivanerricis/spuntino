@@ -9,6 +9,11 @@
     "requiredLegend": "Fields marked * are required."
   },
   "apiErrors": {
+    "list_limit": "You have reached the maximum number of lists.",
+    "list_full": "The list already has the maximum number of people.",
+    "list_places_limit": "The list has reached the maximum number of places.",
+    "list_place_linked": "This place is already among yours.",
+    "list_link_invalid": "Invite link invalid or expired.",
     "photos_limit": "You can add up to 10 photos per place.",
     "payload_too_large": "The photo is too large: the limit is 10 MB.",
     "unsupported_media_type": "Unsupported format: use a JPEG, PNG or WebP photo.",
@@ -20,6 +25,12 @@
     "csrf": "Invalid request: reload the page and try again.",
     "visit_photos_limit": "You can add up to 10 photos per visit.",
     "storage_limit": "You have run out of space for photos and receipts."
+  },
+  "lists": {
+    "errors": {
+      "name_required": "Write a name for the list.",
+      "name_too_long": "The list name is too long."
+    }
   },
   "places": {
     "status": {

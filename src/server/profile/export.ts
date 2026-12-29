@@ -12,6 +12,7 @@ import {
   userPreferences,
   type users,
 } from '../db/schema';
+import { exportLists } from '../lists/export';
 import { placePhotoFiles, readImage, receiptFiles, type WarnLogger } from '../media/storage';
 import { APP_VERSION } from '../version';
 import { folderName, uniqueNames, type ZipEntry } from './zip';
@@ -75,6 +76,7 @@ export async function collectExport(db: Database, u: typeof users.$inferSelect, 
   const files: ExportFile[] = [];
   const folder = uniqueNames();
   const achievements = await db.select().from(userAchievements).where(eq(userAchievements.userId, u.id));
+  const shared = await exportLists(db, u.id, (c) => categoryLabel(c, locale));
   const iso = (d: Date | null) => d?.toISOString() ?? null;
   const data = {
     format: 'spuntino-export',
@@ -169,6 +171,7 @@ export async function collectExport(db: Database, u: typeof users.$inferSelect, 
         photos: photos.filter((ph) => ph.placeId === p.id && ph.visitId === null).map(photo(root)),
       };
     }),
+    lists: shared,
     achievements: achievements.map((a) => ({ code: a.code, unlockedAt: iso(a.unlockedAt) })),
   };
   return { data, files };

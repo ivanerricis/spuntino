@@ -134,6 +134,13 @@
       "when": 1798363532451,
       "tag": "0018_place_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798584100933,
+      "tag": "0019_shared_lists",
+      "breakpoints": true
     }
   ]
 }
