@@ -23,6 +23,7 @@ import { createCategoryRoutes } from './categories/routes';
 import { createPhotoRoutes } from './media/routes';
 import { uploadAware, uploadGuard } from './media/upload';
 import { createCspProvider } from './maps/csp';
+import { createListRoutes } from './lists/routes';
 import { createMapRoutes } from './maps/routes';
 import { createPlaceRoutes } from './places/routes';
 import { createVisitRoutes } from './places/visit-routes';
@@ -201,6 +202,7 @@ export function createApp({
     api.route('/auth', createAuthRoutes(deps, mail));
     api.route('/auth', createEmailRoutes(deps, mail));
     api.route('/places', createPlaceRoutes(deps));
+    api.route('/lists', createListRoutes(deps));
     api.route('/', createVisitRoutes(deps));
     api.route('/', createPhotoRoutes(deps));
     const categoryRoutes = createCategoryRoutes(deps);

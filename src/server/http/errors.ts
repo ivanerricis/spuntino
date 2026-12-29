@@ -35,6 +35,11 @@ export type HttpErrorCode =
   | 'category_in_use'
   | 'photos_limit'
   | 'storage_limit'
+  | 'list_limit'
+  | 'list_full'
+  | 'list_places_limit'
+  | 'list_place_linked'
+  | 'list_link_invalid'
   | 'geocoder_unavailable'
   | 'rate_limited'
   | 'user_exists'
@@ -77,6 +82,11 @@ const MESSAGES: Record<AuthErrorCode | HttpErrorCode, string> = {
   category_in_use: 'La categoria è in uso e non può essere eliminata.',
   photos_limit: 'Hai raggiunto il numero massimo di foto per questo luogo.',
   storage_limit: 'Hai finito lo spazio per le foto e gli scontrini.',
+  list_limit: 'Hai raggiunto il numero massimo di liste.',
+  list_full: 'La lista ha già il numero massimo di persone.',
+  list_places_limit: 'La lista ha raggiunto il numero massimo di luoghi.',
+  list_place_linked: 'Questo luogo è già tra i tuoi.',
+  list_link_invalid: 'Link di invito non valido o scaduto.',
   geocoder_unavailable: 'Ricerca indirizzi non disponibile al momento.',
   rate_limited: 'Troppe richieste. Riprova tra poco.',
   user_exists: 'Esiste già un utente con questo nome.',

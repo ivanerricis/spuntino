@@ -13,7 +13,7 @@ I lavori periodici girano nello stesso processo, avviati da `src/server/main.ts`
 | Cartella | Contenuto |
 |---|---|
 | `src/shared/` | Schemi Zod, tipi delle risposte e limiti, usati da client e server |
-| `src/server/<area>/` | Rotte e logica di un'area: `places`, `categories`, `profile`, `maps`, `media`, `backup`, `email`, `admin`… |
+| `src/server/<area>/` | Rotte e logica di un'area: `places`, `lists`, `categories`, `profile`, `maps`, `media`, `backup`, `email`, `admin`… |
 | `src/server/auth/` e `authz/` | Chi sei (sessioni, 2FA, password) e cosa puoi fare (`can.ts`) |
 | `src/server/http/` | Errori, controllo dell'origine, validazione |
 | `src/server/db/` | Schema Drizzle e migrazioni all'avvio; i file SQL sono in `drizzle/` |
@@ -38,6 +38,7 @@ L'ordine è in `src/server/app.ts` e conta:
 ## Regole che attraversano il codice
 
 - **I dati sono di chi li ha scritti:** ogni query sui luoghi filtra per utente. Un luogo altrui risponde 404, non 403: non si deve sapere che esiste.
+- **Liste condivise** (`src/server/lists/`): l'unica eccezione alla regola qui sopra. Ogni rotta passa da `membership()` in `access.ts` (chi non è nella lista riceve 404, anche per liste che non esistono) e solo `opinions.ts` decide di chi si vedono voto, recensioni e foto: le proprie sempre, quelle degli altri se sono ancora nella lista, hanno acceso l'interruttore, hanno l'account attivo e il luogo non è nel cestino. Conteggi, filtri e foto usano la stessa regola, così nulla rivela dove è stato chi tiene le opinioni spente. Le foto degli altri passano da rotte sotto `/api/lists`, senza cache.
 - **Le regole importanti stanno anche nel database,** come vincoli: valgono pure se il codice sbaglia.
 - **File e database:** il file si scrive prima della riga che lo cita, e si cancella dopo. Quelli rimasti senza riga li mette da parte la pulizia periodica.
 - **Backup e ripristino** condividono un blocco nel database, valido anche per la riga di comando: ne gira uno solo alla volta.

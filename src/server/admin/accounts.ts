@@ -4,6 +4,7 @@ import { deleteAllSessions } from '../auth/sessions';
 import type { Database } from '../db/client';
 import { users } from '../db/schema';
 import { ApiException } from '../http/errors';
+import { handOverOwnedLists } from '../lists/handover';
 
 const DAY_MS = 86_400_000;
 
@@ -37,6 +38,8 @@ export async function scheduleAccountDeletion(db: Database, id: string, t: Date)
         purgeAfter: after,
       })
       .where(and(eq(users.id, id), ne(users.status, 'pending_deletion')));
+    // The lists pass on at once; cancelling the deletion does not give them back.
+    await handOverOwnedLists(tx, id, { deleteWhenAlone: false });
     await deleteAllSessions(tx, id);
   });
   return after;

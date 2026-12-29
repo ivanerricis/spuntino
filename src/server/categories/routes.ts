@@ -14,7 +14,7 @@ import {
 import { audit, type AuditAction } from '../audit/audit';
 import { requireAuth, requireCan } from '../authz/middleware';
 import { requestInfo, type AuthDeps } from '../auth/context';
-import { categories, places } from '../db/schema';
+import { categories, listPlaces, places } from '../db/schema';
 import type { AppEnv } from '../http/env';
 import { ApiException, dbErrorCode } from '../http/errors';
 import { parseBody } from '../http/validate';
@@ -71,7 +71,22 @@ export function createCategoryRoutes(deps: AuthDeps) {
       .from(places)
       .where(and(...conds))
       .groupBy(places.categoryId);
-    return new Map(rows.map((x) => [x.id, x.n]));
+    const counts = new Map(rows.map((x) => [x.id, x.n]));
+    // The admin's count also takes the places of shared lists (only a number): they keep a category in use too.
+    if (!ownerId) {
+      const shared = await db
+        .select({ id: listPlaces.categoryId, n: count() })
+        .from(listPlaces)
+        .where(inArray(listPlaces.categoryId, ids))
+        .groupBy(listPlaces.categoryId);
+      for (const x of shared) counts.set(x.id, (counts.get(x.id) ?? 0) + x.n);
+    }
+    return counts;
+  }
+
+  async function inLists(categoryId: string): Promise<number> {
+    const [used] = await db.select({ n: count() }).from(listPlaces).where(eq(listPlaces.categoryId, categoryId));
+    return used?.n ?? 0;
   }
 
   async function dtoWithCount(row: CategoryRow, ownerId?: string): Promise<CategoryDto> {
@@ -300,7 +315,10 @@ export function createCategoryRoutes(deps: AuthDeps) {
   admin.post('/:id/move-places', async (c) => {
     const source = await commonRow(idParam(c.req.param('id')));
     const body = await parseBody(c, movePlacesRequest);
-    if (source.parentId === null) throw invalid('id', 'categories.errors.invalid');
+    // A macro-category holds no personal places, but it may hold places of shared lists.
+    if (source.parentId === null && (await inLists(source.id)) === 0) {
+      throw invalid('id', 'categories.errors.invalid');
+    }
     const [target] = await db
       .select()
       .from(categories)
@@ -320,7 +338,12 @@ export function createCategoryRoutes(deps: AuthDeps) {
         .set({ categoryId: target.id, updatedAt: sql`${places.updatedAt}` })
         .where(eq(places.categoryId, source.id))
         .returning({ id: places.id });
-      return rows.length;
+      const shared = await tx
+        .update(listPlaces)
+        .set({ categoryId: target.id })
+        .where(eq(listPlaces.categoryId, source.id))
+        .returning({ id: listPlaces.id });
+      return rows.length + shared.length;
     });
     await adminLog(c, 'category.places_moved', source.id, { from: source.id, to: target.id, count: moved });
     return c.json<{ moved: number }>({ moved });
@@ -330,7 +353,8 @@ export function createCategoryRoutes(deps: AuthDeps) {
     const current = await commonRow(idParam(c.req.param('id')));
     const [usedBy] = await db.select({ n: count() }).from(places).where(eq(places.categoryId, current.id));
     const [kids] = await db.select({ n: count() }).from(categories).where(eq(categories.parentId, current.id));
-    if ((usedBy?.n ?? 0) > 0 || (kids?.n ?? 0) > 0) throw new ApiException(409, 'category_in_use');
+    if ((usedBy?.n ?? 0) > 0 || (kids?.n ?? 0) > 0 || (await inLists(current.id)) > 0)
+      throw new ApiException(409, 'category_in_use');
     try {
       await db.delete(categories).where(eq(categories.id, current.id));
     } catch (err) {

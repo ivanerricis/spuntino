@@ -21,6 +21,11 @@ import {
   backupSettings,
   categories,
   emailTokens,
+  listInvites,
+  listMembers,
+  listPlaceLinks,
+  listPlaces,
+  lists,
   overturePlaces,
   overtureRegions,
   placeVisits,
@@ -114,6 +119,39 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       receiptHeight: 1200,
       receiptSize: 12345,
     });
+    // A shared list with its member, place, link and pending invite: new tables, dumped with the rest.
+    const at = new Date('2026-05-01T10:00:00Z');
+    const [list] = await database.db
+      .insert(lists)
+      .values({ name: 'Noi due', ownerId: owner_!.id, createdAt: at, updatedAt: at })
+      .returning({ id: lists.id });
+    await database.db
+      .insert(listMembers)
+      .values({ listId: list!.id, userId: owner_!.id, shareOpinions: true, lastSeenAt: at, joinedAt: at });
+    const [row] = await database.db
+      .insert(listPlaces)
+      .values({
+        listId: list!.id,
+        categoryId: category!.id,
+        name: 'Da Gino',
+        nameNormalized: 'da gino',
+        addedBy: owner_!.id,
+        createdAt: at,
+        updatedAt: at,
+      })
+      .returning({ id: listPlaces.id });
+    await database.db
+      .insert(listPlaceLinks)
+      .values({ listPlaceId: row!.id, listId: list!.id, userId: owner_!.id, placeId: gino!.id });
+    await database.db.insert(listInvites).values({ listId: list!.id, username: 'carla', createdAt: at, expiresAt: at });
+    const listTables = async () => ({
+      lists: await database.db.select().from(lists),
+      members: await database.db.select().from(listMembers),
+      places: await database.db.select().from(listPlaces),
+      links: await database.db.select().from(listPlaceLinks),
+      invites: await database.db.select().from(listInvites),
+    });
+    const listsBefore = await listTables();
     await writeFile(path.join(uploadsDir, 'places', 'photo.webp'), 'original');
     // Overture venues are left out of the backup; their regions are kept and marked to import again.
     await database.db.insert(overtureRegions).values({
@@ -149,6 +187,7 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
 
     // Change everything after the backup.
     await createAdmin(database.db, 'bruno');
+    await database.db.delete(lists);
     await database.db.delete(places);
     await writeFile(path.join(uploadsDir, 'places', 'photo.webp'), 'changed');
     await writeFile(path.join(uploadsDir, 'places', 'new.webp'), 'new');
@@ -164,6 +203,7 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
     expect(await usernames()).toEqual(['anna']);
     const restoredPlaces = await database.db.select({ name: places.name }).from(places);
     expect(restoredPlaces).toEqual([{ name: 'Pizzeria da Gino' }]);
+    expect(await listTables()).toEqual(listsBefore);
     expect(
       await database.db
         .select({ rating: placeVisits.rating, spent: placeVisits.spentCents, receipt: placeVisits.receiptKey })
@@ -1080,7 +1120,8 @@ describe.skipIf(!enabled)('backup and restore (real pg_dump, psql, age, tar)', (
       ADD COLUMN last_update_check_at timestamptz, ADD COLUMN latest_release varchar(20)`);
     await db.execute(sql`ALTER TABLE backup_settings ADD COLUMN destination_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL`);
     await db.execute(sql`UPDATE app_settings SET latest_release = '1.5.3'`);
-    // What 0015 to 0018 added goes too: that release did not have it.
+    // What 0015 to 0019 added goes too: that release did not have it.
+    await db.execute(sql`DROP TABLE list_place_links, list_places, list_invites, list_members, lists`);
     await db.execute(sql`ALTER TABLE user_preferences DROP COLUMN app`);
     await db.execute(sql`ALTER TABLE places DROP COLUMN tags, DROP COLUMN phone, DROP COLUMN website`);
     await db.execute(sql`ALTER TABLE overture_places DROP COLUMN phone, DROP COLUMN website`);

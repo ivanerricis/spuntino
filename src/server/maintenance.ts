@@ -9,6 +9,8 @@ import { purgeThrottle } from './auth/throttle';
 import { purgeEmailTokens } from './email/tokens';
 import type { Database } from './db/client';
 import { categories, places, users } from './db/schema';
+import { purgeLists } from './lists/cleanup';
+import { handOverOwnedLists } from './lists/handover';
 import { removePlaceFiles, removeUserFiles } from './media/storage';
 
 /** Audit entries are kept 90 days (docs/analisi.md §22). */
@@ -24,6 +26,8 @@ export interface MaintenanceResult {
   places: number;
   users: number;
   emailTokens: number;
+  /** Expired list invites and links, and places removed from lists that cannot come back. */
+  lists: number;
   /** Files the database no longer knows, moved out of the uploads folder. */
   orphans: number;
 }
@@ -79,6 +83,8 @@ export async function purgeDeletedUsers(
         .where(and(eq(users.id, id), eq(users.status, 'pending_deletion'), lt(users.purgeAfter, now)))
         .for('update');
       if (!still) return null;
+      // The database refuses to delete an owner: whatever is still theirs passes on, or goes if nobody else is in.
+      await handOverOwnedLists(tx, id, { deleteWhenAlone: true });
       // places → categories (RESTRICT) and child → parent categories are removed explicitly, in order.
       const removed = await tx.delete(places).where(eq(places.userId, id)).returning({ id: places.id });
       await tx.delete(categories).where(and(eq(categories.ownerId, id), isNotNull(categories.parentId)));
@@ -113,6 +119,7 @@ export async function runMaintenance(
   const trashed = await purgeTrashedPlaces(db, folder, now, logger);
   const purgedUsers = await purgeDeletedUsers(db, folder, now, logger);
   const emailTokens = await purgeEmailTokens(db, now);
+  const lists = await purgeLists(db, now);
   let orphans = 0;
   if (uploadsDir !== undefined) {
     // Tidying up: its failure must not hide what was done above.
@@ -121,7 +128,7 @@ export async function runMaintenance(
       return 0;
     });
   }
-  return { sessions, throttle, audit: auditRemoved, places: trashed, users: purgedUsers, emailTokens, orphans };
+  return { sessions, throttle, audit: auditRemoved, places: trashed, users: purgedUsers, emailTokens, lists, orphans };
 }
 
 /**

@@ -19,14 +19,17 @@ import {
   customType,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -412,6 +415,147 @@ export const placePhotos = pgTable(
     index('place_photos_place_idx').on(t.placeId),
     index('place_photos_visit_idx').on(t.visitId),
     uniqueIndex('place_photos_file_uq').on(t.fileKey),
+  ],
+);
+
+// ─── Shared lists ───────────────────────────────────────────────────────────
+// Times here have no database default on purpose: every write passes the app's clock.
+export const lists = pgTable(
+  'lists',
+  {
+    id: id(),
+    name: varchar('name', { length: 60 }).notNull(),
+    /** RESTRICT: the list is handed over (lists/handover.ts) before its owner can be deleted. */
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** Invite link: SHA-256 to find it, AES-256-GCM to show it again while it is valid. */
+    inviteHash: varchar('invite_hash', { length: 64 }),
+    inviteBox: bytea('invite_box'),
+    inviteExpiresAt: tz('invite_expires_at'),
+    createdAt: tz('created_at').notNull(),
+    updatedAt: tz('updated_at').notNull(),
+  },
+  (t) => [
+    index('lists_owner_idx').on(t.ownerId),
+    uniqueIndex('lists_invite_hash_uq').on(t.inviteHash),
+    check(
+      'lists_invite_all_or_none',
+      sql`(${t.inviteHash} IS NULL) = (${t.inviteBox} IS NULL) AND (${t.inviteHash} IS NULL) = (${t.inviteExpiresAt} IS NULL)`,
+    ),
+  ],
+);
+
+export const listMembers = pgTable(
+  'list_members',
+  {
+    listId: uuid('list_id')
+      .notNull()
+      .references(() => lists.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Whether the others see this person's rating, reviews and visit photos. Off unless they say so. */
+    shareOpinions: boolean('share_opinions').notNull().default(false),
+    /** Places added by others after this are "new". */
+    lastSeenAt: tz('last_seen_at').notNull(),
+    joinedAt: tz('joined_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.listId, t.userId] }), index('list_members_user_idx').on(t.userId)],
+);
+
+/** Invites by username. The row looks the same whether or not the account exists, or said no. */
+export const listInvites = pgTable(
+  'list_invites',
+  {
+    id: id(),
+    listId: uuid('list_id')
+      .notNull()
+      .references(() => lists.id, { onDelete: 'cascade' }),
+    /** As typed by the owner (normalized): never looked up again after sending. */
+    username: varchar('username', { length: 32 }).notNull(),
+    /** Null when there was no such account. */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Never shown: for the owner a refused invite stays pending until it expires. */
+    refusedAt: tz('refused_at'),
+    expiresAt: tz('expires_at').notNull(),
+    createdAt: tz('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('list_invites_list_username_uq').on(t.listId, t.username),
+    index('list_invites_user_idx').on(t.userId),
+    index('list_invites_expiry_idx').on(t.expiresAt),
+  ],
+);
+
+/** A copy of the common data of a place: no rating, notes, tags, photos nor money. */
+export const listPlaces = pgTable(
+  'list_places',
+  {
+    id: id(),
+    listId: uuid('list_id')
+      .notNull()
+      .references(() => lists.id, { onDelete: 'cascade' }),
+    /** A common macro-category or subcategory, never a personal one (checked in app). */
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    nameNormalized: varchar('name_normalized', { length: 120 }).notNull(),
+    address: varchar('address', { length: 200 }),
+    city: varchar('city', { length: 100 }),
+    mapUrl: varchar('map_url', { length: 2048 }),
+    phone: varchar('phone', { length: 40 }),
+    website: varchar('website', { length: 2048 }),
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
+    addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
+    /** Removed from the list, kept a day so that "undo" gives back everybody's links. */
+    removedAt: tz('removed_at'),
+    createdAt: tz('created_at').notNull(),
+    updatedAt: tz('updated_at').notNull(),
+  },
+  (t) => [
+    // For the composite foreign key of the links.
+    unique('list_places_id_list_uq').on(t.id, t.listId),
+    index('list_places_list_name_idx').on(t.listId, t.nameNormalized),
+    index('list_places_category_idx').on(t.categoryId),
+    check('list_places_coords_pair', sql`(${t.lat} IS NULL) = (${t.lng} IS NULL)`),
+    check(
+      'list_places_coords_range',
+      sql`${t.lat} IS NULL OR (${t.lat} BETWEEN -90 AND 90 AND ${t.lng} BETWEEN -180 AND 180)`,
+    ),
+  ],
+);
+
+/** Which of a member's own places is a row of the list: what makes their opinion show on it. */
+export const listPlaceLinks = pgTable(
+  'list_place_links',
+  {
+    listPlaceId: uuid('list_place_id').notNull(),
+    listId: uuid('list_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    placeId: uuid('place_id')
+      .notNull()
+      .references(() => places.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.listPlaceId, t.userId] }),
+    // A personal place is at most one row of a list.
+    uniqueIndex('list_place_links_place_uq').on(t.listId, t.placeId),
+    index('list_place_links_member_idx').on(t.listId, t.userId),
+    index('list_place_links_own_idx').on(t.placeId),
+    foreignKey({
+      name: 'list_place_links_row_fk',
+      columns: [t.listPlaceId, t.listId],
+      foreignColumns: [listPlaces.id, listPlaces.listId],
+    }).onDelete('cascade'),
+    // Leaving, removal and account deletion take the links with the membership.
+    foreignKey({
+      name: 'list_place_links_member_fk',
+      columns: [t.listId, t.userId],
+      foreignColumns: [listMembers.listId, listMembers.userId],
+    }).onDelete('cascade'),
   ],
 );
 

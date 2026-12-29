@@ -9,7 +9,7 @@ import { encrypt, keyFromBase64 } from '../../src/server/auth/secret-box';
 import { totpCode } from '../../src/server/auth/totp';
 import { createDatabase } from '../../src/server/db/client';
 import { uuidv7 } from '../../src/server/db/ids';
-import { authThrottle, emailSettings, sessions, totpCredentials, users } from '../../src/server/db/schema';
+import { authThrottle, emailSettings, lists, sessions, totpCredentials, users } from '../../src/server/db/schema';
 import {
   ADMIN_STORAGE_STATE,
   E2E_ADMIN,
@@ -40,6 +40,8 @@ export default async function globalSetup() {
   try {
     // Failed attempts of earlier runs (all from 127.0.0.1) must not lock this run out.
     await db.delete(authThrottle);
+    // Shared lists keep their owner from being deleted: the ones of earlier runs go first.
+    await db.delete(lists);
     await db.delete(users).where(eq(users.username, E2E_USER)); // sessions and prefs go with it (cascade)
     await db.insert(users).values({
       id: uuidv7(),
