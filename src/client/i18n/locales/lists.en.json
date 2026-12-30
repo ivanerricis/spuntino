@@ -193,12 +193,14 @@
     },
     "tonight": {
       "description": "A random place from {{list}}.",
-      "noneTried": "No tried places with these filters."
+      "noneTried": "No tried places with these filters.",
+      "none": "No places with these filters."
     },
     "map": {
       "label": "Map of {{list}}",
       "tried": "Tried",
       "emptyText": "These places have no position. To add one, open a place and tap Edit details."
-    }
+    },
+    "offlineNote": "Without a connection you only see your own opinions. The others come back with the connection."
   }
 }

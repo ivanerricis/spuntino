@@ -17,14 +17,15 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { phoneHref } from '@shared/contacts';
-import type { ListOpinion, ListPlaceDetail } from '@shared/lists';
+import type { ListMember, ListOpinion, ListPlaceDetail } from '@shared/lists';
+import { onlyMyOpinions } from '@shared/local-lists';
 import type { VisitInput } from '@shared/visits';
 import { Avatar } from '@/components/avatar';
 import { TextBackLink } from '@/components/back-link';
 import { FormField } from '@/components/form-field';
 import { LoadError } from '@/components/load-error';
 import { LoadingBlock } from '@/components/loading-skeletons';
-import { NeedsServer } from '@/components/offline';
+import { NeedsConnection, NeedsServer } from '@/components/offline';
 import { CategoryIcon } from '@/components/places/category-icon';
 import { CategorySelect } from '@/components/places/category-select';
 import { PhotoViewer } from '@/components/places/photo-viewer';
@@ -45,9 +46,12 @@ import { errorText, useMe } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { useFormat } from '@/lib/format';
 import { invalidateLists, listDetailKey, listPlaceKey, listsApi, isGone } from '@/lib/lists';
+import { FROM_COPY, NotInCopyError } from '@/lib/offline';
 import { invalidatePlaces, mapsUrl } from '@/lib/places';
 import { usePreferences } from '@/lib/preferences';
 import { ListGone } from './gone';
+import { OwnOnlyNote } from './own-only';
+import { useHasOthers, useOwnOnly } from './use-own-only';
 import { restoreListPlace } from './restore-place';
 import { SharingSwitch } from './sharing';
 import { useLeaveList } from './use-new-places';
@@ -61,12 +65,15 @@ export function ListPlacePage() {
 function PlaceView({ id, placeId }: { id: string; placeId: string }) {
   const { t } = useTranslation();
   useLeaveList(id);
-  const list = useQuery({ queryKey: listDetailKey(id), queryFn: () => listsApi.detail(id) });
+  const list = useQuery({ queryKey: listDetailKey(id), queryFn: () => listsApi.detail(id), ...FROM_COPY });
   const query = useQuery({
     queryKey: listPlaceKey(id, placeId),
     queryFn: () => listsApi.place(id, placeId),
     refetchOnMount: 'always',
+    ...FROM_COPY,
   });
+  const ownOnly = useOwnOnly(list.data, query.data);
+  const hasOthers = useHasOthers(list.data?.members);
   const { tree, nameOf } = useCategoryTree();
   const me = useMe().data?.id;
 
@@ -76,6 +83,9 @@ function PlaceView({ id, placeId }: { id: string; placeId: string }) {
       {list.data?.name ?? t('lists.title')}
     </TextBackLink>
   );
+  if ([list, query].some((q) => q.isLoadingError && q.error instanceof NotInCopyError)) {
+    return <NeedsConnection back={back} />;
+  }
   if (isGone(query.error)) {
     return (
       <>
@@ -110,7 +120,8 @@ function PlaceView({ id, placeId }: { id: string; placeId: string }) {
     );
   }
 
-  const place = query.data;
+  // Without a connection the others' opinions go at once, those already in memory too.
+  const place = ownOnly && me ? onlyMyOpinions(query.data, me) : query.data;
   const category = tree.byId.get(place.categoryId);
   return (
     <article className="max-w-3xl space-y-5">
@@ -136,7 +147,7 @@ function PlaceView({ id, placeId }: { id: string; placeId: string }) {
 
       <Contacts place={place} />
       <Actions listId={id} place={place} />
-      <Opinions place={place} />
+      <Opinions place={place} members={ownOnly && hasOthers ? list.data.members : undefined} />
       <SharingSwitch list={list.data} />
       <Manage listId={id} place={place} />
     </article>
@@ -307,26 +318,41 @@ function Actions({ listId, place }: { listId: string; place: ListPlaceDetail }) 
                 })}
               </p>
               <p className="text-sm text-muted-foreground">{t('lists.place.suggestionHint')}</p>
-              <Button className="h-11" onClick={() => link.mutate(place.suggestion!.placeId)} disabled={link.isPending}>
-                <LinkSimple aria-hidden weight="bold" className="size-5" />
-                {t('lists.place.link')}
-              </Button>
+              <NeedsServer>
+                <Button
+                  className="h-11"
+                  onClick={() => link.mutate(place.suggestion!.placeId)}
+                  disabled={link.isPending}
+                >
+                  <LinkSimple aria-hidden weight="bold" className="size-5" />
+                  {t('lists.place.link')}
+                </Button>
+              </NeedsServer>
             </section>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              className="h-11 flex-1"
-              onClick={() => (needsCategory ? setAsking(true) : save.mutate(undefined))}
-              disabled={save.isPending || !categories}
-            >
-              <BookmarkSimple aria-hidden weight="duotone" className="size-5" />
-              {t('lists.place.save')}
-            </Button>
-            <Button ref={visitButton} className="h-11 flex-1" onClick={() => setVisiting(true)} disabled={!categories}>
-              <CheckCircle aria-hidden weight="fill" className="size-5" />
-              {t('places.detail.markVisited')}
-            </Button>
+            <NeedsServer>
+              <Button
+                variant="outline"
+                className="h-11 flex-1"
+                onClick={() => (needsCategory ? setAsking(true) : save.mutate(undefined))}
+                disabled={save.isPending || !categories}
+              >
+                <BookmarkSimple aria-hidden weight="duotone" className="size-5" />
+                {t('lists.place.save')}
+              </Button>
+            </NeedsServer>
+            <NeedsServer>
+              <Button
+                ref={visitButton}
+                className="h-11 flex-1"
+                onClick={() => setVisiting(true)}
+                disabled={!categories}
+              >
+                <CheckCircle aria-hidden weight="fill" className="size-5" />
+                {t('places.detail.markVisited')}
+              </Button>
+            </NeedsServer>
           </div>
         </>
       )}
@@ -397,20 +423,22 @@ function SaveDialog({
   );
 }
 
-function Opinions({ place }: { place: ListPlaceDetail }) {
+/** `members`: given when the others' opinions are left out, which is then said. */
+function Opinions({ place, members }: { place: ListPlaceDetail; members: ListMember[] | undefined }) {
   const { t } = useTranslation();
   return (
     <section aria-labelledby="opinions-title" className="space-y-3">
       <h2 id="opinions-title" className="font-heading text-lg font-semibold">
         {t('lists.place.opinions')}
       </h2>
+      {members ? <OwnOnlyNote /> : null}
       {place.opinions.length ? (
         <ul className="space-y-3">
           {place.opinions.map((opinion) => (
             <Opinion key={opinion.person.userId} opinion={opinion} placeName={place.name} />
           ))}
         </ul>
-      ) : (
+      ) : members ? null : (
         <p className="text-muted-foreground">{t('lists.detail.noOpinion')}</p>
       )}
     </section>
@@ -512,21 +540,25 @@ function Manage({ listId, place }: { listId: string; place: ListPlaceDetail }) {
   });
   return (
     <div className="flex flex-wrap gap-2 border-t pt-4">
-      <Button asChild variant="outline" className="h-11 flex-1">
-        <Link to={`/liste/${listId}/luoghi/${place.id}/modifica`}>
-          <PencilSimple aria-hidden weight="bold" className="size-5" />
-          {t('lists.place.edit')}
-        </Link>
-      </Button>
-      <Button
-        variant="ghost"
-        className="h-11 flex-1 text-destructive hover:text-destructive"
-        onClick={() => remove.mutate()}
-        disabled={remove.isPending}
-      >
-        <Trash aria-hidden weight="bold" className="size-5" />
-        {t('lists.place.remove')}
-      </Button>
+      <NeedsServer>
+        <Button asChild variant="outline" className="h-11 flex-1">
+          <Link to={`/liste/${listId}/luoghi/${place.id}/modifica`}>
+            <PencilSimple aria-hidden weight="bold" className="size-5" />
+            {t('lists.place.edit')}
+          </Link>
+        </Button>
+      </NeedsServer>
+      <NeedsServer>
+        <Button
+          variant="ghost"
+          className="h-11 flex-1 text-destructive hover:text-destructive"
+          onClick={() => remove.mutate()}
+          disabled={remove.isPending}
+        >
+          <Trash aria-hidden weight="bold" className="size-5" />
+          {t('lists.place.remove')}
+        </Button>
+      </NeedsServer>
     </div>
   );
 }

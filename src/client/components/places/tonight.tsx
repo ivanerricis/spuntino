@@ -120,20 +120,22 @@ export function PickerPanel<S extends string>({
   const { t } = useTranslation();
   return (
     <div className="space-y-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        aria-label={t('places.tonight.from')}
-        value={from}
-        onValueChange={(v) => v && onFrom(v as S)}
-        className="w-full"
-      >
-        {sources.map((source) => (
-          <ToggleGroupItem key={source.value} value={source.value} className="h-11 flex-1 text-base">
-            {source.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      {sources.length ? (
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          aria-label={t('places.tonight.from')}
+          value={from}
+          onValueChange={(v) => v && onFrom(v as S)}
+          className="w-full"
+        >
+          {sources.map((source) => (
+            <ToggleGroupItem key={source.value} value={source.value} className="h-11 flex-1 text-base">
+              {source.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      ) : null}
       {/* Sized so that "Tutte le categorie" is whole on a 360 px phone; with large text one goes under the other. */}
       <div className="@container">
         <div className="grid grid-cols-[6fr_5fr] gap-2 @max-[19rem]:grid-cols-1">{filters}</div>
@@ -196,13 +198,16 @@ export function PickedPlace({
         <Button asChild variant="outline" className="h-11">
           <Link to={to}>{t('places.tonight.open')}</Link>
         </Button>
-        <Button asChild variant="outline" className="h-11">
-          <a href={mapsUrl(place, maps)} target="_blank" rel="noopener noreferrer">
-            <NavigationArrow aria-hidden weight="duotone" className="size-5" />
-            {t('places.tonight.go')}
-            <span className="sr-only">{t('common.newTab')}</span>
-          </a>
-        </Button>
+        {/* In a shared list the sheet opens without a connection too. */}
+        <NeedsServer internet>
+          <Button asChild variant="outline" className="h-11">
+            <a href={mapsUrl(place, maps)} target="_blank" rel="noopener noreferrer">
+              <NavigationArrow aria-hidden weight="duotone" className="size-5" />
+              {t('places.tonight.go')}
+              <span className="sr-only">{t('common.newTab')}</span>
+            </a>
+          </Button>
+        </NeedsServer>
       </div>
     </div>
   );

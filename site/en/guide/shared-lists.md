@@ -49,4 +49,15 @@ To link a place you already had, open the place in the list and tap **Link yours
 
 From the list menu, **Leave the list**. The places you added stay for the others. If you created it, the list goes to whoever has been in it longest; if you are alone, it is deleted.
 
-Shared lists need a connection: they are not part of the copy for reading offline.
+## Without a connection
+
+With [Read offline](./install-app#without-a-connection) turned on, you can read your lists without a connection too.
+
+- **What you find:** your lists, the places, who is in them and **your own opinions only**. The others' are not saved on the device: they come back with the connection.
+- **What changes:** there are no **To try** and **Tried** filters, the dice picks among all the places and the map is off. Invites and news are not shown.
+- **You can only read:** adding, inviting, editing and managing people need a connection.
+- **People:** you see the names; initials take the place of profile photos.
+
+If you leave a list, or somebody removes you, the copy on the device goes away the next time you are connected. After an update of Spuntino, or after turning the option on, lists show up offline only once you have opened the app with a connection.
+
+Without **Read offline**, shared lists need a connection.

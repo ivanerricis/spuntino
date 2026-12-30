@@ -57,6 +57,11 @@ Ogni azione ha un nome (`place.update`, `backup.restore`…) in `src/server/auth
 | `/api/admin/…` | Utenti, registro, impostazioni, backup, aggiornamenti, Overture | `admin/`, `backup/` |
 | `/api/maintenance`, `/api/version` | Stato di un ripristino, versione: senza accesso | `backup/`, `app.ts` |
 
+Per "Leggi senza rete" il client usa due rotte delle liste, con sessione e senza cache:
+
+- `GET /api/lists/offline` → `{ userId, items: [{ id, version }] }`: solo le liste di cui si fa parte. `version` è un'impronta di ciò che i dettagli restituiscono (e della versione dell'app).
+- `GET /api/lists/offline/details?ids=a,b` (al massimo 20) → `{ items: [{ version, list }] }`, con nome, `isOwner`, il proprio `shareOpinions`, le persone senza foto e, per ogni luogo, i dati comuni, chi l'ha aggiunto, le date e il proprio `myPlaceId`. Mai voti, recensioni, foto o conteggi degli altri. Gli id di liste non proprie si saltano, come quelli che non esistono.
+
 Fuori da `/api`: `/healthz` dice che il processo è vivo, `/readyz` che risponde anche il database.
 
 ## Aggiungere una rotta

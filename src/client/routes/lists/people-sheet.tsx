@@ -8,6 +8,7 @@ import { Avatar } from '@/components/avatar';
 import { CopyButton } from '@/components/auth/copy-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { issuesToFields } from '@/components/form-issues';
+import { NeedsServer } from '@/components/offline';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -72,15 +73,17 @@ export function PeopleSheet({ list, onClose }: { list: ListDetail; onClose: () =
                   {person.isOwner ? (
                     <span className="text-sm text-muted-foreground">{t('lists.people.creator')}</span>
                   ) : list.isOwner ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-11"
-                      aria-label={t('lists.people.remove', { name: person.name })}
-                      onClick={() => setRemoving(person)}
-                    >
-                      <X aria-hidden weight="bold" className="size-5" />
-                    </Button>
+                    <NeedsServer>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-11"
+                        aria-label={t('lists.people.remove', { name: person.name })}
+                        onClick={() => setRemoving(person)}
+                      >
+                        <X aria-hidden weight="bold" className="size-5" />
+                      </Button>
+                    </NeedsServer>
                   ) : null}
                 </li>
               ))}
@@ -174,9 +177,11 @@ function InviteByName({ list }: { list: ListDetail }) {
             setError(undefined);
           }}
         />
-        <Button type="submit" className="h-11" disabled={send.isPending}>
-          {t('lists.people.send')}
-        </Button>
+        <NeedsServer>
+          <Button type="submit" className="h-11" disabled={send.isPending}>
+            {t('lists.people.send')}
+          </Button>
+        </NeedsServer>
       </form>
       <p id={`${uid}-hint`} className="mt-1 text-sm text-muted-foreground">
         {t('lists.people.usernameHint')}
@@ -192,16 +197,18 @@ function InviteByName({ list }: { list: ListDetail }) {
             {list.invites.map((invite) => (
               <li key={invite.id} className="flex min-h-11 items-center gap-3">
                 <span className="min-w-0 flex-1 wrap-anywhere">{invite.username}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-11"
-                  aria-label={t('lists.people.cancelInvite', { name: invite.username })}
-                  onClick={() => cancel.mutate(invite.id)}
-                  disabled={cancel.isPending}
-                >
-                  <X aria-hidden weight="bold" className="size-5" />
-                </Button>
+                <NeedsServer>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-11"
+                    aria-label={t('lists.people.cancelInvite', { name: invite.username })}
+                    onClick={() => cancel.mutate(invite.id)}
+                    disabled={cancel.isPending}
+                  >
+                    <X aria-hidden weight="bold" className="size-5" />
+                  </Button>
+                </NeedsServer>
               </li>
             ))}
           </ul>
@@ -263,10 +270,12 @@ function InviteByLink({ list }: { list: ListDetail }) {
         {t('lists.people.byLink')}
       </h3>
       {list.linkExpiresAt === null ? (
-        <Button variant="outline" className="h-11 w-full" onClick={() => create.mutate()} disabled={create.isPending}>
-          <Copy aria-hidden weight="duotone" className="size-5" />
-          {t('lists.people.createLink')}
-        </Button>
+        <NeedsServer>
+          <Button variant="outline" className="h-11 w-full" onClick={() => create.mutate()} disabled={create.isPending}>
+            <Copy aria-hidden weight="duotone" className="size-5" />
+            {t('lists.people.createLink')}
+          </Button>
+        </NeedsServer>
       ) : link.isLoadingError ? (
         <p role="alert" className="text-sm text-destructive">
           {t('lists.people.linkError')}
@@ -287,15 +296,17 @@ function InviteByLink({ list }: { list: ListDetail }) {
       <div className="mt-1 flex items-center justify-between gap-2 text-sm text-muted-foreground">
         <p>{t('lists.people.linkHint')}</p>
         {list.linkExpiresAt ? (
-          <Button
-            variant="ghost"
-            className="h-11 text-destructive hover:text-destructive"
-            aria-label={t('lists.people.disableNamed')}
-            onClick={() => disable.mutate()}
-            disabled={disable.isPending}
-          >
-            {t('lists.people.disable')}
-          </Button>
+          <NeedsServer>
+            <Button
+              variant="ghost"
+              className="h-11 text-destructive hover:text-destructive"
+              aria-label={t('lists.people.disableNamed')}
+              onClick={() => disable.mutate()}
+              disabled={disable.isPending}
+            >
+              {t('lists.people.disable')}
+            </Button>
+          </NeedsServer>
         ) : null}
       </div>
     </section>

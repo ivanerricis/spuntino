@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { ListDetail } from '@shared/lists';
+import { onlyMine } from '@shared/local-lists';
 import { TextBackLink } from '@/components/back-link';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { PlacesArt } from '@/components/illustrations';
 import { LoadError } from '@/components/load-error';
 import { LoadingBlock, RowsSkeleton } from '@/components/loading-skeletons';
-import { NeedsServer } from '@/components/offline';
+import { NeedsConnection, NeedsServer } from '@/components/offline';
 import { StatusChip } from '@/components/places/status-chip';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,12 +26,14 @@ import { ToggleGroup } from '@/components/ui/toggle-group';
 import { errorText, useMe } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { invalidateLists, listDetailKey, listKey, listPlacesKey, listsApi, listsIndexKey, isGone } from '@/lib/lists';
-import { useReadOnly } from '@/lib/offline';
+import { FROM_COPY, NotInCopyError, OFFLINE_KEY } from '@/lib/offline';
 import { ListGone } from './gone';
 import { ListMap } from './list-map';
 import { ListPlaceRow } from './list-row';
 import { ListTonight } from './list-tonight';
 import { NameDialog } from './name-dialog';
+import { OwnOnlyNote } from './own-only';
+import { useHasOthers, useOwnOnly } from './use-own-only';
 import { Faces } from './people';
 import { useWho } from './use-who';
 import { PeopleSheet } from './people-sheet';
@@ -50,16 +53,22 @@ function ListView({ id }: { id: string }) {
     queryKey: listDetailKey(id),
     queryFn: () => listsApi.detail(id),
     refetchOnMount: 'always',
+    ...FROM_COPY,
   });
   const places = useQuery({
     queryKey: listPlacesKey(id),
     queryFn: () => listsApi.places(id),
     refetchOnMount: 'always',
+    ...FROM_COPY,
   });
-  const fresh = useNewPlaces(id, places.data, places.isFetchedAfterMount && places.isSuccess);
+  // Without a connection the others' opinions go at once, those already in memory too.
+  const ownOnly = useOwnOnly(detail.data, places.data);
+  const me = useMe().data?.id;
+  const hidden = useHasOthers(detail.data?.members) && ownOnly;
+  // Nothing is marked as seen without a connection.
+  const fresh = useNewPlaces(id, places.data, !ownOnly && places.isFetchedAfterMount && places.isSuccess);
   const { tree, nameOf } = useCategoryTree();
   const [params, setParams] = useSearchParams();
-  const readOnly = useReadOnly();
   const [dialog, setDialog] = useState<'people' | 'rename' | 'leave' | 'delete' | null>(null);
 
   if (isGone(detail.error) || isGone(places.error)) return <ListGone />;
@@ -76,6 +85,9 @@ function ListView({ id }: { id: string }) {
       </>
     );
   }
+  if ([detail, places].some((q) => q.isLoadingError && q.error instanceof NotInCopyError)) {
+    return <NeedsConnection back={back} />;
+  }
   if (detail.isLoadingError) {
     return (
       <>
@@ -86,16 +98,18 @@ function ListView({ id }: { id: string }) {
   }
 
   const list = detail.data;
-  const filter = params.get('stato') ?? '';
+  // The states depend on everybody's opinions: without them there is no filtering by state.
+  const filter = ownOnly ? '' : (params.get('stato') ?? '');
   const tried = filter in FILTERS ? FILTERS[filter as keyof typeof FILTERS] : undefined;
-  const items = places.data?.items ?? [];
+  const all = places.data?.items ?? [];
+  const items = ownOnly && me ? onlyMine(all, me) : all;
   const shown = tried === undefined ? items : items.filter((p) => p.tried === tried);
   const counts = places.data?.counts;
   // Before the places arrive the list itself says how many they are: the buttons do not appear later.
   const count = places.data ? items.length : list.placeCount;
   // As in "I tuoi luoghi", without a connection the list takes the place of the map. An empty list has no map, or
   // there would be no way to add the first place.
-  const onMap = params.get('vista') === 'mappa' && !readOnly && count > 0;
+  const onMap = params.get('vista') === 'mappa' && !ownOnly && count > 0;
   const ToggleIcon = onMap ? ListBullets : MapTrifold;
 
   const setParam = (key: string, value: string | undefined, replace = true) =>
@@ -119,7 +133,7 @@ function ListView({ id }: { id: string }) {
         </h1>
         {count > 0 ? (
           <div className="ml-auto flex shrink-0 lg:gap-2 max-lg:[&_button]:w-[44px] max-lg:[&_button]:min-w-0 max-lg:[&_button]:px-0">
-            <ListTonight list={list} places={places.data?.items} />
+            <ListTonight list={list} places={places.data && items} ownOnly={ownOnly} />
             <NeedsServer>
               <Button
                 type="button"
@@ -142,17 +156,21 @@ function ListView({ id }: { id: string }) {
       {/* The map has the room of these two: it is for looking. */}
       {onMap ? null : (
         <div className="mb-4 flex flex-wrap gap-2">
-          <Button asChild className="h-11 flex-1">
-            <Link to={`/liste/${id}/aggiungi`}>
-              <Plus aria-hidden weight="bold" className="size-5" />
-              {t('lists.detail.add')}
-            </Link>
-          </Button>
-          {list.isOwner ? (
-            <Button variant="outline" className="h-11" onClick={() => setDialog('people')}>
-              <UserPlus aria-hidden weight="duotone" className="size-5" />
-              {t('lists.detail.invite')}
+          <NeedsServer>
+            <Button asChild className="h-11 flex-1">
+              <Link to={`/liste/${id}/aggiungi`}>
+                <Plus aria-hidden weight="bold" className="size-5" />
+                {t('lists.detail.add')}
+              </Link>
             </Button>
+          </NeedsServer>
+          {list.isOwner ? (
+            <NeedsServer>
+              <Button variant="outline" className="h-11" onClick={() => setDialog('people')}>
+                <UserPlus aria-hidden weight="duotone" className="size-5" />
+                {t('lists.detail.invite')}
+              </Button>
+            </NeedsServer>
           ) : null}
         </div>
       )}
@@ -167,25 +185,31 @@ function ListView({ id }: { id: string }) {
         </EmptyState>
       ) : (
         <>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            spacing={1.5}
-            value={filter in FILTERS ? filter : 'all'}
-            onValueChange={(v) => v && setParam('stato', v === 'all' ? undefined : v)}
-            aria-label={t('lists.detail.filter')}
-            className="-m-1 mb-3 flex w-auto max-w-[calc(100%+0.5rem)] [scrollbar-width:none] overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden"
-          >
-            <StatusChip value="all" count={items.length}>
-              {t('lists.detail.all')}
-            </StatusChip>
-            <StatusChip value="da-provare" count={counts?.toTry}>
-              {t('lists.detail.toTry')}
-            </StatusChip>
-            <StatusChip value="provati" count={counts?.tried}>
-              {t('lists.detail.tried')}
-            </StatusChip>
-          </ToggleGroup>
+          {ownOnly ? (
+            hidden ? (
+              <OwnOnlyNote className="mb-3" />
+            ) : null
+          ) : (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              spacing={1.5}
+              value={filter in FILTERS ? filter : 'all'}
+              onValueChange={(v) => v && setParam('stato', v === 'all' ? undefined : v)}
+              aria-label={t('lists.detail.filter')}
+              className="-m-1 mb-3 flex w-auto max-w-[calc(100%+0.5rem)] [scrollbar-width:none] overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden"
+            >
+              <StatusChip value="all" count={items.length}>
+                {t('lists.detail.all')}
+              </StatusChip>
+              <StatusChip value="da-provare" count={counts?.toTry}>
+                {t('lists.detail.toTry')}
+              </StatusChip>
+              <StatusChip value="provati" count={counts?.tried}>
+                {t('lists.detail.tried')}
+              </StatusChip>
+            </ToggleGroup>
+          )}
           <p className="sr-only" aria-live="polite">
             {t('lists.count', { count: shown.length })}
           </p>
@@ -207,7 +231,8 @@ function ListView({ id }: { id: string }) {
                     category={category}
                     categoryName={nameOf(category)}
                     members={list.members}
-                    isNew={place.isNew || fresh.has(place.id)}
+                    isNew={!ownOnly && (place.isNew || fresh.has(place.id))}
+                    quiet={hidden}
                   />
                 );
               })}
@@ -251,17 +276,23 @@ function Header({ list, count, onDialog }: { list: ListDetail; count: number; on
             {t('lists.detail.menuPeople')}
           </DropdownMenuItem>
           {list.isOwner ? (
-            <DropdownMenuItem className="min-h-11" onSelect={() => onDialog('rename')}>
-              {t('lists.detail.rename')}
-            </DropdownMenuItem>
+            <NeedsServer>
+              <DropdownMenuItem className="min-h-11" onSelect={() => onDialog('rename')}>
+                {t('lists.detail.rename')}
+              </DropdownMenuItem>
+            </NeedsServer>
           ) : null}
-          <DropdownMenuItem className="min-h-11" onSelect={() => onDialog('leave')}>
-            {t('lists.detail.leave')}
-          </DropdownMenuItem>
-          {list.isOwner ? (
-            <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onDialog('delete')}>
-              {t('lists.detail.delete')}
+          <NeedsServer>
+            <DropdownMenuItem className="min-h-11" onSelect={() => onDialog('leave')}>
+              {t('lists.detail.leave')}
             </DropdownMenuItem>
+          </NeedsServer>
+          {list.isOwner ? (
+            <NeedsServer>
+              <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onDialog('delete')}>
+                {t('lists.detail.delete')}
+              </DropdownMenuItem>
+            </NeedsServer>
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -284,6 +315,8 @@ function ListDialogs({ list, dialog, onClose }: { list: ListDetail; dialog: Dial
   const away = async (message: string) => {
     await navigate('/liste', { replace: true });
     qc.removeQueries({ queryKey: listKey(list.id) });
+    // Off the device too.
+    void qc.invalidateQueries({ queryKey: OFFLINE_KEY });
     await qc.invalidateQueries({ queryKey: listsIndexKey });
     toast.success(message);
   };

@@ -323,7 +323,7 @@
   },
   "offline": {
     "option": "Leggi senza rete",
-    "optionHint": "Luoghi, visite e foto piccole restano su questo dispositivo, per leggerli anche senza connessione. Accendilo solo su un dispositivo tuo.",
+    "optionHint": "Luoghi, visite, foto piccole e liste condivise restano su questo dispositivo, per leggerli anche senza connessione. Accendilo solo su un dispositivo tuo.",
     "unsupported": "Qui non si può usare: serve l'indirizzo sicuro di Spuntino (https) e un browser aggiornato.",
     "preparing": "Sto salvando i tuoi luoghi…",
     "ready": "Pronto: aggiornato {{when}}",
@@ -340,7 +340,7 @@
     "back": "Di nuovo online",
     "needsServer": "Serve la connessione: riprova quando torna.",
     "pageTitle": "Qui serve la connessione",
-    "pageText": "Senza rete puoi leggere i tuoi luoghi e le loro schede. Questa pagina si apre da sola quando torna la connessione.",
+    "pageText": "Senza rete puoi solo leggere quello che è salvato sul dispositivo. Questa pagina si apre da sola quando torna la connessione.",
     "notHere": "Questo luogo non è tra quelli salvati sul dispositivo. Lo ritrovi quando torna la connessione."
   }
 }

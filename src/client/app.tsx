@@ -65,11 +65,11 @@ function Pages() {
             <Route path="luoghi/:id" element={<PlaceDetailPage />} />
             <Route path="luoghi/:id/modifica" element={online('editPlace', <EditPlacePage />)} />
             <Route path="cestino" element={online('trash', <TrashPage />)} />
-            <Route path="liste" element={online('lists', <ListsPage />)} />
+            <Route path="liste" element={<ListsPage />} />
             <Route path="liste/invito" element={online('listInvite', <InvitePage />)} />
-            <Route path="liste/:id" element={online('list', <ListPage />)} />
+            <Route path="liste/:id" element={<ListPage />} />
             <Route path="liste/:id/aggiungi" element={online('listAdd', <AddToListPage />)} />
-            <Route path="liste/:id/luoghi/:placeId" element={online('listPlace', <ListPlacePage />)} />
+            <Route path="liste/:id/luoghi/:placeId" element={<ListPlacePage />} />
             <Route path="liste/:id/luoghi/:placeId/modifica" element={online('listPlaceEdit', <EditListPlacePage />)} />
             <Route path="traguardi" element={online('achievements', <AchievementsPage />)} />
             <Route path="profilo" element={online('profile', <ProfilePage />)} />

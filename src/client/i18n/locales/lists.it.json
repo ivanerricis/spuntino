@@ -193,12 +193,14 @@
     },
     "tonight": {
       "description": "Un luogo a caso da {{list}}.",
-      "noneTried": "Nessun luogo provato con questi filtri."
+      "noneTried": "Nessun luogo provato con questi filtri.",
+      "none": "Nessun luogo con questi filtri."
     },
     "map": {
       "label": "Mappa di {{list}}",
       "tried": "Provato",
       "emptyText": "Questi luoghi non hanno una posizione. Per aggiungerla, apri un luogo e tocca Modifica i dati."
-    }
+    },
+    "offlineNote": "Senza rete vedi solo le tue opinioni. Quelle degli altri tornano con la connessione."
   }
 }

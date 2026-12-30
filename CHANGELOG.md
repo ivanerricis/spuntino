@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ### Aggiunto
 - **Dado e mappa nelle liste condivise:** nella riga del nome, "Dove mangio stasera?" pesca un luogo della lista tra quelli da provare o provati, anche per categoria e città, e Mappa li mostra tutti, con i segnaposto pieni per quelli provati.
+- **Liste condivise senza rete:** con "Leggi senza rete" acceso si leggono anche le liste, con i luoghi, le persone e solo le tue opinioni; il dado sceglie tra tutti i luoghi. Dopo l'aggiornamento compaiono senza rete solo dopo aver aperto l'app una volta con la connessione.
 
 ### Corretto
 - **Mappa dalla tastiera:** Invio e Spazio aprono il luogo del segnaposto scelto, anche in "I tuoi luoghi".

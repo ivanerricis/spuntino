@@ -16,6 +16,7 @@ export function ListPlaceRow({
   categoryName,
   members,
   isNew,
+  quiet,
   className,
 }: {
   listId: string;
@@ -24,6 +25,8 @@ export function ListPlaceRow({
   categoryName: string;
   members: ListMember[];
   isNew: boolean;
+  /** Others' opinions are left out: "nobody has an opinion" cannot be said. */
+  quiet?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -58,7 +61,7 @@ export function ListPlaceRow({
         </p>
         <div className="mt-1 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <Opinions opinions={opinions} />
-          {opinions.length === 0 ? (
+          {opinions.length === 0 && !quiet ? (
             <span className="truncate text-muted-foreground">
               {isNew && place.addedBy && place.addedBy.userId !== me
                 ? t('lists.detail.addedBy', { name: place.addedBy.name })

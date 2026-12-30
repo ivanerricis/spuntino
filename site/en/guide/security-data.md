@@ -29,6 +29,12 @@ With email turned on and a confirmed address, Spuntino tells you when your passw
 
 You change your email from your profile: we ask you to confirm your password and code again, even if the previous address is not confirmed yet. With email turned on, the new address only counts once you have opened the confirmation link; until then the old one keeps working. If you change or reset your password before opening the link, the request is cancelled: change the email again.
 
+## What stays on the device
+
+Only if you turn on [Read offline](./install-app#without-a-connection): your places with notes, visits and small photos, and for shared lists the name, the people (without profile photos), the details of the places and the name of who added them, even after they have left the list. Nothing of what others think is saved: no ratings, no reviews, no photos, nor where they have been. Receipts and full-size photos are never there.
+
+The copy is deleted when you sign out, when you turn the option off, and after 30 days without reaching the server.
+
 ## Your data
 
 In **Profile → Your account**:

@@ -4,7 +4,14 @@ import { useTranslation } from 'react-i18next';
 import type { Me } from '@shared/auth';
 import type { CategoriesResponse } from '@shared/categories';
 import { VERSION_HEADER } from '@shared/constants';
-import { OFFLINE_DETAILS_MAX, type OfflineDetailsResponse, type OfflineIndexResponse } from '@shared/offline';
+import {
+  OFFLINE_DETAILS_MAX,
+  OFFLINE_LISTS_MAX,
+  type OfflineDetailsResponse,
+  type OfflineIndexResponse,
+  type OfflineListsDetailsResponse,
+  type OfflineListsIndexResponse,
+} from '@shared/offline';
 import type { PlaceDto } from '@shared/places';
 import { ApiRequestError, apiFetch } from './api';
 import { getPreferences, ratingImageUrl } from './preferences';
@@ -12,9 +19,10 @@ import { useOnline } from './pwa';
 import { serverIsUpdating } from './server-update';
 
 /**
- * "Leggi senza rete": a copy of the user's places (texts and small photos, never the receipts) on this device, only
- * where the user switched it on. Everything is in one Cache Storage cache, so forgetting it is a single delete; the
- * service worker takes the photos from there (scripts/sw-photos.ts). Read only: changes always need the server.
+ * "Leggi senza rete": a copy of the user's places (texts and small photos, never the receipts) and of their shared
+ * lists (never the opinions of others) on this device, only where the user switched it on. Everything is in one Cache
+ * Storage cache, so forgetting it is a single delete; the service worker takes the photos from there
+ * (scripts/sw-photos.ts). Read only: changes always need the server.
  *
  * The copy goes away with the session (signedOut), when the option is switched off, and after 30 days without the
  * server. Nothing runs while the app is closed: an old copy is refused, and deleted, the next time the app opens.
@@ -50,6 +58,12 @@ export interface OfflineCopy {
   me: Me;
   categories: CategoriesResponse;
   places: OfflineDetailsResponse['items'];
+  /** Missing in a copy written by 1.12, and until the lists could be saved. */
+  lists?: {
+    /** Of its own: the places may go on being saved while the lists cannot, and these must not outlive 30 days. */
+    syncedAt: number;
+    items: OfflineListsDetailsResponse['items'];
+  };
 }
 
 interface State extends Stored {
@@ -132,7 +146,10 @@ async function readCopy(): Promise<OfflineCopy | null> {
   try {
     const cache = await caches.open(OFFLINE_CACHE);
     const copy = (await (await cache.match(COPY_URL))?.json()) as OfflineCopy | undefined;
-    if (copy && copy.me.id === getState().user) return copy;
+    if (copy && copy.me.id === getState().user) {
+      if (copy.lists && tooOld(copy.lists.syncedAt)) delete copy.lists;
+      return copy;
+    }
   } catch {
     /* unreadable, as if it were not there */
   }
@@ -179,7 +196,44 @@ export async function withCopy<T>(
 
 export const placesIn = (copy: OfflineCopy): PlaceDto[] => copy.places.map((p) => p.place);
 
-/** Brings the copy up to date: only the places that changed, then only the photos that are missing. */
+/**
+ * The lists for the new copy: only the ones that changed are asked for. A failure keeps what was there, except the
+ * lists the server no longer counts the user in; it never stops their own places from being saved. Null when the
+ * answer is for another user.
+ */
+async function syncLists(userId: string, before: OfflineCopy['lists'], signal: AbortSignal) {
+  // These end the whole synchronisation: nothing may be written.
+  const rethrow = (err: unknown) => {
+    if (signal.aborted || (err instanceof ApiRequestError && err.status === 401)) throw err;
+  };
+  let index: OfflineListsIndexResponse;
+  try {
+    index = await apiFetch<OfflineListsIndexResponse>('/api/lists/offline', { signal });
+  } catch (err) {
+    rethrow(err);
+    return before;
+  }
+  if (index.userId !== userId) return null;
+  const known = new Map(before?.items.map((i) => [i.list.id, i]));
+  const changed = index.items.filter((i) => known.get(i.id)?.version !== i.version).map((i) => i.id);
+  for (let i = 0; i < changed.length; i += OFFLINE_LISTS_MAX) {
+    const ids = changed.slice(i, i + OFFLINE_LISTS_MAX);
+    try {
+      const { items } = await apiFetch<OfflineListsDetailsResponse>(`/api/lists/offline/details?ids=${ids.join(',')}`, {
+        signal,
+      });
+      // One left out meanwhile is not the user's any more.
+      for (const id of ids) known.delete(id);
+      for (const item of items) known.set(item.list.id, item);
+    } catch (err) {
+      // The old ones stay, with their old version: asked for again next time.
+      rethrow(err);
+    }
+  }
+  return { syncedAt: Date.now(), items: index.items.flatMap((i) => known.get(i.id) ?? []) };
+}
+
+/** Brings the copy up to date: only the places and lists that changed, then only the photos that are missing. */
 export async function syncCopy(me: Me, signal: AbortSignal): Promise<number | null> {
   const { user, wipedAt } = getState();
   if (user !== me.id) return null;
@@ -205,7 +259,11 @@ export async function syncCopy(me: Me, signal: AbortSignal): Promise<number | nu
     for (const item of items) known.set(item.place.id, item);
   }
   const places = index.items.flatMap((i) => known.get(i.id) ?? []);
-  const copy: OfflineCopy = { me: { ...me, show2faReminder: false }, categories, places };
+  // Lists past their 30 days must not be written again, even when they cannot be asked for.
+  const old = before?.me.id === user && before.lists && !tooOld(before.lists.syncedAt) ? before.lists : undefined;
+  const lists = await syncLists(user, old, signal);
+  if (lists === null) return null;
+  const copy: OfflineCopy = { me: { ...me, show2faReminder: false }, categories, places, ...(lists && { lists }) };
   if (stopped()) return null;
   await cache.put(COPY_URL, new Response(JSON.stringify(copy), { headers: { 'Content-Type': 'application/json' } }));
   if (stopped()) {

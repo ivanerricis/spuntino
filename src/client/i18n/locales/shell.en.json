@@ -323,7 +323,7 @@
   },
   "offline": {
     "option": "Read offline",
-    "optionHint": "Places, visits and small photos stay on this device, so you can read them without a connection too. Only turn it on on a device of your own.",
+    "optionHint": "Places, visits, small photos and shared lists stay on this device, so you can read them without a connection too. Only turn it on on a device of your own.",
     "unsupported": "Not available here: it needs Spuntino's secure address (https) and an up-to-date browser.",
     "preparing": "Saving your places…",
     "ready": "Ready: updated {{when}}",
@@ -340,7 +340,7 @@
     "back": "Back online",
     "needsServer": "This needs a connection: try again when it's back.",
     "pageTitle": "This needs a connection",
-    "pageText": "Offline you can read your places and their details. This page opens by itself once the connection is back.",
+    "pageText": "Offline you can only read what is saved on the device. This page opens by itself once the connection is back.",
     "notHere": "This place isn't among the ones saved on the device. You'll find it again once the connection is back."
   }
 }

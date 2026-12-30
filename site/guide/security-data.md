@@ -29,6 +29,12 @@ Con le email attive e un indirizzo confermato, Spuntino ti avvisa quando la pass
 
 L'email si cambia dal tuo profilo: ti chiediamo di confermare di nuovo password e codice, anche se l'indirizzo di prima non è ancora confermato. Con le email attive il nuovo indirizzo vale solo dopo che hai aperto il link di conferma; nel frattempo continua a funzionare quello vecchio. Se prima di aprire il link cambi o reimposti la password, la richiesta viene annullata: ripeti il cambio dell'email.
 
+## Cosa resta sul dispositivo
+
+Solo se accendi [Leggi senza rete](./install-app#senza-connessione): i tuoi luoghi con note, visite e foto piccole, e delle liste condivise il nome, le persone (senza foto profilo), i dati dei luoghi e il nome di chi li ha aggiunti, anche se intanto ha lasciato la lista. Di quello che pensano gli altri non viene salvato nulla: né voti, né recensioni, né foto, né dove sono stati. Scontrini e foto grandi non ci sono mai.
+
+La copia si cancella quando esci dall'account, quando spegni l'opzione e dopo 30 giorni senza collegarti al server.
+
 ## I tuoi dati
 
 In **Profilo → Il tuo account**:
