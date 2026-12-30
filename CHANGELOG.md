@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Dado e mappa nelle liste condivise:** nella riga del nome, "Dove mangio stasera?" pesca un luogo della lista tra quelli da provare o provati, anche per categoria e città, e Mappa li mostra tutti, con i segnaposto pieni per quelli provati.
+
+### Corretto
+- **Mappa dalla tastiera:** Invio e Spazio aprono il luogo del segnaposto scelto, anche in "I tuoi luoghi".
+- **"Dove mangio stasera?" con il testo grande:** sui telefoni stretti la scelta della città non esce più dallo schermo.
+
 ## [1.12.0] - 2026-12-30
 Liste di luoghi da tenere insieme ad altre persone.
 

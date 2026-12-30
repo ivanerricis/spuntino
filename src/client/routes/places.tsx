@@ -1,6 +1,6 @@
 import { ListBullets, MagnifyingGlass, MapTrifold, Plus, Trash, X } from '@phosphor-icons/react';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import {
@@ -547,6 +547,18 @@ function MapView({
     queryFn: () => placesApi.map(filters),
     placeholderData: keepPreviousData,
   });
+  // Kept between renders: new pins would redraw every marker, and lose the focus on one.
+  const marks = useMemo(
+    () =>
+      (pins.data?.items ?? []).map((p) => ({
+        id: p.id,
+        categoryId: p.categoryId,
+        coords: p.coords,
+        filled: p.status === 'visited',
+        title: `${p.name}, ${t(`places.status.${p.status}`)}`,
+      })),
+    [pins.data, t],
+  );
   const loading = (
     <LoadingBlock>
       <Skeleton className={cn('min-h-80 w-full rounded-2xl', className)} />
@@ -573,12 +585,20 @@ function MapView({
     <Suspense fallback={loading}>
       <PlacesMap
         config={config.data}
-        pins={pins.data.items}
+        pins={marks}
         viewKey={viewKey}
         withoutPosition={pins.data.withoutPosition}
         categoryOf={(id) => tree.byId.get(id)}
-        nameOf={nameOf}
-        onVisit={onVisit}
+        renderCard={(id) => {
+          const place = pins.data.items.find((p) => p.id === id)!;
+          const category = tree.byId.get(place.categoryId);
+          return (
+            <PlaceCard key={id} place={place} category={category} categoryName={nameOf(category)} onVisit={onVisit} />
+          );
+        }}
+        label={t('places.mapView.label')}
+        filledLabel={t('places.mapView.visited')}
+        hollowLabel={t('places.mapView.toVisit')}
         className={className}
       />
     </Suspense>

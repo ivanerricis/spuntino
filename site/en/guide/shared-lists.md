@@ -32,6 +32,13 @@ Only who created the list can invite, rename it, remove people and delete it. Re
 
 Everyone in the list can add, correct and remove places. A list holds only the common data: name, category, address, contacts. Correcting them in the list changes nobody's own places. A place of a list does not end up among yours: if you want it, tap **Save to yours** or **Mark as visited**.
 
+## Dice and map
+
+Next to the name of the list there are two buttons (on computers they also have words):
+
+- **Where shall I eat tonight?** picks a place of the list at random, among those **To try** or the **Tried** ones, also by category or city. **Another one** picks again.
+- **Map** shows the places of the list that have a position: filled pins are the tried ones, according to the opinions you can see. Tap a pin for the place with its ratings. The filter you chose applies; **List**, or "Back", brings you back.
+
 ## What others see
 
 By default, nothing of your visits. If you turn on **Show your opinions** in a list, its people see your rating, reviews and visit photos of the places in it. Turn it on and off whenever you like, list by list. **Receipts, spending, notes and tags always stay yours alone.**

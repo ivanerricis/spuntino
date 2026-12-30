@@ -2,11 +2,10 @@ import { Crosshair, X } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { CategoryDto } from '@shared/categories';
-import type { PlacePin, PlaceSummary } from '@shared/places';
 import type { MapConfig } from '@shared/profile';
 import { Button } from '@/components/ui/button';
 import { safeAttribution } from '@/lib/attribution';
@@ -15,11 +14,21 @@ import { readPosition } from '@/lib/use-position';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { CategoryIcon } from './category-icon';
-import { PlaceCard } from './place-card';
 
 const MAX_ZOOM = 19;
 /** Pins closer than this (px) are drawn as one. */
 const PIN_SPACE = 40;
+
+/** One place on the map, in the words of who shows it: "I tuoi luoghi" or a shared list. */
+export interface MapPin {
+  id: string;
+  categoryId: string;
+  coords: { lat: number; lng: number };
+  /** A filled pin: visited, or tried. */
+  filled: boolean;
+  /** Its name and state, for who does not see the pin. */
+  title: string;
+}
 
 /** What the map was showing, so that coming back from a place finds it as it was. In memory only. */
 interface SavedView {
@@ -29,17 +38,17 @@ interface SavedView {
   selected: string[];
 }
 
-const boundsOf = (pins: readonly PlacePin[]) => L.latLngBounds(pins.map((p) => [p.coords.lat, p.coords.lng]));
-const project = (zoom: number) => (c: PlacePin['coords']) => L.CRS.EPSG3857.latLngToPoint(L.latLng(c.lat, c.lng), zoom);
+const boundsOf = (pins: readonly MapPin[]) => L.latLngBounds(pins.map((p) => [p.coords.lat, p.coords.lng]));
+const project = (zoom: number) => (c: MapPin['coords']) => L.CRS.EPSG3857.latLngToPoint(L.latLng(c.lat, c.lng), zoom);
 
 /** Leaflet animates by itself: not for who asked for less movement, in the system or in the app. */
 const still = () =>
   document.documentElement.dataset.motion === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Every place of the list on one map (loaded lazily, with Leaflet). Filled pins are visited places, hollow ones are
- * still to visit; close pins become one with a number, that opens by zooming in. A pin shows its place in a card.
- * `viewKey` names the filters in force: a new set of places is framed again, the same one keeps its view.
+ * Every place of the list on one map (loaded lazily, with Leaflet). Filled pins are visited (or tried) places, hollow
+ * ones are still to go to; close pins become one with a number, that opens by zooming in. A pin shows its place in a
+ * card. `viewKey` names the filters in force: a new set of places is framed again, the same one keeps its view.
  */
 export default function PlacesMap({
   config,
@@ -47,17 +56,23 @@ export default function PlacesMap({
   viewKey,
   withoutPosition,
   categoryOf,
-  nameOf,
-  onVisit,
+  renderCard,
+  label,
+  filledLabel,
+  hollowLabel,
   className,
 }: {
   config: MapConfig;
-  pins: PlacePin[];
+  pins: MapPin[];
   viewKey: string;
   withoutPosition: number;
   categoryOf: (id: string) => CategoryDto | undefined;
-  nameOf: (category: CategoryDto | undefined) => string;
-  onVisit: (place: PlaceSummary) => void;
+  /** The row of a chosen place, a `li` with the link to its page. */
+  renderCard: (id: string) => ReactNode;
+  /** What the map is of, and the two words of the legend. */
+  label: string;
+  filledLabel: string;
+  hollowLabel: string;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -155,14 +170,12 @@ export default function PlacesMap({
     for (const { group, el } of markers) {
       const [first] = group.items;
       const name =
-        group.items.length === 1 && first
-          ? `${first.name}, ${t(`places.status.${first.status}`)}`
-          : t('places.mapView.group', { count: group.items.length });
+        group.items.length === 1 && first ? first.title : t('places.mapView.group', { count: group.items.length });
       const marker = L.marker([group.lat, group.lng], {
         icon: L.divIcon({ className: 'map-pin', html: el, iconSize: [44, 48], iconAnchor: [22, 48] }),
         title: name,
       });
-      marker.on('click', () => {
+      const choose = () => {
         const box = boundsOf(group.items);
         // Zooming cannot part places in the same building: their cards are listed together.
         const apart = groupPins(group.items, project(MAX_ZOOM), PIN_SPACE).length > 1;
@@ -178,6 +191,15 @@ export default function PlacesMap({
             animate: !still(),
           });
         }
+      };
+      marker.on('click', choose);
+      // Leaflet does not turn these keys into a click, and the pin is a button.
+      marker.on('keydown', (event) => {
+        const key = (event as L.LeafletKeyboardEvent).originalEvent;
+        if (key.key !== 'Enter' && key.key !== ' ') return;
+        // Or the same key press would follow the link that takes the focus, or scroll the page.
+        key.preventDefault();
+        choose();
       });
       marker.addTo(layer);
       marker.getElement()?.setAttribute('aria-label', name);
@@ -234,12 +256,14 @@ export default function PlacesMap({
   return (
     <div className="space-y-2">
       <div className={cn('relative isolate min-h-80 overflow-hidden rounded-2xl border', className)}>
-        <div ref={container} role="region" aria-label={t('places.mapView.label')} className="absolute inset-0" />
+        <div ref={container} role="region" aria-label={label} className="absolute inset-0" />
         {markers.map(({ group, el }) =>
           createPortal(
             <Pin
               group={group}
               icon={categoryOf(group.items[0]!.categoryId)?.icon}
+              // A mixed group is filled as soon as one of its places is.
+              filled={group.items.some((p) => p.filled)}
               on={group.items.some((p) => selected.includes(p.id))}
             />,
             el,
@@ -267,18 +291,7 @@ export default function PlacesMap({
             }}
           >
             <ul className="grid max-h-52 gap-2 overflow-y-auto rounded-2xl shadow-lg">
-              {chosen.map((place) => {
-                const category = categoryOf(place.categoryId);
-                return (
-                  <PlaceCard
-                    key={place.id}
-                    place={place}
-                    category={category}
-                    categoryName={nameOf(category)}
-                    onVisit={onVisit}
-                  />
-                );
-              })}
+              {chosen.map((place) => renderCard(place.id))}
             </ul>
             <button
               type="button"
@@ -294,11 +307,11 @@ export default function PlacesMap({
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span aria-hidden className="size-3.5 rounded-full bg-primary-fill" />
-          {t('places.mapView.visited')}
+          {filledLabel}
         </span>
         <span className="flex items-center gap-1.5">
           <span aria-hidden className="size-3.5 rounded-full border-2 border-primary bg-card" />
-          {t('places.mapView.toVisit')}
+          {hollowLabel}
         </span>
         {withoutPosition ? <span>{t('places.mapView.without', { count: withoutPosition })}</span> : null}
       </p>
@@ -306,11 +319,19 @@ export default function PlacesMap({
   );
 }
 
-function Pin({ group, icon, on }: { group: PinGroup<PlacePin>; icon: string | undefined; on: boolean }) {
-  // A mixed group is filled as soon as one of its places was visited.
-  const visited = group.items.some((p) => p.status === 'visited');
+function Pin({
+  group,
+  icon,
+  filled,
+  on,
+}: {
+  group: PinGroup<MapPin>;
+  icon: string | undefined;
+  filled: boolean;
+  on: boolean;
+}) {
   return (
-    <span aria-hidden className={cn('places-pin', visited && 'is-visited', on && 'is-on')}>
+    <span aria-hidden className={cn('places-pin', filled && 'is-visited', on && 'is-on')}>
       {group.items.length > 1 ? group.items.length : <CategoryIcon name={icon} weight="fill" />}
     </span>
   );

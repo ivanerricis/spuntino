@@ -32,6 +32,13 @@ Invitare, rinominare, togliere persone ed eliminare la lista può farlo solo chi
 
 Tutti i partecipanti possono aggiungere, correggere e togliere luoghi. In lista ci sono solo i dati in comune: nome, categoria, indirizzo, contatti. Correggerli nella lista non cambia i luoghi personali di nessuno. Un luogo di una lista non finisce tra i tuoi: se lo vuoi, tocca **Salva tra i tuoi** o **Segna come visitato**.
 
+## Dado e mappa
+
+Accanto al nome della lista ci sono due pulsanti (su computer hanno anche la scritta):
+
+- **Dove mangio stasera?** pesca a caso un luogo della lista, tra quelli **Da provare** o tra i **Provati**, anche solo di una categoria o di una città. **Un altro** ne pesca un altro.
+- **Mappa** mostra i luoghi della lista che hanno una posizione: i segnaposto pieni sono quelli provati, secondo le opinioni che puoi vedere. Tocca un segnaposto per il luogo con i voti. Vale il filtro scelto; con **Elenco**, o con "Indietro", torni alla lista.
+
 ## Cosa vedono gli altri
 
 Di base, niente delle tue visite. Se accendi **Mostra le tue opinioni** in una lista, le persone di quella lista vedono il tuo voto, le recensioni e le foto delle visite dei luoghi che ci sono. Si accende e si spegne quando vuoi, lista per lista. **Scontrini, spese, note ed etichette restano sempre solo tuoi.**

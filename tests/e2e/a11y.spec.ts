@@ -92,6 +92,7 @@ function pages(): string[] {
     `/luoghi/${placeId}/modifica`,
     '/liste',
     `/liste/${listId}`,
+    `/liste/${listId}?vista=mappa`,
     `/liste/${listId}/aggiungi`,
     `/liste/${listId}/luoghi/${listPlaceId}`,
     `/liste/${listId}/luoghi/${listPlaceId}/modifica`,
@@ -126,6 +127,8 @@ async function open(page: Page, path: string, prefs: Prefs) {
   await expect(page.locator('main h1')).toBeVisible();
   // Skeletons gone: audit the loaded page, not the placeholder.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  // The map is loaded on demand: audit it, not the wait for it.
+  if (path.includes('vista=mappa')) await expect(page.locator('.leaflet-marker-icon').first()).toBeVisible();
 }
 
 async function violations(page: Page, label: string): Promise<string[]> {
@@ -201,6 +204,17 @@ for (const theme of ['light', 'crema', 'rosa', 'menta', 'lavanda', 'dark', 'blu'
       }
     }
     expect(found).toEqual([]);
+  });
+}
+
+// A sheet, so not among the screens above.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the dice of a shared list, ${theme}`, async ({ page }) => {
+    await open(page, `/liste/${listId}`, { theme });
+    await page.getByRole('button', { name: 'Dove mangio stasera?' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Dove mangio stasera?' });
+    await expect(sheet.getByRole('link', { name: 'Apri la scheda' })).toBeVisible();
+    expect(await violations(page, theme)).toEqual([]);
   });
 }
 

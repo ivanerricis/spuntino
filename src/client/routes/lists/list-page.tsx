@@ -1,4 +1,4 @@
-import { DotsThree, Plus, UserPlus } from '@phosphor-icons/react';
+import { DotsThree, ListBullets, MapTrifold, Plus, UserPlus } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/empty-state';
 import { PlacesArt } from '@/components/illustrations';
 import { LoadError } from '@/components/load-error';
 import { LoadingBlock, RowsSkeleton } from '@/components/loading-skeletons';
+import { NeedsServer } from '@/components/offline';
 import { StatusChip } from '@/components/places/status-chip';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,8 +25,11 @@ import { ToggleGroup } from '@/components/ui/toggle-group';
 import { errorText, useMe } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { invalidateLists, listDetailKey, listKey, listPlacesKey, listsApi, listsIndexKey, isGone } from '@/lib/lists';
+import { useReadOnly } from '@/lib/offline';
 import { ListGone } from './gone';
+import { ListMap } from './list-map';
 import { ListPlaceRow } from './list-row';
+import { ListTonight } from './list-tonight';
 import { NameDialog } from './name-dialog';
 import { Faces } from './people';
 import { useWho } from './use-who';
@@ -55,6 +59,7 @@ function ListView({ id }: { id: string }) {
   const fresh = useNewPlaces(id, places.data, places.isFetchedAfterMount && places.isSuccess);
   const { tree, nameOf } = useCategoryTree();
   const [params, setParams] = useSearchParams();
+  const readOnly = useReadOnly();
   const [dialog, setDialog] = useState<'people' | 'rename' | 'leave' | 'delete' | null>(null);
 
   if (isGone(detail.error) || isGone(places.error)) return <ListGone />;
@@ -86,27 +91,71 @@ function ListView({ id }: { id: string }) {
   const items = places.data?.items ?? [];
   const shown = tried === undefined ? items : items.filter((p) => p.tried === tried);
   const counts = places.data?.counts;
+  // Before the places arrive the list itself says how many they are: the buttons do not appear later.
+  const count = places.data ? items.length : list.placeCount;
+  // As in "I tuoi luoghi", without a connection the list takes the place of the map. An empty list has no map, or
+  // there would be no way to add the first place.
+  const onMap = params.get('vista') === 'mappa' && !readOnly && count > 0;
+  const ToggleIcon = onMap ? ListBullets : MapTrifold;
+
+  const setParam = (key: string, value: string | undefined, replace = true) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace },
+    );
 
   return (
     <>
       {back}
-      <h1 className="font-heading text-2xl font-semibold wrap-anywhere max-lg:pr-10 lg:text-3xl">{list.name}</h1>
-      <Header list={list} count={places.data?.items.length ?? list.placeCount} onDialog={setDialog} />
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Button asChild className="h-11 flex-1">
-          <Link to={`/liste/${id}/aggiungi`}>
-            <Plus aria-hidden weight="bold" className="size-5" />
-            {t('lists.detail.add')}
-          </Link>
-        </Button>
-        {list.isOwner ? (
-          <Button variant="outline" className="h-11" onClick={() => setDialog('people')}>
-            <UserPlus aria-hidden weight="duotone" className="size-5" />
-            {t('lists.detail.invite')}
-          </Button>
+      {/* With large text or a long name the buttons go under the title, as in "I tuoi luoghi". */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3">
+        <h1 className="min-w-0 flex-[1_1_9rem] py-1.5 font-heading text-2xl font-semibold wrap-anywhere lg:py-1 lg:text-3xl">
+          {list.name}
+        </h1>
+        {count > 0 ? (
+          <div className="ml-auto flex shrink-0 lg:gap-2 max-lg:[&_button]:w-[44px] max-lg:[&_button]:min-w-0 max-lg:[&_button]:px-0">
+            <ListTonight list={list} places={places.data?.items} />
+            <NeedsServer>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 min-w-11 px-2.5 lg:border lg:bg-card lg:px-4 lg:shadow-xs"
+                // Back closes the map.
+                onClick={() => setParam('vista', onMap ? undefined : 'mappa', onMap)}
+              >
+                <ToggleIcon aria-hidden weight="duotone" className="size-6 lg:size-5" />
+                <span className="sr-only lg:not-sr-only">
+                  {t(onMap ? 'places.mapView.close' : 'places.mapView.open')}
+                </span>
+              </Button>
+            </NeedsServer>
+          </div>
         ) : null}
       </div>
+      <Header list={list} count={count} onDialog={setDialog} />
+
+      {/* The map has the room of these two: it is for looking. */}
+      {onMap ? null : (
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Button asChild className="h-11 flex-1">
+            <Link to={`/liste/${id}/aggiungi`}>
+              <Plus aria-hidden weight="bold" className="size-5" />
+              {t('lists.detail.add')}
+            </Link>
+          </Button>
+          {list.isOwner ? (
+            <Button variant="outline" className="h-11" onClick={() => setDialog('people')}>
+              <UserPlus aria-hidden weight="duotone" className="size-5" />
+              {t('lists.detail.invite')}
+            </Button>
+          ) : null}
+        </div>
+      )}
 
       {places.isPending ? (
         <RowsSkeleton />
@@ -123,7 +172,7 @@ function ListView({ id }: { id: string }) {
             variant="outline"
             spacing={1.5}
             value={filter in FILTERS ? filter : 'all'}
-            onValueChange={(v) => v && setParams(v === 'all' ? {} : { stato: v }, { replace: true })}
+            onValueChange={(v) => v && setParam('stato', v === 'all' ? undefined : v)}
             aria-label={t('lists.detail.filter')}
             className="-m-1 mb-3 flex w-auto max-w-[calc(100%+0.5rem)] [scrollbar-width:none] overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden"
           >
@@ -144,6 +193,8 @@ function ListView({ id }: { id: string }) {
             <p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground">
               {t(tried ? 'lists.detail.noneTried' : 'lists.detail.noneToTry')}
             </p>
+          ) : onMap ? (
+            <ListMap list={list} places={items} tried={tried} fresh={fresh} />
           ) : (
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label={list.name}>
               {shown.map((place) => {
