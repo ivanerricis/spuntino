@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { ListDetail } from '@shared/lists';
+import { NeedsServer } from '@/components/offline';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { errorText } from '@/lib/auth';
@@ -28,13 +29,15 @@ export function OpinionsChoice({
         <Label htmlFor={uid} className="block min-w-0 flex-1 text-base leading-snug font-semibold wrap-anywhere">
           {t('lists.sharing.label', { list: listName })}
         </Label>
-        <Switch
-          id={uid}
-          aria-describedby={`${uid}-hint`}
-          checked={checked}
-          onCheckedChange={onChange}
-          className="relative after:absolute after:-inset-2"
-        />
+        <NeedsServer>
+          <Switch
+            id={uid}
+            aria-describedby={`${uid}-hint`}
+            checked={checked}
+            onCheckedChange={onChange}
+            className="relative after:absolute after:-inset-2"
+          />
+        </NeedsServer>
       </div>
       {/* Under both, so that large text keeps the whole width. */}
       <p id={`${uid}-hint`} className="mt-1 text-sm text-muted-foreground">

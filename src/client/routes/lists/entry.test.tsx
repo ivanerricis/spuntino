@@ -64,10 +64,11 @@ describe('The ways to the shared lists', () => {
     expect(within(bottom!).getByRole('link', { name: /^Liste.*ci sono novità/ })).toHaveAttribute('href', '/liste');
   });
 
-  it('a lists page without a connection says it needs one', async () => {
+  // The index, a list and a place are in the copy on the device; adding and inviting are not.
+  it('a page that changes a list, without a connection, says it needs one', async () => {
     offline.readOnly = true;
     const fetchMock = mockApi(news);
-    openAt('/liste/l1');
+    openAt('/liste/l1/aggiungi');
     expect(await screen.findByRole('heading', { name: 'Qui serve la connessione' })).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith('/api/lists'))).toBe(false);
   });

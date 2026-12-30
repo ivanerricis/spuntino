@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@shared/auth';
 import { VERSION_HEADER } from '@shared/constants';
+import type { OfflineList } from '@shared/offline';
 import type { PlaceDto } from '@shared/places';
 import { toast } from 'sonner';
 import { NeedsServer, OfflineNotice, OfflineToasts, OnlinePage } from '@/components/offline';
@@ -27,6 +28,7 @@ import {
   useReadOnly,
 } from './offline';
 import { categoriesApi } from './categories';
+import { listsApi } from './lists';
 import { placesApi } from './places';
 import { setPreferences } from './preferences';
 
@@ -87,7 +89,37 @@ const place = (id: string, name: string, photos: string[] = []): PlaceDto => ({
   deletedAt: null,
 });
 
+const listOfCopy = (id: string, name: string): OfflineList => ({
+  id,
+  name,
+  isOwner: true,
+  shareOpinions: false,
+  members: [
+    { userId: 'u1', name: 'Gio', avatar: { kind: 'initials', illustration: null, photoUrl: null }, isOwner: true },
+  ],
+  places: [
+    {
+      id: `${id}-r1`,
+      name: 'Molo',
+      categoryId: 'c1',
+      address: null,
+      city: 'Bari',
+      mapUrl: null,
+      phone: null,
+      website: null,
+      coords: null,
+      addedBy: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      myPlaceId: 'p1',
+    },
+  ],
+});
+
 let server: Map<string, { version: string; place: PlaceDto }>;
+let listServer: Map<string, { version: string; list: OfflineList }>;
+/** How the lists part of the server answers. */
+let lists: 'up' | 'index fails' | 'details fail' | 'details empty' | 'signed out' | 'somebody else';
 let mode: 'up' | 'down' | 'proxy' | 'signedOut';
 let userId: string;
 let asked: string[];
@@ -100,6 +132,19 @@ const answer = vi.fn(async (input: RequestInfo | URL) => {
   if (mode === 'down') throw new TypeError('Failed to fetch');
   if (mode === 'proxy') return new Response('Bad gateway', { status: 502 });
   if (mode === 'signedOut') return json({ error: { code: 'unauthorized', message: '' } }, 401);
+  if (url.pathname.startsWith('/api/lists/offline')) {
+    if (lists === 'signed out') return json({ error: { code: 'unauthorized', message: '' } }, 401);
+    if (url.pathname === '/api/lists/offline') {
+      if (lists === 'index fails') return json({ error: { code: 'internal', message: '' } }, 500);
+      return json({
+        userId: lists === 'somebody else' ? 'u2' : userId,
+        items: [...listServer.values()].map(({ version, list }) => ({ id: list.id, version })),
+      });
+    }
+    if (lists === 'details fail') throw new TypeError('Failed to fetch');
+    const ids = url.searchParams.get('ids')!.split(',');
+    return json({ items: lists === 'details empty' ? [] : ids.flatMap((id) => listServer.get(id) ?? []) });
+  }
   switch (url.pathname) {
     case '/api/auth/me':
       return json({ ...ME, id: userId });
@@ -133,6 +178,11 @@ beforeEach(() => {
     ['p1', { version: '1', place: place('p1', 'Molo', ['a']) }],
     ['p2', { version: '1', place: place('p2', 'Aurora', ['b']) }],
   ]);
+  listServer = new Map([
+    ['l1', { version: '1', list: listOfCopy('l1', 'Noi due') }],
+    ['l2', { version: '1', list: listOfCopy('l2', 'Gita') }],
+  ]);
+  lists = 'up';
   mode = 'up';
   userId = 'u1';
   asked = [];
@@ -174,6 +224,7 @@ describe('copy on the device', () => {
       '/api/places/offline',
       '/api/categories',
       '/api/places/offline/details?ids=p1',
+      '/api/lists/offline',
       '/api/photos/c?size=thumb',
     ]);
     expect(kept()).not.toContain('/api/photos/a?size=thumb');
@@ -223,6 +274,144 @@ describe('copy on the device', () => {
     const qc = new QueryClient();
     qc.setQueryData(ME_KEY, ME);
     expect(await fetchMe(qc)).toBe(ME);
+  });
+});
+
+describe('the shared lists in the copy', () => {
+  type Copy = { lists?: { syncedAt: number; items: { version: string; list: OfflineList }[] } };
+  const copy = async () => (await (await stores.get(OFFLINE_CACHE)!.match('/offline-copy.json'))!.json()) as Copy;
+  const names = async () => (await copy()).lists?.items.map((i) => i.list.name);
+  const askedForLists = () => asked.filter((url) => url.startsWith('/api/lists'));
+  beforeEach(() => switchOn());
+
+  it('keeps them, then asks only for what changed and drops the ones gone', async () => {
+    await syncCopy(ME, never());
+    expect(askedForLists()).toEqual(['/api/lists/offline', '/api/lists/offline/details?ids=l1,l2']);
+    expect(await names()).toEqual(['Noi due', 'Gita']);
+
+    asked = [];
+    listServer.set('l1', { version: '2', list: listOfCopy('l1', 'Noi tre') });
+    listServer.delete('l2');
+    await syncCopy(ME, never());
+    expect(askedForLists()).toEqual(['/api/lists/offline', '/api/lists/offline/details?ids=l1']);
+    expect(await names()).toEqual(['Noi tre']);
+  });
+
+  it('answers for them without the server, with the opinions from my own places', async () => {
+    server.get('p1')!.place = { ...place('p1', 'Molo'), status: 'visited', rating: 4, visitCount: 1 };
+    await syncCopy(ME, never());
+    mode = 'down';
+    expect(await listsApi.index()).toMatchObject({
+      fromCopy: true,
+      invites: [],
+      lists: [
+        { name: 'Gita', triedCount: 1 },
+        { name: 'Noi due', triedCount: 1 },
+      ],
+    });
+    expect(await listsApi.detail('l1')).toMatchObject({ fromCopy: true, name: 'Noi due', placeCount: 1 });
+    expect((await listsApi.places('l1')).items[0]).toMatchObject({ tried: true, myPlaceId: 'p1' });
+    expect(await listsApi.place('l1', 'l1-r1')).toMatchObject({ fromCopy: true, name: 'Molo' });
+    await expect(listsApi.detail('l9')).rejects.toThrow(NotInCopyError);
+    await expect(listsApi.places('l9')).rejects.toThrow(NotInCopyError);
+    await expect(listsApi.place('l1', 'nope')).rejects.toThrow(NotInCopyError);
+  });
+
+  it('reads a copy made by 1.12, without lists, and adds them later', async () => {
+    lists = 'index fails';
+    await syncCopy(ME, never());
+    expect(await copy()).not.toHaveProperty('lists');
+    mode = 'down';
+    expect((await placesApi.list({})).total).toBe(2);
+    await expect(listsApi.index()).rejects.toThrow(NotInCopyError);
+    await expect(listsApi.detail('l1')).rejects.toThrow(NotInCopyError);
+    mode = 'up';
+    lists = 'up';
+    await syncCopy(ME, never());
+    expect(await names()).toEqual(['Noi due', 'Gita']);
+  });
+
+  it('saves my places when the lists cannot be had, keeping the lists of before', async () => {
+    await syncCopy(ME, never());
+    lists = 'index fails';
+    server.set('p1', { version: '2', place: place('p1', 'Molo nuovo') });
+    await syncCopy(ME, never());
+    expect(await names()).toEqual(['Noi due', 'Gita']);
+    mode = 'down';
+    expect((await placesApi.get('p1')).name).toBe('Molo nuovo');
+  });
+
+  it('with the details failing, drops the lists left and keeps the changed one as it was', async () => {
+    await syncCopy(ME, never());
+    listServer.set('l1', { version: '2', list: listOfCopy('l1', 'Noi tre') });
+    listServer.delete('l2');
+    listServer.set('l3', { version: '1', list: listOfCopy('l3', 'Nuova') });
+    lists = 'details fail';
+    await syncCopy(ME, never());
+    expect(await names()).toEqual(['Noi due']);
+    // Asked again the next time.
+    lists = 'up';
+    await syncCopy(ME, never());
+    expect(await names()).toEqual(['Noi tre', 'Nuova']);
+  });
+
+  it('drops a list left between the two answers', async () => {
+    await syncCopy(ME, never());
+    listServer.set('l1', { version: '2', list: listOfCopy('l1', 'Noi tre') });
+    lists = 'details empty';
+    await syncCopy(ME, never());
+    expect(await names()).toEqual(['Gita']);
+  });
+
+  it('writes nothing for another user, or once the session has ended', async () => {
+    lists = 'somebody else';
+    expect(await syncCopy(ME, never())).toBeNull();
+    expect(kept()).toEqual([]);
+    lists = 'signed out';
+    await expect(syncCopy(ME, never())).rejects.toMatchObject({ status: 401 });
+    expect(kept()).toEqual([]);
+  });
+
+  it('writes nothing after "Esci" while the lists were on their way', async () => {
+    const original = answer.getMockImplementation()!;
+    answer.mockImplementation(async (input) => {
+      if (String(input).startsWith('/api/lists/offline/details')) await forgetCopy();
+      return original(input);
+    });
+    expect(await syncCopy(ME, never())).toBeNull();
+    answer.mockImplementation(original);
+    expect(stores.has(OFFLINE_CACHE)).toBe(false);
+  });
+
+  it('an interrupted synchronisation is not taken for a server without lists', async () => {
+    const running = new AbortController();
+    const original = answer.getMockImplementation()!;
+    answer.mockImplementation(async (input) => {
+      if (String(input) === '/api/lists/offline') {
+        running.abort();
+        throw new DOMException('aborted', 'AbortError');
+      }
+      return original(input);
+    });
+    await expect(syncCopy(ME, running.signal)).rejects.toThrow('aborted');
+    answer.mockImplementation(original);
+    expect(kept()).toEqual([]);
+  });
+
+  it('forgets lists not confirmed for 30 days, keeping the places', async () => {
+    await syncCopy(ME, never());
+    lists = 'index fails';
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + COPY_MAX_AGE_MS - 1000);
+    await syncCopy(ME, never());
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
+    mode = 'down';
+    expect((await placesApi.list({})).total).toBe(2);
+    await expect(listsApi.index()).rejects.toThrow(NotInCopyError);
+    // Nor are they written again.
+    mode = 'up';
+    await syncCopy(ME, never());
+    expect(await copy()).not.toHaveProperty('lists');
+    vi.restoreAllMocks();
   });
 });
 

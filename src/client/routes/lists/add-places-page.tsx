@@ -7,6 +7,7 @@ import { LoadError } from '@/components/load-error';
 import { LoadingBlock, RowsSkeleton } from '@/components/loading-skeletons';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { listDetailKey, listsApi, isGone } from '@/lib/lists';
+import { FROM_COPY } from '@/lib/offline';
 import { ListGone } from './gone';
 import { ListPlaceForm } from './list-place-form';
 import { PickPlaces } from './pick-places';
@@ -25,7 +26,7 @@ function AddPlaces({ id }: { id: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   useLeaveList(id);
-  const detail = useQuery({ queryKey: listDetailKey(id), queryFn: () => listsApi.detail(id) });
+  const detail = useQuery({ queryKey: listDetailKey(id), queryFn: () => listsApi.detail(id), ...FROM_COPY });
   const [source, setSource] = useState<'own' | 'new'>('own');
   // Once opened the new place form stays, hidden: looking at my places loses nothing of what was typed.
   const [wrote, setWrote] = useState(false);

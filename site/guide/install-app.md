@@ -23,10 +23,11 @@ Quando c'è una nuova versione compare **Nuova versione disponibile**. Tocca **A
 
 Quando la connessione cade, un avviso te lo dice e una riga in alto resta finché non torna.
 
-Per leggere i tuoi luoghi anche senza rete, accendi **Impostazioni → Leggi senza rete**. Parte spento e vale solo per il dispositivo su cui lo accendi: fallo solo su un dispositivo tuo.
+Per leggere i tuoi luoghi e le tue liste condivise anche senza rete, accendi **Impostazioni → Leggi senza rete**. Parte spento e vale solo per il dispositivo su cui lo accendi: fallo solo su un dispositivo tuo.
 
 - **Cosa trovi senza rete:** l'elenco con ricerca e filtri, e le schede con note, visite e foto in formato piccolo. In alto vedi a quando risalgono i dati.
-- **Cosa non trovi:** gli scontrini, le foto grandi, la mappa e le altre pagine.
+- **Liste condivise:** i luoghi di ogni lista, chi ne fa parte e il dado, con le sole [opinioni che hai dato tu](./shared-lists#senza-rete).
+- **Cosa non trovi:** gli scontrini, le foto grandi, la mappa, le opinioni e le foto profilo degli altri, gli inviti e le altre pagine.
 - **Puoi solo leggere:** i pulsanti per aggiungere e modificare restano spenti finché non torna la connessione.
 - **Quando si aggiorna:** da solo, mentre usi l'app con la rete. Scarica solo quello che è cambiato.
 

@@ -11,12 +11,15 @@ import { EmptyState } from '@/components/empty-state';
 import { PlacesArt } from '@/components/illustrations';
 import { LoadError } from '@/components/load-error';
 import { RowsSkeleton } from '@/components/loading-skeletons';
+import { NeedsConnection, NeedsServer } from '@/components/offline';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/lib/auth';
 import { useLastList } from '@/lib/last-list';
 import { invalidateLists, listsApi, listsIndexKey } from '@/lib/lists';
+import { FROM_COPY, NotInCopyError } from '@/lib/offline';
 import { JoinDialog } from './join-dialog';
 import { NameDialog } from './name-dialog';
+import { useOwnOnly } from './use-own-only';
 import { Faces } from './people';
 import { OpinionsChoice } from './sharing';
 
@@ -27,7 +30,13 @@ export function ListsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
-  const query = useQuery({ queryKey: listsIndexKey, queryFn: listsApi.index, refetchOnMount: 'always' });
+  const query = useQuery({
+    queryKey: listsIndexKey,
+    queryFn: listsApi.index,
+    refetchOnMount: 'always',
+    ...FROM_COPY,
+  });
+  const ownOnly = useOwnOnly(query.data);
   const [creating, setCreating] = useState(false);
   const [share, setShare] = useState(false);
   const [joining, setJoining] = useState<ListInviteReceived | null>(null);
@@ -68,17 +77,23 @@ export function ListsPage() {
   });
 
   const lists = query.data?.lists ?? [];
-  const invites = query.data?.invites ?? [];
+  // Invites are of the moment: none without a connection.
+  const invites = ownOnly ? [] : (query.data?.invites ?? []);
   const openCreate = () => {
     setShare(false);
     setCreating(true);
   };
 
+  const backLink = (
+    <TextBackLink to={back.to} className="mb-1">
+      {t(back.titleKey)}
+    </TextBackLink>
+  );
+  if (query.isLoadingError && query.error instanceof NotInCopyError) return <NeedsConnection back={backLink} />;
+
   return (
     <>
-      <TextBackLink to={back.to} className="mb-1">
-        {t(back.titleKey)}
-      </TextBackLink>
+      {backLink}
       <h1 ref={heading} tabIndex={-1} className="mb-4 font-heading text-2xl font-semibold outline-none lg:text-3xl">
         {t('lists.title')}
       </h1>
@@ -136,23 +151,27 @@ export function ListsPage() {
             <>
               <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {lists.map((list) => (
-                  <ListRow key={list.id} list={list} />
+                  <ListRow key={list.id} list={list} ownOnly={ownOnly} />
                 ))}
               </ul>
-              <Button variant="outline" className="mt-4 h-12 w-full border-dashed" onClick={openCreate}>
-                <Plus aria-hidden weight="bold" className="size-5" />
-                {t('lists.create')}
-              </Button>
+              <NeedsServer>
+                <Button variant="outline" className="mt-4 h-12 w-full border-dashed" onClick={openCreate}>
+                  <Plus aria-hidden weight="bold" className="size-5" />
+                  {t('lists.create')}
+                </Button>
+              </NeedsServer>
             </>
           ) : (
             <EmptyState
               art={PlacesArt}
               title={t('lists.emptyTitle')}
               action={
-                <Button className="h-11" onClick={openCreate}>
-                  <Plus aria-hidden weight="bold" className="size-5" />
-                  {t('lists.create')}
-                </Button>
+                <NeedsServer>
+                  <Button className="h-11" onClick={openCreate}>
+                    <Plus aria-hidden weight="bold" className="size-5" />
+                    {t('lists.create')}
+                  </Button>
+                </NeedsServer>
               }
             >
               {t('lists.emptyText')}
@@ -186,7 +205,7 @@ export function ListsPage() {
   );
 }
 
-function ListRow({ list }: { list: ListSummary }) {
+function ListRow({ list, ownOnly }: { list: ListSummary; ownOnly: boolean }) {
   const { t } = useTranslation();
   return (
     <li className="relative flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-xs has-[a:hover]:bg-accent/40">
@@ -198,14 +217,16 @@ function ListRow({ list }: { list: ListSummary }) {
           >
             {list.name}
           </Link>
-          {list.newCount ? (
+          {list.newCount && !ownOnly ? (
             <span className="shrink-0 rounded-full bg-primary-fill px-2 text-xs font-semibold text-primary-foreground">
               {t('lists.newCount', { count: list.newCount })}
             </span>
           ) : null}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {t('lists.count', { count: list.placeCount })} · {t('lists.tried', { count: list.triedCount })}
+          {t('lists.count', { count: list.placeCount })}
+          {/* It counts everybody's visits. */}
+          {ownOnly ? null : ` · ${t('lists.tried', { count: list.triedCount })}`}
         </p>
         <p className="sr-only">{t('lists.withPeople', { names: list.members.map((m) => m.name).join(', ') })}</p>
       </div>

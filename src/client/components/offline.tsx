@@ -44,9 +44,15 @@ export function OnlinePage({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState(!readOnly);
   if (!opened && !readOnly) setOpened(true);
   if (opened) return children;
+  return <NeedsConnection back={<TextBackLink to="/">{t('places.detail.backToList')}</TextBackLink>} />;
+}
+
+/** In place of what only the server has. */
+export function NeedsConnection({ back }: { back: ReactNode }) {
+  const { t } = useTranslation();
   return (
     <div>
-      <TextBackLink to="/">{t('places.detail.backToList')}</TextBackLink>
+      {back}
       <div className="mx-auto flex max-w-sm flex-col items-center gap-2 pt-6 text-center">
         <OfflineArt className="aspect-4/3 w-48" />
         <h1 className="font-heading text-xl font-semibold">{t('offline.pageTitle')}</h1>

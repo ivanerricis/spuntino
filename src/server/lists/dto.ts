@@ -37,6 +37,8 @@ export function personOf(u: PersonRow, listId: string | null): ListPerson {
 export async function membersOf(
   db: Reader,
   owned: { id: string; ownerId: string }[],
+  /** False for the copy on the device, which keeps no pictures of others. */
+  photos = true,
 ): Promise<Map<string, ListMember[]>> {
   const out = new Map<string, ListMember[]>(owned.map((l) => [l.id, []]));
   if (owned.length === 0) return out;
@@ -48,7 +50,9 @@ export async function membersOf(
     .where(inArray(listMembers.listId, [...owners.keys()]))
     .orderBy(asc(listMembers.joinedAt), asc(listMembers.userId));
   for (const row of rows) {
-    out.get(row.listId)!.push({ ...personOf(row, row.listId), isOwner: owners.get(row.listId) === row.id });
+    out
+      .get(row.listId)!
+      .push({ ...personOf(row, photos ? row.listId : null), isOwner: owners.get(row.listId) === row.id });
   }
   return out;
 }

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
-import { E2E_BASE_URL, E2E_PASSWORD, E2E_USER } from './e2e-env';
+import { ADMIN_STORAGE_STATE, E2E_BASE_URL, E2E_PASSWORD, E2E_USER } from './e2e-env';
+import { settle } from './settle';
 
 /**
  * A profile on disk, as on a real phone: in a private one WebKit empties Cache Storage at every page load. It also
@@ -142,4 +144,77 @@ test('"Leggi senza rete": places and photos without a connection, nothing left a
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Sei offline' })).toBeVisible();
   await context.setOffline(false);
+});
+
+test('"Leggi senza rete": a shared list, with my opinions only', async ({ page, context, playwright }, info) => {
+  test.setTimeout(120_000);
+  const headers = { Origin: E2E_BASE_URL };
+  const login = await page.request.post('/api/auth/login', {
+    headers,
+    data: { identifier: E2E_USER, password: E2E_PASSWORD },
+  });
+  expect(login.ok()).toBe(true);
+  const { categories } = (await (await page.request.get('/api/categories')).json()) as {
+    categories: { id: string; nameKey: string | null }[];
+  };
+  const categoryId = categories.find((c) => c.nameKey === 'categories.pizzeria')!.id;
+  const tag = `Rete ${info.project.name} ${Date.now().toString(36)}`;
+
+  const made = await page.request.post('/api/lists', { headers, data: { name: tag, shareOpinions: true } });
+  expect(made.status()).toBe(201);
+  const { id } = (await made.json()) as { id: string };
+  const mine = await page.request.post('/api/places', {
+    headers,
+    data: { name: `${tag} mio`, categoryId, status: 'visited', firstVisit: { rating: 4.5, review: 'La mia' } },
+  });
+  const { id: mineId } = (await mine.json()) as { id: string };
+  await page.request.post(`/api/lists/${id}/places/from-own`, { headers, data: { placeIds: [mineId] } });
+
+  // Somebody else in the list, who shows a visit.
+  const link = await page.request.post(`/api/lists/${id}/link`, { headers, data: {} });
+  const { token } = (await link.json()) as { token: string };
+  const other = await playwright.request.newContext({ storageState: ADMIN_STORAGE_STATE, baseURL: E2E_BASE_URL });
+  const joined = await other.post('/api/lists/link/join', { headers, data: { token, shareOpinions: true } });
+  expect(joined.ok(), await joined.text()).toBe(true);
+  const theirs = await other.post('/api/places', {
+    headers,
+    data: { name: `${tag} altrui`, categoryId, status: 'visited', firstVisit: { rating: 2, review: 'Loro' } },
+  });
+  const { id: theirId } = (await theirs.json()) as { id: string };
+  await other.post(`/api/lists/${id}/places/from-own`, { headers, data: { placeIds: [theirId] } });
+  await other.dispose();
+
+  await page.goto('/impostazioni');
+  await page.getByRole('switch', { name: 'Leggi senza rete' }).click();
+  await expect(page.getByText(/Pronto: aggiornato oggi alle/)).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.goto(`/liste/${id}`);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await expect(page.getByText(/Voto di .+: 2/)).toBeAttached();
+
+  // The connection goes with the list open: the other's rating goes at once.
+  await context.setOffline(true);
+  await expect(page.getByText(/Voto di .+: 2/)).toHaveCount(0);
+  await expect(page.getByText('Senza rete vedi solo le tue opinioni.')).toBeVisible();
+
+  await page.goto('/liste');
+  await page.getByRole('link', { name: tag, exact: true }).click();
+  await expect(page.getByRole('link', { name: `${tag} mio` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `${tag} altrui` })).toBeVisible();
+  await expect(page.getByText('Il tuo voto: 4,5')).toBeAttached();
+  await expect(page.getByText(/Voto di .+: 2/)).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Aggiungi luoghi' })).toHaveAttribute('aria-disabled', 'true');
+  await settle(page);
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations.flatMap((v) => v.nodes.map((n) => `${v.id} · ${n.target.join(' ')}`))).toEqual([]);
+
+  await page.getByRole('link', { name: `${tag} mio` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `${tag} mio` })).toBeVisible();
+  await expect(page.getByText('La mia')).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(page.getByText('Senza rete vedi solo le tue opinioni.')).toBeHidden({ timeout: 20_000 });
 });

@@ -49,4 +49,15 @@ Per collegare un luogo che avevi già, apri il luogo nella lista e tocca **Colle
 
 Dal menu della lista, **Esci dalla lista**. I luoghi che hai aggiunto restano agli altri. Se l'avevi creata tu, la lista passa a chi c'è da più tempo; se non c'è nessun altro, viene eliminata.
 
-Le liste condivise richiedono la connessione: non fanno parte della copia per leggere senza rete.
+## Senza rete
+
+Con [Leggi senza rete](./install-app#senza-connessione) acceso, le liste si leggono anche senza connessione.
+
+- **Cosa trovi:** le tue liste, i luoghi, chi ne fa parte e le **sole tue opinioni**. Quelle degli altri non vengono salvate sul dispositivo: tornano con la connessione.
+- **Cosa cambia:** non ci sono i filtri **Da provare** e **Provati**, il dado sceglie tra tutti i luoghi e la mappa resta spenta. Inviti e novità non si vedono.
+- **Puoi solo leggere:** aggiungere, invitare, modificare e gestire le persone richiede la connessione.
+- **Persone:** vedi i nomi; al posto delle foto profilo ci sono le iniziali.
+
+Se esci da una lista, o ti tolgono, la copia sul dispositivo sparisce alla prima connessione. Dopo un aggiornamento di Spuntino, o dopo aver acceso l'opzione, le liste compaiono senza rete solo quando hai aperto l'app almeno una volta con la connessione.
+
+Senza **Leggi senza rete**, le liste condivise richiedono la connessione.

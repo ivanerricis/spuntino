@@ -4,8 +4,10 @@ import { distinctWords } from '@shared/local-places';
 import type { ListDetail, ListPlaceDto } from '@shared/lists';
 import { CategoryFilterSelect, CitySelect } from '@/components/places/filter-selects';
 import { PickedPlace, PickerPanel, TonightButton, TonightSheet } from '@/components/places/tonight';
+import { useMe } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { Opinions } from './opinions';
+import { useHasOthers } from './use-own-only';
 import { visibleOpinions } from './visible-opinions';
 
 type Source = 'to_try' | 'tried';
@@ -14,7 +16,16 @@ type Source = 'to_try' | 'tried';
  * "Dove mangio stasera?" in a shared list: the same sheet as in "I tuoi luoghi", but the pick is made here, among the
  * places of the list already on screen.
  */
-export function ListTonight({ list, places }: { list: ListDetail; places: ListPlaceDto[] | undefined }) {
+export function ListTonight({
+  list,
+  places,
+  ownOnly,
+}: {
+  list: ListDetail;
+  places: ListPlaceDto[] | undefined;
+  /** Only the user's own opinions are known: "da provare" and "provati" cannot be told apart. */
+  ownOnly: boolean;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   // Outlives the sheet: opening it again does not show the same place.
@@ -26,7 +37,7 @@ export function ListTonight({ list, places }: { list: ListDetail; places: ListPl
       description={t('lists.tonight.description', { list: list.name })}
       button={<TonightButton onClick={() => setOpen(true)} disabled={!places} />}
     >
-      {places ? <ListPicker list={list} places={places} last={last} onPick={setLast} /> : null}
+      {places ? <ListPicker list={list} places={places} ownOnly={ownOnly} last={last} onPick={setLast} /> : null}
     </TonightSheet>
   );
 }
@@ -41,21 +52,25 @@ function draw(pool: ListPlaceDto[], seen: string | undefined): ListPlaceDto | un
 function ListPicker({
   list,
   places,
+  ownOnly,
   last,
   onPick,
 }: {
   list: ListDetail;
   places: ListPlaceDto[];
+  ownOnly: boolean;
   last: string | undefined;
   onPick: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const { tree } = useCategoryTree();
+  const me = useMe().data?.id;
+  const hasOthers = useHasOthers(list.members);
 
   const poolFor = (from: Source, categoryId: string | undefined, city: string | undefined) =>
     places.filter(
       (p) =>
-        p.tried === (from === 'tried') &&
+        (ownOnly || p.tried === (from === 'tried')) &&
         // A macro-category takes its subcategories with it.
         (!categoryId || p.categoryId === categoryId || tree.byId.get(p.categoryId)?.parentId === categoryId) &&
         (!city || p.city?.toLowerCase() === city.toLowerCase()),
@@ -73,7 +88,11 @@ function ListPicker({
       seen: place?.id,
     };
   });
-  const { from, categoryId, city, place, seen } = state;
+  const { categoryId, city, place, seen } = state;
+  // As it is now: when the connection drops or comes back, what may be shown of it changes under the open sheet.
+  const current = place && (places.find((p) => p.id === place.id) ?? place);
+  // The place shown stays, so the choice follows it: it was not drawn by state without a connection.
+  const from: Source = current && !ownOnly ? (current.tried ? 'tried' : 'to_try') : state.from;
   const pool = poolFor(from, categoryId, city);
 
   const pick = (change: Partial<Pick<typeof state, 'from' | 'categoryId' | 'city'>>) => {
@@ -85,14 +104,18 @@ function ListPicker({
     if (seen) onPick(seen);
   }, [seen, onPick]);
 
-  const opinions = place ? visibleOpinions(place, list.members) : [];
+  const opinions = current ? visibleOpinions(current, list.members).filter((o) => !ownOnly || o.userId === me) : [];
 
   return (
     <PickerPanel<Source>
-      sources={[
-        { value: 'to_try', label: t('lists.detail.toTry') },
-        { value: 'tried', label: t('lists.detail.tried') },
-      ]}
+      sources={
+        ownOnly
+          ? []
+          : [
+              { value: 'to_try', label: t('lists.detail.toTry') },
+              { value: 'tried', label: t('lists.detail.tried') },
+            ]
+      }
       from={from}
       onFrom={(value) => pick({ from: value })}
       filters={
@@ -113,22 +136,28 @@ function ListPicker({
           />
         </>
       }
-      canNext={Boolean(place) && pool.some((p) => p.id !== place?.id)}
+      canNext={Boolean(current) && pool.some((p) => p.id !== current?.id)}
       onNext={() => pick({})}
     >
-      {place ? (
-        <PickedPlace place={place} to={`/liste/${list.id}/luoghi/${place.id}`} only={pool.length === 1}>
+      {current ? (
+        <PickedPlace place={current} to={`/liste/${list.id}/luoghi/${current.id}`} only={pool.length === 1}>
           {opinions.length ? (
             <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
               <Opinions opinions={opinions} />
             </div>
-          ) : (
+          ) : ownOnly && hasOthers ? null : (
             <p className="text-sm text-muted-foreground">{t('lists.detail.noOpinion')}</p>
           )}
         </PickedPlace>
       ) : (
         <p className="text-muted-foreground">
-          {t(from === 'tried' ? 'lists.tonight.noneTried' : 'places.tonight.none_to_visit')}
+          {t(
+            ownOnly
+              ? 'lists.tonight.none'
+              : from === 'tried'
+                ? 'lists.tonight.noneTried'
+                : 'places.tonight.none_to_visit',
+          )}
         </p>
       )}
     </PickerPanel>

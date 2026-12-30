@@ -54,7 +54,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
   { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true, server: true },
-  { to: '/liste', labelKey: 'lists.title', icon: UsersThree, server: true, lists: true },
+  { to: '/liste', labelKey: 'lists.title', icon: UsersThree, lists: true },
   { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
   { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true, avatar: true },
   { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideBottom: true, iconOnly: true },
@@ -71,7 +71,7 @@ const MAP_ITEM: NavItem = {
   server: true,
 };
 /** Shorter in the bottom bar, where the words have little room. */
-const LISTS_ITEM: NavItem = { to: '/liste', labelKey: 'nav.lists', icon: UsersThree, server: true, lists: true };
+const LISTS_ITEM: NavItem = { to: '/liste', labelKey: 'nav.lists', icon: UsersThree, lists: true };
 const itemAt = (to: string) => NAV_ITEMS.find((i) => i.to === to)!;
 const CHOICES: Record<NavChoice, NavItem> = {
   to_visit: itemAt('/da-visitare'),

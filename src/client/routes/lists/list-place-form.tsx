@@ -32,6 +32,7 @@ import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { invalidateLists, listPlaceKey, listsApi, isGone } from '@/lib/lists';
+import { FROM_COPY } from '@/lib/offline';
 import { draftFrom, FIELD_ORDER, placeFields, type Draft } from '@/lib/place-draft';
 import { useMapConfig } from '@/lib/profile';
 import { ListGone } from './gone';
@@ -47,9 +48,17 @@ function EditPlace({ id, placeId }: { id: string; placeId: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   useLeaveList(id);
-  const place = useQuery({ queryKey: listPlaceKey(id, placeId), queryFn: () => listsApi.place(id, placeId) });
+  const place = useQuery({
+    queryKey: listPlaceKey(id, placeId),
+    queryFn: () => listsApi.place(id, placeId),
+    refetchOnMount: 'always',
+    ...FROM_COPY,
+  });
+  // The fields are filled once: never from the copy on the device, which may be weeks old.
+  const [start, setStart] = useState<ListPlaceDetail>();
+  if (!start && place.data && !place.data.fromCopy) setStart(place.data);
   const back = `/liste/${id}/luoghi/${placeId}`;
-  if (place.isPending) {
+  if (!start && (place.isPending || place.isFetching)) {
     return (
       <LoadingBlock>
         <RowsSkeleton rows={4} />
@@ -57,7 +66,7 @@ function EditPlace({ id, placeId }: { id: string; placeId: string }) {
     );
   }
   // With data the form stays even if reading again fails: saving will report it.
-  if (!place.data) {
+  if (!start) {
     return isGone(place.error) ? (
       <ListGone />
     ) : (
@@ -67,11 +76,11 @@ function EditPlace({ id, placeId }: { id: string; placeId: string }) {
   return (
     <>
       <TextBackLink to={back} className="mb-1">
-        {place.data.name}
+        {start.name}
       </TextBackLink>
       <PageHeader title={t('lists.place.editTitle')}>{t('lists.place.editIntro')}</PageHeader>
       <p className="-mt-4 mb-4 text-sm text-muted-foreground md:hidden">{t('lists.place.editIntro')}</p>
-      <ListPlaceForm listId={id} place={place.data} onCancel={() => void navigate(back)} />
+      <ListPlaceForm listId={id} place={start} onCancel={() => void navigate(back)} />
     </>
   );
 }

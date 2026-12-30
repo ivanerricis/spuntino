@@ -16,6 +16,7 @@ import { ApiException } from '../http/errors';
 import { parseBody } from '../http/validate';
 import { assertOwner, lockedMembership, membership, type Membership } from './access';
 import { me, memberOf } from './context';
+import { createListCopyRoutes } from './copy-routes';
 import { isNewFor, membersOf, personColumns, personOf } from './dto';
 import { handOverList } from './handover';
 import { createInviteRoutes } from './invite-routes';
@@ -153,6 +154,7 @@ export function createListRoutes(deps: AuthDeps) {
 
   // Their fixed paths come before /:id.
   r.route('/', createInviteRoutes(deps));
+  r.route('/', createListCopyRoutes(deps));
 
   r.get('/', async (c) => c.json<ListsResponse>(await indexOf(me(c))));
 

@@ -23,10 +23,11 @@ When there is a new version, **New version available** appears. Tap **Update** t
 
 When the connection drops, a message tells you, and a line at the top stays until it is back.
 
-To read your places without a network too, turn on **Settings → Read offline**. It starts off and only applies to the device you turn it on: do it only on a device of your own.
+To read your places and your shared lists without a network too, turn on **Settings → Read offline**. It starts off and only applies to the device you turn it on: do it only on a device of your own.
 
 - **What you find offline:** the list with search and filters, and the details with notes, visits and small photos. At the top you see how old the data is.
-- **What you don't find:** receipts, full-size photos, the map and the other pages.
+- **Shared lists:** the places of each list, who is in it and the dice, with [your own opinions](./shared-lists#without-a-connection) only.
+- **What you don't find:** receipts, full-size photos, the map, the opinions and profile photos of others, invites and the other pages.
 - **You can only read:** the buttons to add and edit stay off until the connection is back.
 - **When it updates:** by itself, while you use the app with a connection. Only what changed is downloaded.
 
