@@ -326,7 +326,8 @@ describe('When the connection goes and comes back', () => {
     const edit = () => screen.getByRole('link', { name: 'Modifica i dati' });
     await waitFor(() => expect(edit()).not.toHaveAttribute('aria-disabled'));
     await userEvent.click(edit());
-    await screen.findByRole('status');
+    // In the page: the shell has a status region of its own.
+    await main().findByRole('status');
     await waitFor(() => expect(release).toBeDefined());
     expect(main().queryByDisplayValue('Pizzeria Luna')).not.toBeInTheDocument();
     act(() => release!());
