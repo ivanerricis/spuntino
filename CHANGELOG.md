@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.13.0] - 2026-12-30
+Nelle liste condivise arrivano il dado e la mappa, e si leggono anche senza rete.
+
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+
 ### Aggiunto
 - **Dado e mappa nelle liste condivise:** nella riga del nome, "Dove mangio stasera?" pesca un luogo della lista tra quelli da provare o provati, anche per categoria e città, e Mappa li mostra tutti, con i segnaposto pieni per quelli provati.
 - **Liste condivise senza rete:** con "Leggi senza rete" acceso si leggono anche le liste, con i luoghi, le persone e solo le tue opinioni; il dado sceglie tra tutti i luoghi. Dopo l'aggiornamento compaiono senza rete solo dopo aver aperto l'app una volta con la connessione.
