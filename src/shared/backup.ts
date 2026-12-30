@@ -36,6 +36,8 @@ export const BACKUP_ERROR_CODES = [
   'cloud_auth',
   'cloud_path',
   'cloud_quota',
+  'cloud_unsupported',
+  'cloud_exists',
   'unknown',
 ] as const;
 export type BackupErrorCode = (typeof BACKUP_ERROR_CODES)[number];

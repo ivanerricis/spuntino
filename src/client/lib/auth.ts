@@ -134,9 +134,20 @@ export function errorText(t: TFunction, err: unknown): string {
     }
     // auth.* codes live under auth.errors, the others (places, photos, categories…) under apiErrors.
     const key = err.code.startsWith('auth.') ? `auth.errors.${err.code.slice(5)}` : `apiErrors.${err.code}`;
-    return t(key, { defaultValue: t('auth.ui.genericError') });
+    return t(key, { defaultValue: statusText(t, err) });
   }
   return t('auth.ui.genericError');
+}
+
+/** What can be said of an answer whose code has no text of its own: a fault of the server, or one from the proxy. */
+function statusText(t: TFunction, { status, requestId }: ApiRequestError): string {
+  if (status === 413) return t('apiErrors.payload_too_large');
+  if (status >= 502 && status <= 504) return t('auth.ui.serverSilent', { status });
+  // The first part is enough to find the line in the server's log.
+  if (status >= 500) {
+    return requestId ? t('auth.ui.serverErrorId', { id: requestId.slice(0, 8) }) : t('auth.ui.serverError');
+  }
+  return t('auth.ui.requestError', { status });
 }
 
 /** Field error from a validation response, translated (keys are auth.errors.*). */

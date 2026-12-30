@@ -161,6 +161,9 @@ Eliminare la destinazione ferma le copie future; i file già sul cloud restano d
 | Il servizio ha rifiutato l'accesso (`cloud_auth`) | Token scaduto o revocato, oppure chiavi sbagliate. Rifai `rclone config` (per R2 crea un token nuovo) e incolla di nuovo il blocco |
 | Il bucket o la cartella non esiste, o manca il permesso (`cloud_path`) | Controlla il nome del bucket e che il token R2 valga per quel bucket, con scrittura |
 | Lo spazio sul cloud è finito (`cloud_quota`) | Libera spazio o abbassa **Backup da tenere** |
+| Il servizio non supporta l'operazione (`cloud_unsupported`) | Aggiorna Spuntino. Con la 1.13.0 e le precedenti, per R2 aggiungi `no_head = true` in fondo al blocco |
+| Sul cloud c'è già un file con lo stesso nome (`cloud_exists`) | Due server usano la stessa cartella: danne una diversa a ognuno |
+| Causa non riconosciuta | Il dettaglio è nel registro: `sudo journalctl -u spuntino --since today` |
 | La configurazione di rclone non è accettata (`cloud_config`) | Incolla di nuovo il blocco intero, con una sola sezione |
 | La destinazione non risponde, o tempo scaduto | Controlla che il server esca su Internet, poi riprova |
 | Manca un programma sul server | `sudo apt install rclone`, poi `sudo spuntino doctor` |

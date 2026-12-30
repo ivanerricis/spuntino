@@ -28,6 +28,8 @@ const REASONS: Record<BackupErrorCode, string> = {
   cloud_auth: 'accesso al cloud rifiutato',
   cloud_path: 'cartella del cloud non accessibile',
   cloud_quota: 'spazio sul cloud esaurito',
+  cloud_unsupported: 'il servizio cloud non supporta questa operazione',
+  cloud_exists: 'sul cloud c’è già un file con lo stesso nome',
   unknown: 'errore imprevisto (controlla con spuntino doctor)',
 };
 
