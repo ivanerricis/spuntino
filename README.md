@@ -9,7 +9,7 @@
 
 [![CI](https://github.com/ivanerricis/spuntino/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ivanerricis/spuntino/actions/workflows/ci.yml)
 [![Copertura dei test](https://codecov.io/gh/ivanerricis/spuntino/graph/badge.svg)](https://codecov.io/gh/ivanerricis/spuntino)
-[![Ultima versione](https://img.shields.io/github/v/release/ivanerricis/spuntino?include_prereleases&sort=semver&label=versione)](https://github.com/ivanerricis/spuntino/releases)
+[![Ultima versione](https://img.shields.io/github/v/release/ivanerricis/spuntino?label=versione)](https://github.com/ivanerricis/spuntino/releases)
 [![Licenza AGPL-3.0](https://img.shields.io/github/license/ivanerricis/spuntino?label=licenza)](LICENSE)
 [![Node 24+](https://img.shields.io/badge/node-%3E%3D24-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
