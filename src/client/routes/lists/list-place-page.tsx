@@ -68,6 +68,7 @@ function PlaceView({ id, placeId }: { id: string; placeId: string }) {
     refetchOnMount: 'always',
   });
   const { tree, nameOf } = useCategoryTree();
+  const me = useMe().data?.id;
 
   if (isGone(list.error)) return <ListGone />;
   const back = (
@@ -126,7 +127,11 @@ function PlaceView({ id, placeId }: { id: string; placeId: string }) {
         </div>
       </header>
       {place.addedBy ? (
-        <p className="text-sm text-muted-foreground">{t('lists.place.addedBy', { name: place.addedBy.name })}</p>
+        <p className="text-sm text-muted-foreground">
+          {place.addedBy.userId === me
+            ? t('lists.place.addedByYou')
+            : t('lists.place.addedBy', { name: place.addedBy.name })}
+        </p>
       ) : null}
 
       <Contacts place={place} />
@@ -422,7 +427,8 @@ function Opinion({ opinion, placeName }: { opinion: ListOpinion; placeName: stri
     <li className="rounded-2xl border bg-card p-4 shadow-xs">
       <div className="flex flex-wrap items-center gap-3">
         <Avatar avatar={person.avatar} name={person.name} />
-        <h3 className="min-w-0 flex-1 font-semibold wrap-anywhere">
+        {/* The stars go under a name that would not fit whole next to them. */}
+        <h3 className="max-w-full min-w-min flex-1 font-semibold wrap-break-word">
           {person.userId === me ? t('lists.you') : person.name}
         </h3>
         <span className="flex items-center gap-2">

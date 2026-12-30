@@ -173,6 +173,7 @@
       "restoreFailed": "I can't put it back in the list.",
       "gone": "This place is no longer in the list.",
       "addedBy": "Added by {{name}}",
+      "addedByYou": "Added by you",
       "editTitle": "Edit the place",
       "newIntro": "Name and category are enough. Everyone in the list sees it.",
       "editIntro": "Changes only in this list, for everyone. Personal places stay as they are.",

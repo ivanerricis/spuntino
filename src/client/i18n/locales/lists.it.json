@@ -173,6 +173,7 @@
       "restoreFailed": "Non riesco a rimetterlo nella lista.",
       "gone": "Questo luogo non è più nella lista.",
       "addedBy": "Aggiunto da {{name}}",
+      "addedByYou": "Aggiunto da te",
       "editTitle": "Modifica il luogo",
       "newIntro": "Bastano nome e categoria. Lo vedono tutte le persone della lista.",
       "editIntro": "Cambia solo in questa lista, per tutti. I luoghi personali restano come sono.",

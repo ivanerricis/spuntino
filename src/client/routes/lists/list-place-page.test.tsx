@@ -65,6 +65,12 @@ describe('A place of a list', () => {
     await waitFor(() => expect(viewer).not.toBeInTheDocument());
   });
 
+  it('says "you" for what I added', async () => {
+    api({ addedBy: MARIO });
+    await open();
+    expect(screen.getByText('Aggiunto da te')).toBeInTheDocument();
+  });
+
   it('saves it among my places with its subcategory, then offers to open mine', async () => {
     let mine: string | null = null;
     const fetchMock = api(

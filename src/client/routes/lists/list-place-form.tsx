@@ -236,11 +236,12 @@ export function ListPlaceForm({
         <p role="alert" className="min-h-10 text-sm text-destructive">
           {formError ?? ''}
         </p>
-        <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-          <Button type="submit" className="h-11 w-full text-base" disabled={saving}>
+        {/* One under the other when large text does not fit two in a row. */}
+        <div className="flex flex-wrap gap-3 sm:max-w-md">
+          <Button type="submit" className="h-11 flex-1 text-base" disabled={saving}>
             {saving ? t('places.form.saving') : place ? t('common.save') : t('lists.place.create')}
           </Button>
-          <Button type="button" variant="outline" className="h-11 w-full text-base" onClick={onCancel}>
+          <Button type="button" variant="outline" className="h-11 flex-1 text-base" onClick={onCancel}>
             {t('common.cancel')}
           </Button>
         </div>
