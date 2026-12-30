@@ -190,6 +190,15 @@
       "invalidTitle": "Link non valido",
       "invalidText": "Il link di invito è scaduto o è stato disattivato. Chiedine uno nuovo.",
       "error": "Non riesco a leggere l'invito."
+    },
+    "tonight": {
+      "description": "Un luogo a caso da {{list}}.",
+      "noneTried": "Nessun luogo provato con questi filtri."
+    },
+    "map": {
+      "label": "Mappa di {{list}}",
+      "tried": "Provato",
+      "emptyText": "Questi luoghi non hanno una posizione. Per aggiungerla, apri un luogo e tocca Modifica i dati."
     }
   }
 }

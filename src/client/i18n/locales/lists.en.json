@@ -190,6 +190,15 @@
       "invalidTitle": "Link not valid",
       "invalidText": "The invite link has expired or was disabled. Ask for a new one.",
       "error": "I can't read the invite."
+    },
+    "tonight": {
+      "description": "A random place from {{list}}.",
+      "noneTried": "No tried places with these filters."
+    },
+    "map": {
+      "label": "Map of {{list}}",
+      "tried": "Tried",
+      "emptyText": "These places have no position. To add one, open a place and tap Edit details."
     }
   }
 }

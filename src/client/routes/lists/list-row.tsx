@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { CategoryDto } from '@shared/categories';
 import type { ListMember, ListPlaceDto } from '@shared/lists';
-import { Avatar } from '@/components/avatar';
 import { CategoryIcon } from '@/components/places/category-icon';
-import { StarRating } from '@/components/places/star-rating';
 import { useMe } from '@/lib/auth';
-import { useFormat } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { Opinions } from './opinions';
+import { visibleOpinions } from './visible-opinions';
 
 /** One place of a list: what it is, and the opinions of who shows theirs. */
 export function ListPlaceRow({
@@ -16,6 +16,7 @@ export function ListPlaceRow({
   categoryName,
   members,
   isNew,
+  className,
 }: {
   listId: string;
   place: ListPlaceDto;
@@ -23,16 +24,18 @@ export function ListPlaceRow({
   categoryName: string;
   members: ListMember[];
   isNew: boolean;
+  className?: string;
 }) {
   const { t } = useTranslation();
-  const format = useFormat();
   const me = useMe().data?.id;
-  const opinions = place.opinions.flatMap((o) => {
-    const person = members.find((m) => m.userId === o.userId);
-    return person ? [{ ...o, person }] : [];
-  });
+  const opinions = visibleOpinions(place, members);
   return (
-    <li className="relative flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs has-[a:hover]:bg-accent/40">
+    <li
+      className={cn(
+        'relative flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs has-[a:hover]:bg-accent/40',
+        className,
+      )}
+    >
       <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-accent text-primary">
         <CategoryIcon name={category?.icon} className="size-8" />
       </span>
@@ -54,20 +57,7 @@ export function ListPlaceRow({
           {[categoryName, place.city].filter(Boolean).join(' · ')}
         </p>
         <div className="mt-1 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          {opinions.map(({ userId, rating, person }) => (
-            <span key={userId} className="flex items-center gap-1.5 font-semibold">
-              <span className="sr-only">
-                {userId === me
-                  ? t('lists.detail.yourRating', { rating: format.rating(rating) })
-                  : t('lists.detail.ratingBy', { name: person.name, rating: format.rating(rating) })}
-              </span>
-              <span aria-hidden className="flex items-center gap-1.5">
-                <Avatar avatar={person.avatar} name={person.name} className="size-6" />
-                <span className="tabular-nums">{format.rating(rating)}</span>
-                <StarRating value={rating} size={0.8} className="max-[359px]:hidden" />
-              </span>
-            </span>
-          ))}
+          <Opinions opinions={opinions} />
           {opinions.length === 0 ? (
             <span className="truncate text-muted-foreground">
               {isNew && place.addedBy && place.addedBy.userId !== me

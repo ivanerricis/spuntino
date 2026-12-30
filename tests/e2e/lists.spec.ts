@@ -9,6 +9,9 @@ import { settle } from './settle';
  */
 const headers = { Origin: E2E_BASE_URL };
 
+// The map needs no real tiles, and the tests ask nothing of OpenStreetMap.
+test.beforeEach(({ page }) => page.route('**/tile.openstreetmap.org/**', (route) => route.abort()));
+
 async function signedIn(browser: Browser, storageState: string) {
   const context = await browser.newContext({ storageState, baseURL: E2E_BASE_URL });
   return { context, page: await context.newPage() };
@@ -32,12 +35,14 @@ test('two people share a list', async ({ browser, page }, info) => {
   };
   const categoryId = categories.find((c) => c.nameKey === 'categories.pizzeria')!.id;
   for (const [i, name] of names.entries()) {
+    // The last one has no position: the map counts it apart. The first two are far enough for a pin each.
+    const coords = i < 2 ? { lat: 44.49 + i * 0.05, lng: 11.34 } : null;
     const res = await page.request.post('/api/places', {
       headers,
       data:
         i === 0
-          ? { name, categoryId, status: 'visited', firstVisit: { rating: 4.5, review: `Recensione di ${tag}` } }
-          : { name, categoryId, status: 'to_visit' },
+          ? { name, categoryId, coords, status: 'visited', firstVisit: { rating: 4.5, review: `Recensione di ${tag}` } }
+          : { name, categoryId, coords, status: 'to_visit' },
     });
     expect(res.status(), await res.text()).toBe(201);
   }
@@ -62,12 +67,44 @@ test('two people share a list', async ({ browser, page }, info) => {
 
   // All three at once, from the owner's places.
   await page.getByRole('link', { name: 'Aggiungi luoghi' }).click();
+  // Waited for: "select all" pressed before the search is in force would be dropped with the old one.
+  const searched = page.waitForResponse((r) => r.url().includes('/api/places?') && r.url().includes('q='));
   await page.getByRole('searchbox').fill(tag);
+  await searched;
   await expect(page.getByRole('checkbox')).toHaveCount(3);
   await page.getByRole('button', { name: 'Seleziona tutti' }).click();
   await page.getByRole('button', { name: 'Aggiungi 3 luoghi' }).click();
   await expect(page).toHaveURL(listPath);
   for (const name of names) await expect(page.getByRole('link', { name })).toBeVisible();
+
+  // The dice: one of the two still to try, then the only tried one.
+  await page.getByRole('button', { name: 'Dove mangio stasera?' }).click();
+  const dice = page.getByRole('dialog', { name: 'Dove mangio stasera?' });
+  await expect(dice.getByRole('radio', { name: 'Da provare' })).toBeChecked();
+  const card = dice.locator('[aria-live="polite"]');
+  await expect(card).toContainText(new RegExp(`${tag} (due|tre)`));
+  const first = (await card.textContent())!;
+  await dice.getByRole('button', { name: 'Un altro' }).click();
+  await expect(card).not.toHaveText(first);
+  await dice.getByRole('radio', { name: 'Provati' }).click();
+  await expect(card).toContainText(names[0]!);
+  expect(await violations(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  // The map: a pin filled for the tried place, its row under it, and Back to the rows.
+  await page.getByRole('button', { name: 'Mappa', exact: true }).click();
+  await expect(page.getByRole('region', { name: `Mappa di ${listName}` })).toBeVisible();
+  await expect(page.getByText('1 senza posizione')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Aggiungi luoghi' })).toHaveCount(0);
+  await expect(page.locator('.places-pin')).toHaveCount(2);
+  await expect(page.locator('.places-pin.is-visited')).toHaveCount(1);
+  await page.getByRole('button', { name: `${names[0]}, Provato` }).press('Enter');
+  const chosen = page.getByRole('group', { name: 'Luoghi scelti sulla mappa' });
+  await expect(chosen.getByRole('link', { name: names[0]! })).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+  await page.goBack();
+  await expect(page).toHaveURL(listPath);
+  await expect(page.getByRole('link', { name: names[2]! })).toBeVisible();
 
   // The guest joins from the link: no opinion of the owner to see.
   const guest = await signedIn(browser, ADMIN_STORAGE_STATE);
