@@ -3,6 +3,8 @@ import adminEn from './locales/admin.en.json';
 import adminIt from './locales/admin.it.json';
 import en from './locales/en.json';
 import it_ from './locales/it.json';
+import listsEn from './locales/lists.en.json';
+import listsIt from './locales/lists.it.json';
 import placesEn from './locales/places.en.json';
 import placesIt from './locales/places.it.json';
 import shellEn from './locales/shell.en.json';
@@ -22,6 +24,7 @@ describe('i18n', () => {
     expect(keys(adminEn).sort()).toEqual(keys(adminIt).sort());
     expect(keys(shellEn).sort()).toEqual(keys(shellIt).sort());
     expect(keys(placesEn).sort()).toEqual(keys(placesIt).sort());
+    expect(keys(listsEn).sort()).toEqual(keys(listsIt).sort());
   });
 
   it('every key written literally in the code exists in both languages', () => {

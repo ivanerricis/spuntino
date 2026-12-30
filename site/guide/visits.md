@@ -20,7 +20,7 @@ Quando ci sei stato, tocca **Segna come visitato**: Spuntino ti chiede **Com'è 
 Con **Aggiungi dettagli** aggiungi anche la recensione, fino a 10 foto della visita, quanto hai speso e lo scontrino.
 
 - **Spesa:** scrivi l'importo. La valuta di partenza è l'euro; per un viaggio scegli un'altra valuta dall'elenco. La valuta si sceglie per ogni visita.
-- **Scontrino:** una foto facoltativa, privata come le altre. Anche qui togliamo posizione e dati della fotocamera.
+- **Scontrino:** una foto facoltativa, solo tua: non si vede mai nelle [liste condivise](/guide/shared-lists). Anche qui togliamo posizione e dati della fotocamera.
 
 ## Più visite
 

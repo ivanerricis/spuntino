@@ -7,7 +7,8 @@
     "add": "Aggiungi",
     "achievements": "Traguardi",
     "profile": "Profilo",
-    "settings": "Impostazioni"
+    "settings": "Impostazioni",
+    "lists": "Liste"
   },
   "pages": {
     "places": {
@@ -103,7 +104,8 @@
         "to_visit": "Da visitare",
         "map": "Mappa",
         "achievements": "Traguardi",
-        "trash": "Cestino"
+        "trash": "Cestino",
+        "lists": "Liste"
       },
       "labels": "Scritte sotto le icone",
       "labelsHint": "Senza, restano solo le icone"

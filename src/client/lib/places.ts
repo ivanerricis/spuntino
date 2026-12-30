@@ -25,6 +25,7 @@ import { distinctWords, listPlaces, topPlaces } from '@shared/local-places';
 import { FROM_COPY, OFFLINE_KEY, placesIn, withCopy } from './offline';
 import { ACHIEVEMENTS_KEY } from './achievements';
 import { ApiRequestError, apiFetch, apiSend, apiUpload } from './api';
+import { LISTS_KEY } from './lists';
 import { errorText } from './auth';
 import type { TFunction } from 'i18next';
 import type { MapsApp } from './preferences';
@@ -166,6 +167,8 @@ export async function invalidatePlaces(qc: QueryClient, place?: PlaceDto) {
   // Not awaited: a save never waits for the badges.
   void qc.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY });
   void qc.invalidateQueries({ queryKey: OFFLINE_KEY });
+  // Ratings, "tried" and which rows are mine all come from my own places.
+  void qc.invalidateQueries({ queryKey: LISTS_KEY });
   await Promise.all([
     qc.invalidateQueries({ queryKey: PLACES_KEY }),
     qc.invalidateQueries({ queryKey: ['categories'] }),

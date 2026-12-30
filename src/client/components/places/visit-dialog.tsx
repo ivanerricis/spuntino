@@ -1,6 +1,6 @@
 import { CaretDown, CheckCircle, Receipt, Trash } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { UPLOAD_ACCEPT, type PlaceStatus } from '@shared/places';
@@ -61,6 +61,9 @@ export function VisitDialog({
   onOpenChange,
   onDone,
   onCloseAutoFocus,
+  save,
+  extra,
+  check,
 }: {
   place: { id: string; name: string; status?: PlaceStatus };
   /** The visit being edited; none = a new visit. */
@@ -70,6 +73,11 @@ export function VisitDialog({
   onDone?: () => void;
   /** Where the focus goes on close, when the button that opened the dialog may be gone by then. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Saves a new visit in another way: a place of a shared list is made together with it. */
+  save?: (input: VisitInput) => Promise<{ visit: { id: string } }>;
+  /** More fields under the date, with their own check (false stops the save). */
+  extra?: ReactNode;
+  check?: () => boolean;
 }) {
   const { t, i18n } = useTranslation();
   const uid = useId();
@@ -139,6 +147,7 @@ export function VisitDialog({
       Object.assign(next, { ...fields, ...next });
     }
     setErrors(next);
+    const extraOk = check?.() ?? true;
     const first = ['rating', 'visitedOn', 'review', 'spent', 'currency'].find((k) => next[k]);
     if (first) {
       if (['review', 'spent', 'currency'].includes(first)) setDetailsOpen(true);
@@ -146,11 +155,14 @@ export function VisitDialog({
       requestAnimationFrame(() => document.getElementById(fid(first === 'visitedOn' ? 'day' : first))?.focus());
       return;
     }
+    if (!extraOk) return;
     setSaving(true);
     try {
       const res = visit
         ? await update.mutateAsync({ id: visit.id, input })
-        : await add.mutateAsync({ placeId: place.id, input });
+        : save
+          ? await save(input)
+          : await add.mutateAsync({ placeId: place.id, input });
       const visitId = res.visit.id;
       const errors: unknown[] = [];
       let touched = false;
@@ -174,7 +186,8 @@ export function VisitDialog({
           errors.push(err);
         }
       }
-      if (touched) await invalidatePlaces(qc);
+      // The other way of saving has not refreshed anything yet.
+      if (touched || save) await invalidatePlaces(qc);
       if (errors.length) toast.error(t('visits.someFailed', { count: errors.length }), uploadReason(t, errors));
       toast.success(
         t(editing ? 'places.visit.updated' : again ? 'places.visit.added' : 'places.visit.done', { name: place.name }),
@@ -240,6 +253,8 @@ export function VisitDialog({
                 />
               )}
             </FormField>
+
+            {extra}
 
             <div className="border-t pt-2">
               <button

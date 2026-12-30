@@ -7,7 +7,7 @@ description: Aggiungere un luogo, le azioni della sua scheda e le scorciatoie su
 
 Qui trovi come aggiungere i posti che vuoi ricordare e cosa puoi fare con ognuno. Per segnarli come visitati e dare un voto, vedi [Visite e voti](/guide/visits).
 
-I tuoi luoghi li vedi solo tu. Gli amministratori possono consultarli in sola lettura, e ogni consultazione resta nel registro attività.
+I tuoi luoghi li vedi solo tu, tranne quello che metti in una [lista condivisa](/guide/shared-lists): i dati del luogo e, solo se lo vuoi, voto, recensioni e foto delle visite. Gli amministratori possono consultarli in sola lettura, e ogni consultazione resta nel registro attività.
 
 <Shot name="places" alt="Elenco dei tuoi luoghi" />
 
@@ -52,6 +52,10 @@ Il file si legge sul dispositivo: al server arrivano solo i luoghi, non il resto
 - **Sposta nel cestino**
 
 Le foto si sfogliano una alla volta: scorri col dito, usa le frecce o tocca i pallini sotto la foto. Tocca una foto per vederla a schermo intero.
+
+## Liste condivise
+
+Per tenere un elenco di posti insieme ad altre persone, vedi [Liste condivise](/guide/shared-lists).
 
 ## Scorciatoie sul telefono
 

@@ -20,7 +20,7 @@ Once you have been there, tap **Mark as visited**: Spuntino asks **How did it go
 With **Add details** you can also add the review, up to 10 photos of the visit, how much you spent and the receipt.
 
 - **Spending:** type the amount. The default currency is the euro; on a trip, choose another currency from the list. You choose the currency for each visit.
-- **Receipt:** an optional photo, private like the others. Here too we remove location and camera data.
+- **Receipt:** an optional photo, yours alone: it is never shown in [shared lists](/en/guide/shared-lists). Here too we remove location and camera data.
 
 ## Several visits
 

@@ -39,6 +39,15 @@ const AdminSummaryPage = lazy(() => admin().then((m) => ({ default: m.AdminSumma
 const AdminUserPage = lazy(() => admin().then((m) => ({ default: m.AdminUserPage })));
 const AdminUsersPage = lazy(() => admin().then((m) => ({ default: m.AdminUsersPage })));
 
+/** The shared lists, one file of their own: who has none never downloads them. */
+const lists = () => import('@/routes/lists');
+const ListsPage = lazy(() => lists().then((m) => ({ default: m.ListsPage })));
+const InvitePage = lazy(() => lists().then((m) => ({ default: m.InvitePage })));
+const ListPage = lazy(() => lists().then((m) => ({ default: m.ListPage })));
+const AddToListPage = lazy(() => lists().then((m) => ({ default: m.AddToListPage })));
+const ListPlacePage = lazy(() => lists().then((m) => ({ default: m.ListPlacePage })));
+const EditListPlacePage = lazy(() => lists().then((m) => ({ default: m.EditListPlacePage })));
+
 /** The pages that are not in the copy on the device. The key: going from one to another opens it anew. */
 const online = (key: string, page: ReactElement) => <OnlinePage key={key}>{page}</OnlinePage>;
 
@@ -56,6 +65,12 @@ function Pages() {
             <Route path="luoghi/:id" element={<PlaceDetailPage />} />
             <Route path="luoghi/:id/modifica" element={online('editPlace', <EditPlacePage />)} />
             <Route path="cestino" element={online('trash', <TrashPage />)} />
+            <Route path="liste" element={online('lists', <ListsPage />)} />
+            <Route path="liste/invito" element={online('listInvite', <InvitePage />)} />
+            <Route path="liste/:id" element={online('list', <ListPage />)} />
+            <Route path="liste/:id/aggiungi" element={online('listAdd', <AddToListPage />)} />
+            <Route path="liste/:id/luoghi/:placeId" element={online('listPlace', <ListPlacePage />)} />
+            <Route path="liste/:id/luoghi/:placeId/modifica" element={online('listPlaceEdit', <EditListPlacePage />)} />
             <Route path="traguardi" element={online('achievements', <AchievementsPage />)} />
             <Route path="profilo" element={online('profile', <ProfilePage />)} />
             <Route path="impostazioni" element={<SettingsPage />} />

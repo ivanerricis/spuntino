@@ -32,5 +32,5 @@ In **Impostazioni → Aspetto**:
 - alto contrasto, riduci animazioni, font ad alta leggibilità;
 - forma del voto: stelle, cuori, pizze, forchette, fiammelle o un'immagine tua;
 - **schede dell'elenco:** cosa mostrare di ogni luogo tra foto o icona, categoria, città, voto, numero di visite ed etichette (queste all'inizio sono spente). Il nome e il pulsante per spuntarlo restano sempre;
-- **barra in basso** (telefono e tablet): scegli cosa mettere al secondo e al quarto posto tra Da visitare, Mappa, Traguardi e Cestino, e se vuoi anche le scritte sotto le icone. Quello che togli resta a portata: Da visitare e Cestino da **Luoghi**, i Traguardi dal **Profilo**;
+- **barra in basso** (telefono e tablet): scegli cosa mettere al secondo e al quarto posto tra Da visitare, Mappa, Traguardi, Cestino e Liste, e se vuoi anche le scritte sotto le icone. Quello che togli resta a portata: Da visitare, Cestino e [Liste condivise](/guide/shared-lists) da **Luoghi**, i Traguardi dal **Profilo**;
 - **luoghi e mappe:** pagina iniziale (I tuoi luoghi o Da visitare), ordine e vista predefiniti dell'elenco, app di mappe (Google Maps, Apple Mappe, OpenStreetMap, Waze).
