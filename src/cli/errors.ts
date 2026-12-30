@@ -24,6 +24,7 @@ const REASONS: Record<BackupErrorCode, string> = {
   smb_auth: 'accesso al NAS rifiutato (utente o password)',
   smb_share: 'condivisione del NAS non trovata',
   smb_path: 'cartella del NAS non accessibile',
+  smb_exists: 'sul NAS c’è già un file con lo stesso nome',
   cloud_config: 'configurazione del cloud non valida',
   cloud_auth: 'accesso al cloud rifiutato',
   cloud_path: 'cartella del cloud non accessibile',

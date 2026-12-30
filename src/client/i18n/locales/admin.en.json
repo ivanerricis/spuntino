@@ -374,6 +374,7 @@
         "smb_auth": "NAS user or password not accepted",
         "smb_share": "the shared folder does not exist on the NAS",
         "smb_path": "the path does not exist on the NAS",
+        "smb_exists": "a file with the same name is already on the NAS, and it is left alone",
         "cloud_config": "the rclone configuration is not accepted: paste it again",
         "cloud_auth": "the service refused access: run rclone config again and paste the configuration",
         "cloud_path": "the bucket or folder does not exist, or permission is missing",

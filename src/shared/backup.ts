@@ -31,6 +31,7 @@ export const BACKUP_ERROR_CODES = [
   'smb_auth',
   'smb_share',
   'smb_path',
+  'smb_exists',
   // Cloud destinations (rclone)
   'cloud_config',
   'cloud_auth',
