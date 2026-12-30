@@ -19,6 +19,7 @@ export function ConfirmDialog({
   destructive = false,
   onClose,
   onConfirm,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   title: string;
@@ -27,11 +28,13 @@ export function ConfirmDialog({
   destructive?: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  /** Where the focus goes on close, when what had it is a menu item that is gone. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{text}</AlertDialogDescription>

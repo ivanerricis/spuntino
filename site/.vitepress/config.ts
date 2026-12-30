@@ -25,6 +25,7 @@ const GUIDE: Section = {
     ['two-factor', 'Verifica in due passaggi', 'Two-step verification'],
     ['sign-in', 'Accedere di nuovo', 'Signing in again'],
     ['places', 'I tuoi luoghi', 'Your places'],
+    ['shared-lists', 'Liste condivise', 'Shared lists'],
     ['visits', 'Visite e voti', 'Visits and ratings'],
     ['achievements', 'Traguardi', 'Achievements'],
     ['search', 'Cercare e filtrare', 'Search and filters'],

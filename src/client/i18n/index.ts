@@ -5,6 +5,8 @@ import adminEn from './locales/admin.en.json';
 import adminIt from './locales/admin.it.json';
 import en from './locales/en.json';
 import it from './locales/it.json';
+import listsEn from './locales/lists.en.json';
+import listsIt from './locales/lists.it.json';
 import placesEn from './locales/places.en.json';
 import placesIt from './locales/places.it.json';
 import shellEn from './locales/shell.en.json';
@@ -24,10 +26,11 @@ function merge(...trees: Tree[]): Tree {
 }
 
 // shell.*.json: navigation, pages and appearance; places.*.json: places, categories, photos, map, trash, profile;
+// lists.*.json: shared lists;
 // admin.*.json: administration area and the user's own account (export, deletion).
 export const resources = {
-  it: { translation: merge(it, shellIt, placesIt, adminIt) },
-  en: { translation: merge(en, shellEn, placesEn, adminEn) },
+  it: { translation: merge(it, shellIt, placesIt, listsIt, adminIt) },
+  en: { translation: merge(en, shellEn, placesEn, listsEn, adminEn) },
 } as const;
 
 const STORAGE_KEY = 'spuntino:locale';

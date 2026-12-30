@@ -76,7 +76,7 @@ describe('App', () => {
     render(<App />);
     const navs = await screen.findAllByRole('navigation', { name: 'Navigazione principale' });
     const counts = navs.map((n) => n.querySelectorAll('a').length).sort();
-    expect(counts).toEqual([5, 7]);
+    expect(counts).toEqual([5, 8]);
     // Only the main list counts: the sidebar keeps the trash, Settings and Profile at the bottom.
     for (const nav of navs) expect(nav.querySelector('a[aria-current="page"]')).toHaveTextContent('Luoghi');
   });

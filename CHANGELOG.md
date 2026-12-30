@@ -3,6 +3,17 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento: [SemVer](https://semver.org/lang/it/).
 
 ## [Non rilasciato]
+Liste di luoghi da tenere insieme ad altre persone.
+
+### Note di migrazione
+- La migrazione `0019` aggiunge solo le tabelle delle liste condivise. Si applica da sola con l'aggiornamento e non tocca i dati.
+
+### Aggiunto
+- **Liste condivise:** crei una lista, inviti con il nome utente o con un link e aggiungi i tuoi luoghi, anche tutti insieme, o nuovi. Chi partecipa deve avere un account sul tuo server. Il voto, le recensioni e le foto delle visite si vedono solo se li accendi, lista per lista; scontrini, spese, note ed etichette restano sempre tuoi.
+
+### Modificato
+- **Cestino sul telefono:** in Luoghi il pulsante è passato in alto, come in Da visitare. Al suo posto, accanto agli stati, ci sono le liste condivise.
+
 
 ## [1.11.0] - 2026-12-28
 I tuoi luoghi si leggono anche senza rete.

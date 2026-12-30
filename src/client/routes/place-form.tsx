@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
-  PLACE_NAME_MAX,
   PLACE_NOTES_MAX,
   PLACE_PHOTOS_MAX,
   placeCreateInput,
@@ -13,7 +12,6 @@ import {
   type PlaceStatus,
 } from '@shared/places';
 import { REVIEW_MAX, VISIT_PHOTOS_MAX } from '@shared/visits';
-import type { GeocodeResult } from '@shared/profile';
 import { FormField } from '@/components/form-field';
 import { issuesToFields } from '@/components/form-issues';
 import { PageHeader } from '@/components/page-header';
@@ -27,6 +25,7 @@ import { PlaceLookup } from '@/components/places/place-lookup';
 import { SimilarPlaces } from '@/components/places/similar-places';
 import { TagsField } from '@/components/places/tags';
 import { useQueuedPhotos } from '@/components/places/use-queued-photos';
+import { useVenueFill } from '@/components/places/use-venue-fill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LoadingBlock } from '@/components/loading-skeletons';
@@ -37,7 +36,6 @@ import { ApiRequestError } from '@/lib/api';
 import { errorText } from '@/lib/auth';
 import { useCategoryTree } from '@/lib/categories';
 import { parseAmount } from '@/lib/format';
-import { guessCategory, isVenue } from '@/lib/osm-category';
 import {
   draftFrom,
   FIELD_ORDER,
@@ -142,38 +140,12 @@ function PlaceForm({
 
   const mapConfig = useMapConfig();
   const categories = useCategoryTree().data?.categories ?? [];
-  // The name last written by a lookup: a later lookup may replace it, a name typed by the user is kept.
-  const autoName = useRef<string | null>(shared?.name ?? null);
-  // The same for phone and website.
-  const [autoContacts, setAutoContacts] = useState({ phone: '', website: '' });
-  /** A venue or point chosen on the map: fills everything it knows (name, address, city, position, category). */
-  const fillFrom = (r: GeocodeResult | null, coords?: { lat: number; lng: number }) => {
-    const guessed = r && isVenue(r) ? guessCategory(r, categories) : null;
-    const contacts = r && isVenue(r) ? { phone: r.phone ?? '', website: r.website ?? '' } : autoContacts;
-    const contact = (d: Draft, key: 'phone' | 'website') =>
-      d[key].trim() === '' || d[key] === autoContacts[key] ? contacts[key] : d[key];
-    setDraft((d) => {
-      const typedName = d.name.trim() !== '' && d.name !== autoName.current;
-      const venue = r && isVenue(r) ? r.name : null;
-      const name = !typedName && venue ? venue.slice(0, PLACE_NAME_MAX) : d.name;
-      if (name !== d.name) autoName.current = name;
-      return {
-        ...d,
-        coords: coords ?? (r ? { lat: r.lat, lng: r.lng } : d.coords),
-        name,
-        address: r?.address ?? d.address,
-        city: r?.city ?? d.city,
-        categoryId: d.categoryId || guessed?.id || '',
-        phone: contact(d, 'phone'),
-        website: contact(d, 'website'),
-      };
-    });
-    setAutoContacts(contacts);
-    setFields(
-      ({ name: _n, coords: _c, address: _a, city: _ci, categoryId: _k, phone: _p, website: _w, ...rest }) => rest,
-    );
-    toast.success(r && isVenue(r) ? t('map.filledFrom', { name: r.name }) : t('map.positionSet'));
-  };
+  const { fillFrom, autoContacts } = useVenueFill({
+    categories,
+    initialName: shared?.name ?? null,
+    setDraft,
+    setFields,
+  });
 
   const err = (key: string) => (fields[key] ? t(fields[key], { max: REVIEW_MAX }) : null);
   const fid = (key: string) => `${uid}-${key}`;

@@ -50,7 +50,7 @@ export type ListView = (typeof LIST_VIEWS)[number];
 export const CARD_FIELDS = ['photo', 'category', 'city', 'rating', 'visits', 'tags'] as const;
 export type CardField = (typeof CARD_FIELDS)[number];
 /** What can take the second and the fourth place of the bottom bar. */
-export const NAV_CHOICES = ['to_visit', 'map', 'achievements', 'trash'] as const;
+export const NAV_CHOICES = ['to_visit', 'map', 'achievements', 'trash', 'lists'] as const;
 export type NavChoice = (typeof NAV_CHOICES)[number];
 
 export interface Preferences {

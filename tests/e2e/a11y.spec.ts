@@ -35,6 +35,8 @@ type Prefs = {
 };
 
 let placeId = '';
+let listId = '';
+let listPlaceId = '';
 /** As long as a tag can be, in one word. */
 const LONG_TAG = 'Precipitevolissimevolmentebuon';
 
@@ -63,6 +65,15 @@ test.beforeAll(async ({ browser }) => {
   });
   expect(created.status(), await created.text()).toBe(201);
   placeId = ((await created.json()) as { id: string }).id;
+  // A shared list with that place in it: its own screens need both.
+  const headers = { Origin: E2E_BASE_URL };
+  const list = await request.post('/api/lists', { headers, data: { name: 'Lista Audit', shareOpinions: true } });
+  expect(list.status(), await list.text()).toBe(201);
+  listId = ((await list.json()) as { id: string }).id;
+  const added = await request.post(`/api/lists/${listId}/places/from-own`, { headers, data: { placeIds: [placeId] } });
+  expect(added.ok(), await added.text()).toBe(true);
+  const rows = (await (await request.get(`/api/lists/${listId}/places`)).json()) as { items: { id: string }[] };
+  listPlaceId = rows.items[0]!.id;
   await context.close();
 });
 
@@ -79,6 +90,13 @@ function pages(): string[] {
     '/importa',
     `/luoghi/${placeId}`,
     `/luoghi/${placeId}/modifica`,
+    '/liste',
+    `/liste/${listId}`,
+    `/liste/${listId}/aggiungi`,
+    `/liste/${listId}/luoghi/${listPlaceId}`,
+    `/liste/${listId}/luoghi/${listPlaceId}/modifica`,
+    // Without a token, as below: with one, the server would limit how often it is opened (see lists.spec.ts).
+    '/liste/invito',
     '/cestino',
     '/traguardi',
     '/profilo',

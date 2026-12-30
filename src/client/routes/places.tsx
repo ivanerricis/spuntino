@@ -1,15 +1,13 @@
-import { Faders, ListBullets, MagnifyingGlass, MapTrifold, Plus, Trash, X } from '@phosphor-icons/react';
+import { ListBullets, MagnifyingGlass, MapTrifold, Plus, Trash, X } from '@phosphor-icons/react';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import {
   LIST_SORTS,
-  TAGS_MAX,
   type ListSort,
   type PlaceListQuery,
   type PlaceMapQuery,
-  type PlaceSort,
   type PlaceStatus,
   type PlaceSummary,
 } from '@shared/places';
@@ -17,28 +15,27 @@ import { NeedsServer } from '@/components/offline';
 import { LoadError } from '@/components/load-error';
 import { EmptyState } from '@/components/empty-state';
 import { NoResultsArt, PlacesArt, ToVisitArt } from '@/components/illustrations';
-import { CategoryFilterSelect, CityFilterSelect } from '@/components/places/filter-selects';
+import { Filters } from '@/components/places/filters';
 import { PlaceCard } from '@/components/places/place-card';
-import { TagToggles } from '@/components/places/tags';
 import { Tonight } from '@/components/places/tonight';
 import { TopPlaces } from '@/components/places/top-places';
+import { StatusChip } from '@/components/places/status-chip';
 import { VisitDialog } from '@/components/places/visit-dialog';
+import { ListsLink } from '@/components/lists/lists-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { LoadingBlock } from '@/components/loading-skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { ToggleGroup } from '@/components/ui/toggle-group';
 import { useCategoryTree } from '@/lib/categories';
 import { rememberList } from '@/lib/last-list';
 import { useFormat } from '@/lib/format';
 import { FROM_COPY, useReadOnly } from '@/lib/offline';
-import { listParams, placesApi, PLACES_KEY, useCities, useTags, useTopPlaces } from '@/lib/places';
+import { listParams, placesApi, PLACES_KEY, useTopPlaces } from '@/lib/places';
 import { useQuery } from '@tanstack/react-query';
 import { errorText } from '@/lib/auth';
-import { LIST_VIEWS, setPreferences, usePreferences, type ListView } from '@/lib/preferences';
+import { setPreferences, usePreferences, type ListView } from '@/lib/preferences';
 import { useMapConfig } from '@/lib/profile';
 import { usePosition } from '@/lib/use-position';
 import { cn } from '@/lib/utils';
@@ -222,9 +219,13 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
 
   return (
     <>
-      <div className="mb-3 flex items-start justify-between gap-3 max-lg:-mt-1 max-lg:pr-9">
-        <h1 className="min-w-0 py-1.5 font-heading text-2xl font-semibold text-balance lg:py-1 lg:text-3xl">{title}</h1>
-        <div className="flex shrink-0 lg:gap-2">
+      {/* With large text on a narrow phone the buttons go under the title rather than break a word of it. */}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 max-lg:-mt-1 max-lg:pr-9">
+        <h1 className="min-w-min flex-1 py-1.5 font-heading text-2xl font-semibold text-balance lg:py-1 lg:text-3xl">
+          {title}
+        </h1>
+        {/* Widths in pixels on phones: the targets stay 44 px, and larger text does not widen them. */}
+        <div className="ml-auto flex shrink-0 lg:gap-2 max-lg:[&_a]:w-[44px] max-lg:[&_button]:w-[44px] max-lg:[&_button]:min-w-0 max-lg:[&_button]:px-0">
           {!onMap && !filtered && counts && ownTotal > 0 ? (
             <Tonight initial={counts.toVisit > 0 ? 'to_visit' : 'favorites'} />
           ) : null}
@@ -252,16 +253,14 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
               </span>
             </Button>
           </NeedsServer>
-          {/* Next to the states in "I tuoi luoghi", which this page does not have. On computers it is in the sidebar. */}
-          {mode === 'to_visit' ? (
-            <NeedsServer>
-              <Button asChild variant="ghost" size="icon" className="size-11 lg:hidden">
-                <Link to="/cestino" aria-label={t('trash.title')}>
-                  <Trash aria-hidden weight="duotone" className="size-6" />
-                </Link>
-              </Button>
-            </NeedsServer>
-          ) : null}
+          {/* On computers the trash is in the sidebar. */}
+          <NeedsServer>
+            <Button asChild variant="ghost" size="icon" className="size-11 lg:hidden">
+              <Link to="/cestino" aria-label={t('trash.title')}>
+                <Trash aria-hidden weight="duotone" className="size-6" />
+              </Link>
+            </Button>
+          </NeedsServer>
           <NeedsServer>
             <Button asChild className="hidden h-11 lg:inline-flex">
               <Link to="/aggiungi">
@@ -274,53 +273,57 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
       </div>
 
       <search className="mb-4 space-y-3">
-        <div className="relative">
-          <Label htmlFor={`${uid}-q`} className="sr-only">
-            {t('places.list.search')}
-          </Label>
-          <MagnifyingGlass
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            id={`${uid}-q`}
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            placeholder={t('places.list.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-11 rounded-full bg-card pr-14 pl-11 text-base"
-          />
-          <Filters
-            activeCount={activeFilters}
-            showRating={ratingApplies}
-            showView={!onMap}
-            values={{ categoryId, city, tags, minRating, sort, view: prefs.listView }}
-            defaultSort={prefs.sort}
-            onApply={(v) => {
-              if (v.view !== prefs.listView) setPreferences({ listView: v.view });
-              setParams(
-                (prev) => {
-                  const next = new URLSearchParams(prev);
-                  const set = (k: string, val: string | undefined) => (val ? next.set(k, val) : next.delete(k));
-                  set('categoria', v.categoryId);
-                  set('citta', v.city);
-                  set('etichette', v.tags.join(','));
-                  if (ratingApplies) set('voto', v.minRating ? String(v.minRating) : undefined);
-                  // The device's default order needs no parameter; any other is kept in the URL.
-                  set('ordine', v.sort === prefs.sort ? undefined : v.sort);
-                  return next;
-                },
-                { replace: true },
-              );
-            }}
-          />
+        {/* "Da visitare" has no row of states: its way to the shared lists is next to the search. */}
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Label htmlFor={`${uid}-q`} className="sr-only">
+              {t('places.list.search')}
+            </Label>
+            <MagnifyingGlass
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id={`${uid}-q`}
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              placeholder={t('places.list.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-11 rounded-full bg-card pr-14 pl-11 text-base"
+            />
+            <Filters
+              activeCount={activeFilters}
+              showRating={ratingApplies}
+              showView={!onMap}
+              values={{ categoryId, city, tags, minRating, sort, view: prefs.listView }}
+              defaultSort={prefs.sort}
+              onApply={(v) => {
+                if (v.view !== prefs.listView) setPreferences({ listView: v.view });
+                setParams(
+                  (prev) => {
+                    const next = new URLSearchParams(prev);
+                    const set = (k: string, val: string | undefined) => (val ? next.set(k, val) : next.delete(k));
+                    set('categoria', v.categoryId);
+                    set('citta', v.city);
+                    set('etichette', v.tags.join(','));
+                    if (ratingApplies) set('voto', v.minRating ? String(v.minRating) : undefined);
+                    // The device's default order needs no parameter; any other is kept in the URL.
+                    set('ordine', v.sort === prefs.sort ? undefined : v.sort);
+                    return next;
+                  },
+                  { replace: true },
+                );
+              }}
+            />
+          </div>
+          {mode === 'to_visit' ? <ListsLink className="h-11 w-11" /> : null}
         </div>
 
         {mode === 'all' ? (
           <div className="flex items-center gap-1.5">
-            {/* With big text or big numbers the states scroll sideways; the trash stays in sight. */}
+            {/* With big text or big numbers the states scroll sideways; the shared lists stay in sight. */}
             <ToggleGroup
               type="single"
               variant="outline"
@@ -340,15 +343,7 @@ export function PlacesPage({ mode = 'all' }: { mode?: 'all' | 'to_visit' }) {
                 {t('places.mapView.visited')}
               </StatusChip>
             </ToggleGroup>
-            <NeedsServer>
-              <Link
-                to="/cestino"
-                aria-label={t('trash.title')}
-                className="relative grid h-9 w-11 shrink-0 place-items-center rounded-full border bg-accent text-primary outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:ring-3 focus-visible:ring-ring/60 lg:hidden"
-              >
-                <Trash aria-hidden weight="duotone" className="size-5" />
-              </Link>
-            </NeedsServer>
+            <ListsLink className="h-9 w-11 after:absolute after:inset-x-0 after:-inset-y-1" />
           </div>
         ) : null}
 
@@ -590,56 +585,6 @@ function MapView({
   );
 }
 
-/**
- * The "Filtri" button and its sheet. The open state lives here, not in the page: opening the sheet must not
- * re-render the whole list of places, which made the sheet stutter on phones.
- */
-function Filters({
-  activeCount,
-  onApply,
-  ...sheet
-}: {
-  activeCount: number;
-  values: FilterValues;
-  onApply: (values: FilterValues) => void;
-  showRating: boolean;
-  showView: boolean;
-  defaultSort: PlaceSort;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      {/* Inside the search field, at its end. */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={activeCount ? t('places.filters.openActive', { count: activeCount }) : t('places.filters.open')}
-        className="absolute top-1 right-1 grid size-9 place-items-center rounded-full bg-accent outline-none after:absolute after:-inset-1 focus-visible:ring-3 focus-visible:ring-ring/60"
-      >
-        <Faders aria-hidden weight="bold" className="size-5" />
-        {activeCount ? (
-          <span
-            aria-hidden
-            className="absolute -top-1 -right-1 grid size-4.5 place-items-center rounded-full bg-primary-fill text-[0.6875rem] font-bold text-primary-foreground"
-          >
-            {activeCount}
-          </span>
-        ) : null}
-      </button>
-      <FiltersSheet
-        {...sheet}
-        open={open}
-        onOpenChange={setOpen}
-        onApply={(v) => {
-          onApply(v);
-          setOpen(false);
-        }}
-      />
-    </>
-  );
-}
-
 function FilterChip({ label, onRemove, removeLabel }: { label: string; onRemove: () => void; removeLabel: string }) {
   return (
     <li className="flex h-9 max-w-full items-center gap-1 rounded-full bg-accent pr-1 pl-3 text-sm font-medium">
@@ -653,199 +598,5 @@ function FilterChip({ label, onRemove, removeLabel }: { label: string; onRemove:
         <X aria-hidden weight="bold" className="size-4" />
       </button>
     </li>
-  );
-}
-
-interface FilterValues {
-  categoryId: string | undefined;
-  city: string | undefined;
-  tags: string[];
-  minRating: number | undefined;
-  sort: ListSort;
-  view: ListView;
-}
-
-const NONE = '__none';
-/** Minimum rating choices: half stars from 0.5 to 5. */
-const RATING_STEPS = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
-
-function FiltersSheet({
-  open,
-  onOpenChange,
-  values,
-  onApply,
-  showRating,
-  showView,
-  defaultSort,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  values: FilterValues;
-  onApply: (values: FilterValues) => void;
-  showRating: boolean;
-  showView: boolean;
-  defaultSort: PlaceSort;
-}) {
-  const { t } = useTranslation();
-  const uid = useId();
-  const format = useFormat();
-  useCities();
-  const { tags: own } = useTags();
-  const [draft, setDraft] = useState(values);
-  // Reset the draft each time the sheet opens (state adjusted during render, no effect).
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setDraft(values);
-  }
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      {/* Short transform-only slide on its own layer (see sheet-up in index.css): the 500 ms default stuttered on Android. */}
-      <SheetContent
-        side="bottom"
-        className="max-h-[85dvh] overflow-y-auto rounded-t-3xl will-change-transform data-[state=open]:animate-[sheet-up_300ms_cubic-bezier(0.32,0.72,0,1)] sm:mx-auto sm:max-w-lg"
-      >
-        <SheetHeader>
-          <SheetTitle>{t('places.filters.title')}</SheetTitle>
-          <SheetDescription>{t('places.filters.description')}</SheetDescription>
-        </SheetHeader>
-        <div className="space-y-5 px-4">
-          <div className="space-y-2">
-            <Label htmlFor={`${uid}-cat`} className="text-base">
-              {t('places.fields.category')}
-            </Label>
-            <CategoryFilterSelect
-              id={`${uid}-cat`}
-              value={draft.categoryId}
-              onChange={(categoryId) => setDraft((d) => ({ ...d, categoryId }))}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor={`${uid}-city`} className="text-base">
-              {t('places.fields.city')}
-            </Label>
-            <CityFilterSelect
-              id={`${uid}-city`}
-              value={draft.city}
-              onChange={(city) => setDraft((d) => ({ ...d, city }))}
-            />
-          </div>
-
-          {own.length ? (
-            <div className="space-y-2">
-              <p id={`${uid}-tags`} className="text-base font-medium">
-                {t('places.tags.label')}
-              </p>
-              <TagToggles
-                tags={own}
-                value={draft.tags}
-                onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
-                labelledBy={`${uid}-tags`}
-                disabled={draft.tags.length >= TAGS_MAX}
-              />
-            </div>
-          ) : null}
-
-          {showRating ? (
-            <div className="space-y-2">
-              <Label htmlFor={`${uid}-rating`} className="text-base">
-                {t('places.filters.minRating')}
-              </Label>
-              <Select
-                value={draft.minRating ? String(draft.minRating) : NONE}
-                onValueChange={(v) => setDraft((d) => ({ ...d, minRating: v === NONE ? undefined : Number(v) }))}
-              >
-                <SelectTrigger id={`${uid}-rating`} className="h-11 w-full text-base">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>{t('places.filters.anyRating')}</SelectItem>
-                  {RATING_STEPS.map((n) => (
-                    <SelectItem key={n} value={String(n)}>
-                      {t('places.filters.minRatingShort', { count: n, value: format.rating(n) })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
-
-          <div className="space-y-2">
-            <Label htmlFor={`${uid}-sort`} className="text-base">
-              {t('places.filters.sort')}
-            </Label>
-            <Select value={draft.sort} onValueChange={(v) => setDraft((d) => ({ ...d, sort: v as ListSort }))}>
-              <SelectTrigger id={`${uid}-sort`} className="h-11 w-full text-base">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LIST_SORTS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {t(`places.sort.${s}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {showView ? (
-            <div className="space-y-2">
-              <Label htmlFor={`${uid}-view`} className="text-base">
-                {t('places.view.title')}
-              </Label>
-              {/* Kept on the device: the same choice as in Aspetto. */}
-              <Select value={draft.view} onValueChange={(v) => setDraft((d) => ({ ...d, view: v as ListView }))}>
-                <SelectTrigger id={`${uid}-view`} className="h-11 w-full text-base">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LIST_VIEWS.map((v) => (
-                    <SelectItem key={v} value={v}>
-                      {v === 'auto' ? t('places.view.auto') : t('places.view.columns', { count: Number(v) })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
-        </div>
-        <SheetFooter className="flex-row gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 flex-1"
-            onClick={() =>
-              setDraft((d) => ({
-                categoryId: undefined,
-                city: undefined,
-                tags: [],
-                minRating: undefined,
-                sort: defaultSort,
-                view: d.view,
-              }))
-            }
-          >
-            {t('places.filters.reset')}
-          </Button>
-          <Button type="button" className="h-11 flex-1" onClick={() => onApply(draft)}>
-            {t('places.filters.apply')}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function StatusChip({ value, count, children }: { value: string; count: number | undefined; children: ReactNode }) {
-  return (
-    <ToggleGroupItem
-      value={value}
-      className="relative h-9 w-auto shrink-0 rounded-full bg-card shadow-none after:absolute after:inset-x-0 after:-inset-y-1 data-[state=on]:border-transparent data-[state=on]:bg-foreground data-[state=on]:text-background"
-    >
-      {children}
-      {count === undefined ? null : <span className="opacity-75">{count}</span>}
-    </ToggleGroupItem>
   );
 }

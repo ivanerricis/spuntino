@@ -7,6 +7,7 @@ import {
   Trash,
   Trophy,
   UserCircle,
+  UsersThree,
   type Icon,
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +16,7 @@ import { Avatar } from '@/components/avatar';
 import { NeedsServer } from '@/components/offline';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMe } from '@/lib/auth';
+import { useListNews } from '@/lib/lists';
 import { useReadOnly } from '@/lib/offline';
 import { usePreferences, type NavChoice } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
@@ -34,6 +36,8 @@ interface NavItem {
   sideBottom?: boolean;
   /** In the sidebar, an icon-only button (name from aria-label + tooltip). */
   iconOnly?: boolean;
+  /** A dot for invites and new places of the shared lists. */
+  lists?: boolean;
   /** Of no use without the server: dimmed while the app shows the copy on the device. */
   server?: boolean;
   /** Other paths that belong to this section (place detail, trash…): the item stays highlighted there. */
@@ -50,6 +54,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   { to: '/da-visitare', labelKey: 'nav.toVisit', icon: Bookmarks },
   { to: '/aggiungi', labelKey: 'nav.add', icon: Plus, primary: true, server: true },
+  { to: '/liste', labelKey: 'lists.title', icon: UsersThree, server: true, lists: true },
   { to: '/traguardi', labelKey: 'nav.achievements', icon: Trophy },
   { to: '/profilo', labelKey: 'nav.profile', icon: UserCircle, sideBottom: true, avatar: true },
   { to: '/impostazioni', labelKey: 'nav.settings', icon: GearSix, sideBottom: true, iconOnly: true },
@@ -65,19 +70,22 @@ const MAP_ITEM: NavItem = {
   map: true,
   server: true,
 };
+/** Shorter in the bottom bar, where the words have little room. */
+const LISTS_ITEM: NavItem = { to: '/liste', labelKey: 'nav.lists', icon: UsersThree, server: true, lists: true };
 const itemAt = (to: string) => NAV_ITEMS.find((i) => i.to === to)!;
 const CHOICES: Record<NavChoice, NavItem> = {
   to_visit: itemAt('/da-visitare'),
   map: MAP_ITEM,
   achievements: itemAt('/traguardi'),
   trash: TRASH_ITEM,
+  lists: LISTS_ITEM,
 };
 
 /** The bar as the user wants it. The lists left out are reached from "Luoghi", which stays highlighted there. */
 function useBottomItems(): NavItem[] {
   const { navSecond, navFourth } = usePreferences();
   const chosen = [CHOICES[navSecond], CHOICES[navFourth]];
-  const left = [CHOICES.to_visit, CHOICES.trash].filter((i) => !chosen.includes(i)).map((i) => i.to);
+  const left = [CHOICES.to_visit, CHOICES.trash, CHOICES.lists].filter((i) => !chosen.includes(i)).map((i) => i.to);
   const places = itemAt('/');
   return [
     { ...places, alsoActive: [...(places.alsoActive ?? []), ...left] },
@@ -125,6 +133,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
   const { pathname, search } = useLocation();
   const me = useMe().data;
   const readOnly = useReadOnly();
+  const news = useListNews();
   const iconsOnly = usePreferences().navWords === 'hide' && variant === 'bottom';
   const inSection = (item.alsoActive ?? []).some((p) => pathname.startsWith(p));
   const { navSecond, navFourth } = usePreferences();
@@ -165,7 +174,7 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
             <>
               <span
                 className={cn(
-                  'grid place-items-center rounded-full transition-colors',
+                  'relative grid place-items-center rounded-full transition-colors',
                   variant === 'bottom' ? (primary ? (iconsOnly ? 'size-11' : 'h-7 w-11') : 'size-7') : 'size-8',
                   primary ? 'bg-primary-fill text-primary-foreground shadow-sm' : '',
                   variant === 'side' && isActive && !primary && 'text-primary',
@@ -181,8 +190,15 @@ function Item({ item, variant }: { item: NavItem; variant: 'bottom' | 'side' }) 
                   // A filled plus would be a white square around it.
                   <IconCmp aria-hidden weight={primary ? 'bold' : isActive ? 'fill' : 'regular'} className="size-6" />
                 )}
+                {item.lists && news ? (
+                  <span
+                    aria-hidden
+                    className="absolute top-0 right-0 size-2.5 rounded-full bg-primary-fill ring-2 ring-background"
+                  />
+                ) : null}
               </span>
               <span className={iconsOnly ? 'sr-only' : 'truncate'}>{t(labelKey)}</span>
+              {item.lists && news ? <span className="sr-only">, {t('lists.news')}</span> : null}
             </>
           );
         }}

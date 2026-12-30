@@ -85,6 +85,8 @@
       "openActive_other": "Filtri ({{count}} attivi)",
       "title": "Filtra e ordina",
       "description": "Scegli cosa vedere e in che ordine.",
+      "titleOnly": "Filtra",
+      "descriptionOnly": "Scegli cosa vedere.",
       "status": "Stato",
       "all": "Tutti",
       "allOf": "Tutto in {{name}}",

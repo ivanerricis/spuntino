@@ -172,6 +172,7 @@ export function mockApi(routes: Record<string, Handler>, me: Me = ME) {
     'GET /api/places/tags': () => json({ tags: [] }),
     'GET /api/places/top': () => json({ items: [] }),
     'GET /api/places/similar': () => json({ items: [] }),
+    'GET /api/lists': () => json({ lists: [], invites: [] }),
     ...routes,
   };
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {

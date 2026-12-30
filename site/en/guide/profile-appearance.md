@@ -32,5 +32,5 @@ In **Settings → Appearance**:
 - high contrast, reduce motion, high-legibility font;
 - rating shape: stars, hearts, pizzas, forks, flames or an image of your own;
 - **list cards:** what each place shows, among photo or icon, category, city, rating, number of visits and tags (these start switched off). The name and the button to tick it off are always there;
-- **bottom bar** (phones and tablets): choose what goes in the second and fourth place among To visit, Map, Achievements and Trash, and whether to have words under the icons. What you leave out stays close: To visit and Trash from **Places**, Achievements from your **Profile**;
+- **bottom bar** (phones and tablets): choose what goes in the second and fourth place among To visit, Map, Achievements, Trash and Lists, and whether to have words under the icons. What you leave out stays close: To visit, Trash and [Shared lists](/en/guide/shared-lists) from **Places**, Achievements from your **Profile**;
 - **places and maps:** start page (Your places or To visit), default list order and view, maps app (Google Maps, Apple Maps, OpenStreetMap, Waze).

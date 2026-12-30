@@ -7,7 +7,7 @@ description: Adding a place, the actions on its page and the shortcuts on your p
 
 This page shows how to add the places you want to remember and what you can do with each one. To mark them as visited and rate them, see [Visits and ratings](/en/guide/visits).
 
-Only you see your places. Administrators can view them read-only, and every such view is recorded in the activity log.
+Only you see your places, except for what you put in a [shared list](/en/guide/shared-lists): the place's details and, only if you want, rating, reviews and visit photos. Administrators can view them read-only, and every such view is recorded in the activity log.
 
 <Shot name="places" alt="List of your places" />
 
@@ -52,6 +52,10 @@ The file is read on your device: only the places reach the server, not the rest 
 - **Move to trash**
 
 You browse photos one at a time: swipe, use the arrows or tap the dots below the photo. Tap a photo to see it full screen.
+
+## Shared lists
+
+To keep a list of places together with other people, see [Shared lists](/en/guide/shared-lists).
 
 ## Shortcuts on your phone
 
