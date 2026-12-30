@@ -89,7 +89,7 @@ describe.skipIf(!cloudOk)('rclone wrapper (real MinIO)', () => {
     const other = path.join(tmp, 'o.bin');
     await writeFile(other, 'another server');
     await cloud.upload(t, other, name);
-    await expect(cloud.upload(t, local, name)).rejects.toMatchObject({ code: 'unknown' });
+    await expect(cloud.upload(t, local, name)).rejects.toMatchObject({ code: 'cloud_exists' });
     await cloud.download(t, name, path.join(tmp, 'kept.bin'));
     expect(await readFile(path.join(tmp, 'kept.bin'), 'utf8')).toBe('another server');
     await cloud.remove(t, name);
