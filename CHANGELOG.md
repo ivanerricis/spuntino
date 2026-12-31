@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+## [1.13.1] - 2026-12-31
+Le copie dei backup su Cloudflare R2 funzionano, e gli errori dicono cosa è successo.
+
+### Note di migrazione
+- Nessuna migrazione del database e nessuna variabile nuova.
+- Con Cloudflare R2, la riga `no_head = true` aggiunta a mano nella configurazione non serve più. Può anche restare.
+
 ### Modificato
 - **Messaggi di errore più precisi:** le copie dei backup, i dati di Overture e i problemi del server dicono la causa o dove trovarla, al posto di "errore sconosciuto" e "qualcosa è andato storto".
 
