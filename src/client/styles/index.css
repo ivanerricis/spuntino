@@ -61,9 +61,48 @@
     min-height: 100dvh;
     overflow-wrap: break-word;
   }
+  /*
+   * With a mouse, a slim bar without arrows in the theme's colours; inside dialogs, sheets and menus it stays clear
+   * of the rounded corners. Touch screens keep their own, which takes no room.
+   */
+  @media (hover: hover) and (pointer: fine) {
+    ::-webkit-scrollbar {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+    ::-webkit-scrollbar-button,
+    ::-webkit-scrollbar-corner {
+      display: none;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    body *::-webkit-scrollbar-track {
+      margin-block: 1rem;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 0.25rem solid transparent;
+      border-radius: 9999px;
+      background: color-mix(in oklch, var(--muted-foreground) 60%, transparent) content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--muted-foreground);
+    }
+    /* Firefox has only the standard properties; where the ones above exist, these would switch them off. */
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in oklch, var(--muted-foreground) 60%, transparent) transparent;
+      }
+    }
+  }
   /* An open menu or dialog hides the scrollbar, but its room stays (above): no extra margin on top of it. */
   html body[data-scroll-locked] {
     margin-right: 0 !important;
+  }
+  /* That room is outside what a dialog's veil can cover: shaded like the rest, or it stays a light strip. */
+  html:has([data-slot$='-overlay'][data-state='open']) {
+    background: color-mix(in srgb, var(--background), black 50%);
   }
   h1,
   h2,

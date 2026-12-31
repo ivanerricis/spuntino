@@ -369,15 +369,18 @@
         "schema_newer": "the backup comes from a newer version of the app",
         "interrupted": "interrupted (server restart)",
         "timeout": "timed out",
-        "unknown": "unknown error",
+        "unknown": "cause not recognised, the details are in the server log (sudo journalctl -u spuntino)",
         "network": "the destination does not answer (no network, NAS off or service unreachable)",
         "smb_auth": "NAS user or password not accepted",
         "smb_share": "the shared folder does not exist on the NAS",
         "smb_path": "the path does not exist on the NAS",
+        "smb_exists": "a file with the same name is already on the NAS, and it is left alone",
         "cloud_config": "the rclone configuration is not accepted: paste it again",
         "cloud_auth": "the service refused access: run rclone config again and paste the configuration",
         "cloud_path": "the bucket or folder does not exist, or permission is missing",
-        "cloud_quota": "the cloud storage is full"
+        "cloud_quota": "the cloud storage is full",
+        "cloud_unsupported": "the cloud service refused an operation it does not support (error 501)",
+        "cloud_exists": "a file with the same name is already on the cloud, and it is left alone"
       },
       "doneCopyFailed": "Backup completed, but the copy to {{names}} failed.",
       "copiesLabel": "Copies off the server",
@@ -539,7 +542,7 @@
         "checksum": "The downloaded file is damaged.",
         "format": "The file doesn't have the expected format.",
         "too_large": "The file is too large.",
-        "unknown": "Something went wrong."
+        "unknown": "Unexpected error: the details are in the server log (sudo journalctl -u spuntino)."
       },
       "attribution": "Data © OpenStreetMap contributors, Overture Maps Foundation. Licenses CDLA-Permissive-2.0, Apache-2.0, CC0.",
       "regions": {

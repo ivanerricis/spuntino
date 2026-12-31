@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versionamento
 
 ## [Non rilasciato]
 
+### Modificato
+- **Messaggi di errore più precisi:** le copie dei backup, i dati di Overture e i problemi del server dicono la causa o dove trovarla, al posto di "errore sconosciuto" e "qualcosa è andato storto".
+
+### Corretto
+- **Copie su Cloudflare R2:** non falliscono più con "errore sconosciuto".
+- **Riquadri su computer:** i campi affiancati sono allineati, e la barra di scorrimento, ora con i colori del tema, non copre più gli angoli.
+
 ## [1.13.0] - 2026-12-30
 Nelle liste condivise arrivano il dado e la mappa, e si leggono anche senza rete.
 

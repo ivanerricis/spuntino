@@ -80,6 +80,8 @@ const CODES: Array<[BackupErrorCode, RegExp]> = [
     'cloud_auth',
     /invalid_grant|invalid_client|unauthorized_client|couldn't fetch token|empty token found|token (has been )?(expired|revoked)|expired_access_token|invalid_access_token|InvalidAuthenticationToken|unauthenticated|AccessDenied|access denied|SignatureDoesNotMatch|InvalidAccessKeyId|Credential access key|Forbidden|Unauthorized|status code: 40[13]|Error 40[13]/i,
   ],
+  // The service does not know what rclone asked of it, whatever the keys (R2 with rclone 1.60).
+  ['cloud_unsupported', /NotImplemented|status code: 501/i],
   ['cloud_config', /failed to (load|parse) config|couldn't decrypt config|failed to create file system/i],
 ];
 
@@ -139,7 +141,8 @@ export function rcloneArgs(
     '--stats',
     '0',
     // Buckets are made by the admin; keys limited to one bucket (R2) cannot even ask whether it exists.
-    ...(target.backend === 's3' ? ['--s3-no-check-bucket'] : []),
+    // After an upload rclone 1.60 asks for that exact version of the file, and R2 answers 501: `verify` checks it.
+    ...(target.backend === 's3' ? ['--s3-no-check-bucket', '--s3-no-head'] : []),
     // Drive moves deleted files to the trash, which still fills the quota: pruned backups must free their space.
     ...(target.backend === 'drive' ? ['--drive-use-trash=false'] : []),
     ...command,
@@ -374,7 +377,7 @@ export function createCloudClient(config: RcloneToolsConfig): CloudClient {
         if (!state.free) {
           // Two servers on one folder can pick the same name: that backup is neither replaced nor removed.
           if (await exists(s, target, name))
-            throw new BackupError('unknown', `${name} è già sul cloud e non è di questa copia`);
+            throw new BackupError('cloud_exists', `${name} è già sul cloud e non è di questa copia`);
           state.free = true;
         }
         try {

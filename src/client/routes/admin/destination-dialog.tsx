@@ -106,6 +106,7 @@ export function DestinationDialog({
       id={`nas-${k}`}
       label={t(`admin.backup.nas.fields.${k}`)}
       hint={k === 'path' || k === 'domain' || k === 'host' ? t(`admin.backup.nas.hints.${k}`) : undefined}
+      hintBelow={k === 'domain' || k === 'host'}
       error={err(k)}
       required={k !== 'path' && k !== 'domain'}
     >

@@ -84,7 +84,9 @@ describe.skipIf(!smbOk)('smbclient wrapper (real Samba)', () => {
     await writeFile(mine, 'another server');
     const state = {};
     for (let i = 0; i < 2; i++)
-      await expect(smb.upload(t, mine, other, sha('another server'), state)).rejects.toMatchObject({ code: 'unknown' });
+      await expect(smb.upload(t, mine, other, sha('another server'), state)).rejects.toMatchObject({
+        code: 'smb_exists',
+      });
     const kept = createWriteStream(path.join(tmp, 'e.bin'));
     await smb.download(t, other, kept);
     await finished(kept).catch(() => {});

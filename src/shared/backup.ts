@@ -31,11 +31,14 @@ export const BACKUP_ERROR_CODES = [
   'smb_auth',
   'smb_share',
   'smb_path',
+  'smb_exists',
   // Cloud destinations (rclone)
   'cloud_config',
   'cloud_auth',
   'cloud_path',
   'cloud_quota',
+  'cloud_unsupported',
+  'cloud_exists',
   'unknown',
 ] as const;
 export type BackupErrorCode = (typeof BACKUP_ERROR_CODES)[number];

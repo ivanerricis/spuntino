@@ -34,6 +34,7 @@ describe('classifyRclone', () => {
     ['googleapi: Error 403: User Rate Limit Exceeded, userRateLimitExceeded', 'network'],
     ["googleapi: Error 403: The user's Drive storage quota has been exceeded., storageQuotaExceeded", 'cloud_quota'],
     ['insufficient_space', 'cloud_quota'],
+    ['NotImplemented: Not Implemented\n\tstatus code: 501, request id: , host id: ', 'cloud_unsupported'],
     ['XMinioStorageFull: Storage backend has reached its minimum free drive threshold', 'cloud_quota'],
     ['directory not found', 'cloud_path'],
     ['context deadline exceeded', 'timeout'],
@@ -74,6 +75,11 @@ describe('rclone command line', () => {
 
   it('never lets rclone create s3 buckets', () => {
     expect(rcloneArgs({ backend: 's3' }, files, ['mkdir', 'spuntino:b'])).toContain('--s3-no-check-bucket');
+  });
+
+  it('never asks s3 for the exact version just uploaded, which R2 refuses', () => {
+    expect(rcloneArgs({ backend: 's3' }, files, ['copyto', '/f', 'spuntino:b/f'])).toContain('--s3-no-head');
+    expect(rcloneArgs({ backend: 'drive' }, files, ['copyto', '/f', 'spuntino:b/f'])).not.toContain('--s3-no-head');
   });
 
   it('deletes for good on Drive, so old backups free their space', () => {
@@ -342,7 +348,7 @@ describe('cloud client', () => {
     const state: UploadState = {};
     try {
       for (let i = 0; i < 2; i++)
-        await expect(client.upload(target(), tmp(NAME), NAME, state)).rejects.toMatchObject({ code: 'unknown' });
+        await expect(client.upload(target(), tmp(NAME), NAME, state)).rejects.toMatchObject({ code: 'cloud_exists' });
       expect(fake.remote.get(FINAL)!.toString()).toBe('of another server');
       expect(new Set(fake.calls)).toEqual(new Set(['lsjson']));
     } finally {

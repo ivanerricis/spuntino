@@ -161,6 +161,9 @@ Deleting the destination stops future copies; the files already in the cloud sta
 | The service refused access (`cloud_auth`) | Token expired or revoked, or wrong keys. Run `rclone config` again (for R2 create a new token) and paste the block again |
 | The bucket or folder does not exist, or permission is missing (`cloud_path`) | Check the bucket name and that the R2 token applies to that bucket, with write access |
 | The cloud storage is full (`cloud_quota`) | Free up space or lower **Backups to keep** |
+| The service does not support the operation (`cloud_unsupported`) | Update Spuntino. With 1.13.0 and earlier, for R2 add `no_head = true` at the end of the block |
+| A file with the same name is already on the cloud (`cloud_exists`) | Two servers use the same folder: give each its own |
+| Cause not recognised | The details are in the log: `sudo journalctl -u spuntino --since today` |
 | The rclone configuration is not accepted (`cloud_config`) | Paste the whole block again, with one section only |
 | The destination does not answer, or timed out | Check that the server can reach the Internet, then try again |
 | A program is missing on the server | `sudo apt install rclone`, then `sudo spuntino doctor` |

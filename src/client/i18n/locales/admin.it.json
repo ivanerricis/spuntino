@@ -369,15 +369,18 @@
         "schema_newer": "il backup viene da una versione più recente dell’app",
         "interrupted": "interrotto (riavvio del server)",
         "timeout": "tempo scaduto",
-        "unknown": "errore sconosciuto",
+        "unknown": "causa non riconosciuta, il dettaglio è nel registro del server (sudo journalctl -u spuntino)",
         "network": "la destinazione non risponde (rete assente, NAS spento o servizio irraggiungibile)",
         "smb_auth": "utente o password del NAS non accettati",
         "smb_share": "la cartella condivisa non esiste sul NAS",
         "smb_path": "il percorso non esiste sul NAS",
+        "smb_exists": "sul NAS c'è già un file con lo stesso nome, che non viene toccato",
         "cloud_config": "la configurazione di rclone non è accettata: incollala di nuovo",
         "cloud_auth": "il servizio ha rifiutato l’accesso: rifai rclone config e incolla di nuovo la configurazione",
         "cloud_path": "il bucket o la cartella non esiste, o manca il permesso",
-        "cloud_quota": "lo spazio sul cloud è finito"
+        "cloud_quota": "lo spazio sul cloud è finito",
+        "cloud_unsupported": "il servizio cloud ha rifiutato un'operazione che non supporta (errore 501)",
+        "cloud_exists": "sul cloud c'è già un file con lo stesso nome, che non viene toccato"
       },
       "doneCopyFailed": "Backup completato, ma la copia su {{names}} non è riuscita.",
       "copiesLabel": "Copie fuori dal server",
@@ -539,7 +542,7 @@
         "checksum": "Il file scaricato è danneggiato.",
         "format": "Il file non ha il formato atteso.",
         "too_large": "Il file è troppo grande.",
-        "unknown": "Qualcosa è andato storto."
+        "unknown": "Errore non previsto: il dettaglio è nel registro del server (sudo journalctl -u spuntino)."
       },
       "attribution": "Dati © OpenStreetMap contributors, Overture Maps Foundation. Licenze CDLA-Permissive-2.0, Apache-2.0, CC0.",
       "regions": {
